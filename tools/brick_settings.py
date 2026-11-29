@@ -212,6 +212,20 @@ def update_settings(
     return out
 
 
+def set_values(
+    source: str | os.PathLike | Mapping, defaults: Mapping[str, Mapping[str, Entry]]
+) -> dict:
+    """Return only the values ``source`` sets, checked like :func:`load_settings`; no default added.
+
+    What MorphoFeature passes (ADR 0011: only set values): every section, key and nested key is
+    checked against the defaults, but a setting the source does not name stays absent.
+    """
+    data = _read(source)
+    _version(data, "settings")
+    empty = {section: {} for section in data if section != "settings_version"}
+    return update_settings(empty, data, defaults)
+
+
 def request_parameters(settings: Mapping, section: str | None = None) -> dict:
     """Return the flat parameters of one request: ``common`` overlaid with ``section``."""
     if section is not None and section not in settings:
@@ -314,5 +328,6 @@ __all__ = [
     "read_defaults",
     "request_parameters",
     "save_settings",
+    "set_values",
     "update_settings",
 ]

@@ -103,6 +103,12 @@ class BrickSettingsTest(unittest.TestCase):
         with self.assertRaisesRegex(bs.SettingsError, "common.devise is not a setting"):
             bs.update_settings(changed, {"common": {"devise": "x"}}, self.defaults)
 
+    def test_set_values_checks_keys_but_adds_no_default(self) -> None:
+        values = bs.set_values({"common": {"device": "cuda"}}, self.defaults)
+        self.assertEqual(values, {"common": {"device": "cuda"}})
+        with self.assertRaisesRegex(bs.SettingsError, "common.devise is not a setting"):
+            bs.set_values({"common": {"devise": "cuda"}}, self.defaults)
+
     def test_unknown_sections_keys_and_nested_keys_are_refused(self) -> None:
         for bad, word in [
             ({"commn": {"device": "cuda"}}, "unknown sections"),
