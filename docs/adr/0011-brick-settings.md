@@ -1,0 +1,217 @@
+# ADR 0011: one way to read, edit, save and pass settings, alone and through MorphoFeature
+
+- **Status:** **Accepted** by the owner on 29 November 2026 ("Accept and merge"), after a revision following an adversarial audit the same day
+  ([revision](#revision-after-the-adversarial-audit-of-29-november-2026)). It encodes the owner's decisions of that day
+  ([below](#owner-decisions-of-29-november-2026)), including the go-ahead to migrate every brick before the next release.
+  Not implemented in any brick yet. Two bricks shipped a first version the same day, in different shapes:
+  - MorphoEmbed `main` `cf9c769` (from its PR 80): `morphoembed.settings`, JSON with a `_common` section;
+  - fiberfeatures PR 238 (open): `fiberfeatures.settings`, TOML with `[common.<key>]` tables.
+
+  This ADR makes them one contract.
+- **Amends:** nothing normative of experiment-v1 or ADRs 0001–0008. It is **consistent with [ADR 0007](0007-run-folder-entry.md)
+  RE5/E5**: the entry applies defaults only where the Spec defines one. A default declared under this ADR (manifest or defaults
+  file) is documentation, a form hint and the brick's own fallback, and it is **never applied by MorphoFeature**: MorphoFeature
+  passes only the values a settings file or the run file sets ([through MorphoFeature](#through-morphofeature)). It adds one row
+  to the [conformance plan](../conformance-plan.md) §4 ("Brick settings").
+- **Reference implementation:** [`tools/brick_settings.py`](../../tools/brick_settings.py),
+  standard library only, with its tests in [`tools/test_brick_settings.py`](../../tools/test_brick_settings.py).
+
+## The user story: load, modify, run
+The owner's scenario (29 November 2026), which every part of this ADR must serve:
+
+> Each brick declares its settings. Its own run can load them, modify them, then run.
+> MorphoFeature checks what is installed, merges all the possible settings, which are loaded,
+> modified, then run. As NucleiSky has different matchers, here we have different bricks.
+
+**Three verbs, the same everywhere.** A brick manages them on its own; MorphoFeature offers the same three as the orchestrator when several bricks run together.
+
+| Verb | One brick (`<package>.settings`) | Several bricks (`morphofeature.settings`) |
+|---|---|---|
+| **Load** | `load_settings(path=None)`: the brick's defaults, or a file merged onto them | `load_settings(path=None)`: one section per **installed** brick, compiled from their defaults files (without importing them), or a file merged onto that |
+| **Modify** | `update_settings(settings, changes)`, or edit the file `save_settings` wrote | The same, with changes under each brick's section: `{"fiberfeatures": {"um": {"scales": [0.75, 1.5]}}}` |
+| **Run** | The brick's entry on a validated run folder (ADR 0007: `<brick>.run_folder`, `<brick> run <run_folder>`) with these settings | `morphofeature run` with `settings:` naming the file: each request gets its brick's values through the same `request_parameters` |
+
+The NucleiSky correspondence:
+- MorphoFeature's compiled file is NucleiSky's `MATCHER_CONFIG`, with one section per brick instead of one per matcher.
+- Each brick's `common` is NucleiSky's `_common`.
+- A brick's own sub-sections (a model, a length unit, a mode) are chosen per request (the model) or per FOV (the calibration's unit), as NucleiSky picks the matcher's section.
+
+The compiled file writes every default out, so everything a run uses is in the file the person saw and could edit. MorphoFeature never fills in a value that is in no file (owner decision, 29 November 2026).
+
+## Context
+On 29 November 2026 a survey of every brick's `main` found six ways of keeping defaults:
+- a dataclass with `to_dict` only (fiberfeatures);
+- constants read through `parameters.get(k, default)` (MorphoEmbed before PR 80);
+- a TOML/JSON `load_config` plus an `init` draft (MorphoRelate);
+- JSON `save_default_config` / `load_config` / `apply_overrides` (CellPatcher);
+- `to_dict` / `from_dict` (normalization);
+- none (preprocessing's Cellpose settings).
+
+MorphoFeature's manifest schema refused `default` and `unit`. So MorphoFeature copied some brick defaults by hand (`notebook_fibres.py` copies fiberfeatures' pixel defaults) and hid the rest in prose.
+
+The owner asked for one strategy, the same for a brick run on its own and through MorphoFeature, modelled on the lab's NucleiSky:
+- one defaults dictionary with a common section and one section per mode;
+- a loader that deep-merges a partial user file onto the defaults;
+- the effective settings written next to the results.
+
+## Decision
+
+### Two files
+1. **The defaults file**: brick package data, for example `src/<package>/defaults.toml`. It is the brick's single source of defaults.
+
+   ```toml
+   settings_version = 1
+
+   [common.device]
+   default = "cpu"
+   unit = ""
+   help = "Compute device: cpu or cuda."
+
+   [um.scales]
+   default = [0.5, 1.0]
+   unit = "um"
+   help = "Ridge scales in micrometres (owner decision c04, 29 Nov 2026)."
+
+   [common.nematic_sigma]   # no default: off unless set
+   unit = "length_unit"
+   help = "Smoothing of the local nematic order."
+   ```
+
+   - One table per setting, `[<section>.<key>]`, holding exactly `help` (non-empty), `unit` (a string) and, unless the setting is off by default, `default`.
+   - `unit` is free text. `"1"` means dimensionless. `""` is for text, switches and structured values. There is no fixed list (owner decision on MorphoFeature PR 292).
+   - Section `common` is required: what every request of the brick shares. Other sections are the brick's own: a model (MorphoEmbed), a length unit (fiberfeatures `pixels` and `um`), a mode (CellPatcher `cell`, `grid`).
+   - A test in the brick keeps the file equal to its configuration dataclass's field defaults, so there is one source.
+
+2. **A settings file**: what a person edits, writes, shares and archives.
+
+   ```toml
+   settings_version = 1
+
+   [common]
+   device = "cuda"
+
+   [cell_dino_vitl16_hpa_sc]
+   model_channels = {nucleus = "Dapi", microtubules = "Actin", protein = "VECAD", er = "pMLC"}
+   ```
+
+   - Plain `key = value` lines under `[common]` and any section. It may keep only what it changes.
+   - **TOML** (owner decision). JSON is read by suffix during the migration, because MorphoEmbed's first version writes JSON.
+
+### One module, the same in every brick
+Each brick vendors [`tools/brick_settings.py`](../../tools/brick_settings.py) byte for byte as `src/<package>/_brick_settings.py`. It exposes:
+
+| Function | Does |
+|---|---|
+| `read_defaults(source)` | Reads a defaults file into `{section: {key: Entry(default, unit, help, has_default)}}`; refuses a malformed one |
+| `default_settings(defaults, sections=None)` | The settings at their defaults; a setting off by default is left out |
+| `load_settings(source, defaults, sections=None)` | Merges a settings file or mapping onto the defaults (see below) |
+| `update_settings(settings, changes, defaults)` | The "modify" step: changes merged into loaded settings, with the same refusals as loading |
+| `set_values(source, defaults)` | Only the values a file sets, checked like loading, with no default added: what MorphoFeature passes |
+| `request_parameters(settings, section=None)` | The flat parameters of one request: `common` overlaid with `section` |
+| `save_settings(settings, path)` | Writes the whole effective settings (TOML, or JSON by suffix), atomically; read back before writing |
+
+How `load_settings` merges and refuses:
+- mappings merge key by key;
+- an unknown section, key or nested key is refused, naming it;
+- a mapping whose default is empty (a channel map) is free-form;
+- a `settings_version` other than 1 is refused.
+
+The module checks **structure only**. The brick's configuration object still validates every value: types, ranges, units against calibration.
+
+**Names carry no brick name**: every brick exposes the same names (`load_settings`, `update_settings`, `save_settings`, `request_parameters`), and the package is the namespace (`fiberfeatures.settings.load_settings`, `morphoembed.settings.load_settings`), so MorphoFeature, notebooks and declared tools treat every brick the same way, as NucleiSky treats every matcher (owner question, 29 November 2026). A notebook using several bricks imports by module: `from fiberfeatures import settings as fibre_settings`. Each brick wraps the module in its own public `<package>.settings` with brick-specific selectors, as MorphoEmbed's `load_settings(path, model_ids)` and fiberfeatures' `load_settings(source, length_unit=...)` already do. Each brick offers `<brick> settings [selectors] -o FILE` on its command line where it has one.
+
+### Vendoring
+- **The copy has its own pin**, independent of the fixtures pin (`tests/spec_fixtures/PIN.toml`), so re-vendoring the module never forces a fixture re-pin:
+  - [`tools/vendor_settings.py`](../../tools/vendor_settings.py) `--into <brick root> --package <pkg> [--commit SHA]` copies `tools/brick_settings.py` from the git objects of a Spec commit to `src/<pkg>/_brick_settings.py`, and writes `src/<pkg>/_brick_settings.PIN` (the commit and the git blob ID);
+  - the brick copies [`tools/brick_templates/test_brick_settings_pin.py`](../../tools/brick_templates/test_brick_settings_pin.py), which hashes the copy like git (CRLF normalised to LF) and fails on any byte changed;
+  - `vendor_settings.py --check` proves the PIN is what the Spec holds at that commit.
+- **Each brick declares the copy's layer** as `"<pkg>._brick_settings" = "io"` (it reads and writes files). The copy fits a line length of 100 and passes the shared code rules (Spec test).
+- **The copy is runtime code, not a test fixture.** This is the one exception to "the copy is a test fixture, not a runtime dependency", made because it avoids a new package. The other way would have been a new dependency edge: preprocessing is not below normalization, and CellPatcher and MorphoCoverage depend on neither. That would have bound every settings change to a release-and-re-pin wave.
+- **Changing it is a Spec PR.** Every brick then re-vendors it in its next pin.
+
+### Through MorphoFeature
+1. **Manifests.** A manifest's `parameters.<name>` may declare `default`, `unit` and `help` (MorphoFeature PR 292), **declaration only**. A brick test keeps them equal to its defaults file. A setting whose default depends on the unit (fiberfeatures' lengths) declares no manifest default and stays required with a physical calibration.
+2. **Run file.** `bricks: <provider>:` may name a settings file, `settings: path`, besides or instead of inline values:
+   - **only set values are passed:** the values the file and the inline block set. MorphoFeature never fills in a declared default that is in no file (owner decision; ADR 0007 RE5). `morphofeature settings --write` writes every default out, so a run from a compiled file passes all of them, visibly;
+   - **declared keys only:** a key the manifest does not declare is refused, named, before any read. A brick run alone may accept more keys (its own output paths, for example); a brick declares in its manifest every key a pipeline user should set;
+   - inline values override the file;
+   - MorphoFeature reads the brick's defaults file from the installed package without importing the brick (`find_spec`, as it finds manifests);
+   - the manifest's `settings` block names the file and how a request's section is chosen: `{"defaults": "defaults.toml", "section_by": "feature" | "calibration_unit" | null}`. MorphoEmbed uses `feature` (the model ID). fiberfeatures uses `calibration_unit`: each FOV's calibration picks `pixels` or `um`, and `length_unit` is not a setting in the file. The brick alone chooses it the same way;
+   - each request gets `request_parameters(settings, <its section>)`, restricted to the set values above.
+3. **Record.** The run records the effective settings file of every brick (`settings_used/<provider>.toml`). A rerun from it gives the same parameters.
+4. **Compiler.** `morphofeature settings --write FILE` writes one file for all installed providers, in pipeline order, from their defaults files. The notebook form is built from the same tables: one tab per brick, one widget per key, the help as the tooltip, the unit beside the box.
+
+A brick run alone with a settings file and the same brick run by MorphoFeature with that file get the same parameters, because both go through `request_parameters` of the same module.
+
+## Migration (one PR per brick; no release until all of wave 1 is in, owner decision)
+Already in `main`: MorphoFeature PR 292 (manifest `default`, `unit` and `help`) and fiberfeatures PR 238 (the defaults-file shape). Neither MorphoEmbed's nor fiberfeatures' first settings file is released, so both change freely: no aliases.
+
+| Order | Brick | What changes | Released |
+|---|---|---|---|
+| 1 | normalization | `NormalizationSettings` defaults file. Scope words `biological_repeat \| fov \| plane \| patch`, default `biological_repeat`: `plane` is new code, and `image` stays readable as `fov` | **first** (minor) |
+| 2 | CellPatcher | Sections `common` (filters, export, extraction, normalization, matching sub-tables), `cell`, `grid`, `random`, `whole_fov`; `mode` is the selector. Scope words as in 1 (`normalization.py`). Package data in `setup.py`. `save_default_config` / `load_config` / `save_config_for_mode` stay as wrappers. `run_config.json` is a run record, out of scope | after 1 |
+| 3 | MorphoEmbed | Top-level sections, one per model (lifted from `models:`); `common`; TOML (JSON read). A **generated, committed** `defaults.toml` for the 101 models, tested equal to `models.json`. `model_channels` is free-form; `cellpatcher` and `normalization` deep-merge | wave 1 |
+| 4 | fiberfeatures | Sections chosen by calibration (`section_by: calibration_unit`), `length_unit` out of the file; the vendored module; `request_parameters` | wave 1 |
+| 5 | MorphoRelate | Only `[analysis]` (`AnalysisConfig`) becomes the settings section. `[input]`/`[output]` stay its project file, and `run_config.json` stays readable. `<CHOOSE:…>` keeps meaning required | wave 1 |
+| 6 | preprocessing | The Cellpose `Settings` and the notebook's widget defaults | after 1 |
+| 7 | MorphoObjects, MorphoCoverage | Manifest help (MorphoObjects); `ObjectiveConfig` and `CalibrationSettings` (MorphoCoverage, later) | wave 1 / later |
+| 8 | MorphoFeature | Vendor the module; `settings:` in the run file; the record; the compiler; the form from manifests (removes the copied brick defaults in `notebook_fibres.py`, `notebook_choices.py` and `notebook_form.py`) | after wave 1 is tagged |
+
+Percentile copies (normalization `DEFAULT_PERCENTILE`, CellPatcher, MorphoEmbed's static manifest) stay, held equal by tests. MorphoFeature's `normalization_scope` check accepts `image` and `fov` during the transition. Old files stay readable indefinitely; only writing old shapes stops.
+
+## Conformance
+- **In the Spec:** `tools/test_brick_settings.py` covers:
+  - defaults with unit, help and off-by-default settings;
+  - a partial merge, including nested and free-form mappings;
+  - `request_parameters`;
+  - refusals of unknown sections, keys and nested keys, of another version, and of malformed defaults files;
+  - `update_settings` (the modify step);
+  - save → load round-trips in TOML and JSON, and an explicit None kept in JSON and refused in TOML;
+  - unwritable values refused before writing;
+  - lines within 100 characters, and the standard library only.
+- **The vendoring tool:** `tools/test_vendor_settings.py`.
+- **In each brick:**
+  1. the vendored copy is byte-identical to its PIN (the template test);
+  2. the defaults file equals the configuration dataclass (one source; the copies are held equal by tests);
+  3. every manifest `default` equals the defaults file;
+  4. load, save, load again, then `request_parameters`: the same parameters as the brick computes alone;
+  5. through MorphoFeature: the same parameters as the brick alone with the same file, an undeclared key refused, and a default that is in no file not passed.
+
+## Alternatives considered
+- **The machinery in preprocessing:** rejected. normalization is below preprocessing, CellPatcher and MorphoCoverage do not depend on it, and its releases are the heaviest.
+- **The machinery in normalization:** workable, since it is a real import and almost every brick has it. Rejected by the owner (29 Nov) for release coupling.
+- **A new `morphobricks-settings` package:** cleanest import, but one more repository to release and pin.
+- **A graph file as the settings format:** rejected (owner decision). The pipeline graph is generated from the manifests, for provenance and caching; people edit one layered file.
+
+## Owner decisions of 29 November 2026
+1. Manifests may declare `default`, `unit` and `help`, kept equal to the brick's defaults by a test.
+2. Defaults files are TOML.
+3. fiberfeatures adopts c04 (scales 0.5/1.0 µm, `sigma_in` 0.26 µm, denoise 0.2 µm) as its micrometre default.
+4. The shared normalisation scope words are `biological_repeat | fov | plane | patch`, default `biological_repeat`.
+5. The pipeline graph is generated only.
+6. A shared strategy for all bricks, the same alone and through MorphoFeature. The contract lives in the Spec; the machinery is a vendored copy.
+7. The shared section is named `common`.
+8. **Migrate every brick first, then one release wave** ("Neither yet": no release of MorphoEmbed or fiberfeatures before the migration).
+9. **MorphoFeature passes only set values;** declared defaults are never injected (keeps PR 292 and ADR 0007).
+10. **The user story is load, modify, run:** the same three verbs for a brick alone and for MorphoFeature over the installed bricks.
+
+## Open questions
+1. ~~The shared section's name.~~ **Decided 29 November 2026: `common`.** MorphoEmbed renames its `_common` (migration step 3).
+2. ~~How long JSON settings files stay readable.~~ **Settled by the audit:** old files stay readable indefinitely; only writing them stops.
+
+## Revision after the adversarial audit of 29 November 2026
+An independent read of every brick's `main` found four blockers and ten important points. This revision answers each:
+1. **fiberfeatures' unit.** The section is chosen by calibration, not by a `length_unit` setting, and unit-dependent lengths get no manifest default.
+2. **ADR 0007 / PR 292.** Only set values are passed, never declared defaults.
+3. **Undeclared parameters** (38 settings against 13 declared in fiberfeatures). Through MorphoFeature only declared keys are accepted.
+4. **The vendored file and ruff E501.** Lines fit 100 (tested), and each brick declares the `io` layer.
+5. **Pinning.** The module has its own PIN and tool, independent of the fixtures pin; `pins.md` is corrected.
+6. **Dependencies.** normalization goes first and is released first; CellPatcher, which uses the scope words, follows; percentile copies are tested equal.
+7. **Wave 2 needs released bricks.** MorphoFeature migrates last and vendors the module too.
+8. **MorphoEmbed.** Sections are lifted to the top level, a generated `defaults.toml` covers the 101 models, and the merge rules are as in the migration table.
+9. **CellPatcher.** Its sub-tables, `whole_fov`, package data and the `run_config.json` record are handled as in the migration table.
+10. **An explicit None.** Kept in JSON, refused in TOML, never dropped.
+11. **MorphoRelate.** Only `[analysis]`; `<CHOOSE>` stays required.
+12. **No release before the migration** (owner).
+13. **`families.py`** is not settings and stays as it is.
+14. **"One source plus test-enforced copies"** replaces "never in two places".

@@ -91,3 +91,17 @@ The other test modules under `tools/` run with it. All of them are standard libr
 `tools/test_plane_histograms_v6.py` (ADR 0008, accepted 19 November 2026), which needs `pyarrow`: install
 [`tools/requirements.txt`](../tools/requirements.txt) first (`pip install -r tools/requirements.txt`).
 Without it that module fails to import; it is never skipped. No brick reads that file.
+
+## The settings module (ADR 0011): runtime code, its own pin
+One exception to "a test fixture, never a runtime dependency": the brick-settings module of
+[ADR 0011](adr/0011-brick-settings.md) is vendored into the package, as
+`src/<pkg>/_brick_settings.py`, so that every brick loads, modifies and saves settings with the
+same code. Its pin is separate from the fixtures pin, so neither forces the other to move.
+
+- **Vendor:** `python tools/vendor_settings.py --into <brick root> --package <pkg> [--commit <sha>]`
+  writes the module and `src/<pkg>/_brick_settings.PIN` (repository, full commit, git blob ID).
+- **Offline check:** copy [`tools/brick_templates/test_brick_settings_pin.py`](../tools/brick_templates/test_brick_settings_pin.py)
+  to `tests/` and set `PACKAGE`. It fails on any byte changed (CRLF compared as LF).
+- **Against the Spec:** `python spec/tools/vendor_settings.py --into . --package <pkg> --check`.
+- **In the brick's `pyproject.toml`:** the layer `"<pkg>._brick_settings" = "io"`. The file
+  already fits a line length of 100 and the shared code rules.
