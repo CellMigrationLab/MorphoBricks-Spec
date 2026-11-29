@@ -150,7 +150,8 @@ One shared vocabulary goes in with step 3: normalisation scope `biological_repea
 4. The shared normalisation scope words are `biological_repeat | fov | plane | patch`, default `biological_repeat`.
 5. The pipeline graph is generated only.
 6. A shared strategy for all bricks, the same alone and through MorphoFeature. The contract lives in the Spec; the machinery is a vendored copy.
+7. The shared section is named `common`.
 
 ## Open questions
-1. The shared section is named `common`, not MorphoEmbed's `_common` (proposed). Accept?
+1. ~~The shared section's name.~~ **Decided 29 November 2026: `common`.** MorphoEmbed renames its `_common` (migration step 3).
 2. How long JSON settings files stay readable: proposed, until every brick has migrated.
