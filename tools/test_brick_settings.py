@@ -137,10 +137,23 @@ class BrickSettingsTest(unittest.TestCase):
             for line in text.splitlines()
             if line.startswith(("import ", "from ")) and not line.startswith("from __future__")
         }
-        self.assertLessEqual(
-            imports,
-            {"copy", "json", "math", "os", "tempfile", "tomllib", "collections", "dataclasses", "pathlib"},
-        )
+        allowed = {"copy", "json", "math", "os", "tempfile", "tomllib", "collections"}
+        self.assertLessEqual(imports, allowed | {"dataclasses", "pathlib"})
+
+    def test_an_explicit_none_is_kept_in_json_and_refused_in_toml(self) -> None:
+        settings = bs.load_settings({"common": {"batch_size": None}}, self.defaults)
+        path = bs.save_settings(settings, self.tmp / "none.json")
+        self.assertIsNone(bs.load_settings(path, self.defaults)["common"]["batch_size"])
+        with self.assertRaisesRegex(bs.SettingsError, "TOML has no null"):
+            bs.save_settings(settings, self.tmp / "none.toml")
+        self.assertFalse((self.tmp / "none.toml").exists())
+
+    def test_every_line_fits_the_bricks_line_length(self) -> None:
+        for name in ("brick_settings.py", "test_brick_settings.py"):
+            path = Path(__file__).resolve().parent / name
+            lines = path.read_text(encoding="utf-8").splitlines()
+            long = [i + 1 for i, line in enumerate(lines) if len(line) > 100]
+            self.assertEqual(long, [], f"{name}: lines over 100 characters (ruff E501 in bricks)")
 
 
 if __name__ == "__main__":

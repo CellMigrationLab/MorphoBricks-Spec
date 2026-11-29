@@ -188,7 +188,7 @@ def request_parameters(settings: Mapping, section: str | None = None) -> dict:
 
 
 def _toml_value(value: object, where: str) -> str:
-    """Return ``value`` as a TOML value (inline tables for mappings); refuse what TOML cannot hold."""
+    """Return ``value`` as a TOML value (mappings as inline tables); refuse what TOML can't hold."""
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, int):
@@ -202,9 +202,15 @@ def _toml_value(value: object, where: str) -> str:
     if isinstance(value, (list, tuple)):
         return "[" + ", ".join(_toml_value(v, where) for v in value) + "]"
     if isinstance(value, Mapping):
-        items = ", ".join(f"{_toml_key(k)} = {_toml_value(v, f'{where}.{k}')}" for k, v in value.items())
-        return "{" + items + "}"
-    raise SettingsError(f"{where} = {value!r} ({type(value).__name__}) cannot be written to a file")
+        items = [f"{_toml_key(k)} = {_toml_value(v, f'{where}.{k}')}" for k, v in value.items()]
+        return "{" + ", ".join(items) + "}"
+    if value is None:
+        raise SettingsError(
+            f"{where} is None: TOML has no null. Save as .json, or leave the key out so the "
+            "default applies (an explicit None is never dropped silently)"
+        )
+    kind = type(value).__name__
+    raise SettingsError(f"{where} = {value!r} ({kind}) cannot be written to a file")
 
 
 def _toml_key(key: object) -> str:
@@ -223,8 +229,6 @@ def dumps(settings: Mapping) -> str:
             continue
         lines += ["", f"[{_toml_key(section)}]"]
         for key, value in table.items():
-            if value is None:
-                continue  # off: TOML has no null; leaving it out is the same setting
             lines.append(f"{_toml_key(key)} = {_toml_value(value, f'{section}.{key}')}")
     return "\n".join(lines) + "\n"
 
@@ -232,7 +236,7 @@ def dumps(settings: Mapping) -> str:
 def _plain(value: object) -> object:
     """Return ``value`` with tuples as lists and mappings as dicts (as a file reads them back)."""
     if isinstance(value, Mapping):
-        return {str(k): _plain(v) for k, v in value.items() if v is not None}
+        return {str(k): _plain(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
         return [_plain(v) for v in value]
     return value
