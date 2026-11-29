@@ -90,6 +90,19 @@ class BrickSettingsTest(unittest.TestCase):
         self.assertEqual(params["model_channels"], {"nucleus": "Dapi", "protein": "VECAD"})
         self.assertNotIn("um", settings)  # only common and the sections the file sets
 
+    def test_load_modify_run_the_three_verbs(self) -> None:
+        settings = bs.load_settings({}, self.defaults, sections=[])  # load: the defaults
+        changed = bs.update_settings(  # modify
+            settings,
+            {"common": {"device": "cuda"}, "um": {"scales": [0.75, 1.5]}},
+            self.defaults,
+        )
+        self.assertEqual(settings["common"]["device"], "cpu")  # the input is not changed
+        self.assertEqual(bs.request_parameters(changed, "um")["scales"], [0.75, 1.5])  # run
+        self.assertEqual(bs.request_parameters(changed, "um")["device"], "cuda")
+        with self.assertRaisesRegex(bs.SettingsError, "common.devise is not a setting"):
+            bs.update_settings(changed, {"common": {"devise": "x"}}, self.defaults)
+
     def test_unknown_sections_keys_and_nested_keys_are_refused(self) -> None:
         for bad, word in [
             ({"commn": {"device": "cuda"}}, "unknown sections"),

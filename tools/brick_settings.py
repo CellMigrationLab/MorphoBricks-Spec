@@ -17,7 +17,9 @@ Two files, two shapes:
   :func:`load_settings` merges it onto the defaults and refuses an unknown section or key.
   :func:`save_settings` writes the whole effective settings back (TOML, or JSON by suffix).
 
-:func:`request_parameters` gives the flat parameters of one request (``common`` overlaid with
+:func:`update_settings` is the "modify" step: changes merged into loaded settings, with the same
+refusals. :func:`request_parameters` gives the flat parameters of one request (``common`` overlaid
+with
 the request's section): the same values whether the brick runs alone or through MorphoFeature.
 The brick's own configuration object (a dataclass) still validates every value; this module
 checks only the structure.
@@ -178,6 +180,38 @@ def load_settings(
     return out
 
 
+def update_settings(
+    settings: Mapping, changes: Mapping, defaults: Mapping[str, Mapping[str, Entry]]
+) -> dict:
+    """Return ``settings`` with ``changes`` merged in (the "modify" step), leaving ``settings``.
+
+    ``changes`` has the shape of a settings file (``{section: {key: value}}``); it may name a
+    section ``settings`` does not hold yet. The same refusals as :func:`load_settings`: an
+    unknown section, key or nested key is named and nothing is changed.
+    """
+    _version(changes, "changes")
+    out = copy.deepcopy(dict(settings))
+    for section, table in changes.items():
+        if section == "settings_version":
+            continue
+        if section not in defaults:
+            raise SettingsError(f"unknown section {section!r}; known: {sorted(defaults)}")
+        if not isinstance(table, Mapping):
+            raise SettingsError(f"[{section}] must be a section of key = value lines")
+        current = out.get(section)
+        if current is None:
+            current = default_settings(defaults, [section])[section]
+        merged = copy.deepcopy(dict(current))
+        for key, value in table.items():
+            if key not in defaults[section]:
+                raise SettingsError(
+                    f"{section}.{key} is not a setting; known: {sorted(defaults[section])}"
+                )
+            merged[key] = _merge(merged.get(key), value, f"{section}.{key}")
+        out[section] = merged
+    return out
+
+
 def request_parameters(settings: Mapping, section: str | None = None) -> dict:
     """Return the flat parameters of one request: ``common`` overlaid with ``section``."""
     if section is not None and section not in settings:
@@ -280,4 +314,5 @@ __all__ = [
     "read_defaults",
     "request_parameters",
     "save_settings",
+    "update_settings",
 ]
