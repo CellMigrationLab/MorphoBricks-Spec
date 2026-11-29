@@ -233,7 +233,7 @@ writer or a brick that consumes the description.
   bin indices and their counts), absent = null and measured-empty = `[]`, identity by a content
   digest of the decoded table; `pyarrow>=18` required, with a release gate across `pyarrow` versions; golden tables in
   [`tools/plane_histograms_v6/`](tools/plane_histograms_v6/README.md).
-- [ADR 0011](docs/adr/0011-brick-settings.md) (**proposed**, owner decisions of 29 November 2026):
+- [ADR 0011](docs/adr/0011-brick-settings.md) (**accepted**, owner decision of 29 November 2026):
   one way to read, edit, save and pass settings, the same for a brick alone and through
   MorphoFeature. A TOML defaults file per brick (`[<section>.<key>]` with `default`, `unit`, `help`),
   plain settings files merged onto it, `request_parameters` for each request, and the reference

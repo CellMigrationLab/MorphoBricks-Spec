@@ -1,6 +1,6 @@
 # ADR 0011: one way to read, edit, save and pass settings, alone and through MorphoFeature
 
-- **Status:** **Proposed**, revised after an adversarial audit on 29 November 2026
+- **Status:** **Accepted** by the owner on 29 November 2026 ("Accept and merge"), after a revision following an adversarial audit the same day
   ([revision](#revision-after-the-adversarial-audit-of-29-november-2026)). It encodes the owner's decisions of that day
   ([below](#owner-decisions-of-29-november-2026)), including the go-ahead to migrate every brick before the next release.
   Not implemented in any brick yet. Two bricks shipped a first version the same day, in different shapes:
