@@ -18,9 +18,9 @@ Two files, two shapes:
   :func:`save_settings` writes the whole effective settings back (TOML, or JSON by suffix).
 
 :func:`update_settings` is the "modify" step: changes merged into loaded settings, with the same
-refusals. :func:`request_parameters` gives the flat parameters of one request (``common`` overlaid
-with
-the request's section): the same values whether the brick runs alone or through MorphoFeature.
+refusals. :func:`request_parameters` gives the flat parameters of one request (``common``
+overlaid with the request's section): the same values whether the brick runs alone or through
+MorphoFeature.
 The brick's own configuration object (a dataclass) still validates every value; this module
 checks only the structure.
 """

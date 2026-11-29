@@ -11,6 +11,28 @@
 - **Reference implementation:** [`tools/brick_settings.py`](../../tools/brick_settings.py),
   standard library only, with its tests in [`tools/test_brick_settings.py`](../../tools/test_brick_settings.py).
 
+## The user story: load, modify, run
+The owner's scenario (29 November 2026), which every part of this ADR must serve:
+
+> Each brick declares its settings. Its own run can load them, modify them, then run.
+> MorphoFeature checks what is installed, merges all the possible settings, which are loaded,
+> modified, then run. As NucleiSky has different matchers, here we have different bricks.
+
+**Three verbs, the same everywhere.** A brick manages them on its own; MorphoFeature offers the same three as the orchestrator when several bricks run together.
+
+| Verb | One brick (`<package>.settings`) | Several bricks (`morphofeature.settings`) |
+|---|---|---|
+| **Load** | `load_settings(path=None)`: the brick's defaults, or a file merged onto them | `load_settings(path=None)`: one section per **installed** brick, compiled from their defaults files (without importing them), or a file merged onto that |
+| **Modify** | `update_settings(settings, changes)`, or edit the file `save_settings` wrote | The same, with changes under each brick's section: `{"fiberfeatures": {"um": {"scales": [0.75, 1.5]}}}` |
+| **Run** | The brick's entry on a validated run folder (ADR 0007: `<brick>.run_folder`, `<brick> run <run_folder>`) with these settings | `morphofeature run` with `settings:` naming the file: each request gets its brick's values through the same `request_parameters` |
+
+The NucleiSky correspondence:
+- MorphoFeature's compiled file is NucleiSky's `MATCHER_CONFIG`, with one section per brick instead of one per matcher.
+- Each brick's `common` is NucleiSky's `_common`.
+- A brick's own sub-sections (a model, a length unit, a mode) are chosen per request (the model) or per FOV (the calibration's unit), as NucleiSky picks the matcher's section.
+
+The compiled file writes every default out, so everything a run uses is in the file the person saw and could edit. MorphoFeature never fills in a value that is in no file (owner decision, 29 November 2026).
+
 ## Context
 On 29 November 2026 a survey of every brick's `main` found six ways of keeping defaults:
 - a dataclass with `to_dict` only (fiberfeatures);
@@ -78,6 +100,7 @@ Each brick vendors [`tools/brick_settings.py`](../../tools/brick_settings.py) by
 | `read_defaults(source)` | Reads a defaults file into `{section: {key: Entry(default, unit, help, has_default)}}`; refuses a malformed one |
 | `default_settings(defaults, sections=None)` | The settings at their defaults; a setting off by default is left out |
 | `load_settings(source, defaults, sections=None)` | Merges a settings file or mapping onto the defaults (see below) |
+| `update_settings(settings, changes, defaults)` | The "modify" step: changes merged into loaded settings, with the same refusals as loading |
 | `request_parameters(settings, section=None)` | The flat parameters of one request: `common` overlaid with `section` |
 | `save_settings(settings, path)` | Writes the whole effective settings (TOML, or JSON by suffix), atomically; read back before writing |
 
