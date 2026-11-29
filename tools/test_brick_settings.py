@@ -174,6 +174,22 @@ class BrickSettingsTest(unittest.TestCase):
             long = [i + 1 for i, line in enumerate(lines) if len(line) > 100]
             self.assertEqual(long, [], f"{name}: lines over 100 characters (ruff E501 in bricks)")
 
+    def test_ruff_format_leaves_the_module_unchanged(self) -> None:
+        """A brick's ``ruff format`` must not rewrite the vendored, byte-identical copy."""
+        import shutil
+        import subprocess
+
+        ruff = shutil.which("ruff")
+        if ruff is None:
+            self.skipTest("ruff is not installed")
+        module = Path(__file__).resolve().parent / "brick_settings.py"
+        done = subprocess.run(
+            [ruff, "format", "--check", "--line-length", "100", "--isolated", str(module)],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
