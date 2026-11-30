@@ -242,7 +242,8 @@ writer or a brick that consumes the description.
 - [ADR 0012](docs/adr/0012-run-level-fits-and-patch-sets.md) (**proposed**, owner decision D2 of 30 November 2026):
   the run-level scaling fit and the biological-repeat groups move to preprocessing (`fit_scaling`,
   `RunInputs.repeat_groups`; normalization stays a pure library), the crop extent and patch-set cutting to
-  CellPatcher; MorphoFeature keeps orchestration; each move gated by byte-identical outputs. Its companion is the
+  CellPatcher, the border rule (`border_labels`, `keep_border_objects` default `false`) to preprocessing;
+  MorphoFeature keeps orchestration; each move gated by byte-identical outputs. Owner answers of 30 November 2026 recorded. Its companion is the
   [revision of ADR 0007 of 30 November 2026](docs/adr/0007-run-folder-entry.md#revision-of-30-november-2026)
   (**proposed**): every analysis brick gets its own entry, ADR 0007's choices become ADR 0011's settings, one
   release wave.

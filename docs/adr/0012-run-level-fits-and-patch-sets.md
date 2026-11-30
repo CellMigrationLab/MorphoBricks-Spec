@@ -1,6 +1,7 @@
 # ADR 0012: run-level fits and patch sets belong to the bricks that own their data
 
-- **Status:** **Proposed** (30 November 2026). It encodes the owner's decision D2 of 30 November 2026
+- **Status:** **Proposed** (30 November 2026); the owner answered its six open questions the same day
+  ([answers](#owner-answers-of-30-november-2026)), and added FP9 (the border rule). It encodes the owner's decision D2 of 30 November 2026
   ([below](#owner-decisions-of-30-november-2026)); its modelling choices are listed
   [below](#modelling-choices-for-the-owners-review) and its open questions [at the end](#open-questions-for-the-owner).
   Not implemented. The brick PRs follow after the owner accepts it.
@@ -41,7 +42,9 @@ every piece below moves **down** the dependency graph, to a brick its callers al
 | | preprocessing, as the writer of the pairing: `DesignTable.repeat_groups()`, used by its own run step before the description is published | PP `src/morphobricks_preprocessing/design.py:181-187`; `run/steps.py:121` |
 | **Run-level scaling fit** (read the run's plane histograms, group them by scope, fit each group with normalization) | CellPatcher: `Normalizer` groups the table's rows with normalization's `scope_groups` and fits each group with normalization's `fit`; `group_parameters` shows them before a run; `fit_settings` converts its configuration | CP `normalization.py:207-218` (`fit_settings`), `260-292` (`group_parameters`), `324-357` (`for_config`), `514-538` (`_ensure_index`, `_group_key`, `_group_parameters`) |
 | | MorphoFeature: the same grouping (`scope_groups`) but its own pooling loop (`PooledHistogram` and one normalization method function per channel), its own binning checks of the saved table, and its own image route | MF `src/morphofeature/scaling.py:117-323`; `histogram_fit.py:1-233` (all of it) |
-| **Run-level crop extent** (largest interior bounding-box side per object set over the run) | MorphoFeature, on CellPatcher's `object_sides` | MF `src/morphofeature/object_extent.py:1-102`; CP `src/cellpatcher/object_geometry.py:135-153` |
+| **Run-level crop extent** (largest interior bounding-box side per object set over the run) | MorphoFeature, on CellPatcher's `object_sides` | MF `src/morphofeature/object_extent.py:1-102`; CP `src/cellpatcher/object_geometry.py:135-152` |
+| **Border rule** (which objects touch the image border, and removing them) | CellPatcher's `border_labels`, and a second, inline edge test in its cell scan | CP `object_geometry.py:122-132`; `strategies/cell.py:162-163` |
+| | MorphoFeature applies it with `keep_border_objects` (default `false`) at assembly, on CellPatcher's `border_labels` | MF `src/morphofeature/assembly.py:159-172`; `run_config.py:143`; `patch_calls.py:58-71` |
 | **Patch-set cutting** (named patch sets: grid, random, cell, whole FOV; descriptors only, no pixels) | MorphoFeature, configuring CellPatcher and checking every region it returns | MF `src/morphofeature/patch_sets.py:1-577`; the fitted side of a `cell` set, MF `patch_workflow.py:275-285` |
 
 The preprocessing function of the same name at PP `src/morphobricks_preprocessing/repeat_tags.py:94-106` is **not** a
@@ -88,11 +91,12 @@ Accepted inputs, not reopened here (D1 and D3 are encoded in the [ADR 0007 revis
 |---|---|---|---|
 | FP1 | **One source of repeat groups: `RunInputs.repeat_groups()`** in preprocessing, built from the published description's `Fov.repeat_group`, with the two refusals built by preprocessing (`missing_repeat_group`, `repeat_group_conflict`, codes unchanged). CellPatcher's function and MorphoFeature's `from_run` are removed; MorphoFeature keeps only what is not one run (groups given for FOVs in memory; merging several runs) | Keeping CellPatcher's as "the one implementation" (MF `repeat_groups.py:15-16` calls it that): the run's own pairing belongs to the run's reader, and MorphoFeature then rewords it (`_reworded`), against ADR 0005's propagation rule | CP `normalization.py:129-177`; MF `repeat_groups.py:66-100, 148-157`; PP `run_inputs.py:178` (`Fov.repeat_group`) |
 | FP2 | **One run-level scaling fit: `morphobricks_preprocessing.fit_scaling`**, on an opened run, with normalization's `NormalizationSettings`, grouping with normalization's `scope_groups` and fitting each group with normalization's `fit`, from the run's saved plane histograms by default or, when asked, from the images. It returns a `ScalingFit` with its record ([functions](#new-public-functions)) | The fit in normalization (it would read a run folder: against its rule 1, NO `AGENTS.md:132`); the fit staying in MorphoFeature (a standalone MorphoEmbed would copy it) | MF `scaling.py:117-323`, `histogram_fit.py`; CP `normalization.py:514-538` |
-| FP3 | **The crop extent in CellPatcher**, as `max_object_extent` (over planes given by the caller) and `fit_max_object_extent` (over a run folder), on its own `object_sides`, the record's keys unchanged | Keeping it in MorphoFeature on CellPatcher's geometry (MorphoEmbed alone could not fit it) | MF `object_extent.py:31-102`; CP `object_geometry.py:135-153` |
+| FP3 | **The crop extent in CellPatcher**, as `max_object_extent` (over planes given by the caller) and `fit_max_object_extent` (over a run folder), on its own `object_sides`, the record's keys unchanged | Keeping it in MorphoFeature on CellPatcher's geometry (MorphoEmbed alone could not fit it) | MF `object_extent.py:31-102`; CP `object_geometry.py:135-152` |
 | FP4 | **Patch sets in CellPatcher**: the set (`PatchSet`), its descriptors (`PatchDescriptor`), the per-plane cut (`cut_patch_set`, `cut_sets`), the fitted side of a `cell` set (`fit_patch_side`) and a run-folder cut (`cut_run_patch_sets`). MorphoFeature keeps the parsing of its run file's `patch_sets:` (the keys, the set names and their refusals), which builds CellPatcher's `PatchSet`, and the request-level use checks | Keeping the cut in MorphoFeature (a provider brick alone could not cut a patch set; MorphoFeature computes geometry against its own rule, MF `AGENTS.md:201`) | MF `patch_sets.py:90-577`, `patch_workflow.py:275-285`, `run_config.py:253` |
 | FP5 | **MorphoFeature keeps orchestration:** which parameters a provider declares as fitted, configuring a fit from a request parameter (D67), freezing **one** value into every request of a provider and recording it (`supplied` kept as given, D43; some requests only refused), the fit memo across trials (D73), the brick cache, workers, windowed execution, the run file. It calls FP1-FP4 for the computation | Moving the freezing and the record too (they are MorphoFeature's run semantics, and a brick alone freezes into its one request set without them) | MF `fits.py:1-15, 193-330` |
 | FP6 | **A brick alone uses the same functions.** MorphoEmbed's entry (ADR 0007 revision) calls `fit_scaling` when its normalization scope is `biological_repeat` or `fov`, and `fit_max_object_extent` when its crop mode is `run_scale`, freezes the values into its own requests and records each fit's `record()` under the same keys as MorphoFeature; a value given in its settings file is kept and recorded `supplied` | A MorphoEmbed-specific fit (a fourth copy) | ME `defaults.toml:29-37`; `morphofeature_provider.json:5846-5858` |
 | FP7 | **One refusal family for fits, `FIT_*`, built by preprocessing** (CellPatcher imports the constructors it raises), passed on with the same code and the same `str()` by every caller (ADR 0005 propagation rule): MorphoFeature names the provider in the refusal's `subjects`, no longer as a prefix of the message | Each brick's own wording (MorphoFeature prefixes the provider ID today, MF `fits.py:323-324`, and rewords CellPatcher's repeat-group refusals, `repeat_groups.py:148-157`) | [refusals](#refusals) |
+| FP9 | **One border rule, in preprocessing** (owner decision of 30 November 2026, ADR 0007 Q12): `border_labels` (with its label check `_checked_mask`) moves from CellPatcher to preprocessing; every brick that removes border objects (CellPatcher's cell scan, MorphoFeature's assembly, MorphoObjects' and MorphoEmbed's own entries) calls it, under the one setting `keep_border_objects`, default `false`, a Spec default ([ADR 0007](0007-run-folder-entry.md#spec-defaults-closed-list)). CellPatcher's `object_boxes` and `object_sides` keep computing boxes, on preprocessing's test | Each brick its own edge test (CellPatcher has two today); the rule left in CellPatcher (preprocessing is the lowest brick every caller has; the owner chose preprocessing) | CP `object_geometry.py:73-82, 122-132`; `strategies/cell.py:162-163`; MF `assembly.py:159-172` |
 | FP8 | **Byte identity is the acceptance gate of every move** ([acceptance tests](#acceptance-tests-byte-identity)): each brick PR that removes a copy shows its outputs byte-identical to the pinned "before" commits, or identical within the stated tolerance where only a thread count differs | Accepting "numerically close" for the fits (they are single-threaded float64 arithmetic on the same histograms: there is no reason for any difference) | MF `AGENTS.md:425-429` (predeclared tolerances only where exact equality is not possible) |
 
 ## What moves where
@@ -106,6 +110,7 @@ Accepted inputs, not reopened here (D1 and D3 are encoded in the [ADR 0007 revis
 | CellPatcher `normalization.py:207-218, 260-292, 514-538` | `fit_settings`, `group_parameters`, `Normalizer._ensure_index`, `_group_key`, `_group_parameters` | preprocessing `fit_scaling`; normalization `NormalizationSettings.from_dict` (NO `settings.py:244`) | `Normalizer` keeps applying parameters to patches; `group_parameters` becomes a view of `ScalingFit.groups` for the notebook (CP `notebook_session.py:264-293`) |
 | MorphoFeature `object_extent.py:1-102` | `fit_max_object_extent`, `_sides` | CellPatcher `max_object_extent`, `fit_max_object_extent` | nothing (the file goes) |
 | MorphoFeature `patch_sets.py:90-198, 299-541` (less `check_uses`) and `544-577` | `PlaneRefusal`, `EmptyRegion`, `PatchSet`, `PatchDescriptor`, `_mask_fraction`, `_config`, `_descriptor`, `_check_plane`, `object_mask_refusal`, `_empty`, `cut_patch_set`, `cut_sets` | CellPatcher (same names, public) | `_positive`, `_check_set_name`, `_check_mask_fields`, `read_patch_set`, `read_patch_sets`, `check_uses`, `_fraction_mask` (the run-file keys, set names and request uses), and a plane adapter (FOV input → `PatchPlane`) |
+| CellPatcher `object_geometry.py:73-82, 122-132`; `strategies/cell.py:162-163` | `_checked_mask`, `border_labels`; the inline edge test of the cell scan | preprocessing `border_labels` | `object_boxes`, `object_sides` (calling preprocessing's label check); CellPatcher's `cell.exclude_border` setting is read as `keep_border_objects` (inverted) during the ADR 0011 migration |
 | MorphoFeature `patch_workflow.py:275-285` | the `side: fitted` loop of a `cell` set | CellPatcher `fit_patch_side` | the call |
 
 normalization changes nothing: `fit` (NO `fitting.py:88`), `scope_groups` (`scopes.py:90`), `group_key`, `group_name`
@@ -121,6 +126,8 @@ No function name carries a brick name (ADR 0011, "Names carry no brick name"); t
 RunInputs.repeat_groups() -> RepeatGroups
 # RepeatGroups(groups: Mapping[tuple[str, str], str], repeats_digest: str)
 #   .record() -> {"source": "experiment_description", "repeats_digest": ..., "groups": {"cond/rep": group, ...}}
+
+border_labels(labels: ArrayLike, name: str = "the mask") -> frozenset[int]   # moved from CellPatcher (FP9)
 
 fit_scaling(
     inputs: RunInputs,                 # an opened, validated run (RunInputs.open)
@@ -231,6 +238,7 @@ module docstrings and imports, which shrink with them.
 | | `patch_workflow.py:275-285` (fitted side) | 11 | `tests/test_fitted_side.py` (53) → CellPatcher |
 | | **MorphoFeature total** | **938** | |
 | CellPatcher | `normalization.py`: `repeat_groups` 129-177, `fit_settings` 207-218, `Normalizer._ensure_index` / `_group_key` / `_group_parameters` 514-538, and `group_parameters` 260-292 reduced to a view of `ScalingFit` | about 115 | the repeat-group and group-parameter cases of `tests/test_normalization.py` → preprocessing |
+| | `object_geometry.py`: `_checked_mask` 73-82, `border_labels` 122-132 (moved); `strategies/cell.py:162-163` (inline edge test, replaced by a call) | about 23 | the border cases of its geometry tests → preprocessing |
 | preprocessing | nothing; `design.py:181` stays the writer of the pairing; `repeat_tags.py:94` is not a pairing | 0 | |
 | normalization | nothing | 0 | |
 | MorphoEmbed | nothing removed; `provider_crop_scale.py:5-7` and its manifest's `fitted_parameters` text say "fitted by the run's entry (MorphoFeature or MorphoEmbed alone)" | 0 | |
@@ -251,9 +259,10 @@ timestamps and absolute paths.
 | T4 | Crop extent | CellPatcher; MorphoFeature | On masks with interior objects, objects touching the border, a plane refused by `object_mask_refusal` and an object set without interior object: `CropExtent.record()` equals MorphoFeature's `fit_max_object_extent` before, key for key, `skipped` included; the last case gives `FIT_NO_OBJECT` |
 | T5 | Patch sets | CellPatcher; MorphoFeature | Every `PatchDescriptor.plain()` and MorphoFeature's patch catalogue file byte-identical to before for: `grid` with and without `include_partial`; `random` with `seed_scope` `position` and `plane`, a sampling mask, `min_mask_fraction` unset, `0` and `0.5`, an empty sampling region (`empty_region`), an exhausted sampling (`sampling_exhausted`); `cell` with a numeric and a `fitted` side; `whole_fov` with `squares` |
 | T6 | End to end, through MorphoFeature | MorphoFeature (release gate) | The **27-FOV end-to-end run** (one run file with every installed provider and patch sets): every file under the output's `features/`, `objects/`, `patches/` and `coverage/` byte-identical to before, and `run_manifest.json` equal outside the excluded fields; MorphoFeature's `tests/test_cross_brick_e2e.py` passes unchanged |
+| T8 | Border rule | preprocessing; CellPatcher; MorphoFeature | `border_labels` equals CellPatcher's before on masks with objects on each edge and corner, an empty mask and a label above int32 (its refusal unchanged); CellPatcher's cell patches with `exclude_border` true and false, and MorphoFeature's tables and `objects_not_measured` with `keep_border_objects` false and true, byte-identical to before |
 | T7 | MorphoEmbed alone vs through MorphoFeature | MorphoEmbed | On the 27-FOV run and on `v01` with the same settings: the fitted `scaling` and `crop_extent` records byte-identical; the embedding table byte-identical at the same thread setting; where only the thread count differs, the same rows, keys, columns and order exactly, and every value within the stated tolerance ([open question 4](#open-questions-for-the-owner)) |
 
-The fits themselves are single-threaded float64 arithmetic in normalization, so T1-T5 admit no tolerance. Only T7 (a
+T8 and the fits are deterministic; the fits themselves are single-threaded float64 arithmetic in normalization, so T1-T5 admit no tolerance. Only T7 (a
 model forward pass) may differ by thread count.
 
 ## Order of the PRs (one wave, D3)
@@ -294,9 +303,21 @@ model forward pass) may differ by thread count.
 7. **`cut_run_patch_sets` is added** although no brick needs it at step 3, so that a provider brick alone (MorphoEmbed's
    patch requests, MorphoObjects' patch provider) can cut a named patch set from a run folder without MorphoFeature.
 
+## Owner answers of 30 November 2026
+
+| # | Answer |
+|---|---|
+| 1 | If T2 finds a difference, stop and bring it to the owner before any brick release; no tolerance for a fit |
+| 2 | Keep the image route, as `fit_scaling(source="images")` in preprocessing |
+| 3 | Keep the fit of FOVs held in memory in MorphoFeature, as a thin call of normalization |
+| 4 | T7 tolerance: every float32 value within `1e-5 × max(1, abs(reference))`; rows, keys, columns, order and object counts exact |
+| 5 | The 27-FOV run is a release gate (T6, T7), its "before" SHA-256 list committed in MorphoFeature's test data, identified by its `run_manifest.json` SHA-256. **Still needed from the owner: where the dataset lives** |
+| 6 | MorphoFeature drops the provider prefix and names the provider in `subjects` (FP7) |
+| ADR 0007 Q12 | The border rule: FP9 |
+
 ## Open questions for the owner
 
-Each with the recommendation first.
+Each with the recommendation first. **All six were answered on 30 November 2026** ([above](#owner-answers-of-30-november-2026)); the location of the 27-FOV dataset is still to be given.
 
 1. **If T2 finds a difference between normalization's `fit` and MorphoFeature's pooling loop.** *Recommended:* stop and
    bring the difference (which channels, groups, and by how many units in the last place) to the owner before any brick

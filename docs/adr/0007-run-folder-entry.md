@@ -300,6 +300,7 @@ Only these may fill a choice the user did not give. Anything else is asked.
 | inferential unit of a score or a statistical comparison | `scoring_unit`, `string` | `"repeat_group"` | ADR 0002 AR6 |
 | device, in the notebook card only | `device`, `string` | the notebook's default (`"cpu"` or `"cuda"`) | ADR 0002 AR9 |
 | the images a request uses | `fov_subset`, `fov_subset` (its keys allowed from `fov_keys`) | `"all"` (the resolver's `fov_subset = None`, recorded as `all`) | ADR 0002 AR12 |
+| objects touching the image border (added 30 November 2026) | `keep_border_objects`, `boolean` | `false`: removed, listed as not measured with reason `border` | owner decision of 30 November 2026 (this ADR's revision, R1; [ADR 0012](0012-run-level-fits-and-patch-sets.md) FP9) |
 
 A `default` in a declaration is valid only on a field with that `name` and `type` and that value;
 any other default is a declaration error (row E5).
@@ -657,14 +658,22 @@ sets. Where this section and an earlier paragraph of this ADR differ, this secti
   with its own output name and one more conformance row (E7) to keep. A MorphoFeature run of one
   provider stays possible as a settings file that names one provider; it is MorphoFeature's output,
   named `<run folder>__morphofeature`, not the brick's.
-- **What a provider brick's own entry writes** (open question 12). *Recommended:* one table per
-  request kind (objects, patches), one row per object or patch, with the FOV key fields and the label
-  or `patch_id` as the resolver and CellPatcher give them, the brick's feature columns, and a
-  `touches_border` column; every object is kept. MorphoFeature's assembly rules (the border rule,
-  observation units, the joins across providers) stay MorphoFeature's and are not copied. **E3 for
-  these two bricks** compares the brick's table with the same provider's columns in a MorphoFeature
-  run with the same settings, on the rows MorphoFeature keeps: the same keys and the same values,
-  byte for byte at the same thread setting.
+- **What a provider brick's own entry writes** (open question 12, **decided by the owner on
+  30 November 2026**: "this should be a setting that is user defined. default is to remove the object
+  touching the edges. The code that remove the object touching the edges should not be duplicated
+  and instead moved to preprocessing"). One table per request kind (objects, patches), one row per
+  object or patch, with the FOV key fields and the label or `patch_id` as the resolver and CellPatcher
+  give them, and the brick's feature columns. **Objects touching the image border** follow one
+  setting, `keep_border_objects` (boolean), the same name in every brick that measures or cuts
+  objects and in MorphoFeature (its run-file key today, MorphoFeature
+  `src/morphofeature/run_config.py:143`); its default `false` (border objects removed and listed as
+  not measured, reason `border`) is a Spec default ([closed list](#spec-defaults-closed-list)). The
+  rule has one implementation, preprocessing's `border_labels`, moved from CellPatcher
+  ([ADR 0012](0012-run-level-fits-and-patch-sets.md) FP9); no brick tests the edge itself. The other
+  assembly rules of MorphoFeature (observation units, the joins across providers) stay MorphoFeature's.
+  **E3 for these two bricks** compares the brick's table with the same provider's columns in a
+  MorphoFeature run with the same settings: the same rows, keys and values, byte for byte at the same
+  thread setting.
 
 ### R2. One settings file: the choices of this ADR are the settings of ADR 0011
 
@@ -752,7 +761,7 @@ verified code identity (`code_identity.py`, ADR 0005 BM15), which the J2-0 recor
 | Step | Repository | What |
 |---|---|---|
 | 0 | MorphoBricks-Spec | This revision and ADR 0012, accepted |
-| 1 | morphobricks-preprocessing | **One PR, the shared pieces of the wave:** the `RUN_FOLDER_*` constructors raised by `RunInputs.open` (Q8 as R3); the `ENTRY_*` constructors (moved here from normalization, open question 11); the entry settings reader (`from_folder` sources, placeholders, `set_values`); the record writer and checker on `code_identity.py`; the notebook card renderer; the folder-state helper and the decoder spy; and ADR 0012's `RunInputs.repeat_groups`, `fit_scaling`, `ScalingFit` and `FIT_*` constructors. Merged; tagged v0.10.0 at step 6 |
+| 1 | morphobricks-preprocessing | **One PR, the shared pieces of the wave:** the `RUN_FOLDER_*` constructors raised by `RunInputs.open` (Q8 as R3); the `ENTRY_*` constructors (moved here from normalization, open question 11, decided); the entry settings reader (`from_folder` sources, placeholders, `set_values`); the record writer and checker on `code_identity.py`; the notebook card renderer; the folder-state helper and the decoder spy; and ADR 0012's `RunInputs.repeat_groups`, `fit_scaling`, `ScalingFit`, `FIT_*` constructors and `border_labels` (FP9). Merged; tagged v0.10.0 at step 6 |
 | 2 | CellPatcher | ADR 0012's moves (crop extent, patch sets, repeat groups and group fit from preprocessing); its entry; its ADR 0011 settings. Pins step 1's commit |
 | 3 | MorphoObjects, MorphoEmbed, MorphoRelate, fiberfeatures | each its entry and ADR 0011 settings, in any order after step 1 (MorphoEmbed and MorphoObjects after step 2, which they pin) |
 | 4 | MorphoFeature | after every provider of step 3: its entry and settings; the ADR 0012 removals; no `--brick` |
@@ -778,6 +787,20 @@ repository.
 | MorphoFeature (0.7.0) | `morphofeature check|run RUN_FILE`; the run-level fits and patch sets of [ADR 0012](0012-run-level-fits-and-patch-sets.md) | `src/morphofeature/cli.py:390`; `fits.py`, `patch_sets.py` |
 
 The [inventory](../design/run-folder-entry-inventory.md) stays as dated evidence of 16-19 November.
+
+### R6. Owner answers of 30 November 2026
+
+The owner answered open questions 8-13 the same day; this ADR stays **Proposed** until the owner
+accepts it as a whole.
+
+| # | Answer |
+|---|---|
+| Q8 | The report's unknown version moves to `RUN_FOLDER_VERSION` in preprocessing v0.10.0 (R3) |
+| Q9 | `--brick` is not built (R1) |
+| Q10 | One file: ADR 0011's settings file, mapped as in R2 |
+| Q11 | The `ENTRY_*` constructors live in preprocessing; normalization needs no release in the wave (R4) |
+| Q12 | Border objects follow the setting `keep_border_objects`, default `false` (a Spec default); the rule's code moves to preprocessing and is not duplicated (R1; ADR 0012 FP9). Not the recommendation offered (keep every object with a `touches_border` column) |
+| Q13 | `ENTRY_SETTING_MISSING` and `ENTRY_SETTING_INVALID` |
 
 ## Open questions for the owner
 
@@ -824,8 +847,9 @@ Each with the recommendation first. Questions 1-7 are decided
    **Proposed answer of 30 November 2026, for the owner:** with D3, the "later preprocessing PR"
    is the wave's preprocessing PR: the report's unknown version moves to `RUN_FOLDER_VERSION` in
    preprocessing v0.10.0, together with the manifest's ([R3](#r3-open-question-8-a-run-report-of-another-version)).
+   **Decided by the owner on 30 November 2026: as proposed.**
 
-Questions 9-13 were added by the [revision of 30 November 2026](#revision-of-30-november-2026).
+Questions 9-13 were added by the [revision of 30 November 2026](#revision-of-30-november-2026). **Questions 8-13 were answered by the owner on 30 November 2026** ([R6](#r6-owner-answers-of-30-november-2026)).
 
 9. **MorphoFeature's `--brick`.** *Recommended:* not built (R1). Alternative: an optional
    convenience that runs one provider under the brick's own output name.
