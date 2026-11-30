@@ -279,10 +279,11 @@ All of it in the run manifest (`run_manifest.json`), never in `morphobricks.toml
   with `role = "X"`, and so on. `RunInputs.pixel_sizes(fov)` keeps returning this record by role,
   `reason` included, and is the one place consumers read calibration from. This is the record
   that lets a consumer's declared requirements be checked early, and its own guard late, without
-  reading a header again. **Before preprocessing issue 438 lands** (ADR 0009's `x` and `y` entries
-  apply from the start): a reader of today's manifest reads `source = null` as `unknown`; the
-  `unknown` and `reason` changes do not depend on volumes and may land in whichever run-manifest
-  version comes first (ADR 0009's, if it lands earlier).
+  reading a header again. **ADR 0009's `requires_calibration` takes effect only once this record is
+  implemented** (its prerequisite P-3, at ADR 0009 `6199ff3`); no interim reading of today's record
+  is defined, and a `null` source is never read as `unknown`. The `unknown` source and the `reason`
+  key do not depend on volumes, so they may be implemented before #438, in the combined manifest
+  version (VZ27), which brings ADR 0009's P-3 forward for `x` and `y`.
 - **Per image, what was not computed (VZ2).** Every image entry records `plane_statistics`:
   `"computed"` for a plane image, `"not_computed_volume"` for a volume. It covers the three
   products the owner named: plane histograms (ADR 0008), the normalization fits made from them, and
@@ -551,8 +552,9 @@ added: a mask's Z comes from its file and is checked against its image.
   `requires_calibration` (VZ14, revising ADR 0009 CM4); the early check reads this ADR's
   calibration record, the extended `pixel_sizes` (`x` is the entry with `role = "X"`, and so on;
   ADR 0009's "ADR 0010's per-image `calibration`" means this record), and refuses as kind
-  `calibration`, naming the consumer. Before #438 lands, ADR 0009's `x` and `y` entries read
-  today's `pixel_sizes`, a `null` source as `unknown` (I2). Each consumer still guards both itself,
+  `calibration`, naming the consumer. The rule takes effect only once this record is implemented
+  (ADR 0009 P-3); until then ADR 0009 makes a consumer with a non-empty `requires_calibration`
+  unavailable rather than read today's record (I2). Each consumer still guards both itself,
   on every route, from `z_count` and `pixel_sizes` as `RunInputs` gives them.
 - **ADR 0002 AR3.** "3-D stays open, enabled later ... under its own ADR; nothing enables it now."
   This ADR enables **describing and handing off** volumes, not any consumer's 3-D analysis: no
@@ -958,7 +960,7 @@ conflict) by this revision; M4 and M6 as wording (Consequences; the §7 bullet).
 | B1 | ADR 0011's scope words (`biological_repeat` default, `fov`, `plane`, `patch`) left VZ2 open: a mixed repeat's fit could be applied to a volume's explicit planes, a repeat of volumes only gave an absent group, `patch` was undecided, and no `RunInputs` entry point could raise `VOLUME_STATISTICS_NOT_COMPUTED` (`histograms()` is table-wide; normalization reads the table by path) | A table per scope word (all refused for a volume and its planes; `patch` too, choice 12); the fit of other images never applied; named entry points `histograms(fovs)` (whole table refused on a run with a volume) and `require_plane_statistics`; rows only through `RunInputs` (P64) |
 | B2 | `RunInputs.read_plane(fov)` defaulted to `z = 0`; `read_image` handed any caller a whole volume | `read_plane` without `z` and `read_image` without `volume=True` refuse a volume (choice 15; P62 (h)) |
 | I1 | "The run's checks" did not exist in `run_manifest.json` | A required top-level key `checks` with an exact closed shape (P61, P68) |
-| I2 | A new `calibration` field duplicated `pixel_sizes`; ADR 0009's `x`/`y` rules need a record before #438 | `pixel_sizes` extended (`reason`, `unknown`), the one record (choice 13); before #438 a `null` source reads as `unknown` |
+| I2 | A new `calibration` field duplicated `pixel_sizes`; ADR 0009's `x`/`y` rules need a record before #438 | `pixel_sizes` extended (`reason`, `unknown`), the one record (choice 13); ADR 0009 applies `requires_calibration` only once it is implemented (its P-3), with no interim reading |
 | I3 | A `z` entry on one-slice images contradicted §8, VZ18 and ADR 0009 | `W_AXIS_UNCALIBRATED` for `z` on volumes only; pinned in P67 and P68 |
 | I4 | The identity of `z_indices` was unspecified | `fov_scope.z_indices` and `scope_digest` over it, AR12's rules unchanged (choice 16; P62 (e)) |
 | I5 | Replacement text not verbatim for ADR 0002, ADR 0008, the roadmap and the §8 row | All written out [above](#proposed-normative-text), resolver contract version 5 |
