@@ -1,31 +1,17 @@
 # ADR 0005: one policy for binary masks
 
-- **Status:** **Accepted** (15 November 2026, after four independent review rounds; not implemented yet: the per-brick PRs follow the [order below](#implementation-order)). The owner decisions it encodes (15 November
-  2026, BM1-BM5 below) are final; what this ADR adds is their encoding: where the one helper and the
-  one region checker live, the record, the vocabulary, the messages and the PR order. Those choices
-  are listed under [modelling choices](#modelling-choices-for-the-owners-review). It amends the
-  normative [`experiment-v1.md`](../experiment-v1.md) §4.5, §4.5b and §8 (BM11: the values a `binary`
-  mask may hold), [ADR 0001](0001-experiment-description-v1.md) (D10 and the stale "4-connected"
-  evidence) and [ADR 0002](0002-shared-request-resolver.md) AR5 (who applies the conversion), and adds
-  resolver contract version 3. No fixture, golden or validator changes: the value rule needs mask
-  pixels, which no description TOML and no part of `tools/audit/refval.py` carries
+- **Status:** **Accepted** (15 November 2026); not implemented yet: the per-brick PRs follow the
+  [order below](#implementation-order). The owner decisions it encodes (BM1-BM5, BM11-BM15 below)
+  are final; what this ADR adds is their encoding: where the one helper and the one region checker
+  live, the record, the vocabulary, the messages and the PR order (choices listed under
+  [modelling choices](#modelling-choices-for-the-owners-review)). It amends the normative
+  [`experiment-v1.md`](../experiment-v1.md) §4.5, §4.5b and §8 (BM11: the values a `binary` mask may
+  hold), [ADR 0001](0001-experiment-description-v1.md) (D10 and the stale "4-connected" evidence)
+  and [ADR 0002](0002-shared-request-resolver.md) AR5 (who applies the conversion), and adds resolver
+  contract version 3. No fixture, golden or validator changes
   ([below](#amendments-made-by-this-adr)); `python -I tools/audit/refval.py fixtures .` is unchanged.
-- **Revised** on 15 November 2026 after an independent review (verdict "merge after fixes", blockers
-  B1-B6 and five filed items): the value rule in the normative text (B1), uses routed by
-  `(mask ID, use)` (B2), `RegionEstimate` (B3), one constructor per refusal code (B4), the lineage
-  record of the conversion helpers (B5), the supported resolver versions (B6). Revised again the same
-  day after the re-check: uses sent to the resolver one entry per use and aggregated only after it
-  (B2), one normalization constructor for `RESOLVER_VERSION_UNSUPPORTED` (B4), helpers on `RunInputs`
-  with output mask IDs, collision refusals and paired publication (B5), the file-wide value rule and
-  the dtype rule (N1), and a lineage digest over a canonical header and the pixels (N2). Revised a third time the same day after the second re-check
-  (blockers B1-B3, five filed items): the run-wide `parent_labels` region rule stated, with F08d (B1);
-  the lineage `root` and paths relative to the masks folder, OME-Zarr label images refused by the
-  helpers (B2); idempotent retries only for the same source in every key, an equal-pixel other
-  source refused (B3); class values bounded by `LARGEST_LABEL`; publication described as
-  reader-consistent, not atomic. Fourth revision after the third re-check: fraction uses count in the
-  run-wide `parent_labels` rule (F08d (iii)); output paths from the FOV's image identity for both
-  mask layouts (F11 (n)); F12 (n) split between the mask step and the helper; lineage `root` reader
-  test (F11 (o)); modelling choices marked accepted or proposed.
+- *Four review rounds of 15 November 2026 (blockers B1-B6, N1, N2 and the re-checks) are folded into
+  the rules below; the round-by-round revision notes are in git history.*
 - **Amended** on 16 November 2026 (owner decision, a clarification of implemented behaviour, not a
   behaviour change): the array type of a region and of an object set is stated as the shared checkers
   implement it. A region may be a `numpy.ndarray` of any subclass except `numpy.ma.MaskedArray`, and
@@ -853,6 +839,6 @@ Proposals unless marked **accepted by the owner**; the owner may amend the other
 
 ## Open points
 
-None left from the draft: the CellPatcher notebook (BM13), the mask step's value rule (BM11, with the
-all-zero and all-foreground rulings of 15 November 2026) and MorphoRelate's `parent_labels` grouping
-(BM14) were decided by the owner on 15 November 2026.
+*None: the draft's open points (the CellPatcher notebook, the mask step's value rule with the
+all-zero and all-foreground rulings, MorphoRelate's `parent_labels` grouping) were decided by the
+owner on 15 November 2026 as BM13, BM11 and BM14.*

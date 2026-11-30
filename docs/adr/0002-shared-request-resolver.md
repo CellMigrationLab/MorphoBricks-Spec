@@ -1,23 +1,23 @@
 # ADR 0002: one shared request resolver in preprocessing, both routes kept
 
 - **Status:** Accepted (owner, 10 November 2026: the architecture AR1-AR9 with its audit, the
-  no-compatibility policy AR10 and the rulings AR11; the three questions of the first draft were
-  answered the same day, [below](#owner-answers-10-november-2026)). Amended on 11 November 2026
-  for parent-label masks (resolver contract version 2,
-  [below](#resolver-contract-version-2-parent-label-masks-11-november-2026); ADR 0001 PL1).
-  AR5 is amended by [ADR 0005](0005-binary-masks.md) (accepted, 15 November 2026): one helper in
+  no-compatibility policy AR10 and the rulings AR11; the first draft's three questions were answered
+  the same day, [below](#owner-answers-10-november-2026)). Amended on 11 November 2026 for
+  parent-label masks (resolver contract version 2,
+  [below](#resolver-contract-version-2-parent-label-masks-11-november-2026); ADR 0001 PL1). AR5 is
+  amended by [ADR 0005](0005-binary-masks.md) (accepted, 15 November 2026): one helper in
   preprocessing applies the conversion, 8-connected and fixed, and the resolver records it (resolver
   contract version 3, [below](#resolver-contract-version-3-the-conversion-record-adr-0005)).
-  Specification only: it changes no fixture, golden or validator (`python -I tools/audit/refval.py fixtures .` unchanged).
-  The first implementation is a **draft** pull request in morphobricks-preprocessing
-  (`claude/resolve-request`, target v0.5.1), unmerged until after the v0.5.0 tag.
   Amended on 17 November 2026 for the recorded FOV subset (owner decision AR12, G4 scenario A04;
-  resolver contract version 4, [below](#resolver-contract-version-4-the-recorded-fov-subset-17-november-2026);
-  it amends ADR 0005 BM10's supported set and fixture F13):
-  the decision is the owner's; its encoding (field name, record keys, code name, message, digest) is
-  proposed for review in the PR that adds it. It adds the reference rules `tools/fov_scope_spec.py`
-  and their golden cases (`python -I -m pytest tools`); no description fixture, golden or validator
-  changes (`refval.py fixtures .` unchanged).
+  resolver contract version 4,
+  [below](#resolver-contract-version-4-the-recorded-fov-subset-17-november-2026); it amends ADR 0005
+  BM10's supported set and fixture F13): the decision is the owner's; its encoding (field name,
+  record keys, code name, message, digest) is proposed for review in the PR that adds it.
+  Implementation: the resolver lives in morphobricks-preprocessing (first implemented on
+  `claude/resolve-request` for v0.5.1; the consumers' pins are in [pins.md](../pins.md)).
+  Specification only: no description fixture, golden or validator changes
+  (`python -I tools/audit/refval.py fixtures .` unchanged); AR12 adds the reference rules
+  `tools/fov_scope_spec.py` and their golden cases (`python -I -m pytest tools`).
 - **Tracking:** [roadmap §5 Stage 2 and §6](../roadmap.md);
   [conformance plan §4](../conformance-plan.md); [ADR 0001](0001-experiment-description-v1.md)
   (the description and its gates; this ADR changes no rule of it, and AR10 supersedes RC1's

@@ -1,19 +1,19 @@
 # ADR 0001: experiment description v1 (`morphobricks.toml`)
 
-- **Status:** Accepted (owner decisions of 6 and 7 November 2026, five rounds, including the later
-  refinement D5). Implemented by morphobricks-preprocessing, the reference reader (pins in [pins.md](../pins.md)). The fixed-SHA consumer audit
-  (roadmap S0.1) is done ([PR #5](https://github.com/CellMigrationLab/MorphoBricks-Spec/pull/5)); the
-  third round below answers its questions; the fourth round (FR1, FR2) separates condition and
-  technical-repeat IDs from their folder labels and states the limit of CSV byte-identity; the
-  fifth round (7 November 2026, SQ2, SQ6-SQ8) settles the Stage 1 design questions. PL1
-  (11 November 2026) supersedes AQ8: `parent_labels` masks are described in v1. Amended by
+- **Status:** Accepted (owner decisions of 6 and 7 November 2026, five rounds, and the dated owner
+  decisions below; PL1 of 11 November 2026 supersedes AQ8). Implemented by
+  morphobricks-preprocessing, the reference reader (pins in [pins.md](../pins.md)); the fixed-SHA
+  consumer audit (roadmap S0.1) is done
+  ([PR #5](https://github.com/CellMigrationLab/MorphoBricks-Spec/pull/5)). Amended by
   [ADR 0005](0005-binary-masks.md) (accepted, 15 November 2026): the connectivity of a binary
   mask's pieces and objects is 8, fixed (BM1); the stale "4-connected" evidence of PL1 is marked;
-  D10's value rule becomes {0, v} for one positive v (BM11).
-  Amended by [ADR 0006](0006-fast-channel-layout.md) (accepted 20 November 2026; decisions of 16 November 2026, FC1-FC4): fast
-  mode, one channel list stated once for the experiment (`channel_layout`), is the default for a new
-  description; the per-unit tagging of the "Consequences" below stays available as the strict mode.
-  D9 and AQ7 apply unchanged to fast mode's header check.
+  D10's value rule becomes {0, v} for one positive v (BM11). Amended by
+  [ADR 0006](0006-fast-channel-layout.md) (accepted 20 November 2026; decisions of 16 November
+  2026, FC1-FC4): fast mode, one channel list stated once for the experiment (`channel_layout`), is
+  the default for a new description; the per-unit tagging of the "Consequences" below stays
+  available as the strict mode. D9 and AQ7 apply unchanged to fast mode's header check. Amended by
+  [ADR 0008](0008-plane-histograms-v6.md) (19 November 2026): the plane histogram table is schema
+  version 6 ([below](#histogram-representation-candidates-and-criteria-only-decided-in-adr-0003)).
 - **Tracking:** [RFC #1](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/1);
   [roadmap §2 and §5 Stage 0](../roadmap.md);
   [feasibility audit](../audits/rfc1-feasibility-2026-11-05.md);
@@ -56,6 +56,8 @@ Stage 0 freezes the decisions, the normative schema and the fixtures before any 
 10. No brick routing.
 11. No spec runtime package (preprocessing is the reference reader).
 12. Histogram representation is decided later by benchmark (candidates and criteria below only).
+    Decided since in ADR 0003, amended by ADR 0008
+    ([below](#histogram-representation-candidates-and-criteria-only-decided-in-adr-0003)).
 
 ### Consequences fixed by this ADR
 
@@ -88,7 +90,7 @@ Stage 0 freezes the decisions, the normative schema and the fixtures before any 
 | D5 | **Replaces** the earlier "recorded renames" decision: IDs of repeats, conditions and channels are immutable once confirmed; each has a mutable `display_name` used only for display (never identity, joins, pairing or cache keys; changing it invalidates nothing); display names are unique per kind (`E_DISPLAY_NAME_COLLISION`; comparison refined by Q2); an attempted ID change is `R_CONFIRMED_ID_CHANGED`; a mistyped ID is fixed only by a recorded re-confirmation | Renamable IDs with a `retired_repeats` table (old ID → new ID): it keeps identity mutable, needs tombstones, chain and reuse rules, and churns `biological_repeat`, FOV identities and caches | §4.6, §4.8 | `v16`, `i53`, `i76`, `i77`, `i82`, `t01`, `t02` (reuse: Q1) |
 | D6 | N35 is reopened only when channels, layout or grouping change; new FOVs with the same confirmed layout do not reopen it (recorded, reported) | Reopen on any new image | §10 | P07, P15 |
 | D7 | Identities are Unicode NFC. **Refined by Q3: a reader refuses a non-NFC identity (`E_ID_NOT_NFC`); it does not normalize, so `E_ID_NFC_COLLISION` no longer exists.** IDs are never otherwise transformed | Compare raw code points (look-alike duplicates); or NFKC / case folding (changes meaning) | §3.3 | `v23`, `i78`, `i83`-`i85` |
-| D8 | **Superseded by AQ6 (third round).** Was: refuse RGB (interleaved colour) images in v1 (`R_RGB_NOT_SUPPORTED`, now removed) | Treat RGB as three channels | §4.4b | P13, P23, P24 |
+| D8 | *Superseded by AQ6 (third round, 6 November 2026); the earlier text is in git history.* | | | |
 | D9 | Header names match exactly and case-sensitively; anything else needs a user-confirmed alias | Case-insensitive or similarity matching | §4.3 | `v11`, P03 |
 | D10 | Refuse a mask declared `binary` with more than two distinct values (`R_MASK_CONTRADICTS_REPRESENTATION`); declare `instances` instead. *Amended by [ADR 0005](0005-binary-masks.md) BM11 (15 November 2026): a `binary` file is stored as integers or booleans and holds, over all its planes, values in {0, v} for one v > 0; all-zero and all-foreground files are accepted; two or more distinct positive values, a negative value or a float file are refused* | Accept and threshold | §4.5 | P05 |
 | D11 | Drafts are internal to preprocessing; `RunInputs` reads only confirmed, published files and refuses drafts (`A_DRAFT_REFUSED`) | Let consumers read drafts | §12 | `i37`, P14 |
@@ -123,7 +125,7 @@ Also stated: expected `experiment_design.csv` outputs are deferred to Stage 1 (g
 
 Evidence: the [S0.1 fixed-SHA consumer audit](../audits/s01-consumer-audit-2026-11-06.md) (PR #5), section 10, owner
 questions Q1-Q13. They are numbered **AQ1-AQ13** here so that they do not collide with the Q1-Q5 of
-the second round above. Where an AQ refines an earlier decision, the earlier row stays as history
+the second round above. Where an AQ supersedes an earlier decision, the earlier row points to it
 and the normative text states the result. Fixture numbers refer to `fixtures/`; P-numbers to the
 [conformance plan](../conformance-plan.md).
 
@@ -136,11 +138,11 @@ and the normative text states the result. Fixture numbers refer to `fixtures/`; 
 | AQ5 | The canonical repeat ID is **added** next to the FOV key as `repeat_group`; the key keeps the source folder label in `biological_repeat`, so IDs, caches and exports are unchanged; grouping and pairing use the canonical ID | Replacing the source label by the canonical ID in the key: it changes FOV and patch identities, scaling keys, caches and exports in every brick at once, and erases the provenance | §3.4 | `v03`, `v30`; P25 |
 | AQ6 | **Supersedes D8.** RGB is an accepted declared image type: `image_type = "rgb"` per imaging unit, fixed channel tokens `R`, `G`, `B` in that order, no aliases; checked against header metadata and never inferred from pixels; the scientific meaning is left to each brick, which must declare RGB support and is otherwise refused at analysis (`A_RGB_NOT_SUPPORTED`). `R_RGB_NOT_SUPPORTED` is removed | Keeping D8 (RGB users, supported by preprocessing today, would lose a working path once the file is required); or letting RGB runs bypass `morphobricks.toml` until a v2 rule exists (two ways to describe an experiment) | §4.4b, §8 | `v28`, `v29`, `i100`-`i106`, `i119`; P13, P23, P24 |
 | AQ7 | **No trimming.** A header name and a `header_names` entry are compared exactly after NFC of both sides; outer whitespace needs a confirmed alias. Preprocessing must stop trimming header names in Stage 1 | Normative trimming (what preprocessing does today, `zarr_input.py:68`): a trimmed name hides a header the user never confirmed | §4.3 | `v31`, `i110`; P26 |
-| AQ8 | **Superseded on 11 November 2026 by PL1** (owner decision: "Parent-label masks: Spec change NOW"; the row stays as history). `parent_labels` (grouped) masks are out of scope in v1 (`E_ENUM`); a v1.1 design follows later | Adding the value before freeze: it needs per-feature applicability rules that nothing has specified | §4.5b | `i111` |
+| AQ8 | *Superseded on 11 November 2026 by [PL1](#owner-decision-of-11-november-2026-parent-label-masks-accepted); the earlier text is in git history.* | | | |
 | AQ9 | A `binary` mask may stand in for instances only through an explicit, per-request, recorded conversion (for example CellPatcher `binary_mask_policy="connected_components"`), never automatically and never in the file | Refusing regardless (no route for users who segment regions); or an automatic conversion (today CellPatcher silently measures an integer 0/1 mask as one object) | §4.5c, §4.7, §8 | `v08`, `i112`; P27 |
 | AQ10 | `R_MASK_CONTRADICTS_REPRESENTATION` is checked in the mask step, on each new batch of a progressive mask. Publication records "not yet checked"; a run that uses an unchecked mask refuses (`A_MASK_UNCHECKED`) | Checking at publication (a full pixel read of every mask at every publication, masks being unfinished) or in `run` (the failure appears late and per run) | §4.5a, §8 | `v09`; P05, P28 |
 | AQ11 | A discovered mask type that breaks the Label rules has its own code, `R_MASK_TYPE_NAME_INVALID`, refused at discovery (a non-NFC name is `R_FOLDER_NOT_NFC`) | No code, leaving the failure to the later `E_ID_TEXT` on writing `source_type` | §8 | P29 |
-| AQ12 | **Superseded on 10 November 2026 by [ADR 0002](0002-shared-request-resolver.md) AR10 (9)** (owner decision: no migration of a legacy `experiment_design.csv`, so no legacy group reaches v1; the row stays as history). A legacy repeat group whose rows carry different `confirmed_on` dates takes the **latest** date, with a recorded note of the original dates | Refusing such groups; taking the earliest date (it would claim a confirmation before the last folder was confirmed) | §7, §11 | `v13`; P30 (P30 amended to the derived output only) |
+| AQ12 | *Superseded on 10 November 2026 by [ADR 0002](0002-shared-request-resolver.md) AR10 (9) (no migration of a legacy `experiment_design.csv`); the earlier text is in git history.* | | | |
 | AQ13 | (a) The forbidden names of §4.7 apply to ID keys as well as field names; (b) a non-NFC channel reference is `E_ID_NOT_NFC` in phase 4; (c) one code per broken rule: an identity that breaks two rules gets both codes | (a) Field positions only: a condition `control` would validate and then be ambiguous with the field; (b) `E_UNKNOWN_CHANNEL` in phase 5: it hides the NFC fault; (c) one code per value | §3.3, §4.7, §6 | `i113`-`i118` |
 
 Consequences recorded with this round:
@@ -149,20 +151,16 @@ Consequences recorded with this round:
   trimming header names (AQ7); keep RGB support but declare it per unit and check the header
   (AQ6); take `confirmed_on` only from a user action, never the clock; remove a folder from the
   design only on user confirmation (the audit's behaviours 1-3).
-- **Superseded by FR1 (fourth round):** a condition or technical-repeat folder named like a forbidden field (`control`, `files`, `z`,
-  `experiment`, ...) cannot be described in v1 (AQ13a); preprocessing must report it, and the user
-  renames the folder. A `source_repeat` value is not a key and is not affected.
-- A group with different legacy `confirmed_on` dates cannot keep every per-row date: the derived
-  `experiment_design.csv` is byte-identical to the legacy file for every group whose rows share one
-  date, and differs only in the earlier dates otherwise (AQ12). **Superseded on 10 November 2026**
-  with AQ12 (ADR 0002 AR10 (9): no legacy-CSV migration).
+- *Two further consequences of this round were superseded: forbidden-name folders by FR1 (fourth
+  round), legacy `confirmed_on` dates with AQ12 by ADR 0002 AR10 (9); the earlier text is in git
+  history.*
 
 ### Owner decisions of 6 November 2026, fourth round (folder labels, derived-CSV dates; all accepted)
 
 | # | Accepted decision | Rejected alternative | Spec | Fixtures / scenarios |
 |---|---|---|---|---|
 | FR1 | **Folder labels are never restricted by the reserved or forbidden-name lists.** Conditions and technical repeats, like biological repeats, have a canonical ID (immutable, user-confirmed, the only identity) separate from the folder it was discovered under, recorded in the required `conditions.<ID>.source_folder` and `technical_repeats.<ID>.source_folder` (exact label; Label rules and NFC; not an identity key). The proposed ID is the folder label when allowed; when the label is a forbidden name (`control`, `files`, `z`, ...) preprocessing proposes another ID, the user confirms it, and `display_name` may carry the label. One folder, one ID over the whole file (`E_SOURCE_FOLDER_REUSED`, `E_SOURCE_FOLDER_CONFLICT`); `single` is the ID of `source_folder = "single"` only; `used_ids` gains `technical_repeats` (technical repeat IDs are now immutable and never reused); a folder change for an existing ID is a reassignment (`R_CONFIRMED_ID_CHANGED` without a recorded confirmation); the FOV key and the derived `experiment_design.csv` keep the source folder labels, so legacy datasets stay byte-identical, and the canonical IDs are added beside the key; `source_folder` is part of the `conditions` and `repeats` digests | **Reserved names only in field positions:** keys stay free and the ID remains the folder label, so a condition `control` is valid. It makes the ID key ambiguous with the forbidden field of the same name in every consumer that reads a table path, and it keeps the identity tied to a folder spelling the user does not control. Also rejected: keeping the earlier rule (the folder must be renamed on disk before it can be described): the spec would demand an edit of the user's data and break provenance and the FOV key | §3.1-§3.4, §4.2, §4.4, §4.6, §4.6a, §4.7, §4.9, §6, §7, §8, §9, §10, §11 | `v33`, `v34`, `i113`, `i115`, `i120`-`i127`, `t10`-`t12`; P32, P33 |
-| FR2 | **Superseded on 10 November 2026 by [ADR 0002](0002-shared-request-resolver.md) AR10 (9)** (owner decision: no migration of a legacy `experiment_design.csv`; every published repeat has one `confirmed_on`, which every derived row carries; the row stays as history). **Derived CSV dates.** Byte-identity of the derived `experiment_design.csv` with the legacy file is guaranteed only for repeat groups with a single `confirmed_on`. A legacy group with several dates gets the **latest** date (AQ12) in the derived file and the migration note records the original per-row dates | Claiming byte-identity for every legacy dataset (false for a group whose rows carry different dates: v1 stores one date per repeat); storing the per-row dates in `morphobricks.toml` (a per-member date has no meaning in v1 and would add a field only the migration reads) | §7, §11 | `v13`; P30 (P30 amended to the derived output only) |
+| FR2 | *Superseded on 10 November 2026 by [ADR 0002](0002-shared-request-resolver.md) AR10 (9) (no migration of a legacy `experiment_design.csv`; every published repeat has one `confirmed_on`, which every derived row carries); the earlier text is in git history.* | | | |
 
 Consequences recorded with this round:
 
@@ -216,7 +214,7 @@ record types apart. An existing records file stays valid unchanged.
 
 | # | Accepted decision | Rejected alternative | Spec | Fixtures / scenarios |
 |---|---|---|---|---|
-| RR1 | **Record type `image_count_changed`.** Written when a confirmed unit's image count changes and nothing else does; nothing reopens (§10: "reported and recorded"). It holds the unit (condition, repeat and technical repeat IDs and source folder labels), the old count, the new count and the date | Leaving the change only in the next run manifest (lost when no run follows, as SQ2 found for re-confirmations) | §4.6, §10 | none (physical; P34) |
+| RR1 | **Record type `image_count_changed`.** Written when a confirmed unit's image count changes (also when other things change at the same publication: RR3); nothing reopens (§10: "reported and recorded"). It holds the unit (condition, repeat and technical repeat IDs and source folder labels), the old count, the new count and the date | Leaving the change only in the next run manifest (lost when no run follows, as SQ2 found for re-confirmations) | §4.6, §10 | none (physical; P34) |
 | RR2 | **Record type `removed`.** Written for every removal of a unit, technical repeat, repeat or condition, including those whose IDs are not reused elsewhere. It holds what was removed (kind, IDs, source folder labels), the user's confirmation and the date | Recording only the removals that need a re-confirmation (a removal that drops a whole ID would leave no record that the user confirmed it) | §4.6, §10 | none (physical; P35) |
 
 Modelling choices made when writing the two decisions into the text (not themselves owner
@@ -403,22 +401,10 @@ flipped.
 
 ### Histogram representation: candidates and criteria only (decided in ADR 0003)
 
-Decided by the owner on 10 November 2026 after the S3.1 benchmark and recorded in
-[ADR 0003](0003-plane-histograms-v5.md): the semantic-wide candidate is `plane_histograms.csv`
-schema version 5 (HV1-HV4). Amended by [ADR 0008](0008-plane-histograms-v6.md) (19 November 2026):
-schema version 6, `plane_histograms.parquet`. The candidates and criteria below are kept as they were written.
-
-| Candidate | Shape | Status |
-|---|---|---|
-| Semantic-wide (preferred candidate) | One row per plane (N41 kept); columns by canonical channel ID; per-row explicit channel presence; absent channel is empty, never zero | Benchmark |
-| Long / channel-keyed | One row per plane × channel | Benchmark |
-
-The decision MUST wait for evidence on both candidates for: bit-identical legacy parity on
-homogeneous data; plane and image counts independent of channel count (no pseudoreplication);
-pooling by canonical channel ID and biological repeat, never by C index; absent vs failed
-measurement distinguished, no fabricated zero/NaN; deterministic serial/parallel/resume bytes;
-N41/N42 compatibility; storage size and parser complexity; reader refusal of values outside the
-declared presence.
+*Decided by the owner on 10 November 2026 after the S3.1 benchmark in
+[ADR 0003](0003-plane-histograms-v5.md) (semantic-wide, `plane_histograms.csv` schema version 5,
+HV1-HV4), amended by [ADR 0008](0008-plane-histograms-v6.md) (19 November 2026: schema version 6,
+`plane_histograms.parquet`); the candidates and criteria are in git history.*
 
 ## Rejected alternatives
 

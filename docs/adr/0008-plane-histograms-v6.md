@@ -1,16 +1,11 @@
 # ADR 0008: plane histograms schema version 6 (`plane_histograms.parquet`)
 
-- **Status:** **Accepted** by the owner on **19 November 2026**, after the external review of
-  18 November 2026 (ACCEPT AFTER CHANGES) and its revision. The owner decided on 17 November 2026:
-  **keep exact bins**; version 6 **as Parquet** (not the sparse-count CSV cell of the first draft),
-  **one row per plane with two list columns per channel** (Q4); **the content digest is the
-  identity and the file SHA-256 is for integrity** (Q2); **limits as version 5's text** (Q7); EW11's
-  grammar unchanged. On 19 November 2026: the ADR accepted (Q1); **`pyarrow>=18`, no upper bound,
-  imported lazily, plus a release gate across `pyarrow` versions** ([release gate](#release-gate-across-pyarrow-versions),
-  Q3); Q5, Q6 and Q8 as recommended. The owner also stated that **full-range 16-bit data
-  (JUMP-like) is common**, so the format is designed for it. Version 5
-  ([ADR 0003](0003-plane-histograms-v5.md)) stays what the bricks write and read until the
-  normalization release that implements version 6; no brick reads both (PQ7).
+- **Status:** **Accepted** by the owner on **19 November 2026** (decisions of 17 and 19 November
+  2026, after the external review of 18 November 2026; [questions decided](#questions-decided-by-the-owner-recommendation-first)).
+  **Not implemented:** version 5 ([ADR 0003](0003-plane-histograms-v5.md)) stays what the bricks
+  write and read until the normalization release that implements version 6; no brick reads both
+  (PQ7). Amends ADR 0003 and ADR 0004 EW11 (below) and ADR 0001's recorded histogram
+  representation (schema version 6).
 - **Evidence:** morphobricks-normalization draft PR #107 (not for merge), head
   `6aac296e24f07432084cc588dc0fc204de0fbd5e`, `experiments/histogram_storage_study/README.md` and
   `results.md` (study D9, 16 November 2026), measured on normalization `9616e12` (v0.7.0 + #104)
@@ -23,14 +18,11 @@
   where they were merged, #44). Two things change: its pointer to the plane table (the version 6
   table), and **the meaning of `reference_sha256`**, which becomes the plane table's content digest
   ([normative clause](#ew11s-reference-digest-normative-supersedes-adr-0004-ew11-on-this-point)).
-  ADR 0004's own text was amended at these places on 30 November 2026:
-  L171 and L186 (`plane_histograms.csv`, schema version 5), L174 (the reference identity as "the
-  table's SHA-256 (`csv_sha256` of the preprocessing `run_manifest.json`)"), L625 (`reference_sha256`
-  as "the SHA-256 of `plane_histograms.csv`") and L742 (a "SHA-256 mismatch").
+  ADR 0004's own text was aligned with this ADR on 30 November 2026.
 - **Where the format text lives:** as for version 5 (ADR 0003, "Where the format text lives"),
   the normalization brick's contract (§6.1, §6.2, N42) holds the table's text; this ADR binds it.
   Unlike ADR 0003, it ships golden tables and a reference checker (`tools/plane_histograms_v6/`,
-  `tools/plane_histograms_v6.py`), outside the pinned `fixtures/` tree (open question 5).
+  `tools/plane_histograms_v6.py`), outside the pinned `fixtures/` tree (question 5).
 
 ## Context
 
@@ -234,44 +226,24 @@ CellPatcher `de5b5ae`, MorphoFeature `b9a6734`.
 
 ## Questions decided by the owner (recommendation first)
 
-1. **Accept version 6 as `plane_histograms.parquet` (PQ1-PQ9)?** Recommended: **yes**, as the
-   next normalization change; it changes no number. The study's long Parquet layout was 3.8× (JUMP)
-   to 91× (HPMEC) smaller than version 5; PQ2 was measured on the synthetic probe only (§Evidence).
-   **Owner, 17 November 2026: yes, Parquet; ADR accepted on 19 November 2026.**
-2. **Identity on the content digest, with the file SHA-256 kept for integrity (PQ6)?** **Owner,
-   17 November 2026: yes.**
-   Recommended: **yes**. Pinning bytes needs one exact `pyarrow` everywhere and still changes every
-   digest at each upgrade; the content digest costs one decode (26 ms on 90 JUMP-like planes).
-3. **`pyarrow>=18`, no upper bound, required in normalization and declared by preprocessing,
-   CellPatcher and MorphoFeature (PQ8)?** Recommended: **yes** (18.1.0 and 26.0.1 tested). A lower
-   floor (MorphoFeature's and MorphoRelate's current `>=14`) only for Python 3.11/3.12 users, after
-   testing it. **Owner, 17 November 2026: yes, no upper bound.** The external review of
-   18 November 2026 challenged it (compatibility with untested releases is not established) and
-   offered a tested range or a release gate. **Owner, 19 November 2026 (closed): `pyarrow>=18`, no
-   upper bound, plus a release gate** that runs the version 6 checks and content digests across
-   `pyarrow` versions (at least the floor 18.x and the latest) before each release
-   ([release gate](#release-gate-across-pyarrow-versions)).
-4. **One row per plane with two list columns per channel (PQ2), not the long layout?**
-   Recommended: **yes**: it keeps HV1/N41, absent ≠ empty without a second table, and was smaller
-   on the JUMP-like probe (3,324 against 5,161 KiB). **The trade-off is read time:** on the same
-   probe PQ2 read in 68 ms against 17 ms for the long layout (recorded above); two reruns on
-   19 November 2026 gave 62 against 27 ms and 193 against 22 ms (one shared machine, noisy).
-   Reading PQ2 is 2-4× slower there, tens of milliseconds for 90 full-range planes; writes were
-   similar (100-121 against 101-109 ms). **Owner, 17 November 2026: yes.**
-5. **Golden tables under `tools/plane_histograms_v6/`** rather than the pinned `fixtures/`?
-   Recommended: **yes**, as for EW11's golden cases; normalization reproduces them. **Owner,
-   19 November 2026: yes.**
-6. **EW11's `reference_sha256` = the plane table's `content_sha256` (PQ9)?** Recommended: **yes**,
-   decided with this ADR since EW11 is not implemented. **Owner, 19 November 2026: yes**
-   ([normative clause](#ew11s-reference-digest-normative-supersedes-adr-0004-ew11-on-this-point)).
-7. **Intensity and binning limits as version 5's text (`string`)?** Recommended: **yes**: exact for
-   64-bit integer planes, one type for every dtype. **Owner, 17 November 2026: yes**; the text is the
-   v5 writer's canonical text only (types table). Alternative: `double` columns plus a rule that
-   64-bit integer planes are refused or stored elsewhere.
-8. **The two EW11 grammar clarifications of the first draft** (ASCII digits only; a count at most
-   2^63 − 1): no longer part of this ADR. Recommended: a separate one-paragraph EW11 clarification
-   if wanted; they refuse nothing a conforming writer writes. **Owner, 19 November 2026: yes, in a
-   separate PR.**
+*Each question was put with a recommendation and decided by the owner as recommended; the questions,
+recommendations and review narrative are in git history. Where each answer is recorded:*
+
+1. Accept version 6 as `plane_histograms.parquet`: yes (owner, 17 November 2026; ADR accepted
+   19 November 2026): PQ1-PQ9.
+2. Identity on the content digest, file SHA-256 for integrity: yes (17 November 2026): PQ6.
+3. `pyarrow>=18`, no upper bound: yes (17 November 2026), plus a release gate after the external
+   review (19 November 2026, closed): PQ8 and the
+   [release gate](#release-gate-across-pyarrow-versions).
+4. One row per plane with two list columns per channel, not the long layout: yes (17 November
+   2026), read-time trade-off accepted (§Evidence): PQ2.
+5. Golden tables under `tools/plane_histograms_v6/`, not `fixtures/`: yes (19 November 2026):
+   "Where the format text lives".
+6. EW11's `reference_sha256` = the plane table's `content_sha256`: yes (19 November 2026): PQ9 and
+   the [normative clause](#ew11s-reference-digest-normative-supersedes-adr-0004-ew11-on-this-point).
+7. Limits as version 5's text (`string`): yes (17 November 2026): PQ2 column types.
+8. The first draft's two EW11 grammar clarifications (ASCII digits only; a count at most
+   2^63 − 1): not part of this ADR; a separate PR (19 November 2026).
 
 ## Not decided here
 
