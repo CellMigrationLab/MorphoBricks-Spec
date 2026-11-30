@@ -24,7 +24,11 @@
   **Amended** with the owner answers of 26 November 2026 (O9, O10; asked through ADR 0010, Spec
   PR #57): `volume_support` takes three values, `none`, `planes` and `volumes`, and CM5 routes Z runs
   by them (O9); consumer-manifest v1 gains the calibration requirement `requires_calibration`,
-  checked at `describe` and at the run, which **revises CM4** (O10). The status stays **Proposed**.
+  checked at `describe` and at the run, which **revises CM4** (O10). **Revised a fifth time** after
+  the review of 30 November 2026 (verdict "accept after listed fixes"; blockers B1, B2 fixed here):
+  `requires_calibration` takes effect only once ADR 0010's calibration record is accepted and
+  implemented (new prerequisite P-3), and the consumer pick is stated not to be a recorded input
+  ([responses](#review-of-30-november-2026--responses)). The status stays **Proposed**.
 - **Absorbs** morphobricks-preprocessing#438 ("Move the Z-stack gate from the description step to
   the hand-off"): its owner decisions of 23 November 2026 are CM5 here, and this ADR states how a
   chosen consumer's manifest interacts with #438's mixed-run warning. It does **not** write #438's
@@ -131,13 +135,13 @@ declares it needs one.
 
 ### Prerequisites of the volume rules
 
-The `volume` and `mixed_volumes` rules, and the `z` entry of `requires_calibration` (O10), are
-specified now so that manifests are written once, but they take effect only when **both**
-prerequisites below are accepted and implemented (review *at* B1, B2). The `x` and `y` entries of
-`requires_calibration` apply from the start: preprocessing records X and Y sizes of plane images
-today (`calibration.py`).
-Until then preprocessing refuses every Z-stack for everyone (`z_stack_not_supported`), so neither
-kind can occur, and preprocessing's #438 step that lifts that refusal MUST NOT land before them.
+The `volume` and `mixed_volumes` rules are specified now so that manifests are written once, but
+they take effect only when prerequisites P-1 and P-2 below are accepted and implemented (review *at*
+B1, B2). Until then preprocessing refuses every Z-stack for everyone (`z_stack_not_supported`), so
+neither kind can occur, and preprocessing's #438 step that lifts that refusal MUST NOT land before
+them. The `requires_calibration` rule (O10) likewise takes effect, for **every** axis, only when
+prerequisite P-3 is accepted and implemented; its `z` entry also needs P-1 and P-2, since before them
+no included image has `Z` > 1 (review of 30 November 2026, B1).
 
 - **P-1, the #438 normative amendment of experiment-v1 §1 (separate, not written here).**
   experiment-v1 §1 says "v1 analyses 2-D planes only. A Z stack is projected by a recorded
@@ -160,6 +164,25 @@ kind can occur, and preprocessing's #438 step that lifts that refusal MUST NOT l
   ([modelling choice 16](#modelling-choices-for-the-owners-review)). Today it expands the slices into
   planes (`run_config._planes`, `:440-445`), which this guard replaces for such runs. P49 below is
   valid only once P-2 is implemented.
+- **P-3, ADR 0010's calibration record (Spec PR #57), accepted and implemented in preprocessing.**
+  The `requires_calibration` rule is defined on that record: per image and space axis a `source` of
+  `header`, `stated`, `pixels` or `unknown`, with the reason `W_AXIS_UNCALIBRATED` for the last two.
+  Neither the value `unknown` nor that code exists before it: preprocessing records `header`,
+  `stated` or `pixels`, and an axis it cannot size "with no value and no source" (preprocessing
+  `calibration.py:6-8`, `:372` at `614d52eba4b6f992c024af03000a5b931fd89eed`). This ADR defines no
+  second, interim form of the rule on that older record (review of 30 November 2026, B1, option (a)).
+  **Until P-3:**
+  - the key stays **required** and is validated by the file rules (`cv11`, `cv12`, `ci18`-`ci21`),
+    and a checked record copies it as written;
+  - a consumer whose `requires_calibration` is `[]` is checked as usual;
+  - a consumer whose `requires_calibration` is non-empty is **unavailable**:
+    `R_CONSUMER_MANIFEST_INVALID` with `E_CONSUMER_RULE_NOT_IN_EFFECT`, naming the key, its axes and
+    P-3. Preprocessing never records a passed check for a rule it did not apply, and never applies a
+    rule whose input it does not record. This is not a file rule: the reference validator accepts
+    such a file, and the refusal is preprocessing's, decided at discovery like
+    `E_CONSUMER_SNAPSHOT_STALE`. The user's fixes are another consumer or *No consumer check*; the
+    consumer's own runtime guard (required for every declared restriction) still refuses at the
+    hand-off.
 
 ### The principle: a manifest narrows, it never widens
 
@@ -220,7 +243,7 @@ and channel-count rules together once the image type is confirmed:
 | `time_support` | boolean | yes | `false` and the image's confirmed `T` role has size > 1 |
 | `volume_support` | text: `none`, `planes` or `volumes` (`E_ENUM`: exact, lower case) | yes | `none` and the image's confirmed `Z` role has size > 1 (a one-slice `Z` is a plane). `planes` and `volumes` both admit such an image; they differ at the hand-off (*Vocabulary*, O9) |
 | `mixed_volume_support` | boolean | yes | `false`, `volume_support` is `planes` or `volumes`, and the included images are not all of one kind: some have `Z` > 1 and some do not (a run-level rule, CM5) |
-| `requires_calibration` | array of `x`, `y`, `z` (`E_ENUM`: exact, lower case), no duplicates (`E_DUPLICATE_VALUE`), order not semantic; may be empty | yes | A listed axis has no step in a length unit on the image: its recorded calibration source (ADR 0010's per-image `calibration`) is `unknown` or `pixels`. `x` and `y` apply to every image; `z` applies to an image whose confirmed `Z` role has size > 1 only (a plane has no Z step to need). The step is never guessed to make an image pass (O10) |
+| `requires_calibration` | array of `x`, `y`, `z` (`E_ENUM`: exact, lower case), no duplicates (`E_DUPLICATE_VALUE`), order not semantic; may be empty | yes | *In effect from prerequisite P-3; before it, a non-empty list makes the consumer unavailable (`E_CONSUMER_RULE_NOT_IN_EFFECT`).* A listed axis has no step in a length unit on the image: its recorded calibration source (ADR 0010's per-image `calibration`) is `unknown` or `pixels`. `x` and `y` apply to every image; `z` applies to an image whose confirmed `Z` role has size > 1 only (a plane has no Z step to need). The step is never guessed to make an image pass (O10) |
 | `min_channels` | integer ≥ 1 | no | The image is a channel image with fewer channels (absent: no lower limit beyond 1) |
 | `max_channels` | integer ≥ 1 | no | The image is a channel image with more channels (absent: no upper limit) |
 
@@ -521,7 +544,8 @@ order; the three outcomes are mutually exclusive:
    source, SHA-256 and, if any, its own `E_*` reasons.
 2. **Invalid** (`R_CONSUMER_MANIFEST_INVALID`): not a conflict, and the one byte content, or any of its
    sources, fails a rule (file rules, `E_CONSUMER_SOURCE_UNSAFE`, `E_CONSUMER_ENTRY_POINT`,
-   `E_CONSUMER_SNAPSHOT_STALE`), or the candidates are incomplete (the
+   `E_CONSUMER_SNAPSHOT_STALE`, and, before prerequisite P-3, `E_CONSUMER_RULE_NOT_IN_EFFECT`), or
+   the candidates are incomplete (the
    [metadata reader](#the-metadata-reader-no-finder-runs) recorded an unknown source). Every reason
    of every candidate is listed. A valid copy from another source does not hide an invalid one.
 3. **Available:** one byte content, valid, every source sound, the candidates complete. Identical copies (package and bundle,
@@ -546,14 +570,31 @@ blocks nothing unless the user, or the CLI, names it.
   (`describe --consumer ID`, owner answer O7). An ID with no candidate is `R_CONSUMER_NOT_FOUND`,
   naming the available IDs and the unavailable ones with their refusal; an ID that has candidates is
   refused with its own class (conflict or invalid), never as not found.
-- The notebook keeps the pick (ID, pinned SHA-256 and pinned source list: each source's kind and
-  normalized distribution and version, or path) with its other run settings, as it keeps the
-  exclusions and the histogram settings for a reopened experiment (`notebook_prefill.py`); it is
-  never written into `morphobricks.toml`. A reopened experiment whose saved pick has no candidate any
-  more is `R_CONSUMER_NOT_FOUND`; one whose saved pick now has other bytes or sources (compared with
-  the saved SHA-256 and source list; a source added, removed or upgraded with identical bytes counts)
-  is refused by the re-check precedence below (conflict, or invalid with
-  `E_CONSUMER_CHANGED_SINCE_CHECK`) until the user checks again. Neither falls back to *No consumer check* or to another consumer.
+- **The pick is not a recorded input (review of 30 November 2026, B2).** Preprocessing's rule that
+  a run given no value for an input uses the value its output folder's run manifest records
+  (preprocessing `run/recorded.py:1-9` at `614d52eba4b6f992c024af03000a5b931fd89eed`, design v0.4
+  §1), and the notebook's prefill from that record (`notebook_prefill.py:1-12`), do **not** apply
+  to the consumer. A `run` or `describe` without `--consumer` checks nothing (O1), whatever the
+  earlier run manifest's `consumer_check` holds: that record is never reused as a pick, and a
+  different or absent pick is not reported as an input change (`InputChange`). The pick, its pin
+  and the bundle declarations (`consumer_manifests`, `--consumer-manifest`) are not ADR 0011
+  settings either: no key of the brick's `defaults.toml`, of a settings file or of `settings_used/`.
+- **Within one notebook session** the notebook keeps the pick (ID, pinned SHA-256 and pinned source
+  list: each source's kind and normalized distribution and version, or path) in memory only; it is
+  never written into `morphobricks.toml`, a settings file or any other file. Every check,
+  invalidation and pinned re-check below uses that in-session pin.
+- **A reopened experiment has no saved pick.** Nothing is selected and nothing is checked until the
+  user clicks (O3 holds for a reopened experiment too). When the output folder's run manifest holds
+  a checked `consumer_check`, the picker shows it as information beside the entries, never as a
+  selection: "the last run was checked for <display_name> (<ID>), manifest <SHA-256>, sources
+  <...>". Clicking that consumer is a **new** pick: it is discovered and classified as above and
+  pins the bytes and sources found now. When they differ from the earlier record (another SHA-256,
+  or a source added, removed or upgraded with identical bytes), the picker names every difference
+  (earlier and current SHA-256 and sources) beside the entry, so the user confirms the current
+  rules knowingly; this is not a refusal, because the earlier record is provenance (O5), not a pin.
+  An earlier consumer that has no candidate any more is shown as not found, naming its earlier
+  SHA-256; one that is now a conflict or invalid is listed with that class. Nothing falls back to
+  *No consumer check* or to another consumer.
 
 ### Where the check sits in the flow
 
@@ -577,9 +618,10 @@ notebook proposes at the quick scan and confirms at the start of step 3, *before
 named and tagged (`notebook_steps.py:7-11`, `CHANNELS_INTRO`); a header saying RGB, or not, is
 evidence, never the type (ADR 0001 AQ6, RH1). So the check runs in two phases, both before tagging:
 
-- **Phase 1** (axis confirmation): `time`, `volume`, `mixed_volumes` and `calibration`, for every
-  included image. A calibration stated later (`calibration.csv`) changes the fingerprint and runs
-  phase 1 again; at `describe --consumer` and at the run the pinned re-check applies it (O10).
+- **Phase 1** (axis confirmation): `time`, `volume`, `mixed_volumes` and `calibration` (the last
+  from P-3, the volume kinds from P-1 and P-2), for every included image. A calibration stated later
+  (`calibration.csv`) changes the fingerprint and runs phase 1 again; at `describe --consumer` and
+  at the run the pinned re-check applies it (O10).
 - **Phase 2** (each unit's image type confirmed): `rgb`, `multichannel` and `channel_count`
   together, for every included image of that unit. When the type is already confirmed (a reopened
   experiment), phase 2 runs right after phase 1; a type changed after a pass voids the result
@@ -608,7 +650,7 @@ consumer" in general:
   none); every included image (FOV key, relative path, the header fingerprint the scan bound, its
   confirmed roles and their sizes, and the recorded source of each space axis, O10); the exclusion list; and every unit's confirmed image type
   (RH1 override included). The check records the fingerprint with its outcome.
-- **Invalidation.** Any change to an input of the fingerprint (another pick, a reopened saved pick,
+- **Invalidation.** Any change to an input of the fingerprint (another pick,
   the axis roles, the image type, an exclusion, a rescan, an added or removed image, the app's bundle
   list) voids the result: tagging and publication close again until the check passes for the new
   fingerprint. Tags already entered are kept, not re-confirmed by the check.
@@ -655,9 +697,9 @@ four (O8); every other distinction is an `E_*` reason or a message detail.
 
 | Code | Meaning |
 |---|---|
-| `R_CONSUMER_MANIFEST_INVALID` | The named consumer has candidates, is not a conflict, and either its bytes or a source fail (also when the bytes are valid and unchanged; at a re-check this is case 3, review *az* B3), or its candidates are incomplete because the metadata reader recorded an unknown source, or, at a pinned re-check, its pinned check no longer holds: the current SHA-256, source list or candidate-state fingerprint differs from the pinned one, also when the current bytes and sources are valid (review *ax* B3). Reasons: the experiment-v1 §2/§6 codes reused with their meaning (`E_FILE_ENCODING`, `E_TOML_SYNTAX`, `E_DUPLICATE_KEY`, `E_TYPE`, `E_ENUM`, `E_DUPLICATE_VALUE`, `E_UNKNOWN_FIELD`, `E_MISSING_FIELD`, `E_SCHEMA_ID`, `E_SCHEMA_VERSION_MISSING`, `E_SCHEMA_VERSION_UNSUPPORTED`, `E_ID_SYNTAX`, `E_TEXT_EMPTY`, `E_VALUE_RANGE`) and new ones: `E_CONSUMER_ID_MISMATCH` (the entry point's or the bundle declaration's ID is not the file's `consumer`), `E_CONSUMER_RULE_CONTRADICTION` (a rule set that admits no image, or a self-withdrawn mixed permission; the two cases of [`[dimensions]`](#the-file-morphobricks_consumertoml)), `E_CONSUMER_ENTRY_POINT` (a consumer entry-point value that is not one top-level package name, or a snapshot member's value that is not `MODULE:ATTRIBUTE`), `E_CONSUMER_SOURCE_UNSAFE` (not in the declaring distribution's inventory, outside its package, a symbolic link on the way, not a regular file, a hash differing from the inventory, a namespace or ambiguous package, an unsupported metadata source or ambiguous distribution, candidate completeness unknown: an unsupported `sys.path` entry, an unreadable root or metadata, or a finder discovery does not run), `E_CONSUMER_SNAPSHOT_STALE` (the `[snapshot]` does not match the installed members), `E_CONSUMER_CHANGED_SINCE_CHECK` (the bytes, sources or candidate state differ from what was checked; also listed under a conflict found at a re-check). Makes that consumer unavailable; blocks only when it is named |
+| `R_CONSUMER_MANIFEST_INVALID` | The named consumer has candidates, is not a conflict, and either its bytes or a source fail (also when the bytes are valid and unchanged; at a re-check this is case 3, review *az* B3), or its candidates are incomplete because the metadata reader recorded an unknown source, or, at a pinned re-check, its pinned check no longer holds: the current SHA-256, source list or candidate-state fingerprint differs from the pinned one, also when the current bytes and sources are valid (review *ax* B3). Reasons: the experiment-v1 §2/§6 codes reused with their meaning (`E_FILE_ENCODING`, `E_TOML_SYNTAX`, `E_DUPLICATE_KEY`, `E_TYPE`, `E_ENUM`, `E_DUPLICATE_VALUE`, `E_UNKNOWN_FIELD`, `E_MISSING_FIELD`, `E_SCHEMA_ID`, `E_SCHEMA_VERSION_MISSING`, `E_SCHEMA_VERSION_UNSUPPORTED`, `E_ID_SYNTAX`, `E_TEXT_EMPTY`, `E_VALUE_RANGE`) and new ones: `E_CONSUMER_ID_MISMATCH` (the entry point's or the bundle declaration's ID is not the file's `consumer`), `E_CONSUMER_RULE_CONTRADICTION` (a rule set that admits no image, or a self-withdrawn mixed permission; the two cases of [`[dimensions]`](#the-file-morphobricks_consumertoml)), `E_CONSUMER_ENTRY_POINT` (a consumer entry-point value that is not one top-level package name, or a snapshot member's value that is not `MODULE:ATTRIBUTE`), `E_CONSUMER_SOURCE_UNSAFE` (not in the declaring distribution's inventory, outside its package, a symbolic link on the way, not a regular file, a hash differing from the inventory, a namespace or ambiguous package, an unsupported metadata source or ambiguous distribution, candidate completeness unknown: an unsupported `sys.path` entry, an unreadable root or metadata, or a finder discovery does not run), `E_CONSUMER_SNAPSHOT_STALE` (the `[snapshot]` does not match the installed members), `E_CONSUMER_RULE_NOT_IN_EFFECT` (before prerequisite P-3, a non-empty `requires_calibration`: a rule preprocessing cannot yet apply), `E_CONSUMER_CHANGED_SINCE_CHECK` (the bytes, sources or candidate state differ from what was checked; also listed under a conflict found at a re-check). Makes that consumer unavailable; blocks only when it is named |
 | `R_CONSUMER_MANIFEST_CONFLICT` | The named ID collides by case with another, is declared by two distributions, or its candidates hold more than one SHA-256 (package and bundle, O2; two bundles), also when found at a pinned re-check. Names every candidate with source, SHA-256 and its own reasons |
-| `R_CONSUMER_NOT_FOUND` | The consumer named (`--consumer`, or a reopened experiment's saved pick) has **no** candidate; names the available IDs, any case-folded near match, and the unavailable ones with their refusal |
+| `R_CONSUMER_NOT_FOUND` | The consumer named (`--consumer`, or, at a pinned re-check, the pinned ID) has **no** candidate; names the available IDs, any case-folded near match, and the unavailable ones with their refusal |
 | `R_CONSUMER_DIMENSIONS_NOT_ALLOWED` | Included images break the chosen consumer's `[dimensions]`. **One** refusal lists **every** offending image (FOV key, path) with **every** per-image kind found in it (`multichannel`, `channel_count`, `rgb`, `time`, `volume`, `calibration`; expected and found, for example `T = 40, consumer allows T = 1`, or `z step unknown (W_AXIS_UNCALIBRATED, axis z), consumer requires x, y, z`); then, for the run-level kind `mixed_volumes`, **both groups in full**: every included image with `Z` > 1 (FOV key, path, `Z` size) and every included image with `Z` = 1 or no `Z` (FOV key, path), then the two counts (B7). Lists are sorted by FOV key, then path, in code-point order. It names the consumer, the manifest's SHA-256 and the fixes below. Nothing is dropped, sliced, projected or converted |
 
 The kinds are message detail, not separate codes, as in `R_FAST_LAYOUT_CONTRADICTION` (ADR 0006,
@@ -805,11 +847,11 @@ manifest describes the app as a whole for preprocessing's early check only.
   stays; `mixed_volume_support = true` leaves only the warning. With no consumer the warning is all,
   as #438 decided, and MorphoFeature's P-2 guard still refuses a mixed run. The manifest never makes
   the warning disappear.
-- **Calibration (O10; ADR 0010 VZ12).** An unknown step never blocks anything by preprocessing's own
-  rules (ADR 0010 records it with `W_AXIS_UNCALIBRATED` and the axis). Only a chosen consumer whose
-  `requires_calibration` lists the axis refuses, early (phase 1, `describe --consumer`, the run's
-  pinned re-check), as kind `calibration` naming the consumer; with *No consumer check*, its own
-  runtime guard refuses at the hand-off.
+- **Calibration (O10; ADR 0010 VZ12; from prerequisite P-3).** An unknown step never blocks anything
+  by preprocessing's own rules (ADR 0010 records it with `W_AXIS_UNCALIBRATED` and the axis). Only a
+  chosen consumer whose `requires_calibration` lists the axis refuses, early (phase 1, `describe
+  --consumer`, the run's pinned re-check), as kind `calibration` naming the consumer; with *No
+  consumer check*, its own runtime guard refuses at the hand-off.
 - Histograms, normalization and QC for volumes (step 5) are #438's rule and are untouched here. A
   `volume` run never reaches `binary_mask_policy` (ADR 0005 BM5) through this check: that refusal
   stays at `RunInputs`; the early manifest does not replace it.
@@ -959,18 +1001,18 @@ not collide with P1-P40, nor with ADR 0010's P59-P70):
 | P45 | (after P-1, P-2, #438) Z-stacks; `volume_support = "none"` | (a) TIFF stacks the planner accepts: kind `volume`, projection offered; after the projection copy the check passes and the record holds the manifest SHA-256; (b) OME-Zarr stacks, or masks with Z: projection **not** offered, the planner's refusal quoted, exclusion and another consumer only |
 | P46 | (after P-1, P-2, #438) Mixed Z and 2-D images | `mixed_volume_support = false` (with `volume_support` `planes` or `volumes`): `mixed_volumes`, the refusal lists every volume (FOV key, path, Z) and every plane (FOV key, path) in order, then both counts; both exclusion actions offered, neither preselected; the projection, when offered, names every included image; #438's warning still recorded. `mixed_volume_support = true`: warning only. No consumer: warning only |
 | P47 | One consumer ID from several sources | Package and bundle, equal SHA-256: one entry, both sources recorded; different (also CRLF-only): `R_CONSUMER_MANIFEST_CONFLICT` naming both, other consumers still selectable; two bundles, equal: one entry; different: conflict (F1); two distributions with one ID: conflict for both; IDs `MF` and `mf`: conflict for both (F3) |
-| P48 | Each at `describe`, at the run's first re-check and between it and publication (review *aw* B4, *ax* B3): (a) a sole candidate's bytes changed; (b) package and bundle byte-identical at the check, then only the bundle changed; (c) the last candidate removed; (d) for a permissive `T`-capable consumer, an included FOV's confirmed `T` size or the exclusion list changed (still passing the rules), consumer bytes, sources and provider members unchanged; (e) an experiment reopened with the same consumer bytes but a changed source list (an identical bundle added, or the package upgraded with identical bytes); (f) review *az* B3: for a non-snapshot installed consumer, only its distribution's `RECORD` changed (a wrong hash for `morphobricks_consumer.toml`, or the entry removed), the file, its bytes, the distribution name and version, the source list and the image state unchanged | Exactly one class each: (a) `R_CONSUMER_MANIFEST_INVALID` with `E_CONSUMER_CHANGED_SINCE_CHECK` naming both SHA-256; (b) `R_CONSUMER_MANIFEST_CONFLICT` naming both sources and SHA-256, with `E_CONSUMER_CHANGED_SINCE_CHECK` among its reasons; (c) `R_CONSUMER_NOT_FOUND`; (d) `R_CONSUMER_MANIFEST_INVALID` with `E_CONSUMER_CHANGED_SINCE_CHECK` naming the changed fingerprint inputs, never a pass; (e) the saved source list detects the change: `R_CONSUMER_MANIFEST_INVALID` with `E_CONSUMER_CHANGED_SINCE_CHECK` naming pinned and current sources, until checked again; (f) exactly one `R_CONSUMER_MANIFEST_INVALID` with `E_CONSUMER_SOURCE_UNSAFE` (the inventory reason) and `E_CONSUMER_CHANGED_SINCE_CHECK` naming the source that no longer validates; nothing published in any case; in (a) and (d), checking again and confirming passes and records the new SHA-256 or fingerprint |
+| P48 | Each at `describe`, at the run's first re-check and between it and publication (review *aw* B4, *ax* B3): (a) a sole candidate's bytes changed; (b) package and bundle byte-identical at the check, then only the bundle changed; (c) the last candidate removed; (d) for a permissive `T`-capable consumer, an included FOV's confirmed `T` size or the exclusion list changed (still passing the rules), consumer bytes, sources and provider members unchanged; (e) within one notebook session, after the check, the same consumer bytes but a changed source list (an identical bundle added, or the package upgraded with identical bytes); (f) review *az* B3: for a non-snapshot installed consumer, only its distribution's `RECORD` changed (a wrong hash for `morphobricks_consumer.toml`, or the entry removed), the file, its bytes, the distribution name and version, the source list and the image state unchanged | Exactly one class each: (a) `R_CONSUMER_MANIFEST_INVALID` with `E_CONSUMER_CHANGED_SINCE_CHECK` naming both SHA-256; (b) `R_CONSUMER_MANIFEST_CONFLICT` naming both sources and SHA-256, with `E_CONSUMER_CHANGED_SINCE_CHECK` among its reasons; (c) `R_CONSUMER_NOT_FOUND`; (d) `R_CONSUMER_MANIFEST_INVALID` with `E_CONSUMER_CHANGED_SINCE_CHECK` naming the changed fingerprint inputs, never a pass; (e) the pinned source list detects the change: `R_CONSUMER_MANIFEST_INVALID` with `E_CONSUMER_CHANGED_SINCE_CHECK` naming pinned and current sources, until checked again; (f) exactly one `R_CONSUMER_MANIFEST_INVALID` with `E_CONSUMER_SOURCE_UNSAFE` (the inventory reason) and `E_CONSUMER_CHANGED_SINCE_CHECK` naming the source that no longer validates; nothing published in any case; in (a) and (d), checking again and confirming passes and records the new SHA-256 or fingerprint |
 | P49 | (after P-2) Z runs made with *No consumer check*, MorphoFeature's manifest still `volume_support = "none"`, requesting (a) no provider claiming volume capability, (b) one test provider claiming it by any means beside one that does not, (c) only such providers; also (d) a wrong bundled-style manifest claiming `volume_support = "volumes"` | MorphoFeature refuses every one by its P-2 guard on every route, before any provider runs; no claim of a provider is consulted (review *aw* B1); a T-only run still passes. Before P-2 this scenario is not valid and is not run |
 | P50 | Skipped early check against each restricted dimension: for each consumer and each restriction its manifest declares, a run with *No consumer check* | The consumer refuses it on every route it offers (B2); MorphoFeature: `rgb` by MF-6, and (after P-2) Z and mixed, whatever providers the run requests (P49) |
-| P51 | CLI: no `--consumer` while two consumers are installed and one is invalid (O1) | No check, no refusal; `available` lists the valid ID only; `--consumer unknown` is `R_CONSUMER_NOT_FOUND` naming the available and unavailable ones |
+| P51 | CLI: no `--consumer` while two consumers are installed and one is invalid (O1); also (review of 30 November 2026, B2) `run` and `describe` without `--consumer` in an output folder whose earlier run manifest holds a checked `consumer_check`, and `run --consumer` with another ID there | No check, no refusal; `available` lists the valid ID only; `--consumer unknown` is `R_CONSUMER_NOT_FOUND` naming the available and unavailable ones. In the earlier-record case: no check and `{"consumer": null, ...}` recorded, the earlier pick never reused; no `InputChange` reported for the consumer in either case; the other ID is checked on its own |
 | P52 | Notebook with exactly one available consumer (O3) | Nothing preselected; tagging stays closed until the user clicks the consumer or *No consumer check* |
 | P53 | `describe --consumer ID` on images the consumer refuses; then `describe --no-consumer` (O7) | The first publishes nothing (`R_CONSUMER_DIMENSIONS_NOT_ALLOWED`); the second publishes |
 | P54 | MorphoFeature's snapshot (B3, O4; review *aw* B2): (a) the release provider set, two providers with real dotted factory values (`pkg.module:factory`); (b) an RGB-capable add-on provider installed; (c) a provider removed; (d) a regenerated bundle beside the stale package copy; (e) the generator run over a set with exactly one RGB-capable provider, over one with none, over one whose only provider omits `rgb_support`, and over one with a provider whose `rgb_support` is `"true"` | (a) generated and verified snapshot match: available, `rgb_support` as written; (b), (c) `R_CONSUMER_MANIFEST_INVALID`, `E_CONSUMER_SNAPSHOT_STALE` naming the member; (d) `R_CONSUMER_MANIFEST_CONFLICT`; (e) `rgb_support = true`, then `false`, then `false` (absent is false), then an explicit manifest error naming the member and no file written (never coerced or omitted), with every located member listed; no provider module imported and no finder run in any case |
 | P55 | Hostile discovery (B6; review *aw* B2): consumer entry points (a) a value `os:system` or `pkg.sub`; (b) the package's manifest a symbolic link to a file outside the package; (c) the top-level name a namespace package spread over two paths; (d) an import trap: a `sys.meta_path` finder defining only `find_spec`, the consumer package's `__init__.py`, and recording wrappers around `importlib.metadata.distributions`, `entry_points` and `version`, all recording any call, around an otherwise valid consumer and MorphoFeature with an ordinary wheel-installed provider with a dotted factory, for both the verifier and the generator; (h) review *ax* B1, *az* B2: the same with a finder exposing `find_distributions` (recording any call and returning nothing) in each of three shapes: defined on its class, assigned to the instance by its constructor, and supplied dynamically by a class `__getattr__` (recording any call); also a named non-snapshot consumer given only as a bundle while such a finder is present; (i) a provider whose metadata is an `*.egg-info` or in a zip root, and the same distribution name under two roots; (j) review *az* B1: starting from a valid pinned snapshot and a checked pick, each of: an RGB-capable provider, and separately a consumer package of the picked ID with other bytes, in a wheel-layout root given as a concrete `pathlib.Path` `sys.path` entry; a relevant `*.dist-info` that is a symbolic link to a valid metadata directory; an unreadable relevant `entry_points.txt`; a `sys.path` entry that is a `str` subclass and one that is an `os.PathLike` object, each recording any method call; the same root listed twice; and an ordinary wheel-installed consumer and provider with none of these; (e) a distribution listing another distribution's package file; snapshot members (f) a provider value `foo:bar:baz`, one without `:`, and `os:system`; (g) a provider's `morphofeature_provider.json` a symbolic link out of its package, or its package a namespace package | (a) `E_CONSUMER_ENTRY_POINT`; (b), (c), (e) `E_CONSUMER_SOURCE_UNSAFE`; each of (a), (b), (c), (e) refuses that consumer alone, the others still listed. (d) discovery and generation **succeed without running any trap**: nothing is recorded, no consumer or provider module enters `sys.modules`, the generated snapshot lists every member and verifies, and both consumers are available (a `find_spec` finder's presence is not a reason to refuse). (h) In each shape nothing is recorded (no hook, no `__getattr__` call); the finder is an unknown source naming its class; every consumer is unavailable (`R_CONSUMER_MANIFEST_INVALID`, `E_CONSUMER_SOURCE_UNSAFE`, "candidate completeness unknown"), the bundle-only pick included, and the generator refuses; a run with no consumer named runs as today. (i) `E_CONSUMER_SOURCE_UNSAFE` ("unsupported metadata source" or "ambiguous distribution") naming the paths, MorphoFeature unavailable, the provider never silently omitted. (j) The `Path` root is read: the added provider makes the snapshot `E_CONSUMER_SNAPSHOT_STALE` naming it, the differing package copy makes the pick `R_CONSUMER_MANIFEST_CONFLICT`; the symbolic-link `*.dist-info` is "unsupported metadata source" for the ID or group it declares; the unreadable file and both unsupported entries are unknown sources (every consumer unavailable, no method of the entries called); the duplicate root is one root, not an ambiguous distribution; the ordinary case is available. The old snapshot or pick is never accepted by omission. (f) `E_CONSUMER_ENTRY_POINT` for the malformed values and `E_CONSUMER_SOURCE_UNSAFE` for `os:system`, naming the member; (g) `E_CONSUMER_SOURCE_UNSAFE`; in (f) and (g) MorphoFeature is unavailable, nothing imported |
 | P56 | Refusal classes (B5): (a) a named ID whose only copy has a TOML error; (b) a named ID with a valid package copy and an invalid bundled copy; (c) a named ID with no candidate but an unrelated invalid file; (d) the P48 (b) state reached at a re-check instead of at the first check | (a) `R_CONSUMER_MANIFEST_INVALID` only; (b) `R_CONSUMER_MANIFEST_CONFLICT` only, listing the bundle's reasons; (c) `R_CONSUMER_NOT_FOUND` only; (d) the same single class as at a first check (`R_CONSUMER_MANIFEST_CONFLICT`), plus the change reason |
-| P57 | Invalidation (B8): after a passed check, the user changes the axis roles, an exclusion, the image type or the pick, or reopens an experiment whose saved pick is gone | Tagging and publication close until the check passes again; the gone pick is `R_CONSUMER_NOT_FOUND`, a saved pick whose package and bundle now differ is `R_CONSUMER_MANIFEST_CONFLICT`, never *No consumer check* |
+| P57 | Invalidation (B8): after a passed check, the user changes the axis roles, an exclusion, the image type or the pick. Reopening (review of 30 November 2026, B2): an experiment whose last run was checked for a consumer that is now (a) unchanged, (b) at other bytes or with another source list, (c) gone, (d) a package and bundle that differ | Tagging and publication close until the check passes again. On reopening, nothing is selected or checked (O3) and tagging stays closed until the user clicks; the earlier record is shown as information only: (a) clicking it checks and pins it anew; (b) the picker names the earlier and current SHA-256 and sources, and clicking it checks the current bytes; (c) shown as not found with its earlier SHA-256; (d) listed as `R_CONSUMER_MANIFEST_CONFLICT`. Never *No consumer check* or another consumer by default |
 | P71 | O9 routing (after P-1, P-2, #438): Z-stacks; consumers with `volume_support` `planes` and `volumes`, each then opening `RunInputs` with (a) a `plane` request with `z_indices = (0,)`, (b) a `plane` request without `z_indices`, (c) a `volume` request | Both pass the early check. `planes`: (a) served and recorded; (b) `A_VOLUME_NOT_SUPPORTED` (ADR 0010 rule b); (c) `A_VOLUME_NOT_SUPPORTED` (rule a, `Capabilities.volume_support = false`). `volumes`: (a) and (c) served; (b) refused as for `planes` |
-| P72 | O10 (`x`, `y` from the start; `z` after P-1, P-2, #438): a consumer with `requires_calibration = ["x", "y", "z"]` on (a) plane images without X/Y sizes; (b) Z-stacks with the Z step unknown, then (c) with it stated in `calibration.csv`; (d) Z stated as `pixels`; (e) the same runs with *No consumer check* | (a), (b), (d): `R_CONSUMER_DIMENSIONS_NOT_ALLOWED` kind `calibration` at phase 1, at `describe --consumer` and at the run's re-check, naming the consumer, each image and axis and its source; nothing published; the fix *state the step* offered beside exclusion and another consumer, never a guess. (c) the statement changes the fingerprint, phase 1 runs again and passes. (e) preprocessing publishes with `W_AXIS_UNCALIBRATED` recorded; the consumer's own guard refuses at the hand-off |
+| P72 | O10 (`x`, `y` after P-3; `z` after P-1, P-2, P-3, #438): a consumer with `requires_calibration = ["x", "y", "z"]` on (a) plane images without X/Y sizes; (b) Z-stacks with the Z step unknown, then (c) with it stated in `calibration.csv`; (d) Z stated as `pixels`; (e) the same runs with *No consumer check*; (f) **before P-3** (review of 30 November 2026, B1): a consumer with `requires_calibration = ["x"]`, one with `[]`, and a run with *No consumer check* | (a), (b), (d): `R_CONSUMER_DIMENSIONS_NOT_ALLOWED` kind `calibration` at phase 1, at `describe --consumer` and at the run's re-check, naming the consumer, each image and axis and its source; nothing published; the fix *state the step* offered beside exclusion and another consumer, never a guess. (c) the statement changes the fingerprint, phase 1 runs again and passes. (e) preprocessing publishes with `W_AXIS_UNCALIBRATED` recorded; the consumer's own guard refuses at the hand-off. (f) the `["x"]` consumer is unavailable (`R_CONSUMER_MANIFEST_INVALID`, `E_CONSUMER_RULE_NOT_IN_EFFECT` naming the key and P-3), never checked or recorded as passed, and blocks nothing unless named; the `[]` consumer is checked and its record copies `"requires_calibration": []`; the run with *No consumer check* runs as today; the reference validator accepts both files |
 | P58 | Run-manifest version (B9): (a) a new-version manifest without `consumer_check` or with an unknown field in it; (b) a version-5 manifest; (c) a brick output reused after the same run folder is re-run with another pick; (d) checked records of `cv03` and `cv01`, one with `"min_channels": null`, and one with `"volume_support": false` | (a) refused by the reader; (b) refused with "run preprocessing again"; (c) `ENTRY_OUTPUT_EXISTS` (ADR 0007), never a silent reuse; (d) a checked record of `cv03` holds `min_channels` and `max_channels`, one of `cv01` holds neither key, and records with `"min_channels": null` or a boolean `volume_support` are refused |
 
 The §2 row also checks that discovery imports no consumer module (a `sys.modules` scan **and** the
@@ -1050,11 +1092,15 @@ with the finding; **changed after review *aw*** and **changed after review *ax**
    `R_CONSUMER_MANIFEST_INVALID`, and the refusal table says so; the saved pick carries its source
    list. **Changed after review *az*** (B3): re-check case 3 names an invalid source as well as
    invalid bytes; the notebook reports offences per phase, a publication one combined refusal.
+   **Changed after the review of 30 November 2026** (B2): the pin lives only within one notebook
+   session; a reopened experiment has no saved pick, and the earlier run's `consumer_check` is
+   shown as information, never reused as a pick or treated as a pin.
 8. **Codes:** four `R_CONSUMER_*` codes (O8); the §2/§6 `E_*` codes reused as reasons, plus
    `E_CONSUMER_ID_MISMATCH` and `E_CONSUMER_RULE_CONTRADICTION`; one dimensions refusal with kinds as
    detail. **Changed after review *at*** (B5-B8, B3): new reasons `E_CONSUMER_ENTRY_POINT`,
    `E_CONSUMER_SOURCE_UNSAFE`, `E_CONSUMER_SNAPSHOT_STALE`, `E_CONSUMER_CHANGED_SINCE_CHECK`;
-   `mixed_volumes` lists both groups in full (B7).
+   `mixed_volumes` lists both groups in full (B7). **Changed after the review of 30 November
+   2026** (B1): `E_CONSUMER_RULE_NOT_IN_EFFECT` for a non-empty `requires_calibration` before P-3.
 9. **The mixed rule is required** and only meaningful with `volume_support` `planes` or `volumes` (a
    contradiction with `none`); the #438 warning is kept and recorded in every case. **Changed after review *at***
    (B1, B2): the volume rules take effect only after prerequisites P-1 (the #438 experiment-v1 §1
@@ -1066,7 +1112,10 @@ with the finding; **changed after review *aw*** and **changed after review *ax**
     SHA-256 a changed record changes downstream identity, and this ADR **keeps** that (option a),
     rather than a second digest excluding the field (option b).
 11. **No preselection** in the picker, even with one consumer; *No consumer check* is an explicit
-    entry. (Now owner answer O3.)
+    entry. (Now owner answer O3.) **Changed after the review of 30 November 2026** (B2): also for a
+    reopened experiment; the consumer is not a recorded input of preprocessing's reuse rule.
+    Alternative not chosen: prefilling the earlier pick as a recorded input (it would preselect,
+    against O3, and make a run without `--consumer` check, against O1).
 12. **CLI default without `--consumer`:** no check, the available consumers listed in the report.
     (Now owner answer O1.)
 13. **The fixes:** exclusion (existing list, a new action for this code), another consumer, and
@@ -1097,6 +1146,12 @@ with the finding; **changed after review *aw*** and **changed after review *ax**
     "dimensions". Alternatives not chosen: a separate `[calibration]` table (a second table to copy
     and record); an optional key with absent meaning "none" (a silent permission the author never
     wrote); a fifth code `R_CONSUMER_CALIBRATION_REQUIRED` (contradicts O8's four rows).
+    **Changed after the review of 30 November 2026** (B1, option (a)): the rule takes effect for
+    every axis only with prerequisite P-3 (ADR 0010's calibration record); before it a non-empty
+    list makes the consumer unavailable (fail closed). Alternatives not chosen: (b) an interim rule
+    on today's record (no source, or `pixels`), mapped to ADR 0010's values later (two definitions
+    of one rule); skipping the early check before P-3 and leaving it to the consumer's guard (a
+    record would then say "passed" for a rule nobody applied).
 
 ## Review *at* — responses
 
@@ -1170,3 +1225,17 @@ and O4 are kept by making an incomplete reader result unusable, not by narrowing
 | B3 (source-only-invalid pin) | Holds: re-check case 3 listed "the current byte content fails a rule", while the classification and the INVALID row also cover a failing source with valid bytes (a changed `RECORD` hash leaves bytes and source descriptors unchanged) | Case 3 now says the current classification is invalid for any byte **or source** failure (or incompleteness) and names a source that no longer validates; the publish condition, the INVALID row and the classification say the same; P48 (f). No fifth code |
 | FILE: phase-local reporting | `:476-477` could read as one refusal per phase at publication | The notebook shows offences per phase; a publication carries one combined `R_CONSUMER_DIMENSIONS_NOT_ALLOWED`; P43 (f) |
 | FILE: F2 | Class-only trap incomplete | P55 (h) three shapes |
+
+## Review of 30 November 2026 — responses
+
+The review of 30 November 2026 (PR comment, verdict "accept after listed fixes") read this ADR at
+`35cb15dd0a3de1d6f8a55942121b4939d0cd684c` against Spec `main` `ce7c0c7`, preprocessing `main`
+`614d52eba4b6f992c024af03000a5b931fd89eed` and MorphoFeature `main`
+`863f62e2c8af146afb181f51b883b7f9e40cd172`. This revision fixes its two blockers, as the owner
+asked; no owner decision (CM1-CM5, O1-O10) is reopened. Its important and minor findings (I1-I6,
+M1-M7) are not addressed here, except the part of I1 (a) that B2's fix covers.
+
+| Finding | Checked | Change |
+|---|---|---|
+| B1 (calibration rule defined on a record that does not exist yet) | Holds: the `x`/`y` entries applied "from the start", but the rule and the example message use ADR 0010's `unknown` source and `W_AXIS_UNCALIBRATED`; preprocessing records `header`, `stated`, `pixels` or no source (`calibration.py:6-8`, `:372` at `614d52e`) | Option (a): new prerequisite P-3 (ADR 0010's calibration record accepted and implemented) for every axis; before it, a non-empty `requires_calibration` makes the consumer unavailable (`E_CONSUMER_RULE_NOT_IN_EFFECT`); P72 (f); choices 8, 17 |
+| B2 (is the pick a recorded input?) | Holds: preprocessing reuses every recorded input of the earlier run (`run/recorded.py:1-9`) and the notebook prefills from it, while O1 says no `--consumer` means no check, and the "saved pick" had no stated home before a first run | The pick is not a recorded input and not an ADR 0011 setting; the pin lives only within one notebook session; a reopened experiment preselects nothing (O3) and shows the earlier `consumer_check` as information; P48 (e), P51, P57; choices 7, 11 |
