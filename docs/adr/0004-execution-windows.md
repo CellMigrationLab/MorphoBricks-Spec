@@ -193,7 +193,7 @@ ADR 0008 PQ6) and the histogram settings. Consequences:
 **No guessed limits.** A plane without a row in the referenced plane histogram table (no
 preprocessing statistics), or whose row cannot be shown to describe the pixels MorphoFeature reads
 (another source file, plane or dtype; a projected or converted copy on one side only; a table whose
-SHA-256 differs from the one recorded when the run was planned), gets **no** source-channel histogram:
+content digest (`content_sha256`, ADR 0008 PQ6) differs from the one recorded when the run was planned), gets **no** source-channel histogram:
 its rows are `not_measured` with the reason `no_plane_histogram` or `plane_histogram_mismatch`. It is
 never binned with limits taken from the patch, from the dtype or from another plane. The features run
 as before.
@@ -209,7 +209,7 @@ For one plane `P`, one source channel `c` and one patch set `S`, the window hist
    catalogue (EW3) and the rows, never assumed from the mode: every patch's global `bounds` lies in
    `[0, H) × [0, W)`, the bounds are pairwise disjoint, their areas sum to `H · W`, and each row's
    `local_interior` equals its `bounds` minus its window `origin`.
-3. **Same binning**: every row has the same reference (bin count, limits, plane_id, table SHA-256,
+3. **Same binning**: every row has the same reference (bin count, limits, plane_id, table `content_sha256`,
    settings), equal to `P`'s row.
 4. **Every patch measured**: every catalogue patch of `S` on `P` has a `measured` row for `c`.
 

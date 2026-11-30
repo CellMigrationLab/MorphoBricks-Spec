@@ -11,8 +11,8 @@
   [ADR 0006](0006-fast-channel-layout.md) (accepted 20 November 2026; decisions of 16 November
   2026, FC1-FC4): fast mode, one channel list stated once for the experiment (`channel_layout`), is
   the default for a new description; the per-unit tagging of the "Consequences" below stays
-  available as the strict mode. D9 and AQ7 apply unchanged to fast mode's header check. Amended by
-  [ADR 0008](0008-plane-histograms-v6.md) (19 November 2026): the plane histogram table is schema
+  available as the strict mode. D9 and AQ7 apply unchanged to fast mode's header check. Its histogram decision
+  (ADR 0003) is amended by [ADR 0008](0008-plane-histograms-v6.md) (19 November 2026): the plane histogram table is schema
   version 6 ([below](#histogram-representation-candidates-and-criteria-only-decided-in-adr-0003)).
 - **Tracking:** [RFC #1](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/1);
   [roadmap §2 and §5 Stage 0](../roadmap.md);
@@ -55,7 +55,7 @@ Stage 0 freezes the decisions, the normative schema and the fixtures before any 
 9. No per-FOV overrides.
 10. No brick routing.
 11. No spec runtime package (preprocessing is the reference reader).
-12. Histogram representation is decided later by benchmark (candidates and criteria below only).
+12. Histogram representation is decided later by benchmark (candidates and criteria only).
     Decided since in ADR 0003, amended by ADR 0008
     ([below](#histogram-representation-candidates-and-criteria-only-decided-in-adr-0003)).
 

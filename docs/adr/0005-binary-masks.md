@@ -1,6 +1,6 @@
 # ADR 0005: one policy for binary masks
 
-- **Status:** **Accepted** (15 November 2026); not implemented yet: the per-brick PRs follow the
+- **Status:** **Accepted** (15 November 2026); implementation state to be confirmed (PR #81, open item 8); the per-brick PRs follow the
   [order below](#implementation-order). The owner decisions it encodes (BM1-BM5, BM11-BM15 below)
   are final; what this ADR adds is their encoding: where the one helper and the one region checker
   live, the record, the vocabulary, the messages and the PR order (choices listed under

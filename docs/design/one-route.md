@@ -36,7 +36,7 @@ issue #83), and tiling Z/T plane by plane needs that lifted first.
    - bridges: UI, identity, placement. Bridges never tile.
 
    *Note (30 November 2026):* run-level fits, crop extent, patch sets and the border rule are placed by
-   [ADR 0012](../adr/0012-run-level-fits-and-patch-sets.md) (preprocessing and CellPatcher), which supersedes the fit roles above.
+   [ADR 0012](../adr/0012-run-level-fits-and-patch-sets.md) (preprocessing and CellPatcher), which moves the run-level fit lifecycle out of MorphoFeature (normalization keeps the fit arithmetic).
 4. **A shared contract in the Spec, not shared code.** Each brick implements its scheduler against the
    same identity, frame, resource and merge fields.
 5. **Execution invariance is proven, not assumed.** Every claim of equality has a conformance fixture

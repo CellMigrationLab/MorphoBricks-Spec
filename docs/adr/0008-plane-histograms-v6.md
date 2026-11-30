@@ -14,6 +14,7 @@
   The current v5 writer and reader were read at normalization `main` `fcfaeac` (v0.7.1).
 - **Amends:** ADR 0003 HV2 (the bin-index-from-header rule, the per-bin columns) and
   HV4 (the version number and the file); HV1 and HV3 are kept with a Parquet representation (PQ3).
+  ADR 0001's recorded histogram representation (schema version 6).
   ADR 0004 EW11: its sparse `counts` grammar and window-table schema are **unchanged** (they stay
   where they were merged, #44). Two things change: its pointer to the plane table (the version 6
   table), and **the meaning of `reference_sha256`**, which becomes the plane table's content digest

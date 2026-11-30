@@ -303,6 +303,6 @@ Not owner decisions; each may be amended.
 
 ## Open questions
 
-*O1-O3 were resolved at acceptance (20 November 2026), O1 and O2 as recommended and O3 by Spec #49
+*O1 and O2: the normative text accepted on 20 November 2026 follows their recommendations; O3 was resolved and O3 by Spec #49
 (`d59d62f`); all three are normative in [experiment-v1 §8](../experiment-v1.md). The earlier text is
 in git history.*
