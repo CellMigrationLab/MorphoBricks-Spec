@@ -423,7 +423,7 @@ it as a `Refusal` and a checker can raise it. "Raised at" lists where it reaches
 | `RESOLVER_VERSION_UNSUPPORTED` | `morphobricks_normalization.contracts.refuse_resolver_version(found, supported) -> ResolverVersionError` (a `ValueError` with `code`); the only one | each resolver consumer (CellPatcher, MorphoRelate, fiberfeatures, MorphoFeature), right after `resolve_request` ([resolver version](#resolver-version-check-bm10)): it calls the constructor and raises the result, or its own type with code and message verbatim | `provenance.resolver_version` not in the consumer's `SUPPORTED_RESOLVER_VERSIONS` (`{3}`; `{4}` from resolver contract version 4, ADR 0002 AR12) | `RESOLVER_VERSION_UNSUPPORTED: the installed morphobricks-preprocessing resolver has contract version {found}; this consumer supports exactly {supported}. Install the morphobricks-preprocessing release it pins; nothing was read or written.` with `{supported}` the sorted list, `[3]` |
 
 `A_MASK_NOT_INSTANCES`, `A_VOLUME_NOT_SUPPORTED` and `R_MASK_CONTRADICTS_REPRESENTATION` are existing
-codes (experiment-v1 §8; ADR 0002); no `A_*` or `R_*` code is added. `MASK_WINDOW_CONVERTED` is
+codes (experiment-v1 §8; `A_VOLUME_NOT_SUPPORTED`: ADR 0002 AR3, resolver contract); no `A_*` or `R_*` code is added. `MASK_WINDOW_CONVERTED` is
 MorphoFeature's existing code. `MASK_REGION_INVALID` and `RESOLVER_VERSION_UNSUPPORTED` are new
 runtime codes outside experiment-v1 §8, like `MASK_WINDOW_CONVERTED`. A malformed request (a policy on
 a non-`binary` mask or in the role `region`, two conversions of one mask's objects use) stays a

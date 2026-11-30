@@ -3,9 +3,12 @@
 - **Status:** **Accepted** by the owner on 29 November 2026 ("Accept and merge"), after a revision following an adversarial audit the same day
   ([revision](#revision-after-the-adversarial-audit-of-29-november-2026)). It encodes the owner's decisions of that day
   ([below](#owner-decisions-of-29-november-2026)), including the go-ahead to migrate every brick before the next release.
-  Not implemented in any brick yet. Two bricks shipped a first version the same day, in different shapes:
+  Partly implemented: preprocessing, normalization, MorphoEmbed and MorphoRelate vendor the module ([pins](../pins.md#the-settings-module-adr-0011));
+  the other bricks follow the migration below. Extended by [ADR 0007 revision R2](0007-run-folder-entry.md#revision-of-30-november-2026)
+  (30 November 2026): `settings -o --run-folder`, `--set`, `entry_settings.json`, `ENTRY_SETTING_*`. Before this ADR,
+  two bricks shipped a first version the same day, in different shapes:
   - MorphoEmbed `main` `cf9c769` (from its PR 80): `morphoembed.settings`, JSON with a `_common` section;
-  - fiberfeatures PR 238 (open): `fiberfeatures.settings`, TOML with `[common.<key>]` tables.
+  - fiberfeatures PR 238 (merged): `fiberfeatures.settings`, TOML with `[common.<key>]` tables.
 
   This ADR makes them one contract.
 - **Amends:** nothing normative of experiment-v1 or ADRs 0001–0008. It is **consistent with [ADR 0007](0007-run-folder-entry.md)
@@ -149,7 +152,7 @@ Already in `main`: MorphoFeature PR 292 (manifest `default`, `unit` and `help`) 
 | Order | Brick | What changes | Released |
 |---|---|---|---|
 | 1 | normalization | `NormalizationSettings` defaults file. Scope words `biological_repeat \| fov \| plane \| patch`, default `biological_repeat`: `plane` is new code, and `image` stays readable as `fov` | **first** (minor) |
-| 2 | CellPatcher | Sections `common` (filters, export, extraction, normalization, matching sub-tables), `cell`, `grid`, `random`, `whole_fov`; `mode` is the selector. Scope words as in 1 (`normalization.py`). Package data in `setup.py`. `save_default_config` / `load_config` / `save_config_for_mode` stay as wrappers. `run_config.json` is a run record, out of scope | after 1 |
+| 2 | CellPatcher | Sections `common` (filters, export, extraction, normalization, matching sub-tables), `cell`, `grid`, `random`, `whole_fov`; `mode` is the selector. Scope words as in 1 (`normalization.py`). Package data in `setup.py`. `save_default_config` / `load_config` / `save_config_for_mode` stay as wrappers. `run_config.json` is a run record, out of scope. `cell.exclude_border` becomes `keep_border_objects` (inverted; [ADR 0012](0012-run-level-fits-and-patch-sets.md) FP9) | after 1 |
 | 3 | MorphoEmbed | Top-level sections, one per model (lifted from `models:`); `common`; TOML (JSON read). A **generated, committed** `defaults.toml` for the 101 models, tested equal to `models.json`. `model_channels` is free-form; `cellpatcher` and `normalization` deep-merge | wave 1 |
 | 4 | fiberfeatures | Sections chosen by calibration (`section_by: calibration_unit`), `length_unit` out of the file; the vendored module; `request_parameters` | wave 1 |
 | 5 | MorphoRelate | Only `[analysis]` (`AnalysisConfig`) becomes the settings section. `[input]`/`[output]` stay its project file, and `run_config.json` stays readable. `<CHOOSE:…>` keeps meaning required | wave 1 |

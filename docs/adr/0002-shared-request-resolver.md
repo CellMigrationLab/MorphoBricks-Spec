@@ -5,14 +5,15 @@
   answered the same day, [below](#owner-answers-10-november-2026)). Amended on 11 November 2026
   for parent-label masks (resolver contract version 2,
   [below](#resolver-contract-version-2-parent-label-masks-11-november-2026); ADR 0001 PL1).
-  AR5 is amended by [ADR 0005](0005-binary-masks.md) (proposed, 15 November 2026): one helper in
+  AR5 is amended by [ADR 0005](0005-binary-masks.md) (accepted, 15 November 2026): one helper in
   preprocessing applies the conversion, 8-connected and fixed, and the resolver records it (resolver
   contract version 3, [below](#resolver-contract-version-3-the-conversion-record-adr-0005)).
   Specification only: it changes no fixture, golden or validator (`python -I tools/audit/refval.py fixtures .` unchanged).
   The first implementation is a **draft** pull request in morphobricks-preprocessing
   (`claude/resolve-request`, target v0.5.1), unmerged until after the v0.5.0 tag.
   Amended on 17 November 2026 for the recorded FOV subset (owner decision AR12, G4 scenario A04;
-  resolver contract version 4, [below](#resolver-contract-version-4-the-recorded-fov-subset-17-november-2026)):
+  resolver contract version 4, [below](#resolver-contract-version-4-the-recorded-fov-subset-17-november-2026);
+  it amends ADR 0005 BM10's supported set and fixture F13):
   the decision is the owner's; its encoding (field name, record keys, code name, message, digest) is
   proposed for review in the PR that adds it. It adds the reference rules `tools/fov_scope_spec.py`
   and their golden cases (`python -I -m pytest tools`); no description fixture, golden or validator
@@ -142,7 +143,7 @@ is version 2 (`RESOLVER_VERSION = 2`, AR8); everything else above stands, and no
 
 ### Resolver contract version 3: the conversion record (ADR 0005)
 
-[ADR 0005](0005-binary-masks.md) (proposed, 15 November 2026) adds one output, one refusal and one
+[ADR 0005](0005-binary-masks.md) (accepted, 15 November 2026) adds one output, one refusal and one
 request rule, so the contract is version 3 (`RESOLVER_VERSION = 3`); everything above stands, and no
 `A_*` code is added.
 

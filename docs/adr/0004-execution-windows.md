@@ -2,7 +2,10 @@
 
 - **Status:** **Accepted** (owner, 14 November 2026). EW11 (window histograms) is an **accepted owner
   decision of 15 November 2026, not implemented**: no brick has code for it yet, and its two steps
-  land in the order stated in [its section](#window-histograms-ew11). Owner answers of 15 November 2026 (evening) on its open choices: a missing or mismatched plane histogram gives `not_measured` rows and the run continues; `conversion_id` covers the resolved settings and the scikit-image version only (not numpy or normalization), with an unset white resolved to the default (for the presets with an optional white only; canonical values of 16 November in [the conversion identity](#step-2-derived-images)); one `window_scaling.csv` row per column and scaling step; exact tail sums stored beside mean and std (**withdrawn by the owner, 16 November 2026**: no tail sums are stored, see [tail moments](#exact-sum-conformance-step-1)); sparse `counts`; a disagreeing duplicate report makes the row `not_measured`; diagnostics stored as counts. Owner decisions of 16 November 2026: `image_kind` in the histogram key; the tail sums withdrawn (above); the scaling reason `valid_empty` removed (an empty window is `patch_not_measured`); the analytic bounds of a derived-image spec rounded outward to float32 (numeric policy of step 2). The owner decisions it encodes are recorded in
+  land in the order stated in [its section](#window-histograms-ew11). EW11's plane table and
+  `reference_sha256` are amended by [ADR 0008](0008-plane-histograms-v6.md) (19 November 2026): schema version 6 and the
+  table's content digest (`content_sha256`, PQ6, PQ9); the text below is aligned. The `run` scope's fits are decided by
+  [ADR 0012](0012-run-level-fits-and-patch-sets.md). Owner answers of 15 November 2026 (evening) on its open choices: a missing or mismatched plane histogram gives `not_measured` rows and the run continues; `conversion_id` covers the resolved settings and the scikit-image version only (not numpy or normalization), with an unset white resolved to the default (for the presets with an optional white only; canonical values of 16 November in [the conversion identity](#step-2-derived-images)); one `window_scaling.csv` row per column and scaling step; exact tail sums stored beside mean and std (**withdrawn by the owner, 16 November 2026**: no tail sums are stored, see [tail moments](#exact-sum-conformance-step-1)); sparse `counts`; a disagreeing duplicate report makes the row `not_measured`; diagnostics stored as counts. Owner decisions of 16 November 2026: `image_kind` in the histogram key; the tail sums withdrawn (above); the scaling reason `valid_empty` removed (an empty window is `patch_not_measured`); the analytic bounds of a derived-image spec rounded outward to float32 (numeric policy of step 2). The owner decisions it encodes are recorded in
   [the one-route design](../design/one-route.md) (section 7 and the decisions table; the design itself
   stays proposed until its gates are met). Specification only: no fixture, golden or validator of `experiment-v1.md` changes
   (`python -I tools/audit/refval.py fixtures .` unchanged). The coordinate conversions are executable
@@ -168,11 +171,12 @@ form, implemented once in the normalization brick (`canonical_json`) and tested:
 
 ### Step 1: source channels
 
-**Reference binning.** The plane's row in `plane_histograms.csv` (schema version 5, contract §6.2)
+**Reference binning.** The plane's row in the plane histogram table (`plane_histograms.parquet`, schema version 6,
+[ADR 0008](0008-plane-histograms-v6.md); schema version 5 `plane_histograms.csv` before it, contract §6.2)
 written by the preprocessing brick for the channel: `bin_count`, `Histogram_BinningMin_<ID>`,
 `Histogram_BinningMax_<ID>`, under the run's `HistogramSettings` (`minmax` or `robust`, §1.4).
-The reference identity is the `plane_id`, the channel ID, the table's SHA-256 (`csv_sha256` of the
-preprocessing `run_manifest.json`) and the histogram settings. Consequences:
+The reference identity is the `plane_id`, the channel ID, the table's content digest (`content_sha256`,
+ADR 0008 PQ6) and the histogram settings. Consequences:
 
 - An integer plane with `W ≤ n` values is exact, and bin `i` holds the value `binning_min + i`. An
   8-bit channel (an `R`, `G` or `B` of an RGB unit) with the default 256 bins therefore **inherits
@@ -183,7 +187,7 @@ preprocessing `run_manifest.json`) and the histogram settings. Consequences:
 - The window's dtype must equal the plane row's `dtype`; the bin count is the plane's, the same for
   every plane of a preprocessing run (§1.2.1).
 
-**No guessed limits.** A plane without a row in the referenced `plane_histograms.csv` (no
+**No guessed limits.** A plane without a row in the referenced plane histogram table (no
 preprocessing statistics), or whose row cannot be shown to describe the pixels MorphoFeature reads
 (another source file, plane or dtype; a projected or converted copy on one side only; a table whose
 SHA-256 differs from the one recorded when the run was planned), gets **no** source-channel histogram:
@@ -622,7 +626,7 @@ zero_count,floored_count,negative_count,above_white_count,white_clipped_count
 | `image`, `image_kind`, `dtype` | Channel ID or derived image name; `source_channel` or `derived`; the plane's dtype, or `float32` for a derived image |
 | `status`, `reason` | `measured` (reason empty) or `not_measured` with a reason of the frozen list below |
 | `providers_reporting`, `providers_not_reporting` | Derived rows (above); empty for source rows |
-| `reference_kind`, `reference_sha256`, `histogram_range` | `plane_histogram`, the SHA-256 of `plane_histograms.csv`, `minmax` or `robust`; or `output_histogram_spec`, the `spec_sha256`, empty |
+| `reference_kind`, `reference_sha256`, `histogram_range` | `plane_histogram`, the plane table's `content_sha256` (ADR 0008 PQ6), `minmax` or `robust`; or `output_histogram_spec`, the `spec_sha256`, empty |
 | `preset` … `spec_sha256` | Derived rows; empty for source rows; `conversion_id`, `spec_version`, `spec_sha256` also empty for `passthrough` |
 | `bin_count`, `binning_min`, `binning_max` | Reference binning, per row (a source channel's and a derived image's bin counts differ) |
 | `analytic_min`, `analytic_max`, `tolerance` | Derived rows: from the spec; empty for source rows |
@@ -739,7 +743,7 @@ repository's `fixtures/` (which holds `experiment-v1.md` data only):
 | Tail overflow (N1): finite float64 tail values near `1e300`, whose squares overflow float64 | Window and pooled mean and std finite and within the tolerance (exact-rational pooling); no `inf` and no refusal |
 | 8-bit `R`, `G`, `B` with a plane minimum above 0 | Bin `i` holds `binning_min + i`; exact |
 | Constant plane | Every valid pixel in bin 0, in every patch |
-| Plane without a `plane_histograms.csv` row, or a SHA-256 mismatch | `not_measured` with the reason; features unchanged |
+| Plane without a plane-table row, or a content-digest mismatch (ADR 0008) | `not_measured` with the reason; features unchanged |
 | Each bounded family at its extreme 8-bit inputs | `bin_count` 1024, limits `analytic ± tolerance`, empty tails |
 | `OutputHistogramSpec` goldens G1-G5 (F1) | `conversion_id`, every float bit for bit (`float.hex`) and `spec_sha256` as in `tools/test_window_histogram_spec.py` |
 | A derived value outside the widened limits (injected) | Counted in the tail, never an end bin |
@@ -815,12 +819,13 @@ feature value.
 - **The bridges can place patch rectangles and centroids exactly** with the conversion table. Per-row
   frames in QuPath still need LabConstrictor-QuPath #50/#51 (design §4.10). This ADR only makes the
   numbers unambiguous.
-- **Not decided here:** series and level fields (later amendment), the `run` scope's fits (design §4.6),
+- **Not decided here:** series and level fields (later amendment), the `run` scope's fits (design §4.6; decided by [ADR 0012](0012-run-level-fits-and-patch-sets.md)),
   streamed output and resume, object tiling, random and cell patches.
 
 ## Open points (decided in the implementing PRs)
 
-1. Whether the catalogue file lives with the run's patch outputs or with CellPatcher's export.
+1. Whether the catalogue file lives with the run's patch outputs or with CellPatcher's export (ADR 0012 FP4 moves
+   the patch-set model to CellPatcher; who writes the file is still open).
 2. The per-feature CPU/CUDA tolerances for fiberfeatures, measured in the CUDA-lane PR (design 7.5,
    PR 7).
 3. ~~Whether a windowed call may return `valid_empty` without listing its patch in

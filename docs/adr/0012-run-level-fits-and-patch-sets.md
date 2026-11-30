@@ -5,7 +5,8 @@
   ([below](#owner-decisions-of-30-november-2026)); its modelling choices are listed
   [below](#modelling-choices-for-the-owners-review) and its open questions [at the end](#open-questions-for-the-owner).
   Not implemented. The brick PRs follow (order below). The location of the 27-FOV dataset (answer 5) is still to be given.
-- **Amends:** nothing normative of experiment-v1 or ADRs 0001–0006, 0008 or 0011. It is the companion of the
+- **Amends:** nothing normative of experiment-v1 or ADRs 0001–0006 or 0008; it adds one item to ADR 0011's migration
+  row 2 (CellPatcher's `exclude_border` → `keep_border_objects`, FP9). It is the companion of the
   [revision of ADR 0007 of 30 November 2026](0007-run-folder-entry.md#revision-of-30-november-2026), which gives
   MorphoObjects and MorphoEmbed their own entry (D1): MorphoEmbed alone needs exactly the fits this ADR moves. It adds one
   row to the [conformance plan](../conformance-plan.md) §4 ("Run-level fits and patch sets"). No fixture, golden or
@@ -282,7 +283,7 @@ model forward pass) may differ by thread count.
 6. **Release, in dependency order:** preprocessing **v0.10.0** (normalization stays at `v0.9.0`, already the pin of
    preprocessing `main`), then CellPatcher, then MorphoObjects, MorphoEmbed, MorphoRelate and fiberfeatures, then
    MorphoFeature, then MorphoCoverage. Each brick replaces its commit pin by the tag in its release commit
-   ([`docs/pins.md`](../pins.md)).
+   (in its `pyproject.toml` or `setup.py`).
 
 ## Modelling choices for the owner's review
 

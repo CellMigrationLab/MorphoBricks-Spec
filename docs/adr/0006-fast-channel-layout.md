@@ -306,6 +306,9 @@ Not owner decisions; each may be amended.
 
 ## Open questions
 
+O1 and O2 were resolved at acceptance (20 November 2026) as recommended; both are normative in
+[experiment-v1 §8](../experiment-v1.md). O3 is resolved as stated.
+
 - **O1. Different confirmed aliases inside one fast unit.** Recommendation: accept (each image has
   evidence for the channel at its index; FC3 is a per-image rule) and record each name as read.
   Alternative: keep strict's rule that header names at one C index are equal across a unit's FOVs,

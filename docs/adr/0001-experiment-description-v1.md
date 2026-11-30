@@ -1,13 +1,13 @@
 # ADR 0001: experiment description v1 (`morphobricks.toml`)
 
 - **Status:** Accepted (owner decisions of 6 and 7 November 2026, five rounds, including the later
-  refinement D5). Specification only; nothing is implemented. The fixed-SHA consumer audit
+  refinement D5). Implemented by morphobricks-preprocessing, the reference reader (pins in [pins.md](../pins.md)). The fixed-SHA consumer audit
   (roadmap S0.1) is done ([PR #5](https://github.com/CellMigrationLab/MorphoBricks-Spec/pull/5)); the
   third round below answers its questions; the fourth round (FR1, FR2) separates condition and
   technical-repeat IDs from their folder labels and states the limit of CSV byte-identity; the
   fifth round (7 November 2026, SQ2, SQ6-SQ8) settles the Stage 1 design questions. PL1
   (11 November 2026) supersedes AQ8: `parent_labels` masks are described in v1. Amended by
-  [ADR 0005](0005-binary-masks.md) (proposed, 15 November 2026): the connectivity of a binary
+  [ADR 0005](0005-binary-masks.md) (accepted, 15 November 2026): the connectivity of a binary
   mask's pieces and objects is 8, fixed (BM1); the stale "4-connected" evidence of PL1 is marked;
   D10's value rule becomes {0, v} for one positive v (BM11).
   Amended by [ADR 0006](0006-fast-channel-layout.md) (accepted 20 November 2026; decisions of 16 November 2026, FC1-FC4): fast
@@ -95,8 +95,7 @@ Stage 0 freezes the decisions, the normative schema and the fixtures before any 
 
 ### Owner decisions of 6 November 2026, second round (LabChronicle audit, all accepted)
 
-Evidence: the LabChronicle lessons audit (`docs/audits/labchronicle-lessons-2026-11-06.md` on
-branch `claude/labchronicle-lessons`, PR #4; not yet on this branch, so not linked), an audit of
+Evidence: the [LabChronicle lessons audit](../audits/labchronicle-lessons-2026-11-06.md) (PR #4), an audit of
 LabChronicle at `a341912`. LabChronicle is evidence of failure modes, not a dependency. Fixture
 numbers refer to `fixtures/`.
 
@@ -122,8 +121,7 @@ Also stated: expected `experiment_design.csv` outputs are deferred to Stage 1 (g
 
 ### Owner decisions of 6 November 2026, third round (S0.1 consumer audit, all accepted)
 
-Evidence: the S0.1 fixed-SHA consumer audit (`docs/audits/s01-consumer-audit-2026-11-06.md` on
-branch `claude/s01-consumer-audit`, PR #5; not on this branch, so not linked), section 10, owner
+Evidence: the [S0.1 fixed-SHA consumer audit](../audits/s01-consumer-audit-2026-11-06.md) (PR #5), section 10, owner
 questions Q1-Q13. They are numbered **AQ1-AQ13** here so that they do not collide with the Q1-Q5 of
 the second round above. Where an AQ refines an earlier decision, the earlier row stays as history
 and the normative text states the result. Fixture numbers refer to `fixtures/`; P-numbers to the
@@ -407,7 +405,8 @@ flipped.
 
 Decided by the owner on 10 November 2026 after the S3.1 benchmark and recorded in
 [ADR 0003](0003-plane-histograms-v5.md): the semantic-wide candidate is `plane_histograms.csv`
-schema version 5 (HV1-HV4). The candidates and criteria below are kept as they were written.
+schema version 5 (HV1-HV4). Amended by [ADR 0008](0008-plane-histograms-v6.md) (19 November 2026):
+schema version 6, `plane_histograms.parquet`. The candidates and criteria below are kept as they were written.
 
 | Candidate | Shape | Status |
 |---|---|---|

@@ -23,7 +23,7 @@
   where they were merged, #44). Two things change: its pointer to the plane table (the version 6
   table), and **the meaning of `reference_sha256`**, which becomes the plane table's content digest
   ([normative clause](#ew11s-reference-digest-normative-supersedes-adr-0004-ew11-on-this-point)).
-  ADR 0004's own text is amended in a later PR, at these places, stale since this ADR's acceptance:
+  ADR 0004's own text was amended at these places on 30 November 2026:
   L171 and L186 (`plane_histograms.csv`, schema version 5), L174 (the reference identity as "the
   table's SHA-256 (`csv_sha256` of the preprocessing `run_manifest.json`)"), L625 (`reference_sha256`
   as "the SHA-256 of `plane_histograms.csv`") and L742 (a "SHA-256 mismatch").
@@ -120,9 +120,11 @@ the same content (another `pyarrow`, other writer settings, another platform) is
 mismatch; a table with other content is. The column keeps its name and its 64 hex characters, and
 the window table's grammar and schema are unchanged. The reference check is `reference_matches` in
 `tools/plane_histograms_v6.py`, tested with `pv01` against `pv06` (same content, other bytes: no
-mismatch). ADR 0004's own text is amended to say so in a later PR.
+mismatch). ADR 0004's text says so (amended 30 November 2026).
 
-### Release gate across `pyarrow` versions (normative; owner decision of 19 November 2026)
+### Release gate across `pyarrow` versions
+
+Normative; owner decision of 19 November 2026.
 
 `pyarrow>=18` has no upper bound, so compatibility with each new `pyarrow` is shown before each
 release, never assumed. **Before every release** of a brick that reads or writes plane histograms
@@ -225,10 +227,8 @@ CellPatcher `de5b5ae`, MorphoFeature `b9a6734`.
 - **This repository**: ADR 0003 gets a pointer; the conformance plan's "Histogram table v5" row
   becomes "v6" (one row per plane, PQ2-PQ7, content digests); `tools/requirements.txt` holds
   `pyarrow` for the Spec's own reference tools (no brick reads it).
-- **ADR 0007** (run-folder entry, proposed, Spec #48): the run-folder identity of its entry record
-  should use the plane table's `content_sha256`, not its file SHA-256. Its text refers to schema 5
-  and the file digest (ADR 0007 L38, L326, L437 at #48's head `68cf7e1`); it is aligned in #48, not
-  here.
+- **ADR 0007** (run-folder entry, accepted 30 November 2026): its `run_folder` identity uses the plane
+  table's `content_sha256` (ADR 0007, Identity).
 - **Window histograms (EW11)**: not implemented yet; its grammar is unchanged (PQ9). When it is
   implemented, `reference_sha256` is the plane table's `content_sha256`.
 

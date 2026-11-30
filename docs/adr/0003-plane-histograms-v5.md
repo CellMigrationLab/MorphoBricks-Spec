@@ -86,7 +86,7 @@ proposed a last normalization 0.3.x patch release naming version 5; it is a note
 
 ## Consequences
 
-- ADR 0001's "Histogram representation: candidates and criteria only (not decided)" is decided
+- ADR 0001's "Histogram representation: candidates and criteria only" is decided
   here: the semantic-wide candidate, with the failed state removed (HV3). ADR 0001 owner decision 12
   is fulfilled.
 - Roadmap S3.1 becomes the record of this decision; S3.2 and S3.3 implement it (normalization's

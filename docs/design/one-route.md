@@ -34,6 +34,9 @@ issue #83), and tiling Z/T plane by plane needs that lifted first.
    - MorphoFeature: scheduling, fits lifecycle, outputs;
    - providers: science;
    - bridges: UI, identity, placement. Bridges never tile.
+
+   *Note (30 November 2026):* run-level fits, crop extent, patch sets and the border rule are placed by
+   [ADR 0012](../adr/0012-run-level-fits-and-patch-sets.md) (preprocessing and CellPatcher), which supersedes the fit roles above.
 4. **A shared contract in the Spec, not shared code.** Each brick implements its scheduler against the
    same identity, frame, resource and merge fields.
 5. **Execution invariance is proven, not assumed.** Every claim of equality has a conformance fixture
@@ -177,7 +180,7 @@ scale.
 
 Fits are staged global estimators with **immutable fit records**: scope, inputs, estimator, exactness,
 pixel population. They generalise MorphoFeature's existing fit machinery; there is no per-provider
-mechanism.
+mechanism. *Superseded for run-level fits by [ADR 0012](../adr/0012-run-level-fits-and-patch-sets.md) (30 November 2026).*
 
 | Statistic | Rule |
 | --- | --- |
@@ -389,7 +392,7 @@ MorphoObjects `main`.
 
 | # | Repository | Size | Content | Tests |
 | --- | --- | --- | --- | --- |
-| 1 | Spec | S/M | ADR 0004 / `docs/execution-v1.md`: frame subset, typed coordinates (`bounds`, `context_bounds` as `pixel_edge`, a `local` window origin), margin record, `patch_window` scope, column fields `scaling_scope` and `feature_group`, catalogue format version | coordinate-conversion fixture |
+| 1 | Spec | S/M | ADR 0004: frame subset, typed coordinates (`bounds`, `context_bounds` as `pixel_edge`, a `local` window origin), margin record, `patch_window` scope, column fields `scaling_scope` and `feature_group`, catalogue format version | coordinate-conversion fixture |
 | 2 | CellPatcher | S | `context_bounds`, exported; then a release and pin moves | edges, corners, refusal of negative or float margins |
 | 3 | MorphoFeature | M | the `windowed_execution` field and hook; `windows.py` (in-memory window read); `rgb_inputs.provider_planes(bounds=)`; `provider-api.md` §6a | manifest without the field unchanged; RGB window = slice of the whole stack |
 | 4 | MorphoFeature | M/L | window units (serial), per-window merge, persisted catalogue, column section, run record | fake windowed provider; default route bitwise unchanged |
