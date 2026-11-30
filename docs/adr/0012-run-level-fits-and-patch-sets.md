@@ -1,11 +1,11 @@
 # ADR 0012: run-level fits and patch sets belong to the bricks that own their data
 
-- **Status:** **Accepted** by the owner on 30 November 2026 ("accept both ADRs and merge"), proposed the same day; the owner answered its six open questions the same day
-  ([answers](#owner-answers-of-30-november-2026)), and added FP9 (the border rule). It encodes the owner's decision D2 of 30 November 2026
-  ([below](#owner-decisions-of-30-november-2026)); its modelling choices are listed
-  [below](#modelling-choices-for-the-owners-review) and its open questions [at the end](#open-questions-for-the-owner).
-  Not implemented. The brick PRs follow (order below). The location of the 27-FOV dataset (answer 5) is still to be given.
-- **Amends:** nothing normative of experiment-v1 or ADRs 0001–0006, 0008 or 0011. It is the companion of the
+- **Status:** **Accepted** by the owner on 30 November 2026 ("accept both ADRs and merge"), proposed the same day. It
+  encodes the owner's decision D2 of that day ([below](#owner-decisions-of-30-november-2026)); the owner's
+  [answers](#owner-answers-of-30-november-2026) to its six questions added FP9 (the border rule). Not implemented: the brick
+  PRs follow ([order](#order-of-the-prs-one-wave-d3)). Still to be given by the owner: where the 27-FOV dataset lives (answer 5).
+- **Amends:** nothing normative of experiment-v1 or ADRs 0001–0006 or 0008; it adds one item to ADR 0011's migration
+  row 2 (CellPatcher's `exclude_border` → `keep_border_objects`, FP9). It is the companion of the
   [revision of ADR 0007 of 30 November 2026](0007-run-folder-entry.md#revision-of-30-november-2026), which gives
   MorphoObjects and MorphoEmbed their own entry (D1): MorphoEmbed alone needs exactly the fits this ADR moves. It adds one
   row to the [conformance plan](../conformance-plan.md) §4 ("Run-level fits and patch sets"). No fixture, golden or
@@ -260,7 +260,7 @@ timestamps and absolute paths.
 | T5 | Patch sets | CellPatcher; MorphoFeature | Every `PatchDescriptor.plain()` and MorphoFeature's patch catalogue file byte-identical to before for: `grid` with and without `include_partial`; `random` with `seed_scope` `position` and `plane`, a sampling mask, `min_mask_fraction` unset, `0` and `0.5`, an empty sampling region (`empty_region`), an exhausted sampling (`sampling_exhausted`); `cell` with a numeric and a `fitted` side; `whole_fov` with `squares` |
 | T6 | End to end, through MorphoFeature | MorphoFeature (release gate) | The **27-FOV end-to-end run** (one run file with every installed provider and patch sets): every file under the output's `features/`, `objects/`, `patches/` and `coverage/` byte-identical to before, and `run_manifest.json` equal outside the excluded fields; MorphoFeature's `tests/test_cross_brick_e2e.py` passes unchanged |
 | T8 | Border rule | preprocessing; CellPatcher; MorphoFeature | `border_labels` equals CellPatcher's before on masks with objects on each edge and corner, an empty mask and a label above int32 (its refusal unchanged); CellPatcher's cell patches with `exclude_border` true and false, and MorphoFeature's tables and `objects_not_measured` with `keep_border_objects` false and true, byte-identical to before |
-| T7 | MorphoEmbed alone vs through MorphoFeature | MorphoEmbed | On the 27-FOV run and on `v01` with the same settings: the fitted `scaling` and `crop_extent` records byte-identical; the embedding table byte-identical at the same thread setting; where only the thread count differs, the same rows, keys, columns and order exactly, and every value within the stated tolerance ([open question 4](#open-questions-for-the-owner)) |
+| T7 | MorphoEmbed alone vs through MorphoFeature | MorphoEmbed | On the 27-FOV run and on `v01` with the same settings: the fitted `scaling` and `crop_extent` records byte-identical; the embedding table byte-identical at the same thread setting; where only the thread count differs, the same rows, keys, columns and order exactly, and every value within the stated tolerance ([owner answer 4](#owner-answers-of-30-november-2026)) |
 
 T8 and the fits are deterministic; the fits themselves are single-threaded float64 arithmetic in normalization, so T1-T5 admit no tolerance. Only T7 (a
 model forward pass) may differ by thread count.
@@ -282,7 +282,7 @@ model forward pass) may differ by thread count.
 6. **Release, in dependency order:** preprocessing **v0.10.0** (normalization stays at `v0.9.0`, already the pin of
    preprocessing `main`), then CellPatcher, then MorphoObjects, MorphoEmbed, MorphoRelate and fiberfeatures, then
    MorphoFeature, then MorphoCoverage. Each brick replaces its commit pin by the tag in its release commit
-   ([`docs/pins.md`](../pins.md)).
+   (in its `pyproject.toml` or `setup.py`).
 
 ## Modelling choices for the owner's review
 
@@ -291,7 +291,7 @@ model forward pass) may differ by thread count.
    (ADR 0011, migration step 1).
 2. **One arithmetic route,** normalization's `fit` per group, as CellPatcher does; MorphoFeature's own pooling loop
    (`PooledHistogram` and a method function per channel, MF `scaling.py:312-314`) goes. T2 shows whether both give the same
-   bits ([open question 1](#open-questions-for-the-owner)).
+   bits; a difference stops the wave ([owner answer 1](#owner-answers-of-30-november-2026)).
 3. **The parameter format providers read** (`by_repeat_name`, `by_fov`) moves with the fit, so MorphoFeature and
    MorphoEmbed alone produce it with one function.
 4. **`FIT_*` constructors in preprocessing,** also for CellPatcher's `FIT_NO_OBJECT`: one family, one place, as ADR 0007
@@ -317,25 +317,4 @@ model forward pass) may differ by thread count.
 
 ## Open questions for the owner
 
-Each with the recommendation first. **All six were answered on 30 November 2026** ([above](#owner-answers-of-30-november-2026)); the location of the 27-FOV dataset is still to be given.
-
-1. **If T2 finds a difference between normalization's `fit` and MorphoFeature's pooling loop.** *Recommended:* stop and
-   bring the difference (which channels, groups, and by how many units in the last place) to the owner before any brick
-   release; never adopt a tolerance for a fit. Alternative: keep MorphoFeature's loop as a second route in preprocessing
-   (two routes for one value, against normalization's "every algorithm once").
-2. **The image route of the fit** (`fit_from_histograms: false`). *Recommended:* keep it, as `source="images"` in
-   preprocessing (it owns the histogram of a plane and reads the images). Alternative: drop it; every fit reads the run's
-   table.
-3. **Fits of FOVs held in memory** (no run, groups given: MF `repeat_groups.py:102-119`, `fits.py:47-50`). *Recommended:*
-   keep them in MorphoFeature as a thin call of normalization's `scope_groups` and `fit` (no folder is read, so
-   normalization's rule holds). Alternative: remove the in-memory fit; a fit always needs a run folder.
-4. **The tolerance of T7** (MorphoEmbed alone vs through MorphoFeature when only the thread count differs).
-   *Recommended:* for float32 embeddings, every value within `1e-5 × max(1, |reference|)`, with rows, keys, columns, order
-   and object counts exact; anything else fails. Alternative: require the same thread setting on both routes and accept
-   only byte identity.
-5. **The 27-FOV end-to-end run.** It is in none of the repositories at the commits read. *Recommended:* the owner names
-   where it lives; T6 and T7 run on it as a release gate, and the "before" SHA-256 list is committed in MorphoFeature's
-   test data with the run folder's `run_manifest.json` SHA-256 identifying the dataset. Alternative: a smaller committed
-   run built by `make_described_run` from `v03`, with the 27-FOV run checked by hand once.
-6. **MorphoFeature's provider prefix on fit refusals** (MF `fits.py:323-324`). *Recommended:* drop it, and name the
-   provider in `subjects` (FP7). Alternative: keep the prefix, as a documented exception to ADR 0005's propagation rule.
+*Questions 1-6 were answered on 30 November 2026; see [Owner answers](#owner-answers-of-30-november-2026). The questions, with their recommendations and alternatives, are in git history.*

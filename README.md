@@ -187,9 +187,8 @@ The work is staged; each stage has a gate that is declared only after the tests 
 | 3: Mixed layouts | Acquisitions with different channel sets or orders processed in one experiment | Started (owner decision of 11 November 2026, roadmap S3.3): preprocessing processes different channel lists of one image type, checked per unit. A described run whose acquisitions have different image types (RGB beside channel images) is still refused (`R_HETEROGENEOUS_LAYOUT_NOT_ENABLED`). Gate G3, a verification gate on the released set, was declared by the owner on 17 November 2026 ([roadmap](docs/roadmap.md)) |
 | 4: Masks and regression | Progressive segmentation, end-to-end tests across all bricks, migration guide | Not started |
 
-The detailed plan, with gates and acceptance tests, is [docs/roadmap.md](docs/roadmap.md);
-how it is sequenced against everything else in MorphoBricks is
-[docs/master-roadmap.md](docs/master-roadmap.md). The architectural discussion is
+The detailed plan, with gates and acceptance tests, is [docs/roadmap.md](docs/roadmap.md).
+The architectural discussion is
 [RFC #1](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/1).
 
 ## For developers
@@ -206,7 +205,7 @@ writer or a brick that consumes the description.
   verbatim, with the alternatives that were rejected and why.
 - [Conformance plan](docs/conformance-plan.md): how preprocessing turns the fixtures into
   executable tests, the physical scenarios P01 to P35, and the exit criteria of gate G1.
-- [Roadmap](docs/roadmap.md) and [master roadmap](docs/master-roadmap.md).
+- [Roadmap](docs/roadmap.md).
 - [One route for every image size and type](docs/design/one-route.md): **proposed, not
   normative**. The whole-slide, multithreaded, bridge-compatible design (umbrella #2), with its
   acceptance gates.

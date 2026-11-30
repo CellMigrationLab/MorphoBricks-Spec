@@ -1,14 +1,20 @@
 # ADR 0004: execution windows, typed coordinates and the patch catalogue (first slice)
 
-- **Status:** **Accepted** (owner, 14 November 2026). EW11 (window histograms) is an **accepted owner
-  decision of 15 November 2026, not implemented**: no brick has code for it yet, and its two steps
-  land in the order stated in [its section](#window-histograms-ew11). Owner answers of 15 November 2026 (evening) on its open choices: a missing or mismatched plane histogram gives `not_measured` rows and the run continues; `conversion_id` covers the resolved settings and the scikit-image version only (not numpy or normalization), with an unset white resolved to the default (for the presets with an optional white only; canonical values of 16 November in [the conversion identity](#step-2-derived-images)); one `window_scaling.csv` row per column and scaling step; exact tail sums stored beside mean and std (**withdrawn by the owner, 16 November 2026**: no tail sums are stored, see [tail moments](#exact-sum-conformance-step-1)); sparse `counts`; a disagreeing duplicate report makes the row `not_measured`; diagnostics stored as counts. Owner decisions of 16 November 2026: `image_kind` in the histogram key; the tail sums withdrawn (above); the scaling reason `valid_empty` removed (an empty window is `patch_not_measured`); the analytic bounds of a derived-image spec rounded outward to float32 (numeric policy of step 2). The owner decisions it encodes are recorded in
-  [the one-route design](../design/one-route.md) (section 7 and the decisions table; the design itself
-  stays proposed until its gates are met). Specification only: no fixture, golden or validator of `experiment-v1.md` changes
-  (`python -I tools/audit/refval.py fixtures .` unchanged). The coordinate conversions are executable
-  in `tools/execution_frames.py`, with their cases in `tools/test_execution_frames.py`; EW11's canonical
-  JSON, conversion identity, histogram spec goldens and duplicate comparison in
-  `tools/window_histogram_spec.py`, with their cases in `tools/test_window_histogram_spec.py`.
+- **Status:** **Accepted** (owner, 14 November 2026). Amended by
+  [ADR 0008](0008-plane-histograms-v6.md) (19 November 2026: EW11's plane table is schema version 6
+  and its reference is the table's `content_sha256`, PQ6, PQ9) and
+  [ADR 0012](0012-run-level-fits-and-patch-sets.md) (the `run` scope's fits). EW11 (window
+  histograms) is an accepted owner decision of 15 November 2026, with owner answers of 15 November
+  (evening) and 16 November 2026 encoded in [its section](#window-histograms-ew11); **not
+  implemented**: no brick has code for it yet. The owner decisions are also recorded in
+  [the one-route design](../design/one-route.md) (section 7 and the decisions table; the design
+  itself stays proposed until its gates are met). Specification only: no fixture, golden or
+  validator of `experiment-v1.md` changes (`python -I tools/audit/refval.py fixtures .` unchanged).
+  Executable references: the coordinate conversions in `tools/execution_frames.py` (cases in `tools/test_execution_frames.py`); EW11's canonical JSON,
+  conversion identity, histogram spec goldens and duplicate comparison in
+  `tools/window_histogram_spec.py` (cases in `tools/test_window_histogram_spec.py`).
+  *The tail sums of 15 November and the scaling reason `valid_empty` were withdrawn by the owner on
+  16 November 2026; the earlier text is in git history.*
 - **Tracking:** umbrella [#2](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/2); the
   design `docs/design/one-route.md` (PR #38), section 7.5, PR 1 of 8. The implementing PRs follow in
   order: CellPatcher (`context_bounds`), MorphoFeature (manifest field, window units, pool, CUDA lane),
@@ -168,11 +174,12 @@ form, implemented once in the normalization brick (`canonical_json`) and tested:
 
 ### Step 1: source channels
 
-**Reference binning.** The plane's row in `plane_histograms.csv` (schema version 5, contract §6.2)
+**Reference binning.** The plane's row in the plane histogram table (`plane_histograms.parquet`, schema version 6,
+[ADR 0008](0008-plane-histograms-v6.md); schema version 5 `plane_histograms.csv` before it, contract §6.2)
 written by the preprocessing brick for the channel: `bin_count`, `Histogram_BinningMin_<ID>`,
 `Histogram_BinningMax_<ID>`, under the run's `HistogramSettings` (`minmax` or `robust`, §1.4).
-The reference identity is the `plane_id`, the channel ID, the table's SHA-256 (`csv_sha256` of the
-preprocessing `run_manifest.json`) and the histogram settings. Consequences:
+The reference identity is the `plane_id`, the channel ID, the table's content digest (`content_sha256`,
+ADR 0008 PQ6) and the histogram settings. Consequences:
 
 - An integer plane with `W ≤ n` values is exact, and bin `i` holds the value `binning_min + i`. An
   8-bit channel (an `R`, `G` or `B` of an RGB unit) with the default 256 bins therefore **inherits
@@ -183,10 +190,10 @@ preprocessing `run_manifest.json`) and the histogram settings. Consequences:
 - The window's dtype must equal the plane row's `dtype`; the bin count is the plane's, the same for
   every plane of a preprocessing run (§1.2.1).
 
-**No guessed limits.** A plane without a row in the referenced `plane_histograms.csv` (no
+**No guessed limits.** A plane without a row in the referenced plane histogram table (no
 preprocessing statistics), or whose row cannot be shown to describe the pixels MorphoFeature reads
 (another source file, plane or dtype; a projected or converted copy on one side only; a table whose
-SHA-256 differs from the one recorded when the run was planned), gets **no** source-channel histogram:
+content digest (`content_sha256`, ADR 0008 PQ6) differs from the one recorded when the run was planned), gets **no** source-channel histogram:
 its rows are `not_measured` with the reason `no_plane_histogram` or `plane_histogram_mismatch`. It is
 never binned with limits taken from the patch, from the dtype or from another plane. The features run
 as before.
@@ -202,7 +209,7 @@ For one plane `P`, one source channel `c` and one patch set `S`, the window hist
    catalogue (EW3) and the rows, never assumed from the mode: every patch's global `bounds` lies in
    `[0, H) × [0, W)`, the bounds are pairwise disjoint, their areas sum to `H · W`, and each row's
    `local_interior` equals its `bounds` minus its window `origin`.
-3. **Same binning**: every row has the same reference (bin count, limits, plane_id, table SHA-256,
+3. **Same binning**: every row has the same reference (bin count, limits, plane_id, table `content_sha256`,
    settings), equal to `P`'s row.
 4. **Every patch measured**: every catalogue patch of `S` on `P` has a `measured` row for `c`.
 
@@ -211,8 +218,7 @@ Then, exactly: the bin counts, `valid_pixel_count`, `total_pixel_count`, `nonfin
 `pixel_max` (the plane's `Intensity_MinIntensity_<ID>` and `Intensity_MaxIntensity_<ID>`).
 
 **Tail moments.** Only the tail **counts** are exact. No tail sum is stored and **no bitwise
-equality of pooled tail sums or moments is claimed** (owner, 16 Nov, withdrawing the `sum` and
-`sum_sq` columns of 15 Nov): `math.fsum` of float64-rounded window sums is not in general the
+equality of pooled tail sums or moments is claimed** (owner, 16 November 2026): `math.fsum` of float64-rounded window sums is not in general the
 correctly rounded plane sum (each window's sum is already rounded once), and a sum of squares of
 finite float64 pixels can overflow float64, whereas the normalization brick's own moments
 (`tail_moments.py`) use exact rationals. The tail's mean and std are stored, each rounded once as
@@ -590,7 +596,7 @@ writer. Common format of §6.1 (UTF-8, comma-separated, one header row, floats a
   string order, §6.1), then `conversion_id` (Python string order; empty first). Serial and pooled
   runs give the same bytes (EW9).
 
-**Header, complete and in this order** (61 columns; 65 before the tail sums were withdrawn, 16 Nov):
+**Header, complete and in this order** (61 columns):
 
 ```text
 schema_version,
@@ -622,7 +628,7 @@ zero_count,floored_count,negative_count,above_white_count,white_clipped_count
 | `image`, `image_kind`, `dtype` | Channel ID or derived image name; `source_channel` or `derived`; the plane's dtype, or `float32` for a derived image |
 | `status`, `reason` | `measured` (reason empty) or `not_measured` with a reason of the frozen list below |
 | `providers_reporting`, `providers_not_reporting` | Derived rows (above); empty for source rows |
-| `reference_kind`, `reference_sha256`, `histogram_range` | `plane_histogram`, the SHA-256 of `plane_histograms.csv`, `minmax` or `robust`; or `output_histogram_spec`, the `spec_sha256`, empty |
+| `reference_kind`, `reference_sha256`, `histogram_range` | `plane_histogram`, the plane table's `content_sha256` (ADR 0008 PQ6), `minmax` or `robust`; or `output_histogram_spec`, the `spec_sha256`, empty |
 | `preset` … `spec_sha256` | Derived rows; empty for source rows; `conversion_id`, `spec_version`, `spec_sha256` also empty for `passthrough` |
 | `bin_count`, `binning_min`, `binning_max` | Reference binning, per row (a source channel's and a derived image's bin counts differ) |
 | `analytic_min`, `analytic_max`, `tolerance` | Derived rows: from the spec; empty for source rows |
@@ -709,7 +715,7 @@ parameters
 ```
 
 `schema_version` is `1`. Reasons, frozen for schema 1: `patch_not_measured`,
-`no_provider_report` (`valid_empty` removed by the owner, 16 Nov; a row with it is refused). Frozen enumerations: `transform` (`none`, `percentile_range`, `fixed_range`,
+`no_provider_report` (a row with any other reason, `valid_empty` included, is refused). Frozen enumerations: `transform` (`none`, `percentile_range`, `fixed_range`,
 `local_contrast`, `constant`), `fallback_rule` (`hi_le_lo`, `range_lt_1e-8`), `constant_cause`
 (`empty_sample`, `nonfinite_quantile`, `degenerate_range`), `clip_order` (`none`,
 `clip_then_scale`, `scale_then_clip`). The reader refuses another version, header, reason or
@@ -739,7 +745,7 @@ repository's `fixtures/` (which holds `experiment-v1.md` data only):
 | Tail overflow (N1): finite float64 tail values near `1e300`, whose squares overflow float64 | Window and pooled mean and std finite and within the tolerance (exact-rational pooling); no `inf` and no refusal |
 | 8-bit `R`, `G`, `B` with a plane minimum above 0 | Bin `i` holds `binning_min + i`; exact |
 | Constant plane | Every valid pixel in bin 0, in every patch |
-| Plane without a `plane_histograms.csv` row, or a SHA-256 mismatch | `not_measured` with the reason; features unchanged |
+| Plane without a plane-table row, or a content-digest mismatch (ADR 0008) | `not_measured` with the reason; features unchanged |
 | Each bounded family at its extreme 8-bit inputs | `bin_count` 1024, limits `analytic ± tolerance`, empty tails |
 | `OutputHistogramSpec` goldens G1-G5 (F1) | `conversion_id`, every float bit for bit (`float.hex`) and `spec_sha256` as in `tools/test_window_histogram_spec.py` |
 | A derived value outside the widened limits (injected) | Counted in the tail, never an end bin |
@@ -815,14 +821,16 @@ feature value.
 - **The bridges can place patch rectangles and centroids exactly** with the conversion table. Per-row
   frames in QuPath still need LabConstrictor-QuPath #50/#51 (design §4.10). This ADR only makes the
   numbers unambiguous.
-- **Not decided here:** series and level fields (later amendment), the `run` scope's fits (design §4.6),
+- **Not decided here:** series and level fields (later amendment), the `run` scope's fits (design §4.6; decided by [ADR 0012](0012-run-level-fits-and-patch-sets.md)),
   streamed output and resume, object tiling, random and cell patches.
 
 ## Open points (decided in the implementing PRs)
 
-1. Whether the catalogue file lives with the run's patch outputs or with CellPatcher's export.
+1. Whether the catalogue file lives with the run's patch outputs or with CellPatcher's export (ADR 0012 FP4 moves
+   the patch-set model to CellPatcher; who writes the file is still open).
 2. The per-feature CPU/CUDA tolerances for fiberfeatures, measured in the CUDA-lane PR (design 7.5,
    PR 7).
-3. ~~Whether a windowed call may return `valid_empty` without listing its patch in
-   `patches_not_measured`.~~ **Resolved by the owner, 16 November 2026:** no; the scaling reason
-   `valid_empty` is removed and every empty window is `patch_not_measured` with the provider's reason.
+
+*Open point 3 (may a windowed call return `valid_empty` without listing its patch) was answered by
+the owner on 16 November 2026: no, see [unmeasured columns](#step-2-the-scaling-applied); the
+earlier text is in git history.*

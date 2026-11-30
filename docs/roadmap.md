@@ -25,7 +25,7 @@ Keep the spec repository lightweight: normative documents, fixtures, conformance
 | Calibration | Remains in authoritative `calibration.csv` | Do not copy into experiment metadata | Accepted earlier, kept ([ADR 0001](adr/0001-experiment-description-v1.md)) |
 | Compatibility | Keep `experiment_design.csv` as a derived compatibility output | Define deterministic export; no migration from a legacy `experiment_design.csv` (removed 10 November 2026, [ADR 0002](adr/0002-shared-request-resolver.md) AR10 (9)) | Accepted earlier, kept ([ADR 0001](adr/0001-experiment-description-v1.md)); migration removed (ADR 0002 AR10) |
 | Comparability | Preserve N35 user confirmation | Reopen only when channels, layout or grouping change; new FOVs with the same confirmed layout do not reopen it (ADR D6); log decision provenance | Accepted earlier, kept ([ADR 0001](adr/0001-experiment-description-v1.md)) |
-| Histogram representation | Benchmark semantic-wide (preferred candidate) versus long/channel-keyed | Freeze only after legacy parity, pooling, missingness and pseudoreplication tests | **Accepted** 2026-11-10 after the benchmark: semantic-wide, schema version 5 ([ADR 0003](adr/0003-plane-histograms-v5.md)); candidates and criteria in [ADR 0001](adr/0001-experiment-description-v1.md) |
+| Histogram representation | Benchmark semantic-wide (preferred candidate) versus long/channel-keyed | Freeze only after legacy parity, pooling, missingness and pseudoreplication tests | **Accepted** 2026-11-10 after the benchmark: semantic-wide, schema version 5 ([ADR 0003](adr/0003-plane-histograms-v5.md)), then schema version 6, Parquet ([ADR 0008](adr/0008-plane-histograms-v6.md), 19 November 2026); the candidates and criteria considered are in the git history of [ADR 0001](adr/0001-experiment-description-v1.md) |
 | Statistical references | Optional primary `condition.reference` edge; graph acyclic | Additional contrasts belong to MorphoCoverage | **Accepted** 2026-11-06, scope ([ADR 0001](adr/0001-experiment-description-v1.md)) |
 
 **Stage 0 outcome (6 November 2026):** field spelling, header-alias representation (`header_names`) and the error catalogue are now normative in [experiment-v1.md](experiment-v1.md), with [fixtures](../fixtures/README.md) and a [conformance plan](conformance-plan.md). Per-mask applicability is an analysis-layer check (`A_*` codes). The eleven open questions of the Stage 0 pull request were decided on 6 November 2026 (ADR 0001, D1-D11). **Still open:** the physical histogram schema (benchmark; decided 10 November 2026, [ADR 0003](adr/0003-plane-histograms-v5.md)); the fixed-SHA consumer audit of S0.1 (TODO before Gate G0); golden `experiment_design.csv` outputs (deferred to Stage 1).
@@ -196,7 +196,7 @@ shared 2-D capabilities ([conformance plan §4](conformance-plan.md#4-later-stag
 - Separate confirmed canonical channel ID from raw header label.
 - Preserve provider feature-request semantics; the resolver's refusals stop a run before any provider computes (no subset unless the user selects and records one).
 - **Decide** provider capability (`rgb_support`, devices, the provider API) and **record** the resolver's scope classification and the explicit device in the run manifest; the resolver only classifies (ADR 0002 AR7).
-- Apply a recorded `binary_mask_policy` with CellPatcher's labeller, the one shared labeller (ADR 0002 AR5); the automatic 0/1-mask relabelling is removed (ADR 0002 AR10, AR11).
+- Apply a recorded `binary_mask_policy` with preprocessing's `RunInputs.read_objects`, the one shared labeller (ADR 0005 BM2, BM6); the automatic 0/1-mask relabelling is removed (ADR 0002 AR10, AR11).
 - Take repeat grouping (`repeat_group`) from the description through the resolver only: remove BY_NAME grouping and `experiment_design.csv` as a grouping input (ADR 0002 AR10, AR11); no compatibility path.
 - Provider API v3 only: v2 is removed and the providers' `patches`, `calibration` and `context` arguments are required (ADR 0002 AR11).
 
@@ -227,7 +227,7 @@ shared 2-D capabilities ([conformance plan §4](conformance-plan.md#4-later-stag
 
 **S2.6 CellPatcher**
 - Audit and adapt every channel-selection/patch-export path that assumes one source C index has the same meaning across FOVs; consume the resolver (every run is described, ADR 0002 AR10), and read `repeat_group` through it, not from the derived `experiment_design.csv` (AR11).
-- Provide the one shared labeller for a recorded `binary_mask_policy` (ADR 0002 AR5): the routes call it, the resolver returns the decision.
+- The one shared labeller for a recorded `binary_mask_policy` is preprocessing's `RunInputs.read_objects` (ADR 0005 BM2, BM6): the routes call it, the resolver returns the decision.
 - Preserve patch-set, FOV, t/z, position_id, object_set and provider API v3 identity contracts.
 
 **Gate G2:** all relevant consumers accept semantic identity through the resolver without independently interpreting experiment TOML; no legacy or undescribed parity is required (ADR 0002 AR10), and every consumer refuses a run without a published description, naming the fix (run the notebook or `describe`); explicit missing-channel refusals pass; each two-route brick's cross-route conformance test passes on the shared 2-D capabilities with the device recorded; the mask rule and the statistics rule are tested.
@@ -280,6 +280,8 @@ shared 2-D capabilities ([conformance plan §4](conformance-plan.md#4-later-stag
 **Gate G4:** documented, tested end-to-end semantic interoperability with no silent fallbacks.
 
 ## 6. Cross-repository ownership matrix
+
+Ownership as of 10 November 2026. Later ADRs move some of it: [ADR 0005](adr/0005-binary-masks.md) (the shared labeller is preprocessing's `read_objects`), [ADR 0007](adr/0007-run-folder-entry.md) (preprocessing owns the record writer and the `RUN_FOLDER_*` and `ENTRY_*` codes) and [ADR 0012](adr/0012-run-level-fits-and-patch-sets.md) (run-level fits, the border rule and patch sets).
 
 | Repository | Responsibilities | Must not do |
 |---|---|---|

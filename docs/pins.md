@@ -32,7 +32,11 @@ Spec-defined artefact (per the 2026-11-09 survey, preprocessing is the only bric
 today). The file set for each is decided in its Stage 2 PR; fill in the first four columns then.
 
 ## The settings module (ADR 0011)
-The vendored runtime module `src/<pkg>/_brick_settings.py` has its own pin, `src/<pkg>/_brick_settings.PIN`, written by [`tools/vendor_settings.py`](../tools/vendor_settings.py) and independent of the fixtures pin above. No brick vendors it yet (29 November 2026); add a row per brick when its migration PR merges:
+The vendored runtime module `src/<pkg>/_brick_settings.py` has its own pin, `src/<pkg>/_brick_settings.PIN`, written by [`tools/vendor_settings.py`](../tools/vendor_settings.py) and independent of the fixtures pin above. Add a row per brick when its migration PR merges (rows as of 30 November 2026):
 
 | Brick | Settings module pinned at | PR |
 |---|---|---|
+| morphobricks-preprocessing | `ce7c0c7` (blob `e191968`) | on `main` |
+| morphobricks-normalization | `ce7c0c7` (blob `e191968`) | on `main`, tag v0.9.0 |
+| MorphoRelate | `ce7c0c7` (blob `e191968`) | on `main` |
+| MorphoEmbed | `c8276c0` (blob `8b6acac`, one Spec commit older) | on `main` |
