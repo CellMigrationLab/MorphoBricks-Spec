@@ -234,6 +234,11 @@ writer or a brick that consumes the description.
   digest of the decoded table; `pyarrow>=18` required, with a release gate across `pyarrow` versions; golden tables in
   [`tools/plane_histograms_v6/`](tools/plane_histograms_v6/README.md).
 - [ADR 0010](docs/adr/0010-experiment-v1-volumes.md) (**proposed**, owner decisions of 23, 24 and 26 November 2026, preprocessing#438): the experiment-v1 amendment that lets Z-stacks (volumes) be described and handed off without projection; volume masks accepted, a mix of volumes and planes warned, an unknown calibration of any axis recorded as `W_AXIS_UNCALIBRATED` (never guessed, never blocking preprocessing; a consumer that declares the need refuses), and plane requests on a volume served only for explicitly named Z indices; prerequisite P-1 of ADR 0009, offered for acceptance after it.
+- [ADR 0011](docs/adr/0011-brick-settings.md) (**accepted**, owner decision of 29 November 2026):
+  one way to read, edit, save and pass settings, the same for a brick alone and through
+  MorphoFeature. A TOML defaults file per brick (`[<section>.<key>]` with `default`, `unit`, `help`),
+  plain settings files merged onto it, `request_parameters` for each request, and the reference
+  module [`tools/brick_settings.py`](tools/brick_settings.py) vendored byte for byte by every brick.
 
 ### Fixtures and goldens
 
