@@ -222,7 +222,8 @@ writer or a brick that consumes the description.
   experiment (`channel_layout`), materialised in every unit with `channels_from`; matching headers are
   trusted, and every contradicting image is listed before any pixel read
   (`R_FAST_LAYOUT_CONTRADICTION`). Amends experiment-v1 §4.3a, §4.4, §6-§10.
-- [ADR 0007](docs/adr/0007-run-folder-entry.md) (**proposed**, owner request of 16 November 2026):
+- [ADR 0007](docs/adr/0007-run-folder-entry.md) (**proposed**, owner request of 16 November 2026; revised
+  30 November 2026, still proposed):
   one entry per brick on a validated run folder (`<brick>.run_folder`, `<brick> run <run_folder>`, a
   notebook card), the `RUN_FOLDER_*` and `ENTRY_*` refusals, defaults only where the Spec defines
   one, fixed output names and reuse by identity; the per-brick inventory is
@@ -238,6 +239,13 @@ writer or a brick that consumes the description.
   MorphoFeature. A TOML defaults file per brick (`[<section>.<key>]` with `default`, `unit`, `help`),
   plain settings files merged onto it, `request_parameters` for each request, and the reference
   module [`tools/brick_settings.py`](tools/brick_settings.py) vendored byte for byte by every brick.
+- [ADR 0012](docs/adr/0012-run-level-fits-and-patch-sets.md) (**proposed**, owner decision D2 of 30 November 2026):
+  the run-level scaling fit and the biological-repeat groups move to preprocessing (`fit_scaling`,
+  `RunInputs.repeat_groups`; normalization stays a pure library), the crop extent and patch-set cutting to
+  CellPatcher; MorphoFeature keeps orchestration; each move gated by byte-identical outputs. Its companion is the
+  [revision of ADR 0007 of 30 November 2026](docs/adr/0007-run-folder-entry.md#revision-of-30-november-2026)
+  (**proposed**): every analysis brick gets its own entry, ADR 0007's choices become ADR 0011's settings, one
+  release wave.
 
 ### Fixtures and goldens
 
