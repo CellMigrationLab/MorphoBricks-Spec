@@ -767,8 +767,10 @@ no brick names or routing; ADR 0001 decision 10).
 
 **Run-manifest version and reader (B9).** Adding the key is a new run-manifest version:
 **the next integer after the version current when it lands** (`MANIFEST_VERSION = "5"` at the
-evidence commit, `manifest_versions.py:27`; ADR 0008 also takes a new version, and whichever lands
-second takes the following number; the implementing PR states the number). Under preprocessing's
+evidence commit, `manifest_versions.py:27`). ADR 0008, ADR 0009 and ADR 0010 share **one** combined
+bump when they land in the same preprocessing release (owner answer of 30 November 2026, ADR 0010
+VZ27), so a run folder is re-run once, not once per ADR; an ADR that lands in a later release takes
+the next integer then. The implementing PR states the number. Under preprocessing's
 one-version rule (`READ_VERSIONS`, ADR 0002 AR11 (7)) the new reader reads that version only and
 refuses every other one, so a version-5 reader never meets the field, and a version-5 manifest is
 refused by the new reader with today's message (run preprocessing again). In the new version
