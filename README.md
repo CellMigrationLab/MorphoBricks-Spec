@@ -234,6 +234,11 @@ writer or a brick that consumes the description.
   digest of the decoded table; `pyarrow>=18` required, with a release gate across `pyarrow` versions; golden tables in
   [`tools/plane_histograms_v6/`](tools/plane_histograms_v6/README.md).
 - [ADR 0009](docs/adr/0009-consumer-manifest.md) (**proposed**, owner decisions of 24 November 2026): a consumer manifest (`morphobricks_consumer.toml`) in which the next app declares the image dimensions it allows, checked by preprocessing right after the axes are confirmed; absorbs preprocessing #438.
+- [ADR 0011](docs/adr/0011-brick-settings.md) (**accepted**, owner decision of 29 November 2026):
+  one way to read, edit, save and pass settings, the same for a brick alone and through
+  MorphoFeature. A TOML defaults file per brick (`[<section>.<key>]` with `default`, `unit`, `help`),
+  plain settings files merged onto it, `request_parameters` for each request, and the reference
+  module [`tools/brick_settings.py`](tools/brick_settings.py) vendored byte for byte by every brick.
 
 ### Fixtures and goldens
 
