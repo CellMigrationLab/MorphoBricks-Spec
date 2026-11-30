@@ -1,10 +1,10 @@
 # ADR 0012: run-level fits and patch sets belong to the bricks that own their data
 
-- **Status:** **Proposed** (30 November 2026); the owner answered its six open questions the same day
+- **Status:** **Accepted** by the owner on 30 November 2026 ("accept both ADRs and merge"), proposed the same day; the owner answered its six open questions the same day
   ([answers](#owner-answers-of-30-november-2026)), and added FP9 (the border rule). It encodes the owner's decision D2 of 30 November 2026
   ([below](#owner-decisions-of-30-november-2026)); its modelling choices are listed
   [below](#modelling-choices-for-the-owners-review) and its open questions [at the end](#open-questions-for-the-owner).
-  Not implemented. The brick PRs follow after the owner accepts it.
+  Not implemented. The brick PRs follow (order below). The location of the 27-FOV dataset (answer 5) is still to be given.
 - **Amends:** nothing normative of experiment-v1 or ADRs 0001–0006, 0008 or 0011. It is the companion of the
   [revision of ADR 0007 of 30 November 2026](0007-run-folder-entry.md#revision-of-30-november-2026), which gives
   MorphoObjects and MorphoEmbed their own entry (D1): MorphoEmbed alone needs exactly the fits this ADR moves. It adds one
@@ -85,9 +85,9 @@ Accepted inputs, not reopened here (D1 and D3 are encoded in the [ADR 0007 revis
 - **D3.** One release wave: ADR 0011 settings, the ADR 0007 entries and these moves ship together; preprocessing's next
   release (**v0.10.0**) carries the new shared pieces, and the other bricks re-pin to it.
 
-## Decisions (proposed)
+## Decisions
 
-| # | Proposed decision | Rejected alternative | Evidence |
+| # | Decision | Rejected alternative | Evidence |
 |---|---|---|---|
 | FP1 | **One source of repeat groups: `RunInputs.repeat_groups()`** in preprocessing, built from the published description's `Fov.repeat_group`, with the two refusals built by preprocessing (`missing_repeat_group`, `repeat_group_conflict`, codes unchanged). CellPatcher's function and MorphoFeature's `from_run` are removed; MorphoFeature keeps only what is not one run (groups given for FOVs in memory; merging several runs) | Keeping CellPatcher's as "the one implementation" (MF `repeat_groups.py:15-16` calls it that): the run's own pairing belongs to the run's reader, and MorphoFeature then rewords it (`_reworded`), against ADR 0005's propagation rule | CP `normalization.py:129-177`; MF `repeat_groups.py:66-100, 148-157`; PP `run_inputs.py:178` (`Fov.repeat_group`) |
 | FP2 | **One run-level scaling fit: `morphobricks_preprocessing.fit_scaling`**, on an opened run, with normalization's `NormalizationSettings`, grouping with normalization's `scope_groups` and fitting each group with normalization's `fit`, from the run's saved plane histograms by default or, when asked, from the images. It returns a `ScalingFit` with its record ([functions](#new-public-functions)) | The fit in normalization (it would read a run folder: against its rule 1, NO `AGENTS.md:132`); the fit staying in MorphoFeature (a standalone MorphoEmbed would copy it) | MF `scaling.py:117-323`, `histogram_fit.py`; CP `normalization.py:514-538` |
@@ -205,7 +205,7 @@ cut_run_patch_sets(inputs: RunInputs, sets: Sequence[PatchSet], *, fovs=None) ->
 ## Refusals
 
 Each code has one constructor in preprocessing, returning a `FitError` (a `ValueError` with `code`, `message`, `fix` and
-`subjects`); CellPatcher imports the one it raises. Messages are proposed, fixed at acceptance; each ends with what to do.
+`subjects`); CellPatcher imports the one it raises. Messages are as proposed, fixed by the acceptance; each ends with what to do.
 
 | Code | When | Raised by | Today |
 |---|---|---|---|

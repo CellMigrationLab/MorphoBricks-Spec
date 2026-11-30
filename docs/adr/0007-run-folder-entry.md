@@ -1,6 +1,6 @@
 # ADR 0007: one entry per brick on a validated run folder
 
-- **Status:** **Proposed**, revised after the external review of 18 November 2026 (MERGE AFTER
+- **Status:** **Accepted** by the owner on 30 November 2026 ("accept both ADRs and merge"), as revised that day (R1-R6). Before that: **Proposed**, revised after the external review of 18 November 2026 (MERGE AFTER
   FIXES, ten points; [revision](#revision-after-the-external-review-of-18-november-2026)). The owner
   accepted the recommendations of open questions 1-7 on 17 November 2026
   ([owner decisions](#owner-decisions-of-17-november-2026)), and on 19 November 2026 decided that
@@ -13,7 +13,7 @@
   the conformance tests and the order of the per-brick PRs (J2). Its modelling choices are listed
   [below](#modelling-choices-for-the-owners-review) and its open questions
   [at the end](#open-questions-for-the-owner).
-  **Revised on 30 November 2026** (still Proposed; [revision of 30 November 2026](#revision-of-30-november-2026)): the owner's decisions D1-D3 of
+  **Revised on 30 November 2026** (accepted with the revision; [revision of 30 November 2026](#revision-of-30-november-2026)): the owner's decisions D1-D3 of
   that day give **every** analysis brick its own entry (RE11's exception for MorphoObjects and
   MorphoEmbed is removed), move the run-level fits and patch sets out of MorphoFeature
   ([ADR 0012](0012-run-level-fits-and-patch-sets.md)) and ship everything in one release wave. The
@@ -621,7 +621,7 @@ ten blockers, and where each is fixed:
 
 ## Revision of 30 November 2026
 
-**Status unchanged: Proposed.** This revision encodes the owner's decisions of 30 November 2026,
+**Accepted by the owner on 30 November 2026, with this revision.** This revision encodes the owner's decisions of 30 November 2026,
 reconciles this ADR with the accepted [ADR 0011](0011-brick-settings.md), proposes an answer to open
 question 8, replaces the migration order, and corrects the current state. Its companion,
 [ADR 0012](0012-run-level-fits-and-patch-sets.md) (proposed), moves the run-level fits and the patch
@@ -790,8 +790,7 @@ The [inventory](../design/run-folder-entry-inventory.md) stays as dated evidence
 
 ### R6. Owner answers of 30 November 2026
 
-The owner answered open questions 8-13 the same day; this ADR stays **Proposed** until the owner
-accepts it as a whole.
+The owner answered open questions 8-13 the same day; the owner then accepted this ADR, with this revision, as a whole ("accept both ADRs and merge").
 
 | # | Answer |
 |---|---|
