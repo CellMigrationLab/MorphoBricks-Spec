@@ -165,8 +165,10 @@ no included image has `Z` > 1 (review of 30 November 2026, B1).
   planes (`run_config._planes`, `:440-445`), which this guard replaces for such runs. P49 below is
   valid only once P-2 is implemented.
 - **P-3, ADR 0010's calibration record (Spec PR #57), accepted and implemented in preprocessing.**
-  The `requires_calibration` rule is defined on that record: per image and space axis a `source` of
-  `header`, `stated`, `pixels` or `unknown`, with the reason `W_AXIS_UNCALIBRATED` for the last two.
+  The `requires_calibration` rule is defined on that record, the run manifest's per-image
+  `pixel_sizes` as ADR 0010 extends it (one record, no separate `calibration` field; ADR 0010 VZ23):
+  per role a `source` of `header`, `stated`, `pixels` or `unknown`, with the `reason`
+  `W_AXIS_UNCALIBRATED` for the last two on `X` and `Y`, and on `Z` of a volume only.
   Neither the value `unknown` nor that code exists before it: preprocessing records `header`,
   `stated` or `pixels`, and an axis it cannot size "with no value and no source" (preprocessing
   `calibration.py:6-8`, `:372` at `614d52eba4b6f992c024af03000a5b931fd89eed`). This ADR defines no
@@ -243,7 +245,7 @@ and channel-count rules together once the image type is confirmed:
 | `time_support` | boolean | yes | `false` and the image's confirmed `T` role has size > 1 |
 | `volume_support` | text: `none`, `planes` or `volumes` (`E_ENUM`: exact, lower case) | yes | `none` and the image's confirmed `Z` role has size > 1 (a one-slice `Z` is a plane). `planes` and `volumes` both admit such an image; they differ at the hand-off (*Vocabulary*, O9) |
 | `mixed_volume_support` | boolean | yes | `false`, `volume_support` is `planes` or `volumes`, and the included images are not all of one kind: some have `Z` > 1 and some do not (a run-level rule, CM5) |
-| `requires_calibration` | array of `x`, `y`, `z` (`E_ENUM`: exact, lower case), no duplicates (`E_DUPLICATE_VALUE`), order not semantic; may be empty | yes | *In effect from prerequisite P-3; before it, a non-empty list makes the consumer unavailable (`E_CONSUMER_RULE_NOT_IN_EFFECT`).* A listed axis has no step in a length unit on the image: its recorded calibration source (ADR 0010's per-image `calibration`) is `unknown` or `pixels`. `x` and `y` apply to every image; `z` applies to an image whose confirmed `Z` role has size > 1 only (a plane has no Z step to need). The step is never guessed to make an image pass (O10) |
+| `requires_calibration` | array of `x`, `y`, `z` (`E_ENUM`: exact, lower case), no duplicates (`E_DUPLICATE_VALUE`), order not semantic; may be empty | yes | *In effect from prerequisite P-3; before it, a non-empty list makes the consumer unavailable (`E_CONSUMER_RULE_NOT_IN_EFFECT`).* A listed axis has no step in a length unit on the image: its recorded calibration source (ADR 0010's per-image calibration record, the extended `pixel_sizes`: `x` is the entry with `role = "X"`, and so on) is `unknown` or `pixels`. `x` and `y` apply to every image; `z` applies to an image whose confirmed `Z` role has size > 1 only (a plane has no Z step to need). The step is never guessed to make an image pass (O10) |
 | `min_channels` | integer ≥ 1 | no | The image is a channel image with fewer channels (absent: no lower limit beyond 1) |
 | `max_channels` | integer ≥ 1 | no | The image is a channel image with more channels (absent: no upper limit) |
 
@@ -814,7 +816,7 @@ Z-stacks, and no resolver code exists for `T`, `C` counts or a mix. So, normativ
   refuses a provider that does not); `volume_support = "none"` and `mixed_volume_support = false`
   are guarded, unconditionally, only once P-2 exists. MorphoFeature restricts neither `T` nor `C`.
 - A consumer that lists an axis in `requires_calibration` refuses, itself, on every route, an image
-  whose recorded calibration has no length for that axis (ADR 0010's `calibration` record), with its
+  whose recorded calibration has no length for that axis (ADR 0010's extended `pixel_sizes`), with its
   own code, naming the image and axis; it never reads an unknown step as 1, as another axis's size,
   or as zero (O10).
 
