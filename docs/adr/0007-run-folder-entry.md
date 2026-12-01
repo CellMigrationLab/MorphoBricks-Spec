@@ -14,6 +14,8 @@
   Amended on 1 December 2026 by owner decisions 2, 3 and 5 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858)): the v0.10.0 wave ships resolver contract
   version 4 (RE13); the device is identity and the thread count is not (RE7, E6; ADR 0004 EW9); ADR 0011's
   migration table is the order of PRs inside the wave (RE13).
+  Amended the same day by owner decisions 9 and 10 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)): the wave opens with a normalization release that
+  implements histogram schema 6 (R4); older run-manifest versions stay readable (`RUN_FOLDER_VERSION`).
 - **Amends:** nothing normative of experiment-v1, ADR 0001, ADR 0002, ADR 0004 or ADR 0005. It adds
   one row to the [conformance plan](../conformance-plan.md) §4 ("Run-folder entry"). No fixture,
   golden or validator changes (`python -I tools/audit/refval.py fixtures .` unchanged): the entry
@@ -200,7 +202,7 @@ messages below are fixed by the acceptance.
 | `RUN_FOLDER_REPORT_UNREADABLE` | no `run_manifest.json`, and the report cannot be read (not UTF-8, not JSON, a key given twice, `NaN`), is not of the shape report version 1 writes, says the run stopped without recording an error, or is of another `report_version`. **Shipped** (`RunReportUnreadableError`, with `path`, preprocessing PR #324); from preprocessing v0.10.0 a report of another version is `RUN_FOLDER_VERSION` instead ([R3](#r3-open-question-8-a-run-report-of-another-version)) | preprocessing's text, unchanged (`run_inputs_stopped.py:80-86, 175-182` at `1b2adc3`): `RUN_FOLDER_REPORT_UNREADABLE: {path} cannot be read as a preprocessing run report: {why}. ...` or, for another version, `RUN_FOLDER_REPORT_UNREADABLE: {path} is report version {found}; this preprocessing reads report version {expected}, ...` |
 | `A_DESCRIPTION_REQUIRED` | no published description (existing, ADR 0002 AR10, AR11) | today's message, unchanged (preprocessing `required_description.py:42-47` and `FIX`) |
 | `A_DRAFT_REFUSED` | an unconfirmed repeat (existing, experiment-v1 §8) | today's message, unchanged |
-| `RUN_FOLDER_VERSION` | the run manifest, histogram table or conversion record is of a version this preprocessing does not read (and, from preprocessing v0.10.0, the run report, [R3](#r3-open-question-8-a-run-report-of-another-version)) | `RUN_FOLDER_VERSION: {path} was written by another preprocessing ({what} version {found}; this one reads {expected}). Run preprocessing {release} again into the same output folder; nothing is converted. Nothing was read or written.` |
+| `RUN_FOLDER_VERSION` | the run manifest, histogram table or conversion record is of a version this preprocessing does not read (and, from preprocessing v0.10.0, the run report, [R3](#r3-open-question-8-a-run-report-of-another-version)). *Amended 1 December 2026 (owner decision 10, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)): an older run-manifest version stays readable, not refused ([ADR 0002](0002-shared-request-resolver.md) AR11 (7)); a version 5 histogram table is still refused (ADR 0008 PQ7)* | `RUN_FOLDER_VERSION: {path} was written by another preprocessing ({what} version {found}; this one reads {expected}). Run preprocessing {release} again into the same output folder; nothing is converted. Nothing was read or written.` |
 | `RUN_FOLDER_STALE` | a file the run recorded (histogram table, design, calibration, description, conversion record, an image, a mask) changed, was added (`calibration.csv`) or is gone since the run | `RUN_FOLDER_STALE: {n} file(s) the run recorded changed or are gone since the run: {first 10, then ", and k more"}. Run preprocessing again (and the mask step when a mask changed). Nothing was read or written.` |
 | `RUN_FOLDER_MOVED` | every recorded image is missing at the recorded experiment root (or every mask at the masks root) | `RUN_FOLDER_MOVED: none of the {n} images the run recorded is in {root}. If the experiment folder was moved, give where it is now (experiment_root / --experiment-root; masks_root / --masks-root for the masks folder). Nothing was read or written.` |
 | `RUN_FOLDER_UNRECORDED` | images or masks added since the run (today's `UnrecordedFilesError`) | `RUN_FOLDER_UNRECORDED: {n} image(s) or mask(s) were added since the run: {first 10}. Run preprocessing again to record them, or exclude them there. Nothing was read or written.` |
@@ -528,7 +530,7 @@ above for its brick.
 | Step | Repository | What it adds or removes |
 |---|---|---|
 | J2-0 | morphobricks-preprocessing | the `RUN_FOLDER_*` constructors, raised by `RunInputs.open` with `code` set (today's code-less refusals; `RUN_FOLDER_STOPPED` and `RUN_FOLDER_REPORT_UNREADABLE` are already shipped, PR #324, and keep their text); the shared choice reader (`from_folder` sources); the record writer and checker, with the code identity of [the run record](#the-run-record) (one implementation for every brick that depends on preprocessing, MorphoFeature's `brick_cache` included; MorphoCoverage writes the same record schema with its own code, tested against this checker); the notebook card renderer, which reads only the static declarations; the folder-state test helper |
-| J2-0 | morphobricks-normalization | *Withdrawn by Q11 (30 November 2026): the `ENTRY_*` constructors are in preprocessing, and normalization needs no release in the wave ([revision of 30 November 2026](#revision-of-30-november-2026), R4).* |
+| J2-0 | morphobricks-normalization | *Withdrawn by Q11 (30 November 2026): the `ENTRY_*` constructors are in preprocessing, and normalization needs no release in the wave ([revision of 30 November 2026](#revision-of-30-november-2026), R4).* *Amended 1 December 2026 (owner decision 9, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)): normalization has a release in the wave; it opens the wave and implements histogram schema 6 (ADR 0008). The `ENTRY_*` constructors stay in preprocessing.* |
 | J2 | CellPatcher | `cellpatcher.run_folder`, a `cellpatcher` console script, the card in its notebook; the experiment root taken from the run (no positional path); one call for every tree depth; `entry_choices.json` (mode, patch and tile sizes, number of patches, overlap, `seed`, `seed_scope`, `min_mask_fraction`, object set, `binary_mask_policy`, `t_policy`, normalization, export format), with no brick default used by the entry; RunInputs refusals passed on, not reworded (`run_open.py:211-260`); RE9 and RE10 instead of writing into an existing folder |
 | J2 | MorphoObjects | its settings declared in the provider manifest and its `defaults.toml` (object sets, intensity pairs, features, observation unit). **Revised 30 November 2026:** `morphoobjects.run_folder` and a `morphoobjects` console script (`run`, `check`, `settings`); no fit needed ([revision of 30 November 2026](#revision-of-30-november-2026), R1) |
 | J2 | MorphoEmbed | the same (model, normalization scope and method, crop mode, input size, `tf32`, device; `weights_dir` as a location, outside the identity; the model's verified checksum inside it). **Revised 30 November 2026:** `morphoembed.run_folder` and `run` / `check` added to its console script; its run-level fits through preprocessing's `fit_scaling` and CellPatcher's `fit_max_object_extent` ([ADR 0012](0012-run-level-fits-and-patch-sets.md) FP6) |
@@ -692,7 +694,8 @@ every required setting without a Spec default, `defaults.toml` notwithstanding.
 Decided (question 8, as proposed): **move the report's unknown version to
 `RUN_FOLDER_VERSION` in preprocessing v0.10.0**, the release of the wave that introduces
 `RUN_FOLDER_VERSION` for the run manifest, the histogram table and the conversion record. From then
-on one rule holds, "a file of another version is `RUN_FOLDER_VERSION`, whatever the file", and
+on one rule holds, "a file of another version is `RUN_FOLDER_VERSION`, whatever the file" (*amended 1 December 2026, owner
+decision 10: an older run-manifest version stays readable*), and
 `RUN_FOLDER_REPORT_UNREADABLE` keeps only a report that cannot be read or is malformed. This is the
 17 November recommendation ("together, in one later preprocessing PR"); D3 makes that later PR the
 wave's preprocessing PR, so there is no second change to the shipped refusal. Its cost: preprocessing
@@ -729,7 +732,7 @@ verified code identity (`code_identity.py`, ADR 0005 BM15), which the J2-0 recor
 | 3 | MorphoObjects, MorphoEmbed, MorphoRelate, fiberfeatures | each its entry and ADR 0011 settings, in any order after step 1 (MorphoEmbed and MorphoObjects after step 2, which they pin) |
 | 4 | MorphoFeature | after every provider of step 3: its entry and settings; the ADR 0012 removals; no `--brick` |
 | 5 | MorphoCoverage | its entry on a feature output (unchanged plan); the `ENTRY_*` texts copied and tested against preprocessing's constructors (open question 11) |
-| 6 | release | in dependency order: preprocessing v0.10.0 (normalization stays at `v0.9.0`, already preprocessing's pin), CellPatcher, the bricks of step 3, MorphoFeature, MorphoCoverage. Each brick replaces its commit pin by the tag in its release commit |
+| 6 | release | in dependency order: *first a normalization release that implements histogram schema 6 ([ADR 0008](0008-plane-histograms-v6.md)), which every brick, preprocessing v0.10.0 included, pins (amended 1 December 2026, owner decision 9, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279))*; preprocessing v0.10.0, CellPatcher, the bricks of step 3, MorphoFeature, MorphoCoverage. Each brick replaces its commit pin by the tag in its release commit |
 
 ### R5. Current state corrected since the inventory of 19 November 2026
 
@@ -760,7 +763,7 @@ The owner answered open questions 8-13 the same day; the owner then accepted thi
 | Q8 | The report's unknown version moves to `RUN_FOLDER_VERSION` in preprocessing v0.10.0 (R3) |
 | Q9 | `--brick` is not built (R1) |
 | Q10 | One file: ADR 0011's settings file, mapped as in R2 |
-| Q11 | The `ENTRY_*` constructors live in preprocessing; normalization needs no release in the wave (R4) |
+| Q11 | The `ENTRY_*` constructors live in preprocessing; normalization needs no release in the wave (R4). *Amended 1 December 2026 (owner decision 9): the wave opens with a normalization release (R4)* |
 | Q12 | Border objects follow the setting `keep_border_objects`, default `false` (a Spec default); the rule's code moves to preprocessing and is not duplicated (R1; ADR 0012 FP9). Not the recommendation offered (keep every object with a `touches_border` column) |
 | Q13 | `ENTRY_SETTING_MISSING` and `ENTRY_SETTING_INVALID` |
 

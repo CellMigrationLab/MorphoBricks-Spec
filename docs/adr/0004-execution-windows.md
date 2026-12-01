@@ -5,7 +5,8 @@
   and its reference is the table's `content_sha256`, PQ6, PQ9) and
   [ADR 0012](0012-run-level-fits-and-patch-sets.md) (the `run` scope's fits). Amended on 1 December 2026 by owner decisions 3 and 7
   ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858)): the device is part of a result's identity and the thread count is not (EW9;
-  ADR 0007 E6), and CellPatcher writes the patch catalogue ([open point 1](#open-points-decided-in-the-implementing-prs)). EW11 (window
+  ADR 0007 E6), and CellPatcher writes the patch catalogue ([open point 1](#open-points-decided-in-the-implementing-prs)). Amended the same day by owner
+  decision 12 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)): `window_histograms.csv` sits next to CellPatcher's patch catalogue, in CellPatcher's export. EW11 (window
   histograms) is an accepted owner decision of 15 November 2026, with owner answers of 15 November
   (evening) and 16 November 2026 encoded in [its section](#window-histograms-ew11); **not
   implemented**: no brick has code for it yet. The owner decisions are also recorded in
@@ -577,7 +578,8 @@ Python string order, blank when empty, never with a repeated name, and their uni
 A new table with its own schema, owned by the normalization brick (type, writer, reader), **not an
 extension of `plane_histograms.csv`** (schema 5 has a unique `plane_id` per row, one `bin_count` and
 one `dtype` per table). MorphoFeature writes it next to the patch catalogue (EW3) through the brick's
-writer. Common format of §6.1 (UTF-8, comma-separated, one header row, floats at full precision with
+writer. *Amended 1 December 2026 (owner decision 12, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)): it sits next to CellPatcher's patch catalogue, in
+CellPatcher's export ([ADR 0012](0012-run-level-fits-and-patch-sets.md) FP4; owner decision 7).* Common format of §6.1 (UTF-8, comma-separated, one header row, floats at full precision with
 `repr`, blanks for missing values, temporary file then replace).
 
 - **File:** `window_histograms.csv`.

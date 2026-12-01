@@ -8,6 +8,8 @@
   representation (schema version 6).
   Confirmed on 1 December 2026 (owner decision 6, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858)): PQ7 stands, as an explicit exception to owner
   decision 4 (readers for old data stay); [ADR 0012](0012-run-level-fits-and-patch-sets.md)'s "schema 5 or 6" is amended.
+  Amended the same day by owner decisions 9 and 11 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)): the normalization release that implements version 6
+  opens the v0.10.0 wave, and every brick pins it, so fits are version 6 only within that wave.
 - **Evidence:** morphobricks-normalization draft PR #107 (not for merge), head
   `6aac296e24f07432084cc588dc0fc204de0fbd5e`, `experiments/histogram_storage_study/README.md` and
   `results.md` (study D9, 16 November 2026), measured on normalization `9616e12` (v0.7.0 + #104)
@@ -197,7 +199,8 @@ CellPatcher `de5b5ae`, MorphoFeature `b9a6734`.
   `csv_sha256`: `run/pipeline.py`, `run_inputs.py` `published_path`/`_check_sha`, `run/reuse.py`)
   **and** `histogram_table_content_sha256` (PQ6), both mandatory and no `csv_sha256` alias, plus
   `pyarrow`'s version, a new manifest version
-  (`manifest_versions.py`, today 5; older ones refused, AR11 (7)); staging (`run/staging.py`)
+  (`manifest_versions.py`, today 5; older ones refused, AR11 (7); *amended 1 December 2026, owner decision 10, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279): older
+  run-manifest versions stay readable*); staging (`run/staging.py`)
   writes each file's rows with the same writer (a small `.parquet` per file; its SHA-256 stays an
   integrity check of the staged file); the byte goldens (`tests/test_run_workers_bytes.py`, the
   Spec fixture trees) compare content digests across modes and bytes within one environment;
