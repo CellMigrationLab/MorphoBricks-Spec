@@ -4,6 +4,10 @@
   encodes the owner's decision D2 of that day ([below](#owner-decisions-of-30-november-2026)); the owner's
   [answers](#owner-answers-of-30-november-2026) to its six questions added FP9 (the border rule). Not implemented: the brick
   PRs follow ([order](#order-of-the-prs-one-wave-d3)). Still to be given by the owner: where the 27-FOV dataset lives (answer 5).
+  Amended on 1 December 2026 by owner decisions 1, 6 and 7 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858)): the fit memo key gains `scope_digest`
+  ([ADR 0002](0002-shared-request-resolver.md) AR12), `fit_scaling` reads histogram schema 6 only
+  ([ADR 0008](0008-plane-histograms-v6.md) PQ7), and CellPatcher writes the patch catalogue (FP4;
+  [ADR 0004](0004-execution-windows.md) open point 1).
 - **Amends:** nothing normative of experiment-v1 or ADRs 0001–0006 or 0008; it adds one item to ADR 0011's migration
   row 2 (CellPatcher's `exclude_border` → `keep_border_objects`, FP9). It is the companion of the
   [revision of ADR 0007 of 30 November 2026](0007-run-folder-entry.md#revision-of-30-november-2026), which gives
@@ -92,7 +96,7 @@ Accepted inputs, not reopened here (D1 and D3 are encoded in the [ADR 0007 revis
 | FP1 | **One source of repeat groups: `RunInputs.repeat_groups()`** in preprocessing, built from the published description's `Fov.repeat_group`, with the two refusals built by preprocessing (`missing_repeat_group`, `repeat_group_conflict`, codes unchanged). CellPatcher's function and MorphoFeature's `from_run` are removed; MorphoFeature keeps only what is not one run (groups given for FOVs in memory; merging several runs) | Keeping CellPatcher's as "the one implementation" (MF `repeat_groups.py:15-16` calls it that): the run's own pairing belongs to the run's reader, and MorphoFeature then rewords it (`_reworded`), against ADR 0005's propagation rule | CP `normalization.py:129-177`; MF `repeat_groups.py:66-100, 148-157`; PP `run_inputs.py:178` (`Fov.repeat_group`) |
 | FP2 | **One run-level scaling fit: `morphobricks_preprocessing.fit_scaling`**, on an opened run, with normalization's `NormalizationSettings`, grouping with normalization's `scope_groups` and fitting each group with normalization's `fit`, from the run's saved plane histograms by default or, when asked, from the images. It returns a `ScalingFit` with its record ([functions](#new-public-functions)) | The fit in normalization (it would read a run folder: against its rule 1, NO `AGENTS.md:132`); the fit staying in MorphoFeature (a standalone MorphoEmbed would copy it) | MF `scaling.py:117-323`, `histogram_fit.py`; CP `normalization.py:514-538` |
 | FP3 | **The crop extent in CellPatcher**, as `max_object_extent` (over planes given by the caller) and `fit_max_object_extent` (over a run folder), on its own `object_sides`, the record's keys unchanged | Keeping it in MorphoFeature on CellPatcher's geometry (MorphoEmbed alone could not fit it) | MF `object_extent.py:31-102`; CP `object_geometry.py:135-152` |
-| FP4 | **Patch sets in CellPatcher**: the set (`PatchSet`), its descriptors (`PatchDescriptor`), the per-plane cut (`cut_patch_set`, `cut_sets`), the fitted side of a `cell` set (`fit_patch_side`) and a run-folder cut (`cut_run_patch_sets`). MorphoFeature keeps the parsing of its run file's `patch_sets:` (the keys, the set names and their refusals), which builds CellPatcher's `PatchSet`, and the request-level use checks | Keeping the cut in MorphoFeature (a provider brick alone could not cut a patch set; MorphoFeature computes geometry against its own rule, MF `AGENTS.md:201`) | MF `patch_sets.py:90-577`, `patch_workflow.py:275-285`, `run_config.py:253` |
+| FP4 | **Patch sets in CellPatcher**: the set (`PatchSet`), its descriptors (`PatchDescriptor`), the per-plane cut (`cut_patch_set`, `cut_sets`), the fitted side of a `cell` set (`fit_patch_side`) and a run-folder cut (`cut_run_patch_sets`). MorphoFeature keeps the parsing of its run file's `patch_sets:` (the keys, the set names and their refusals), which builds CellPatcher's `PatchSet`, and the request-level use checks. *Amended 1 December 2026 (owner decision 7, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858)): CellPatcher writes the patch catalogue ([ADR 0004](0004-execution-windows.md) EW3) next to its export, and MorphoFeature reads it; this closes ADR 0004 open point 1* | Keeping the cut in MorphoFeature (a provider brick alone could not cut a patch set; MorphoFeature computes geometry against its own rule, MF `AGENTS.md:201`) | MF `patch_sets.py:90-577`, `patch_workflow.py:275-285`, `run_config.py:253` |
 | FP5 | **MorphoFeature keeps orchestration:** which parameters a provider declares as fitted, configuring a fit from a request parameter (D67), freezing **one** value into every request of a provider and recording it (`supplied` kept as given, D43; some requests only refused), the fit memo across trials (D73), the brick cache, workers, windowed execution, the run file. It calls FP1-FP4 for the computation | Moving the freezing and the record too (they are MorphoFeature's run semantics, and a brick alone freezes into its one request set without them) | MF `fits.py:1-15, 193-330` |
 | FP6 | **A brick alone uses the same functions.** MorphoEmbed's entry (ADR 0007 revision) calls `fit_scaling` when its normalization scope is `biological_repeat` or `fov`, and `fit_max_object_extent` when its crop mode is `run_scale`, freezes the values into its own requests and records each fit's `record()` under the same keys as MorphoFeature; a value given in its settings file is kept and recorded `supplied` | A MorphoEmbed-specific fit (a fourth copy) | ME `defaults.toml:29-37`; `morphofeature_provider.json:5846-5858` |
 | FP7 | **One refusal family for fits, `FIT_*`, built by preprocessing** (CellPatcher imports the constructors it raises), passed on with the same code and the same `str()` by every caller (ADR 0005 propagation rule): MorphoFeature names the provider in the refusal's `subjects`, no longer as a prefix of the message | Each brick's own wording (MorphoFeature prefixes the provider ID today, MF `fits.py:323-324`, and rewords CellPatcher's repeat-group refusals, `repeat_groups.py:148-157`) | [refusals](#refusals) |
@@ -139,8 +143,9 @@ fit_scaling(
 ) -> ScalingFit
 ```
 
-- **Inputs read.** `source="plane_histograms"`: the run's histogram table through `RunInputs.histograms()` (schema 5 CSV or
-  schema 6 Parquet, ADR 0008, whichever the run holds), checked by `RunInputs.open`; each image's recorded fingerprint is
+- **Inputs read.** `source="plane_histograms"`: the run's histogram table through `RunInputs.histograms()` (schema 6
+  Parquet only; a schema 5 table is refused with a message to recompute it, ADR 0008 PQ7; *amended 1 December 2026,
+  owner decision 6, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858)*), checked by `RunInputs.open`; each image's recorded fingerprint is
   checked again, and the content once when the run verified content (MF `histogram_fit.py:16-17`, `fits.py:183-190`).
   Every histogram a fit uses must have the binning the image route computes (MF `histogram_fit.py:9-14`), checked when the
   fit reads it, never when the table is opened. `source="images"`: each plane read once through `RunInputs.read_plane`
@@ -199,7 +204,8 @@ cut_run_patch_sets(inputs: RunInputs, sets: Sequence[PatchSet], *, fovs=None) ->
 
 - `fits.FITS` (MF `fits.py:129-135`) maps `repeat_scaling` to `fit_scaling` and `max_object_extent` to CellPatcher's
   `max_object_extent`; `FitContext` keeps choosing the source (`fit_from_histograms`) and the given groups of FOVs in
-  memory; the memo key (MF `fits.py:236-245`) and the record are unchanged.
+  memory; the record is unchanged. *The memo key (MF `fits.py:236-245`) gains `scope_digest` ([ADR 0002](0002-shared-request-resolver.md)
+  AR12; amended 1 December 2026, owner decision 1, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858)): existing cache entries become misses.*
 - `run_config.py:253` parses `patch_sets:` into CellPatcher's `PatchSet`.
 
 ## Refusals

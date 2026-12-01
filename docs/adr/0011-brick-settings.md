@@ -8,6 +8,9 @@
   the other bricks follow the [migration](#migration-one-pr-per-brick-no-release-until-all-of-wave-1-is-in-owner-decision).
   It made one contract of two first versions shipped that day: MorphoEmbed `main` `cf9c769` (PR 80; JSON, `_common`)
   and fiberfeatures PR 238 (TOML, `[common.<key>]`).
+  Amended on 1 December 2026 by owner decisions 4 and 5 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858)): readers for old data stay, and old setting names
+  and aliases are removed before 1.0 (ADR 0002 AR10); the [migration](#migration-one-pr-per-brick-no-release-until-all-of-wave-1-is-in-owner-decision)
+  table is the order of PRs inside [ADR 0007](0007-run-folder-entry.md) RE13's one wave, and `--settings` follows ADR 0007.
 - **Amends:** nothing normative of experiment-v1 or ADRs 0001–0008. It is **consistent with [ADR 0007](0007-run-folder-entry.md)
   RE5/E5**: the entry applies defaults only where the Spec defines one. A default declared under this ADR (manifest or defaults
   file) is documentation, a form hint and the brick's own fallback, and it is **never applied by MorphoFeature**: MorphoFeature
@@ -29,7 +32,7 @@ The owner's scenario (29 November 2026), which every part of this ADR must serve
 |---|---|---|
 | **Load** | `load_settings(path=None)`: the brick's defaults, or a file merged onto them | `load_settings(path=None)`: one section per **installed** brick, compiled from their defaults files (without importing them), or a file merged onto that |
 | **Modify** | `update_settings(settings, changes)`, or edit the file `save_settings` wrote | The same, with changes under each brick's section: `{"fiberfeatures": {"um": {"scales": [0.75, 1.5]}}}` |
-| **Run** | The brick's entry on a validated run folder (ADR 0007: `<brick>.run_folder`, `<brick> run <run_folder>`) with these settings | `morphofeature run` with `settings:` naming the file: each request gets its brick's values through the same `request_parameters` |
+| **Run** | The brick's entry on a validated run folder (ADR 0007: `<brick>.run_folder`, `<brick> run <run_folder>`) with these settings | `morphofeature run <run_folder> --settings FILE` ([ADR 0007](0007-run-folder-entry.md) RE11, R2; *aligned 1 December 2026, owner decision 5, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858)*): each request gets its brick's values through the same `request_parameters` |
 
 The NucleiSky correspondence:
 - MorphoFeature's compiled file is NucleiSky's `MATCHER_CONFIG`, with one section per brick instead of one per matcher.
@@ -146,6 +149,8 @@ A brick run alone with a settings file and the same brick run by MorphoFeature w
 ## Migration (one PR per brick; no release until all of wave 1 is in, owner decision)
 Already in `main`: MorphoFeature PR 292 (manifest `default`, `unit` and `help`) and fiberfeatures PR 238 (the defaults-file shape). Neither MorphoEmbed's nor fiberfeatures' first settings file is released, so both change freely: no aliases.
 
+*Amended 1 December 2026 (owner decision 5, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858)): [ADR 0007](0007-run-folder-entry.md) RE13 (D3) rules. One wave carries the ADR 0011 settings, the run-folder entries and the ADR 0012 moves, with preprocessing v0.10.0; this table is the order of the PRs inside that wave, and its "Released" column is superseded by it.*
+
 | Order | Brick | What changes | Released |
 |---|---|---|---|
 | 1 | normalization | `NormalizationSettings` defaults file. Scope words `biological_repeat \| fov \| plane \| patch`, default `biological_repeat`: `plane` is new code, and `image` stays readable as `fov` | **first** (minor) |
@@ -157,7 +162,7 @@ Already in `main`: MorphoFeature PR 292 (manifest `default`, `unit` and `help`) 
 | 7 | MorphoObjects, MorphoCoverage | Manifest help (MorphoObjects); `ObjectiveConfig` and `CalibrationSettings` (MorphoCoverage, later) | wave 1 / later |
 | 8 | MorphoFeature | Vendor the module; `settings:` in the run file; the record; the compiler; the form from manifests (removes the copied brick defaults in `notebook_fibres.py`, `notebook_choices.py` and `notebook_form.py`) | after wave 1 is tagged |
 
-Percentile copies (normalization `DEFAULT_PERCENTILE`, CellPatcher, MorphoEmbed's static manifest) stay, held equal by tests. MorphoFeature's `normalization_scope` check accepts `image` and `fov` during the transition. Old files stay readable indefinitely; only writing old shapes stops.
+Percentile copies (normalization `DEFAULT_PERCENTILE`, CellPatcher, MorphoEmbed's static manifest) stay, held equal by tests. MorphoFeature's `normalization_scope` check accepts `image` and `fov` during the transition. Old files stay readable indefinitely; only writing old shapes stops. *Amended 1 December 2026 (owner decision 4, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858); [ADR 0002](0002-shared-request-resolver.md) AR10): readers for old data stay, so existing runs remain readable; old setting names and aliases (such as `image` read as `fov`, row 1) are removed before 1.0.*
 
 ## Conformance
 - **In the Spec:** `tools/test_brick_settings.py` covers:
