@@ -3,7 +3,10 @@
 - **Status:** **Accepted** (owner, 14 November 2026). Amended by
   [ADR 0008](0008-plane-histograms-v6.md) (19 November 2026: EW11's plane table is schema version 6
   and its reference is the table's `content_sha256`, PQ6, PQ9) and
-  [ADR 0012](0012-run-level-fits-and-patch-sets.md) (the `run` scope's fits). EW11 (window
+  [ADR 0012](0012-run-level-fits-and-patch-sets.md) (the `run` scope's fits). Amended on 1 December 2026 by owner decisions 3 and 7
+  ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858)): the device is part of a result's identity and the thread count is not (EW9;
+  ADR 0007 E6), and CellPatcher writes the patch catalogue ([open point 1](#open-points-decided-in-the-implementing-prs)). Amended the same day by owner
+  decision 12 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279); clarified the same day, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7302883526)): CellPatcher writes the patch catalogue into its export folder, with `window_histograms.csv` beside it. EW11 (window
   histograms) is an accepted owner decision of 15 November 2026, with owner answers of 15 November
   (evening) and 16 November 2026 encoded in [its section](#window-histograms-ew11); **not
   implemented**: no brick has code for it yet. The owner decisions are also recorded in
@@ -49,7 +52,7 @@ for typed coordinates and globally planned identities **before** any scheduler c
 | EW6 | **Margin.** Declared by the provider per axis, in pixels, as a function of the request and the calibration (a hook, not a constant). It covers the provider's exact filter footprint. Support that only pairs pixels inside a region adds no margin. At the true plane edge the provider's existing edge rule applies and the clipped margin is recorded. Inside a plane, nothing is padded. | A truncated margin; padding inside a plane. |
 | EW7 | **Scaling scope vocabulary.** `whole_plane` (today's patch route), `patch_window` (each patch computed on its own window; every percentile from the **patch interior** only; the margin is filter context), and later `run` (fits of design §4.6). The name avoids D67's normalization `scope: patch`. | `per_patch`: confusable with D67. |
 | EW8 | **Column fields.** Every feature column computed under a windowed scope carries `scaling_scope` and, when the provider defines one, `feature_group` (a provider-defined label such as fiberfeatures' `structure`, `amount` or `not_assessed`). Both are recorded in the run's per-column section. Amount features are computed and flagged, not refused (owner decision). | Dropping unknown column fields (today's behaviour). |
-| EW9 | **Execution record (operational, not scientific identity).** Device, precision and thread counts per library (for example torch, SciPy FFT workers) of every windowed unit are fixed for the run and recorded. Serial and pooled CPU runs must give identical values. CPU vs CUDA is held to a stated per-feature tolerance. | Library defaults (thread counts that change bits between serial and pooled runs). |
+| EW9 | **Execution record (operational, not scientific identity).** Device, precision and thread counts per library (for example torch, SciPy FFT workers) of every windowed unit are fixed for the run and recorded. Serial and pooled CPU runs must give identical values. CPU vs CUDA is held to a stated per-feature tolerance. *Amended 1 December 2026 (owner decision 3, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858); [ADR 0007](0007-run-folder-entry.md) E6): the device (CPU/CUDA) is part of a result's identity; the thread count is recorded in the run record but is not identity.* | Library defaults (thread counts that change bits between serial and pooled runs). |
 | EW10 | **Additive provider contract.** Windowed execution is declared by an optional manifest field (`windowed_execution`, MorphoFeature provider API v3, its contract §6a). A provider that does not declare it is never called on a window. Asking for a windowed scope from such a provider is refused when the run is planned, before any pixel is read. | A provider API version 4: discovery accepts version 3 exactly, so every provider would break at once. |
 | EW11 | **Window histograms** (amendment, owner, 15 November 2026; not implemented). A windowed run stores histograms of the **patch interior** (never the margin) in a new table, `window_histograms.csv`, whose type, schema (version 1) and reader belong to the normalization brick ([below](#window-histograms-ew11)). **Step 1:** one histogram per source channel read for the patch, computed by MorphoFeature from the window pixels it already holds, binned with the plane's recorded binning. **Step 2:** derived-image histograms with fixed per-preset limits, the conversion identity (`conversion_id`) and the scaling applied, delivered by the provider in a new typed, versioned payload. A preset without a fixed range gets no derived histogram, with a recorded reason. | Recomputing from the source later (a second full read); histograms of the whole window (margins overlap, so counts double); extending `plane_histograms.csv` (one row per plane, one bin count, one dtype); reusing `PlaneHistogram`, whose limits must enclose the observed extrema; not storing them (the per-window scaling is not reproducible downstream). |
 
@@ -575,7 +578,8 @@ Python string order, blank when empty, never with a repeated name, and their uni
 A new table with its own schema, owned by the normalization brick (type, writer, reader), **not an
 extension of `plane_histograms.csv`** (schema 5 has a unique `plane_id` per row, one `bin_count` and
 one `dtype` per table). MorphoFeature writes it next to the patch catalogue (EW3) through the brick's
-writer. Common format of §6.1 (UTF-8, comma-separated, one header row, floats at full precision with
+writer. *Amended 1 December 2026 (owner decision 12, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279); clarified the same day, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7302883526)): CellPatcher writes the patch catalogue into its export folder, with `window_histograms.csv` beside it
+([ADR 0012](0012-run-level-fits-and-patch-sets.md) FP4; owner decision 7).* Common format of §6.1 (UTF-8, comma-separated, one header row, floats at full precision with
 `repr`, blanks for missing values, temporary file then replace).
 
 - **File:** `window_histograms.csv`.
@@ -826,8 +830,8 @@ feature value.
 
 ## Open points (decided in the implementing PRs)
 
-1. Whether the catalogue file lives with the run's patch outputs or with CellPatcher's export (ADR 0012 FP4 moves
-   the patch-set model to CellPatcher; who writes the file is still open).
+1. *Decided 1 December 2026 (owner decision 7, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858)): CellPatcher writes the patch catalogue into its export folder (clarified the same day, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7302883526)),
+   following [ADR 0012](0012-run-level-fits-and-patch-sets.md) FP4; MorphoFeature reads it.*
 2. The per-feature CPU/CUDA tolerances for fiberfeatures, measured in the CUDA-lane PR (design 7.5,
    PR 7).
 
