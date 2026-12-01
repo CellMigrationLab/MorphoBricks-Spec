@@ -206,7 +206,10 @@ writer or a brick that consumes the description.
 - [Conformance plan](docs/conformance-plan.md): how preprocessing turns the fixtures into
   executable tests, the physical scenarios P01 to P35, and the exit criteria of gate G1.
 - [Roadmap](docs/roadmap.md).
-- Imported unchanged from the MorphoFeature archive branch (`574073e`, owner decision C1, #73): [calibration decisions of 2 November 2026](docs/decisions/calibration-decisions-2026-11-02.md) and the [`experiment` block of `coverage.json` schema 3](docs/coverage-experiment-block.md).
+- [Calibration decisions of 2 November 2026](docs/decisions/calibration-decisions-2026-11-02.md):
+  how the bricks apply pixel calibration (imported unchanged from MorphoFeature, #73).
+- [The `experiment` block of `coverage.json` schema 3](docs/coverage-experiment-block.md): written
+  by MorphoFeature, read by MorphoCoverage (imported unchanged from MorphoFeature, #73).
 - [One route for every image size and type](docs/design/one-route.md): **proposed, not
   normative**. The whole-slide, multithreaded, bridge-compatible design (umbrella #2), with its
   acceptance gates.

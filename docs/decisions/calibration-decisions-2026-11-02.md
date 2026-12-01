@@ -1,4 +1,4 @@
-> **Imported unchanged** from MorphoFeature `claude/restart-doc` (`574073e`, `docs/restart/calibration-decisions-2026-11-02.md`) on 2026-12-01 under CellMigrationLab/MorphoBricks-Spec#73 (owner decision C1). Code in the bricks cites it as normative. Edits from here on follow the Spec's usual review. The body had no relative links, so none are broken.
+> **Imported unchanged** from MorphoFeature `claude/restart-doc` (`574073e`, `docs/restart/calibration-decisions-2026-11-02.md`) on 2026-12-01 under CellMigrationLab/MorphoBricks-Spec#73 (owner decision C1). Code in the bricks cites it as normative. Edits from here on follow the Spec's usual review. The body had no relative links, so none are broken. Mentions of "this branch" and of earlier plans (stage-2, 9–10 November) point into that unmerged archive branch: <https://github.com/CellMigrationLab/MorphoFeature/tree/574073e/docs/restart>.
 
 # Applying pixel calibration in the bricks: decisions (owner, 2026-11-02)
 
