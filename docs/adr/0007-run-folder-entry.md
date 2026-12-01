@@ -340,7 +340,7 @@ presence marks a complete output. Fields:
   and checker (J2-0), which MorphoFeature's `brick_cache` key then also uses;
 - `run_folder`: its path (information only), the SHA-256 of `run_manifest.json`, the description's
   SHA-256 and section digests, the histogram table's **`content_sha256`** (ADR 0008 PQ6; for a
-  version 5 table, before the normalization release that implements version 6, its file SHA-256)
+  version 5 table, before the normalization release that implements version 6, its file SHA-256 (moot within the v0.10.0 wave, owner decision 11))
   in the identity, and the table's file SHA-256 as information only (`RunInputs.open` checks it for
   integrity at step 2), so a table rewritten with the same content under another `pyarrow` keeps the
   identity; `source`: for every image and mask the

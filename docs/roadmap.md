@@ -306,7 +306,7 @@ Ownership as of 10 November 2026. Later ADRs move some of it: [ADR 0005](adr/000
 
 **Masks:** instances versus binary, missing/in-progress masks, mask source provenance, forbidden 2-D shared/Z behavior, direct/provider object-set refusal for incompatible representation.
 
-**Compatibility:** none is kept for undescribed or old-version inputs (ADR 0002 AR10: refused, never converted); tested: the derived `experiment_design.csv` as an output, N35 confirmation, calibration.csv authority, existing FOV/position_id/patch-set identity, metadata-only cache reuse, channel-mapping cache invalidation.
+**Compatibility:** none is kept for undescribed or old-version inputs (ADR 0002 AR10: refused, never converted; *amended 1 December 2026, owner decision 4: existing readers for old data are kept; plane histogram schema 5 is the exception, [ADR 0008](adr/0008-plane-histograms-v6.md) PQ7*); tested: the derived `experiment_design.csv` as an output, N35 confirmation, calibration.csv authority, existing FOV/position_id/patch-set identity, metadata-only cache reuse, channel-mapping cache invalidation.
 
 **Execution:** deterministic serial/parallel/resume, no missing/failed measurement treated as biology, exact manifest schema hash, no silent fallback or imputation, actionable errors with paths and identity.
 
