@@ -1,7 +1,10 @@
 # ADR 0005: one policy for binary masks
 
-- **Status:** **Accepted** (15 November 2026); implementation state to be confirmed (PR #81, open item 8); the per-brick PRs follow the
-  [order below](#implementation-order). The owner decisions it encodes (BM1-BM5, BM11-BM15 below)
+- **Status:** **Accepted** (15 November 2026); **implemented for resolver v3, confirmed by audit, 1 December 2026** (owner decision 8, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858); every BM1-BM15
+  decision has code and a named test on the owning bricks' `main`), through the per-brick PRs in the
+  [order below](#implementation-order). The [ADR 0002](0002-shared-request-resolver.md) AR12 amendment (BM10/F13: accept
+  only version 4, with the FOV subset and `scope_digest`) is not implemented yet; it ships with AR12's wave (owner
+  decisions 1 and 2 of 1 December 2026). The owner decisions it encodes (BM1-BM5, BM11-BM15 below)
   are final; what this ADR adds is their encoding: where the one helper and the one region checker
   live, the record, the vocabulary, the messages and the PR order (choices listed under
   [modelling choices](#modelling-choices-for-the-owners-review)). It amends the normative
