@@ -3,8 +3,9 @@
 - **Status:** **Proposed** (2 December 2026), not accepted. It follows the owner decisions of 2 December 2026 that
   recorded how the v0.10.0 wave placed each entry's keys ([ADR 0011 amendment of 2 December
   2026](0011-brick-settings.md#amendment-of-2-december-2026-as-built-in-v0100)). **Effective, if accepted, at the next
-  minor after v0.10.0**; v0.10.0 ships as that amendment records. Two questions are open for the owner
-  ([below](#open-questions-for-the-owner)).
+  minor after v0.10.0**; v0.10.0 ships as that amendment records. Its two open questions were answered by the owner on
+  2 December 2026 ([owner answers](#owner-answers-of-2-december-2026)): the name is `entry`, and the shared keys go in
+  `[common]`. The ADR itself is not yet accepted.
 - **Amends, if accepted:** [ADR 0011](0011-brick-settings.md) (the sections of a settings file; "Through MorphoFeature",
   item 2) and [ADR 0007](0007-run-folder-entry.md) (R2's declaration keys, [A1](0007-run-folder-entry.md#a1-where-the-entrys-declaration-lives);
   MorphoFeature's passing rule, [A7](0007-run-folder-entry.md#a7-morphofeature)). No fixture, golden or validator changes
@@ -33,7 +34,9 @@ is undeclared and at its default is left out, and any other value is refused.
 ## Decision proposed
 
 Each brick's entry-only keys (the ones that are neither shared request parameters nor a model, unit or mode section) go in
-**one section with a fixed name, `[entry]`, in every brick** (the name is open question 1).
+**one section with a fixed name, `[entry]`, in every brick** (the name decided by the owner on 2 December 2026, answer 1).
+Keys that several entries use (`channel_ids`, `device`, `keep_border_objects`) are not entry-only: they go in `[common]`
+(answer 2).
 
 Reasons:
 
@@ -64,11 +67,14 @@ Each brick moves its entry keys to `[entry]` in the same minor:
 instead of a name, and a person reads a different layout in each brick's settings file. Which of the two is rejected is
 the owner's decision.
 
-## Open questions for the owner
+## Owner answers of 2 December 2026
 
-1. **The name:** `entry` or `run`.
-2. **Shared keys that several entries use** (`channel_ids`, `device`, `keep_border_objects`): do they belong in `[entry]`
-   or in `[common]`?
+| # | Question | Answer |
+|---|---|---|
+| 1 | The name: `entry` or `run` | **`entry`**. MorphoEmbed and fiberfeatures, whose entry keys are in `[run]` in v0.10.0, move them to `[entry]` like every other brick |
+| 2 | Shared keys that several entries use (`channel_ids`, `device`, `keep_border_objects`): `[entry]` or `[common]` | **`[common]`**. MorphoFeature passes them to providers with the rest of `common`; `keep_border_objects` stays under the one border rule per run ([ADR 0007 A7](0007-run-folder-entry.md#a7-morphofeature)) |
+
+No question is open. The ADR's acceptance is the owner's next step.
 
 ## Follow-ups tracked with this proposal
 
