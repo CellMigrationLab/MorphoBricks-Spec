@@ -253,8 +253,9 @@ writer or a brick that consumes the description.
   minor after v0.10.0): each brick's entry-only settings in one section with a fixed name, `[entry]`, in every brick,
   replacing the per-brick sections v0.10.0 ships with (recorded, with the rest of what the wave built, in the
   amendments of 2 December 2026 to [ADR 0007](docs/adr/0007-run-folder-entry.md#amendment-of-2-december-2026-as-built-in-v0100)
-  and [ADR 0011](docs/adr/0011-brick-settings.md#amendment-of-2-december-2026-as-built-in-v0100)). Two questions are
-  open for the owner: the name (`entry` or `run`) and where shared keys go.
+  and [ADR 0011](docs/adr/0011-brick-settings.md#amendment-of-2-december-2026-as-built-in-v0100)). The owner answered
+  its two questions on 2 December 2026: the section is `[entry]`, and shared keys (`channel_ids`, `device`,
+  `keep_border_objects`) go in `[common]`.
 
 ### Fixtures and goldens
 
