@@ -24,6 +24,9 @@
   (12-16) for the owner's tick.
   **Owner answers of 30 November 2026** (VZ21-VZ27 below) settle every choice that revision left
   open; no question is open.
+  **Owner answers of 2 December 2026 (VZ30-VZ35)**, given on the draft implementation
+  (morphobricks-preprocessing PR 617), settle the questions it raised; the status stays
+  **Proposed** and no earlier decision is reversed (VZ31 clarifies VZ4, VZ8 and VZ19).
 - **External review (VZ7, VZ22): held on 30 November 2026** on revision `93ba104`
   ([the review, verbatim on the PR](https://github.com/CellMigrationLab/MorphoBricks-Spec/pull/57#issuecomment-7270052638)). Verdict "accept after listed fixes", seven blockers
   (B1-B7), fourteen important points (I1-I14), eight minor points (M1-M8), 28 proposed scenarios,
@@ -231,6 +234,20 @@ They answer the questions the revision after the review of 30 November 2026 left
 | VZ28 | **A whole volume label mask is read by a separate method, `read_mask_volume`**; `read_mask` keeps refusing an omitted `z` on a multi-plane mask (external review B3, its preferred option) | VC9 |
 | VZ29 | **A run whose included images are all volumes publishes no histogram table and no QC table**; the manifest records explicitly that they were not computed, and ADR 0008 is amended for this state (external review B1, its preferred option). The table schema stays version 6 | VC1 |
 
+### Owner answers of 2 December 2026 on the draft implementation (VZ30-VZ35; recorded, accepted)
+
+They answer the questions of the draft implementation (morphobricks-preprocessing PR 617). None
+reverses an earlier decision.
+
+| # | Answer | Encoded |
+|---|---|---|
+| VZ30 | **`W_AXIS_UNCALIBRATED` is one run-level warning.** One object in `checks` and one warning in the run report list the axes and how many images lack each; each image's `pixel_sizes` still records `unknown` or `pixels` with the `reason`. Amends VZ18's "once per axis" | [the run's checks](#how-a-volume-is-recorded-in-a-run), VC5 |
+| VZ31 | **Mixed plane/volume runs: preprocessing checks and informs, never refuses** (a clarification of VZ4, VZ8 and VZ19, not a reversal). The mix is checked at every point preprocessing can: as soon as the roles are confirmed (the axis review: the notebook's Axes step and its keep-or-project card, `check` on the command line), and at the run. The warning `W_MIXED_PLANES_AND_VOLUMES` gives the counts of plane images and volumes, each place that mixes them (VZ19), what it means downstream (bricks that need one kind per run, such as MorphoFeature, refuse it) and the fix (split into two experiments, or project the stacks); it is recorded in the run's `checks` and shown again in the run summary. Consumers that need one kind refuse (ADR 0009 `mixed_volumes`, P-2) | [the mixed-run warning](#how-a-volume-is-recorded-in-a-run) |
+| VZ32 | **The keep-or-project choice is recorded.** The run manifest records `z_handling`: `null` (no Z-stack to choose for), `"kept"` (volumes kept, without projection) or `{"projected": <method>}` (a run on projected copies). Keeping is an explicit choice with no default: a run with volumes needs it (notebook *Keep the 3-D stacks*, command line `run --keep-z-stacks`, `RunMode(keep_z_stacks=True)`), given or recorded by the earlier run; without it the run stops before any read (`z_stacks_not_chosen`, a preprocessing issue code) | [How a volume is recorded](#how-a-volume-is-recorded-in-a-run), VC3, VC15 |
+| VZ33 | **The `VOLUME_STATISTICS_NOT_COMPUTED` message names what is not computed in words**: "Plane histograms are", "Normalization is", "QC metrics are not computed for volumes" | VC6 |
+| VZ34 | **VC11 is implemented on the confirmed roles, as written**, so a plain stack confirmed `ZYX` joins a unit of `YX` images | VC11 (unchanged) |
+| VZ35 | **Accepted as built:** modelling choices 17-20; ADR 0002 AR12 implemented in the same wave (resolver contract version 3 to 5, VZ27); `convert` without `--project` keeps volumes as named-axis copies; `RunInputs.check_consumer` is public (a consumer's own guard of its `volume_support`, `mixed_volume_support` and `requires_calibration`, VC10) | Modelling choices, VC10, the refusal table |
+
 ### What a described volume is
 
 - **Definition.** An included image is a **volume** when its **confirmed** `Z` role has size > 1.
@@ -362,14 +379,13 @@ All of it in the run manifest (`run_manifest.json`), never in `morphobricks.toml
   | Key | `W_MIXED_PLANES_AND_VOLUMES` | `W_AXIS_UNCALIBRATED` |
   |---|---|---|
   | `code` | `"W_MIXED_PLANES_AND_VOLUMES"` | `"W_AXIS_UNCALIBRATED"` |
-  | `axis` | `null` | `"x"`, `"y"` or `"z"`; one object per axis |
-  | `counts` | `{"planes": n, "volumes": m}` over the included images | `null` |
-  | `images` | every included image, plane images and volumes | every included image whose entry for the axis carries the code |
+  | `axis` | `null` | `null`: one run-level object (VZ30) |
+  | `counts` | `{"planes": n, "volumes": m}` over the included images | `{"x": n, "y": m, "z": k}`, one key per axis that any image lacks: how many images lack it |
+  | `images` | every included image, plane images and volumes | every included image with at least one entry carrying the code, once |
   | `places` | every condition, biological repeat and imaging unit holding both kinds, then `{"level": "run", "key": []}` | `[]` |
 
   Each image is `{"fov_key": [condition, biological_repeat, technical_repeat, position_id], "path",
-  "z_count", "source"}` (`source` the axis's `pixel_sizes` source for `W_AXIS_UNCALIBRATED`, `null`
-  for the mixed warning), sorted by `fov_key` then `path`. Each place is
+  "z_count", "source"}` (`source` `null`: the per-axis sources are the image's `pixel_sizes`, VZ30), sorted by `fov_key` then `path`. Each place is
   `{"level": "condition" | "biological_repeat" | "imaging_unit" | "run", "key": [...]}` with the
   canonical IDs (`[condition ID]`, `[repeat group]`, `[condition ID, repeat group, technical repeat
   ID]`, `[]`), sorted by level in that order, then key. The texts (the fix, "MorphoFeature
@@ -383,13 +399,18 @@ All of it in the run manifest (`run_manifest.json`), never in `morphobricks.toml
   "MorphoFeature refuses this run as it stands: split it into two experiments, or project the
   stacks". It never blocks publication and never disappears because a consumer was or was not
   checked (ADR 0009, "#438 and ADR 0005").
-- **The calibration warning (VZ12, VZ18, VZ20).** When any included image has an entry carrying
-  `W_AXIS_UNCALIBRATED`, `checks` and the run report list the code once per such axis, each naming
-  every such image (FOV key, path, `z_count`, source) and the fix (state the step in
-  `calibration.csv` and run again). A `Z` on a plane image never appears in it (I3). It is a
+- **The calibration warning (VZ12, VZ18, VZ20, VZ30).** When any included image has an entry
+  carrying `W_AXIS_UNCALIBRATED`, `checks` and the run report give it **once per run**: the axes and
+  how many images lack each, every such image once (FOV key, path, `z_count`; the per-axis source is
+  in its `pixel_sizes`), and the fix (state the step in `calibration.csv` and run again). A `Z` on a plane image never appears in it (I3). It is a
   warning, not a refusal: it never blocks anything in preprocessing, on any route that publishes
   the description or the run (the notebook, `describe`, `run`, and `declare-masks`). A chosen
   consumer whose `requires_calibration` lists the axis refuses it as ADR 0009's kind `calibration`.
+- **The keep-or-project choice (VZ32).** A required top-level key `z_handling`: `null` when no
+  included image is a volume and the images are not projected copies, `"kept"` when the run holds
+  volumes (which it runs only on the user's explicit choice to keep them), `{"projected": <method>}`
+  for a run on projected copies (the method of `projection`). Derived from the entries and
+  `projection`, and refused when it disagrees with them.
 - **The projection record is unchanged.** A projected run keeps conversion record version 4 and
   `RunInputs.projection`; its images are planes. The conversion and projection records keep their
   own calibration codec (`null` source, no `reason`); only the run manifest's `pixel_sizes` changes
@@ -534,6 +555,7 @@ refused (`ManifestFormatError`) before any pixel or statistic is served:
 | Rows of the table | Every row names an included image of the manifest; none other |
 | QC rows | For a plane image, complete coverage of its planes and channels as the QC table defines it; none for a volume |
 | `statistics_artifacts` | As VC1 |
+| `z_handling` | As VZ32: `"kept"` exactly when an included image is a volume, `{"projected": method}` exactly for projected copies, `null` otherwise |
 | `pixel_sizes` | As VC4 |
 | `checks` | Equal to the record recomputed from the entries (VC5) |
 
@@ -564,7 +586,7 @@ the new codec satisfies exactly one row of this matrix, checked when written and
 image entries (`image_kind`, `pixel_sizes`) and the description's canonical identities; the reader
 recomputes it and refuses a manifest whose `checks` differs in any way. In particular: exactly one
 `W_MIXED_PLANES_AND_VOLUMES` object when the run holds both kinds and none otherwise; exactly one
-`W_AXIS_UNCALIBRATED` object per axis with at least one entry carrying the reason; no duplicate object
+`W_AXIS_UNCALIBRATED` object when at least one entry carries the reason (VZ30); no duplicate object
 or image; `counts`, `source`, `fov_key` and `path` equal to the entries'; `places` complete and in the
 stated order. `fov_key` holds the **source labels** (experiment-v1 §3.4, as `Fov.key`); `places`
 holds **canonical** IDs.
@@ -596,12 +618,15 @@ holds **canonical** IDs.
   message (at most ten listed):
 
   ```text
-  {what} are not computed for {k} volume(s) of this run:
+  {Subject} not computed for volumes; this request names {k} volume(s):
     - ('ctrl', 'rep1', 'single', 'stack0'): stack0.tif, 5 Z planes
     ... and {m} more
   Per-volume statistics are not implemented yet (not computed: volume). Name plane images only, or
-  analyse these volumes without {what} (VOLUME_STATISTICS_NOT_COMPUTED).
+  analyse these volumes without {noun} (VOLUME_STATISTICS_NOT_COMPUTED).
   ```
+
+  `{Subject}` and `{noun}` by `what` (VZ33): `histograms` "Plane histograms are" / "plane histograms";
+  `normalization` "Normalization is" / "normalization"; `qc` "QC metrics are" / "QC metrics".
 
 **VC7. Who is in a pooled fit (I5).** A fit's population is decided in this order, and the fit record
 says who left at which step: (1) the request's AR12 FOV subset; (2) the canonical repeat group (or the
@@ -646,7 +671,11 @@ refuses first (P96).
 - **Consumer policy is the consumer's.** The resolver sees one boolean: `none` and `planes` both open
   `RunInputs` with `Capabilities.volume_support = false`, so only the consumer's own guard tells them
   apart. A `none` consumer refuses every volume before **any** read, resolver or direct (P95); a
-  `planes` consumer never makes a whole-volume read (P96).
+  `planes` consumer never makes a whole-volume read (P96). Preprocessing gives every consumer one
+  guard for it (VZ35): `RunInputs.check_consumer(consumer, *, volume_support, mixed_volume_support,
+  requires_calibration)` refuses the run as `R_CONSUMER_DIMENSIONS_NOT_ALLOWED` (kinds `volume`,
+  `mixed_volumes`, `calibration`, read from `Fov.z_count` and `pixel_sizes`), and
+  `capabilities_for(volume_support)` gives the resolver's boolean.
 - **Anisotropy.** `requires_calibration` asserts that the steps exist, not that they are equal,
   isotropic or usable by the consumer's algorithm. A consumer that takes volumes supports the
   recorded X, Y and Z steps as they are, or refuses the calibrations it cannot use; it never collapses
@@ -697,7 +726,8 @@ in this release.
 closed field set, and is never extended after a release. VZ27's combined bump therefore means: the
 release that introduces the new version writes **every** field of ADRs 0008, 0009 and 0010 at once
 (`image_kind`, `z_count`, `t_count`, `c_count`, `shape`, `plane_count`, `statistics_rows`,
-`plane_statistics`, the extended `pixel_sizes`, `checks`, `statistics_artifacts`, `consumer_check`,
+`plane_statistics`, the extended `pixel_sizes`, `checks`, `statistics_artifacts`, `z_handling`
+(VZ32), `consumer_check`,
 the two table digests), even while the description-step Z gate is still closed (every image then is a
 plane image). A field added by a later release takes a further version.
 
@@ -714,9 +744,9 @@ report and never block. The table says which each code is.
 
 | Code (owner) | Kind | Today | After this ADR |
 |---|---|---|---|
-| `z_stack_not_supported` (preprocessing issue code; experiment-v1 §1's projection rule) | refusal, **removed** | Error at header check and axis review; Z-stack never described | **Removed as a refusal.** No replacement at the description step. Projection stays an offered, recorded choice with no default, beside *Keep the 3-D stacks* (now enabled). `allow_z` loses its purpose (implementation detail of #438) |
+| `z_stack_not_supported` (preprocessing issue code; experiment-v1 §1's projection rule) | refusal, **removed** | Error at header check and axis review; Z-stack never described | **Removed as a refusal.** No replacement at the description step; `convert` without `--project` makes named-axis copies of volumes (VZ35). The run needs the explicit, recorded choice to keep volumes (`z_stacks_not_chosen` without it, VZ32). Projection stays an offered, recorded choice with no default, beside *Keep the 3-D stacks* (now enabled). `allow_z` loses its purpose (implementation detail of #438) |
 | `R_UNIT_NOT_HOMOGENEOUS` (§8) | refusal, unchanged | "interpreted axes" may differ in a unit; T counts never compared (§1) | Unchanged code and precedence; its §8 row is amended (I5, [normative text](#proposed-normative-text)). For `Z`, as for `T`, it compares the role's **meaning**, never its size; an absent `Z` role and a `Z` of size 1 read the same. A unit whose images differ only in Z extent, plane images included, is **not** refused: it is the recorded warning `W_MIXED_PLANES_AND_VOLUMES` (VZ8) |
-| `W_MIXED_PLANES_AND_VOLUMES` (§8 preprocessing warning, **new**) | warning | n/a | Recorded in the manifest's `checks` and the run report when the run, or any condition, biological repeat or imaging unit of it, holds both kinds (VZ4, VZ8, VZ19); never blocks |
+| `W_MIXED_PLANES_AND_VOLUMES` (§8 preprocessing warning, **new**) | warning | n/a | Checked early, as soon as the roles are confirmed (axis review: notebook Axes step and keep-or-project card, `check`), and at the run; recorded in the manifest's `checks` and the run report, and shown in the run summary, when the run, or any condition, biological repeat or imaging unit of it, holds both kinds (VZ4, VZ8, VZ19, VZ31); gives counts, places, what it means downstream and the fix; never blocks |
 | `W_AXIS_UNCALIBRATED` (§8 preprocessing warning, **new**; replaces the first revision's `R_VOLUME_Z_UNCALIBRATED`, VZ17, VZ18) | warning | Preprocessing at `614d52e` reports an uncalibrated axis in words, with no code (`calibration.py:1-9`) | The one code for any space axis without a length (`unknown` or `pixels`): `x` and `y` on every image, `z` on volumes only (I3): per entry as the `reason` of `pixel_sizes`, and once per axis in `checks` and the report with every such image and the fix. Blocks nothing in preprocessing (VZ20). A consumer that needs the axis refuses on it: early by `requires_calibration` (ADR 0009 O10, kind `calibration`, naming the consumer) and at run time by its own guard |
 | `A_VOLUME_NOT_SUPPORTED` (resolver contract, ADR 0002 AR3) | refusal | (a) a `volume` request without `volume_support`; (c) a `binary_mask_policy` on a Z>1 position (BM5) | (a) and (c) unchanged ((c) also for an explicit plane request). **(b) new:** a `plane` request **without `z_indices`** that covers a position whose `z_count` > 1 is refused, one refusal per such position (sorted by path), with or without `volume_support`: Z is never expanded into planes implicitly (VZ11). A `plane` request **with** `z_indices` is not refused by (b). Order in the result: (a), then (b), then (c), each as listed, appended after the mask and RGB refusals as today (`run_inputs_resolve.py:120-132`); all that apply are reported; a refused request has no selection (unchanged). Resolver contract: the next version ([versioning](#versioning-and-compatibility)) |
 | `A_Z_INDEX_NOT_IN_IMAGE` (resolver contract, **new**) | refusal | n/a | A `plane` request's `z_indices` names a Z position that a covered image does not have ([above](#plane-requests-on-a-volume-vz11)); one refusal per such position, after `A_VOLUME_NOT_SUPPORTED` in the result; never clipped or partly served; never reported with `A_FOV_NOT_IN_RUN` (AR12's sole refusal); constructor and message in VC13 |
@@ -925,8 +955,8 @@ table: both codes below record and never refuse):
 > (2) A space axis (`x`, `y`, or `z` of a volume) of any included image whose size has no source
 > (none in the header or `calibration.csv`, or a unit that is not a supported length) or is stated as
 > `pixels` is recorded with the warning `W_AXIS_UNCALIBRATED` and the axis, per image (the `reason` of
-> its recorded pixel size) and once per axis in the run manifest's `checks` and in the run report
-> with every such image (FOV key, path, depth slices, source) and
+> its recorded pixel size) and once per run in the run manifest's `checks` and in the run report,
+> with the axes and how many images lack each, every such image (FOV key, path, depth slices) and
 > the fix (state the step in `calibration.csv` and run again). It blocks nothing in preprocessing:
 > not `describe`, the run or publication; the step is never guessed, and is never written as 0, 1 or
 > another axis's size. A chosen consumer whose manifest requires the axis refuses
@@ -1254,7 +1284,7 @@ are now owner decisions (VZ12, VZ9, VZ10, VZ8, VZ11) and are kept here, marked, 
 16. *Accepted by VZ23:* **`z_indices` inside `fov_scope` and `scope_digest`** (I4), reusing AR12's record, digest and
     identity rules. *Alternative:* a separate `z_digest` beside `scope_digest` (a second identity key
     every consumer must carry and compare).
-17. **Field names and shapes added after the external review:** `statistics_artifacts` (`state`,
+17. *Accepted by VZ35:* **Field names and shapes added after the external review:** `statistics_artifacts` (`state`,
     `reason`), `shape`, `c_count`, `statistics_rows`, `plane_count` redefined as physical planes
     (VC1, VC2); `image_qc(fovs)`, `require_plane_statistics`, `read_mask_volume`,
     `VolumeStatisticsNotComputedError` and its module `run_inputs_statistics`, `z_index_refusals`,
@@ -1262,11 +1292,11 @@ are now owner decisions (VZ12, VZ9, VZ10, VZ8, VZ11) and are kept here, marked, 
     keep `plane_count` as the row count and add `physical_planes` (keeps a name whose meaning the
     review found ambiguous); record per-role sizes as a mapping instead of `shape` (a second
     statement of the axes).
-18. **`RunInputs.records` becomes internal** (VC6). *Alternative:* keep it public and document it as
+18. *Accepted by VZ35:* **`RunInputs.records` becomes internal** (VC6). *Alternative:* keep it public and document it as
     plane images only (a silent omission of volumes, against VZ2).
-19. **`z_indices` refuses NumPy integers** (VC13), so the recorded value is always a native `int`.
+19. *Accepted by VZ35:* **`z_indices` refuses NumPy integers** (VC13), so the recorded value is always a native `int`.
     *Alternative:* accept and convert them (one more conversion rule every caller must know).
-20. **Homogeneity leaves out `Z` and `T` entirely** (VC11), size and presence. *Alternative:* compare
+20. *Accepted by VZ35:* **Homogeneity leaves out `Z` and `T` entirely** (VC11), size and presence. *Alternative:* compare
     `T` presence (today's rule compares interpreted axes; a unit mixing time-lapses and still images
     would then be refused).
 
@@ -1304,6 +1334,12 @@ are now owner decisions (VZ12, VZ9, VZ10, VZ8, VZ11) and are kept here, marked, 
   (`read_mask_volume`) and VZ29 (no statistics tables for a run of volumes only). The fourth revision
   adds VC1-VC16, P73-P100 and modelling choices 17-20.
 
+- **2 December 2026, owner answers on the draft implementation** (VZ30-VZ35): one run-level
+  `W_AXIS_UNCALIBRATED`; mixed runs checked early and warned with counts, places, downstream meaning
+  and fix, never refused (a clarification of VZ4, VZ8, VZ19); the keep-or-project choice recorded
+  as `z_handling`; the VC6 wording; VC11 on the confirmed roles; choices 17-20, AR12 in the same
+  wave, `convert` of volumes and `RunInputs.check_consumer` accepted.
+
 ## Open questions for the owner
 
 None. The five questions of the first draft were answered by VZ8-VZ12 and the eight questions of
@@ -1313,7 +1349,7 @@ writing it for `pixels`, confirmed by VZ24). The revision of 30 November 2026 ad
 choices 12-16; the owner answered them, and the review's minor points M1, M2 and M5, the same day
 (VZ21-VZ27). Before acceptance: ADR 0009 accepted (VZ6) and VZ7's external review held and linked
 here (VZ22): done on 30 November 2026 ([the review](https://github.com/CellMigrationLab/MorphoBricks-Spec/pull/57#issuecomment-7270052638)), answered by the fourth revision
-(VZ28, VZ29 and VC1-VC16). Modelling choices 17-20 are the fourth revision's, for the owner's tick.
+(VZ28, VZ29 and VC1-VC16). Modelling choices 17-20 are the fourth revision's, accepted by VZ35 (2 December 2026).
 
 ## Revision after the review of 30 November 2026
 
