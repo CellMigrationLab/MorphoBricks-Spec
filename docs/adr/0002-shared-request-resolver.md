@@ -385,6 +385,45 @@ already given, and decide nothing about the analysis: MorphoFeature `notebook_st
 image); MorphoRelate `project.py:304` (`init`'s report of the run's image count); fiberfeatures
 `run_request.py:172` (recognises a header name given in place of a channel ID, to refuse it).
 
+### Resolver contract version 5: volumes (ADR 0010)
+
+ADR 0010 lets preprocessing describe and hand off Z-stacks (volumes: images whose confirmed `Z` role
+has size > 1). The contract gains one request field, one refusal rule, one code and one record
+key, so it is version 5 (`RESOLVER_VERSION = 5`); everything above stands.
+
+**Input.** `Request.z_indices: tuple[int, ...] | None = None`: the Z positions the consumer asks
+for, applied to every position the request covers (the positions of its `fov_subset`). A tuple is
+non-empty and strictly increasing, of integers ≥ 0. With `planes = "volume"`, or empty,
+repeated, unsorted, negative or non-integer, the request is malformed (`ValueError`), never a
+refusal.
+
+**Selections.** A `plane` request with `z_indices` selects exactly `(t, z)` for every `t` of a
+covered position and every listed `z`; on a position with one Z plane, `z_indices` must be
+`(0,)`. A `plane` request without `z_indices` selects one plane per `t` of a position with one Z
+plane, as before. A `volume` request is unchanged.
+
+**Refusals.** `A_VOLUME_NOT_SUPPORTED` has three rules, reported in this order, each as listed,
+after the mask and RGB refusals: (a) a `volume` request without `Capabilities.volume_support`
+(one refusal); (b) a `plane` request **without** `z_indices` covering a position with more than
+one Z plane, with or without `volume_support` (one refusal per such position, sorted by path): Z
+is never expanded into planes implicitly and no plane is chosen for the consumer; (c) a
+`binary_mask_policy` on a position with more than one Z plane, for a `plane` request (with or
+without `z_indices`) or a `volume` request (ADR 0005 BM5). Then **`A_Z_INDEX_NOT_IN_IMAGE`** (new):
+a listed `z` ≥ the Z count of a covered position, one refusal per such position (FOV key, path, Z
+count, the indices it lacks), sorted by path; never clipped, wrapped or served for the positions
+that have it only. All that apply are reported; a refused request has no selection.
+
+**Record and identity.** `Provenance.fov_scope` gains the key `z_indices` (after `excluded`, before
+`scope_digest`): `null` when the request has none, else the list of indices in increasing order.
+`scope_digest` is the SHA-256 of the canonical JSON of
+`{"fov_subset": <mode>, "fovs": <the sorted list>, "z_indices": <null or the list>}`; the AR12
+identity rules (cache reuse, resume and append, pooled products, one scope per analysis) apply to
+it unchanged, so `z_indices` is part of every output and cache identity.
+
+**Versions.** `RESOLVER_VERSION = 5`; every consumer's `SUPPORTED_RESOLVER_VERSIONS` becomes
+`frozenset({5})` in the same wave, checked as ADR 0005 BM10 states; a resolver of version 4 is
+`RESOLVER_VERSION_UNSUPPORTED`.
+
 ### Consequences
 
 - The roadmap's ownership matrix (§6) and S2.1-S2.3 are amended: every consumer **consumes the

@@ -27,14 +27,17 @@ RETIRED_CODES = {
 }
 
 #: Resolver-contract codes (ADR 0002), not experiment-v1 section 8 codes.
-RESOLVER_CODES = ("A_VOLUME_NOT_SUPPORTED", "A_DESCRIPTION_REQUIRED", "A_FOV_NOT_IN_RUN")
+RESOLVER_CODES = (
+    "A_VOLUME_NOT_SUPPORTED",
+    "A_DESCRIPTION_REQUIRED",
+    "A_FOV_NOT_IN_RUN",
+    # ADR 0010 (resolver contract version 5): an explicit `z_indices` entry an image does not have.
+    "A_Z_INDEX_NOT_IN_IMAGE",
+)
 
 #: `A_*` codes proposed by an ADR that is not yet accepted, and the only files that may name them.
 #: On acceptance a code moves to RESOLVER_CODES (or section 8); on rejection it moves to RETIRED_CODES.
-PROPOSED_CODES = {
-    # ADR 0010 (proposed): an explicit `z_indices` entry an image does not have (owner decision VZ11).
-    "A_Z_INDEX_NOT_IN_IMAGE": ("docs/adr/0010-experiment-v1-volumes.md",),
-}
+PROPOSED_CODES: dict[str, tuple[str, ...]] = {}
 
 A_CODE = re.compile(r"\bA_[A-Z_]*[A-Z]\b")
 

@@ -118,7 +118,7 @@ Pooling, fitted normalization, CellPatcher exports, MorphoFeature features, Morp
 - File-level axes, pairing, masks present/absent, fingerprints and completeness remain authoritative in discovery/run manifest.
 - A binary region cannot silently become a labelled object set. Brick-specific roles such as nucleus/cell/region belong to analysis requests.
 - Preserve resumable mask scanning, change-during-scan detection, and explicit partial/provisional completeness.
-- Do not reintroduce `shared` or `axes` fields that contradict the merged 2-D-only preprocessing contract. Reassess when 3-D is deliberately supported.
+- Do not introduce `shared`, `axes`, `z` or `projection` fields in `morphobricks.toml`: volumes are a fact of the images, recorded in the run manifest (ADR 0010).
 
 ### 4.5 Reproducibility and invalidation
 
@@ -212,7 +212,7 @@ shared 2-D capabilities ([conformance plan §4](conformance-plan.md#4-later-stag
 - The statistics rule (ADR 0002 AR6, fiberfeatures #195): inferential outputs name the biological unit (`repeat_group`); FOV and position scores are labelled exploratory; the default scoring unit changes with a release note.
 - The device is explicit and recorded (ADR 0002 AR9): the automatic CUDA selection is replaced by a `cpu` / `cuda` choice, `cuda` refused without a GPU.
 - Cross-route conformance test against the MorphoFeature route on the shared 2-D capabilities (ADR 0002 AR4); direct-only: the 137-column table against the provider's 9, the statistics and Optuna layer.
-- 3-D (a Z-volume selection) is the fiberfeatures direct route's only, under a future ADR; `volume_support` is not declared in Stage 2.
+- Volumes are described and handed off by ADR 0010; a consumer takes them only by declaring `volume_support` (`planes` or `volumes`, ADR 0009) in its own reviewed change. No consumer declares it in Stage 2.
 - Verify FOV-aware and technical-repeat-aware grouping and metadata exports.
 
 **S2.4 MorphoObjects and MorphoEmbed**
@@ -290,7 +290,7 @@ shared 2-D capabilities ([conformance plan §4](conformance-plan.md#4-later-stag
 | MorphoFeature | Per-FOV catalogue **from the resolver's selection**; **decides** provider capability (`rgb_support`, devices) and **records** scope and device in the run manifest; provider orchestration, shared fits, caching, exports | Require global channel list for preprocessing runs; interpret the description itself; be a dependency of any brick |
 | MorphoRelate | Named provider inputs; direct run **consuming the resolver**; analysis roles; cross-route conformance test; explicit device | Parse schema separately or assume global C mapping; label masks with its own rule |
 | MorphoObjects | Consume named arrays and valid object sets | Own experiment schema/channel mapping |
-| fiberfeatures | Named provider inputs; direct run **consuming the resolver**; statistics naming the biological unit (FOV scores exploratory); explicit device; cross-route conformance test; the only 3-D (volume) route, under a future ADR | Use raw header names as canonical identities; score FOVs or position stems as biological N; select a device implicitly |
+| fiberfeatures | Named provider inputs; direct run **consuming the resolver**; statistics naming the biological unit (FOV scores exploratory); explicit device; cross-route conformance test; a 3-D (volume) route only by declaring `volume_support` in its own reviewed change (ADR 0009, ADR 0010) | Use raw header names as canonical identities; score FOVs or position stems as biological N; select a device implicitly |
 | MorphoEmbed | Named channel/object-set provider; biological-repeat-aware fits | Treat technical repeats as biological replicates |
 | MorphoCoverage | Condition/repeat/control metadata and explicit statistical choices | Infer missing replicates or silently rebalance |
 
@@ -318,4 +318,4 @@ shared 2-D capabilities ([conformance plan §4](conformance-plan.md#4-later-stag
 
 ## 9. Deferred work
 
-Optional LabChronicle import/prefill is interoperability, **not** a prerequisite. Optional image-based channel anomaly detection is advisory and must not override confirmed semantics. Optional harmonized OME-TIFF/OME-Zarr export is for external tools, not a required canonical copy. Future 3-D mask/plane semantics need a separate versioned decision aligned with preprocessing and MorphoFeature; do not anticipate them with contradictory v1 fields. **3-D: fiberfeatures direct only, under a future ADR** (owner, 10 November 2026, [ADR 0002](adr/0002-shared-request-resolver.md) AR3): the resolver already distinguishes a plane from a Z-volume selection and refuses volumes unless a consumer declares `volume_support`; no consumer declares it, MorphoFeature stays 2-D, and nothing enables 3-D before that ADR.
+Optional LabChronicle import/prefill is interoperability, **not** a prerequisite. Optional image-based channel anomaly detection is advisory and must not override confirmed semantics. Optional harmonized OME-TIFF/OME-Zarr export is for external tools, not a required canonical copy. 3-D mask and plane semantics are ADR 0010's (volume label masks, one 3-D object per FOV, mask, time point and value; explicit Z planes); 3-D measurement by a consumer is that consumer's own reviewed change. **3-D: volumes are described and handed off by [ADR 0010](adr/0010-experiment-v1-volumes.md)** (owner decisions of 23-26 November 2026): the resolver refuses a whole volume unless a consumer declares `volume_support`, and serves planes of a volume only for explicitly requested Z indices; histograms, normalization and QC are not computed for volumes; no consumer declares `volume_support` yet, and MorphoFeature refuses every volume (ADR 0009 P-2).
