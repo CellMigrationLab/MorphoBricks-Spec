@@ -58,15 +58,15 @@ Each brick moves its entry keys to `[entry]` in the same minor:
 - MorphoFeature drops its "undeclared and at its default" tolerance for sections other than `common`, the request's
   section and `entry`, and never passes `entry` to a provider.
 
-## Rejected alternative
+## Alternative
 
 **Keep each brick's own section (v0.10.0 as built).** It needs no migration, but MorphoFeature keeps a tolerance rule
-instead of a name, and a person reads a different layout in each brick's settings file.
+instead of a name, and a person reads a different layout in each brick's settings file. Which of the two is rejected is
+the owner's decision.
 
 ## Open questions for the owner
 
-1. **The name:** `entry` or `run`. (`run` is already the entry section of MorphoEmbed and fiberfeatures; `entry` names
-   what the section is for and cannot be mistaken for the command `<brick> run`.)
+1. **The name:** `entry` or `run`.
 2. **Shared keys that several entries use** (`channel_ids`, `device`, `keep_border_objects`): do they belong in `[entry]`
    or in `[common]`?
 
