@@ -249,6 +249,7 @@ reverses an earlier decision.
 | VZ33 | **The `VOLUME_STATISTICS_NOT_COMPUTED` message names what is not computed in words**: "Plane histograms are", "Normalization is", "QC metrics are not computed for volumes" | VC6 |
 | VZ34 | **VC11 is implemented on the confirmed roles, as written**, so a plain stack confirmed `ZYX` joins a unit of `YX` images | VC11 (unchanged) |
 | VZ35 | **Accepted as built:** modelling choices 17-20; ADR 0002 AR12 implemented in the same wave (resolver contract version 3 to 5, VZ27); `convert` without `--project` keeps volumes as named-axis copies; `RunInputs.check_consumer` is public (a consumer's own guard of its `volume_support`, `mixed_volume_support` and `requires_calibration`, VC10) | Modelling choices, VC10, the refusal table |
+| VZ36 | **First volume consumers (owner answer of 2 December 2026, before acceptance).** fiberfeatures takes full 3-D volumes: it declares `volume_support = "volumes"` (ADR 0009) and its own whole-run guards, in its own reviewed change in the resolver-version-5 wave. The 3-D optical-flow brick (guijacquemet/LabConstrictor-OpticalFlow3D, to become a MorphoBricks consumer) supports volumes the same way once it consumes preprocessing runs. Both work on stored values: no plane statistics, normalization or QC metric of a volume is computed or applied (VC6, unchanged). Replaces "no consumer declares `volume_support` in Stage 2" | Roadmap §5, §6, §9 (normative text) |
 
 ### What a described volume is
 
@@ -1039,14 +1040,14 @@ the images, recorded in the run manifest (ADR 0010)."
 **Roadmap §5**, the bullet "3-D (a Z-volume selection) is the fiberfeatures direct route's only, under a
 future ADR; `volume_support` is not declared in Stage 2." replaced by: "Volumes are described and handed
 off by ADR 0010; a consumer takes them only by declaring `volume_support` (`planes` or `volumes`,
-ADR 0009) in its own reviewed change. No consumer declares it in Stage 2."
+ADR 0009) in its own reviewed change. fiberfeatures declares `volumes` in the resolver-version-5 wave, and the 3-D optical-flow brick once it consumes preprocessing runs (VZ36)."
 
 **Roadmap §9**, the sentence beginning "**3-D: fiberfeatures direct only, under a future ADR**" replaced
 by: "**3-D: volumes are described and handed off by [ADR 0010](adr/0010-experiment-v1-volumes.md)**
 (owner decisions of 23-26 November 2026): the resolver refuses a whole volume unless a consumer
 declares `volume_support`, and serves planes of a volume only for explicitly requested Z indices;
-histograms, normalization and QC are not computed for volumes; no consumer declares
-`volume_support` yet, and MorphoFeature refuses every volume (ADR 0009 P-2)." In the same paragraph,
+histograms, normalization and QC are not computed for volumes; fiberfeatures takes volumes
+(`volume_support = "volumes"`, VZ36), the 3-D optical-flow brick will, and MorphoFeature refuses every volume (ADR 0009 P-2)." In the same paragraph,
 the sentence "Future 3-D mask/plane semantics need a separate versioned decision aligned with
 preprocessing and MorphoFeature; do not anticipate them with contradictory v1 fields." is replaced by:
 "3-D mask and plane semantics are ADR 0010's (volume label masks, one 3-D object per FOV, mask, time
@@ -1054,7 +1055,7 @@ point and value; explicit Z planes); 3-D measurement by a consumer is that consu
 change."
 
 **Roadmap §6**, the fiberfeatures row's "the only 3-D (volume) route, under a future ADR" replaced by:
-"a 3-D (volume) route only by declaring `volume_support` in its own reviewed change (ADR 0009, ADR 0010)".
+"full 3-D volumes by declaring `volume_support = "volumes"` in its own reviewed change, in the resolver-version-5 wave (ADR 0009, ADR 0010 VZ36)".
 
 **Conformance plan §4, row "Histogram table v6"**, the words "one row per plane" read: "one row per
 plane of each plane image; a volume (ADR 0010) has no row, and a run whose images are all volumes has

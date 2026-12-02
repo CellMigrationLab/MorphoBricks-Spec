@@ -5,7 +5,7 @@
   accepted the recommendations of open questions 1-7 on 17 November 2026
   ([owner decisions](#owner-decisions-of-17-november-2026)), and on 19 November 2026 decided that
   MorphoCoverage takes feature tables, not a run folder, and gets no new MorphoBricks dependency ([MorphoCoverage](#morphocoverage)).
-  Aligned with ADR 0002 AR12 (resolver contract version 4, Spec #52). Not implemented. Owner
+  Aligned with ADR 0002 AR12 (released in resolver contract version 5 with ADR 0010; Spec #52). Not implemented. Owner
   request of 16 November 2026: "an easy entry for all the bricks, so that we can make it as easy as
   possible to run on a validated folder" (milestone one, after the binary-masks release wave;
   roadmap track J, steps J0 and J1). What this ADR adds is the encoding of that request: one entry
@@ -440,11 +440,11 @@ before. MorphoCoverage validates the table structure and goes with it."), supers
   AR4's cross-route test is unchanged. RE12 adds that each entry's output equals its own route's.
 - The resolver is the only interpreter of the description (AR1); the entry builds one `Request`
   from the choices and never classifies scope itself (AR7).
-- AR12 (resolver contract version 4): the entry's `fov_subset` choice becomes `Request.fov_subset`
+- AR12 (resolver contract version 5, with ADR 0010): the entry's `fov_subset` choice becomes `Request.fov_subset`
   unchanged (`"all"` as None); the resolver's `fov_scope` is copied as is into the record's
   `resolver` part, and its `scope_digest` is part of the entry identity (below), so an output of
   another subset is `ENTRY_OUTPUT_EXISTS`, never reused. The entry accepts the resolver versions of
-  BM10's supported set (`{4}` after the AR12 wave) and checks them as BM10 and F13 state.
+  BM10's supported set (`{5}` after the AR12 and ADR 0010 wave) and checks them as BM10 and F13 state.
 - The device is a choice (AR9): asked in Python and on the command line when the brick declares
   more than one device, the notebook default in the card, `cuda` without a GPU refused, recorded.
 - BM10 applies at step 4 and to every reuse. The conversion record is copied as is. Connectivity is
