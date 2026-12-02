@@ -249,6 +249,12 @@ writer or a brick that consumes the description.
   [revision of ADR 0007 of 30 November 2026](docs/adr/0007-run-folder-entry.md#revision-of-30-november-2026)
   (**accepted**): every analysis brick gets its own entry, ADR 0007's choices become ADR 0011's settings, one
   release wave.
+- [ADR 0013](docs/adr/0013-one-entry-settings-section.md) (**proposed** 2 December 2026, not accepted; for the next
+  minor after v0.10.0): each brick's entry-only settings in one section with a fixed name, `[entry]`, in every brick,
+  replacing the per-brick sections v0.10.0 ships with (recorded, with the rest of what the wave built, in the
+  amendments of 2 December 2026 to [ADR 0007](docs/adr/0007-run-folder-entry.md#amendment-of-2-december-2026-as-built-in-v0100)
+  and [ADR 0011](docs/adr/0011-brick-settings.md#amendment-of-2-december-2026-as-built-in-v0100)). Two questions are
+  open for the owner: the name (`entry` or `run`) and where shared keys go.
 
 ### Fixtures and goldens
 
