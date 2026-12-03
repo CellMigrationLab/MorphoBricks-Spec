@@ -1,8 +1,10 @@
 # ADR 0010: experiment-v1 volumes (Z-stacks described and handed off without projection)
 
-- **Status:** **Proposed** (24 November 2026). Implemented as a draft in
-  CellMigrationLab/morphobricks-preprocessing#617 (owner request of 2 December 2026), not merged:
-  it lands only after this ADR and ADR 0009's P-2 are accepted and P-2 is implemented. The owner decisions it encodes
+- **Status:** **Accepted** by the owner on 3 December 2026 ("accept the ADR"), after ADR 0009;
+  its normative text is written into the normative files and the resolver version 5 reference
+  rules and goldens are updated in the same change (VC16). Proposed on 24 November 2026.
+  Implemented as a draft in CellMigrationLab/morphobricks-preprocessing#617 (owner request of
+  2 December 2026), not merged: it lands only after ADR 0009's P-2 is implemented in MorphoFeature. The owner decisions it encodes
   (preprocessing#438, owner comments of 23 and 24 November 2026, the order decided for this
   work, and the owner decisions of 26 November 2026) are recorded below as accepted inputs and are not reopened. What this ADR adds is their
   encoding: what a described volume is, its Z calibration, how a volume is recorded in a run,
@@ -904,7 +906,7 @@ added: a mask's Z comes from its file and is checked against its image.
 
 ## Proposed normative text
 
-Written into the normative files on acceptance; until then the current text holds.
+Written into the normative files on acceptance (3 December 2026); the files now hold it.
 
 **experiment-v1 §1**, replacing the paragraph "v1 analyses 2-D planes only. ... the number of time
 points.":
