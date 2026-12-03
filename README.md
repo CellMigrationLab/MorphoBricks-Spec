@@ -233,7 +233,7 @@ writer or a brick that consumes the description.
   bin indices and their counts), absent = null and measured-empty = `[]`, identity by a content
   digest of the decoded table; `pyarrow>=18` required, with a release gate across `pyarrow` versions; golden tables in
   [`tools/plane_histograms_v6/`](tools/plane_histograms_v6/README.md).
-- [ADR 0009](docs/adr/0009-consumer-manifest.md) (**proposed**, owner decisions of 24 and 26 November 2026, answers of 30 November): a consumer manifest (`morphobricks_consumer.toml`) in which the next app declares the image dimensions (and, after ADR 0010, the calibration) it allows, checked by preprocessing in two phases before channel tagging and again before `describe` and `run` publish; absorbs preprocessing #438.
+- [ADR 0009](docs/adr/0009-consumer-manifest.md) (**accepted** 3 December 2026; owner decisions of 24 and 26 November 2026, answers of 30 November): a consumer manifest (`morphobricks_consumer.toml`) in which the next app declares the image dimensions (and, after ADR 0010, the calibration) it allows, checked by preprocessing in two phases before channel tagging and again before `describe` and `run` publish; absorbs preprocessing #438.
 - [ADR 0011](docs/adr/0011-brick-settings.md) (**accepted**, owner decision of 29 November 2026):
   one way to read, edit, save and pass settings, the same for a brick alone and through
   MorphoFeature. A TOML defaults file per brick (`[<section>.<key>]` with `default`, `unit`, `help`),

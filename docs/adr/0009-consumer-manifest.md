@@ -1,6 +1,9 @@
 # ADR 0009: consumer manifest (early dimension checks in preprocessing)
 
-- **Status:** **Proposed** (owner decisions of 24 November 2026, CM1-CM5 and the owner answers O1-O8
+- **Status:** **Accepted** by the owner on 3 December 2026 ("accept the ADR"), in full, with the 29
+  modelling choices as written; to be built in two pull requests of preprocessing (the file, its
+  validator, the choice, the early checks and the `consumer_check` record first; the discovery
+  hardening second). Proposed earlier (owner decisions of 24 November 2026, CM1-CM5 and the owner answers O1-O8
   below, final and not to be reopened by the review). Not implemented. What this ADR adds is their
   encoding: the file, its fields, how preprocessing finds it, where the check sits in the
   preprocessing flow, the refusal codes, the fixes offered, the record in the run manifest, and the
