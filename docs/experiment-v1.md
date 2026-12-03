@@ -1,6 +1,6 @@
 # MorphoBricks experiment description, schema version 1 (normative)
 
-- **Status:** Normative specification, Stage 0 (6 November 2026). No reader implements it yet.
+- **Status:** Normative specification, Stage 0 (6 November 2026). Implemented by morphobricks-preprocessing, the reference reader (pins in [pins.md](pins.md)).
   The fixed-SHA audit of current consumers (roadmap S0.1) is done
   ([PR #5](https://github.com/CellMigrationLab/MorphoBricks-Spec/pull/5), audit
   [`s01-consumer-audit-2026-11-06.md`](audits/s01-consumer-audit-2026-11-06.md)); the owner answered

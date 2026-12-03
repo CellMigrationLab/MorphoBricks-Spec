@@ -1,31 +1,21 @@
 # ADR 0005: one policy for binary masks
 
-- **Status:** **Accepted** (15 November 2026, after four independent review rounds; not implemented yet: the per-brick PRs follow the [order below](#implementation-order)). The owner decisions it encodes (15 November
-  2026, BM1-BM5 below) are final; what this ADR adds is their encoding: where the one helper and the
-  one region checker live, the record, the vocabulary, the messages and the PR order. Those choices
-  are listed under [modelling choices](#modelling-choices-for-the-owners-review). It amends the
-  normative [`experiment-v1.md`](../experiment-v1.md) §4.5, §4.5b and §8 (BM11: the values a `binary`
-  mask may hold), [ADR 0001](0001-experiment-description-v1.md) (D10 and the stale "4-connected"
-  evidence) and [ADR 0002](0002-shared-request-resolver.md) AR5 (who applies the conversion), and adds
-  resolver contract version 3. No fixture, golden or validator changes: the value rule needs mask
-  pixels, which no description TOML and no part of `tools/audit/refval.py` carries
+- **Status:** **Accepted** (15 November 2026); **implemented for resolver v3, confirmed by audit, 1 December 2026** (owner decision 8, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858); every BM1-BM15
+  decision has code and a named test on the owning bricks' `main`), through the per-brick PRs in the
+  [order below](#implementation-order). The [ADR 0002](0002-shared-request-resolver.md) AR12 amendment (BM10/F13: accept
+  only version 4, with the FOV subset and `scope_digest`) is not implemented yet; it ships with AR12's wave (owner
+  decisions 1 and 2 of 1 December 2026). Amended the same day by owner decision 13 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7302883526)): BM10's `{4}` applies to requests and
+  reuse, not to reading old records. The owner decisions it encodes (BM1-BM5, BM11-BM15 below)
+  are final; what this ADR adds is their encoding: where the one helper and the one region checker
+  live, the record, the vocabulary, the messages and the PR order (choices listed under
+  [modelling choices](#modelling-choices-for-the-owners-review)). It amends the normative
+  [`experiment-v1.md`](../experiment-v1.md) §4.5, §4.5b and §8 (BM11: the values a `binary` mask may
+  hold), [ADR 0001](0001-experiment-description-v1.md) (D10 and the stale "4-connected" evidence)
+  and [ADR 0002](0002-shared-request-resolver.md) AR5 (who applies the conversion), and adds resolver
+  contract version 3. No fixture, golden or validator changes
   ([below](#amendments-made-by-this-adr)); `python -I tools/audit/refval.py fixtures .` is unchanged.
-- **Revised** on 15 November 2026 after an independent review (verdict "merge after fixes", blockers
-  B1-B6 and five filed items): the value rule in the normative text (B1), uses routed by
-  `(mask ID, use)` (B2), `RegionEstimate` (B3), one constructor per refusal code (B4), the lineage
-  record of the conversion helpers (B5), the supported resolver versions (B6). Revised again the same
-  day after the re-check: uses sent to the resolver one entry per use and aggregated only after it
-  (B2), one normalization constructor for `RESOLVER_VERSION_UNSUPPORTED` (B4), helpers on `RunInputs`
-  with output mask IDs, collision refusals and paired publication (B5), the file-wide value rule and
-  the dtype rule (N1), and a lineage digest over a canonical header and the pixels (N2). Revised a third time the same day after the second re-check
-  (blockers B1-B3, five filed items): the run-wide `parent_labels` region rule stated, with F08d (B1);
-  the lineage `root` and paths relative to the masks folder, OME-Zarr label images refused by the
-  helpers (B2); idempotent retries only for the same source in every key, an equal-pixel other
-  source refused (B3); class values bounded by `LARGEST_LABEL`; publication described as
-  reader-consistent, not atomic. Fourth revision after the third re-check: fraction uses count in the
-  run-wide `parent_labels` rule (F08d (iii)); output paths from the FOV's image identity for both
-  mask layouts (F11 (n)); F12 (n) split between the mask step and the helper; lineage `root` reader
-  test (F11 (o)); modelling choices marked accepted or proposed.
+- *Four review rounds of 15 November 2026 (blockers B1-B6, N1, N2 and the re-checks) are folded into
+  the rules below; the round-by-round revision notes are in git history.*
 - **Amended** on 16 November 2026 (owner decision, a clarification of implemented behaviour, not a
   behaviour change): the array type of a region and of an object set is stated as the shared checkers
   implement it. A region may be a `numpy.ndarray` of any subclass except `numpy.ma.MaskedArray`, and
@@ -117,7 +107,7 @@ The owner decided BM1-BM5 and BM11-BM14 on 15 November 2026 and BM15 on 16 Novem
 | BM7 | **The region checker lives in normalization**: `morphobricks_normalization.regions.check_region(mask, shape, *, name)` returns the boolean foreground or raises `MASK_REGION_INVALID` ([contract](#region-checker-contract-bm3-bm7)). It is the only package every brick can import, normalization's own `region_white` included. | The checker in CellPatcher (`check_region_mask` today; normalization cannot import it) or in preprocessing (same reason); one checker per brick (I5). |
 | BM8 | **One undefined reason for an empty region, `empty_region`** ([vocabulary](#undefined-reason-vocabulary-bm8)). A value whose denominator is the region's pixels is undefined; a value whose denominator is another, non-empty area (the fraction of a patch inside the region) is defined and may be 0. In normalization an estimate over a region is a [`RegionEstimate`](#region-estimates-in-normalization-bm3-bm8), never NaN. | A refusal (`sampling_mask_empty`, fiberfeatures' row stop, normalization's `ValueError`); 0 for a mean over no pixels; NaN as a fitted white or stain vector. |
 | BM9 | **Refusal codes and messages are fixed here** ([table](#refusal-codes-and-messages)): `A_MASK_NOT_INSTANCES` (resolver and in memory), `A_VOLUME_NOT_SUPPORTED` (a conversion of a Z-stack), `MASK_WINDOW_CONVERTED`, `MASK_REGION_INVALID`, `R_MASK_CONTRADICTS_REPRESENTATION` (mask step and read guard) and `RESOLVER_VERSION_UNSUPPORTED`. Each code has **one constructor function**; every other place propagates the constructed error unchanged ([construction and propagation](#construction-and-propagation)). | Each brick rewording the shared refusals (I11, I12). |
-| BM10 | **Resolver contract version 3.** The resolver adds the conversion record to its `Provenance`, refuses a conversion on a Z-stack, and accepts a mask ID in several request entries (one per use); entries of one `(mask_id, role)` with the same conversion give one selection, and two different conversions of the `objects` use are refused ([uses of one mask](#uses-of-one-mask-in-one-run-bm2-bm5)). Every consumer accepts **exactly** the resolver versions it supports, `{3}` in this wave, before any pixel read, output or cache reuse ([resolver version](#resolver-version-check-bm10)). *Amended 17 November 2026 (ADR 0002 AR12, resolver contract version 4): `{4}` from that wave, in every consumer at once; 3 and 5 are then refused.* *Amended by ADR 0010 (resolver contract version 5, volumes): `{5}` from that wave, in every consumer at once; 3, 4 and any later version are then refused.* | Recording the conversion only in each brick (I13); leaving the version at 2 (a consumer could not tell whether its resolver gives the record); `>= 3` (assumes every future contract is compatible). |
+| BM10 | **Resolver contract version 3.** The resolver adds the conversion record to its `Provenance`, refuses a conversion on a Z-stack, and accepts a mask ID in several request entries (one per use); entries of one `(mask_id, role)` with the same conversion give one selection, and two different conversions of the `objects` use are refused ([uses of one mask](#uses-of-one-mask-in-one-run-bm2-bm5)). Every consumer accepts **exactly** the resolver versions it supports, `{3}` in this wave, before any pixel read, output or cache reuse ([resolver version](#resolver-version-check-bm10)). *Amended 17 November 2026 (ADR 0002 AR12, resolver contract version 4): `{4}` from that wave, in every consumer at once; 3 and 5 are then refused.* *Amended 1 December 2026 (owner decision 13, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7302883526)): `{4}` applies to requests and reuse, not to reading old records. Run records written under resolver contract 3 stay readable and can be inspected (owner decision 4), but are not reused: any new computation or cache reuse needs a contract-4 request.* *Amended by ADR 0010 (resolver contract version 5, volumes; owner choice of 3 December 2026, VZ37): version 4 is never released; `{5}` from that wave, in every consumer at once; 3, 4 and any later version are then refused for requests and reuse, and records of contract 3 stay readable as decision 13 says.* | Recording the conversion only in each brick (I13); leaving the version at 2 (a consumer could not tell whether its resolver gives the record); `>= 3` (assumes every future contract is compatible). |
 | BM11 | **Strict binary at the mask step** (owner, 15 November 2026): every file of a mask declared `binary` is stored as integers (signed or unsigned) or booleans, never floats (also when integer-valued), and holds values in **{0, v} for one positive v**, checked over the **whole file** (all its planes together). An **all-zero** file is accepted (zero objects; an empty region where used as a region) and an **all-foreground** file {v} is accepted. A file with two or more distinct positive values (for example {0, 3, 7} or {3, 7}), or any negative value, is refused at the mask step with `R_MASK_CONTRADICTS_REPRESENTATION`, so the refusal comes before any run, not at read (closes I14; F10 moves to the mask step). `experiment-v1.md` §4.5, §4.5b and §8 state this rule. | Any non-zero as foreground (a mask that is really labels or classes passes as binary and is labelled silently); "at most two distinct values" (today's text: {3, 7} passes). |
 | BM12 | **Explicit conversion helpers in preprocessing** (owner): the user converts masks on purpose, as a recorded step that writes **new mask files** declared with their own representation: **binary → instance labels** (the BM1/BM6 labelling: connected components, 8-connected) and **class label image → one binary mask per class value** (for class/semantic segmentation). Each output carries a lineage record (source and output with their content SHA-256, operation, class value or connectivity, helper and version; [schema](#the-conversion-helpers-bm12)), like preprocessing's existing named-axis copies (`convert`). The run then declares the outputs and reads them like any mask. | Converting implicitly at read only (users cannot produce instance or per-class masks they can inspect, share or edit); a labelled copy of every binary mask, made automatically (AR5, still rejected: here nothing is converted unless the user asks, and the source is unchanged). |
 | BM13 | **Notebook display** (owner): CellPatcher's notebook shows the recorded conversion of a file run **read-only**; it offers no binary-mask setting. | A file-run-only control (a second place to decide what BM2 decides once). |
@@ -429,7 +419,7 @@ it as a `Refusal` and a checker can raise it. "Raised at" lists where it reaches
 | `RESOLVER_VERSION_UNSUPPORTED` | `morphobricks_normalization.contracts.refuse_resolver_version(found, supported) -> ResolverVersionError` (a `ValueError` with `code`); the only one | each resolver consumer (CellPatcher, MorphoRelate, fiberfeatures, MorphoFeature), right after `resolve_request` ([resolver version](#resolver-version-check-bm10)): it calls the constructor and raises the result, or its own type with code and message verbatim | `provenance.resolver_version` not in the consumer's `SUPPORTED_RESOLVER_VERSIONS` (`{3}`; `{4}` from resolver contract version 4, ADR 0002 AR12) | `RESOLVER_VERSION_UNSUPPORTED: the installed morphobricks-preprocessing resolver has contract version {found}; this consumer supports exactly {supported}. Install the morphobricks-preprocessing release it pins; nothing was read or written.` with `{supported}` the sorted list, `[3]` |
 
 `A_MASK_NOT_INSTANCES`, `A_VOLUME_NOT_SUPPORTED` and `R_MASK_CONTRADICTS_REPRESENTATION` are existing
-codes (experiment-v1 §8; ADR 0002); no `A_*` or `R_*` code is added. `MASK_WINDOW_CONVERTED` is
+codes (experiment-v1 §8; `A_VOLUME_NOT_SUPPORTED`: ADR 0002 AR3, resolver contract); no `A_*` or `R_*` code is added. `MASK_WINDOW_CONVERTED` is
 MorphoFeature's existing code. `MASK_REGION_INVALID` and `RESOLVER_VERSION_UNSUPPORTED` are new
 runtime codes outside experiment-v1 §8, like `MASK_WINDOW_CONVERTED`. A malformed request (a policy on
 a non-`binary` mask or in the role `region`, two conversions of one mask's objects use) stays a
@@ -859,6 +849,6 @@ Proposals unless marked **accepted by the owner**; the owner may amend the other
 
 ## Open points
 
-None left from the draft: the CellPatcher notebook (BM13), the mask step's value rule (BM11, with the
-all-zero and all-foreground rulings of 15 November 2026) and MorphoRelate's `parent_labels` grouping
-(BM14) were decided by the owner on 15 November 2026.
+*None: the draft's open points (the CellPatcher notebook, the mask step's value rule with the
+all-zero and all-foreground rulings, MorphoRelate's `parent_labels` grouping) were decided by the
+owner on 15 November 2026 as BM13, BM11 and BM14.*

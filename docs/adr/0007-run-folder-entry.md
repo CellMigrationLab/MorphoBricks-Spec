@@ -1,18 +1,34 @@
 # ADR 0007: one entry per brick on a validated run folder
 
-- **Status:** **Proposed**, revised after the external review of 18 November 2026 (MERGE AFTER
-  FIXES, ten points; [revision](#revision-after-the-external-review-of-18-november-2026)). The owner
-  accepted the recommendations of open questions 1-7 on 17 November 2026
-  ([owner decisions](#owner-decisions-of-17-november-2026)), and on 19 November 2026 decided that
-  MorphoCoverage takes feature tables, not a run folder, and gets no new MorphoBricks dependency ([MorphoCoverage](#morphocoverage)).
-  Aligned with ADR 0002 AR12 (released in resolver contract version 5 with ADR 0010; Spec #52). Not implemented. Owner
-  request of 16 November 2026: "an easy entry for all the bricks, so that we can make it as easy as
-  possible to run on a validated folder" (milestone one, after the binary-masks release wave;
-  roadmap track J, steps J0 and J1). What this ADR adds is the encoding of that request: one entry
-  contract, one refusal family, the rule for choices and defaults, the output naming and reuse rule,
-  the conformance tests and the order of the per-brick PRs (J2). Its modelling choices are listed
-  [below](#modelling-choices-for-the-owners-review) and its open questions
-  [at the end](#open-questions-for-the-owner).
+- **Status:** **Accepted** by the owner on 30 November 2026 ("accept both ADRs and merge"), with its
+  [revision of 30 November 2026](#revision-of-30-november-2026) (R1-R6), which encodes the owner's decisions D1-D3 of
+  that day: **every** analysis brick has its own entry, the run-level fits and patch sets move to
+  [ADR 0012](0012-run-level-fits-and-patch-sets.md), the choices are the settings of [ADR 0011](0011-brick-settings.md),
+  and everything ships in one release wave. **Where the revision and an earlier paragraph differ, the revision rules.**
+  Earlier history: proposed after the owner request of 16 November 2026 ("an easy entry for all the bricks, so that we
+  can make it as easy as possible to run on a validated folder"; MorphoFeature's roadmap track J, steps J0 and J1);
+  [owner decisions of 17 November 2026](#owner-decisions-of-17-november-2026); revised after the
+  [external review of 18 November 2026](#revision-after-the-external-review-of-18-november-2026); owner decision of
+  19 November 2026 on [MorphoCoverage](#morphocoverage). Aligned with ADR 0002 AR12 (released in resolver contract version 5
+  with ADR 0010; Spec #52). Not implemented ([current state](#r4-migration-order-replaces-re13-and-order)).
+  Amended on 1 December 2026 by owner decisions 2, 3 and 5 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858)): the v0.10.0 wave ships resolver contract
+  version 4 (RE13); the device is identity and the thread count is not (RE7, E6; ADR 0004 EW9); ADR 0011's
+  migration table is the order of PRs inside the wave (RE13).
+  Amended on 3 December 2026 by the owner's choice on ADR 0010 (VZ37): the v0.10.0 wave shipped resolver
+  contract version 3, as built; AR12 ships with ADR 0010 in resolver contract version 5 (VZ27, VZ35), and
+  version 4 is never released. Decision 2 of #66 ("the v0.10.0 wave ships the accepted v4") is superseded.
+  Amended the same day by owner decisions 9 and 10 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)): the wave opens with a normalization release that
+  implements histogram schema 6 (R4); older run-manifest versions stay readable (`RUN_FOLDER_VERSION`).
+  Amended the same day by the owner decisions recorded on [#84](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/84) and [its comment](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/84#issuecomment-7303418261):
+  `RUN_FOLDER_STALE` carries a `reason` from a closed list ([stale reasons](#stale-reasons)); a new code,
+  `RUN_FOLDER_CONTENT_NOT_RECORDED`; a run-folder refusal raised after the open ends with its own closing
+  sentence ([a refusal at read time](#a-refusal-at-read-time)).
+  Amended on 2 December 2026 by the owner decision of that day, recording what the v0.10.0 wave built
+  ([amendment of 2 December 2026](#amendment-of-2-december-2026-as-built-in-v0100), A1-A9): every entry's
+  declaration is a static `entry_settings.json`; the sources `fitted` and `off`; one allowed value fixes only a
+  setting that would be asked; exit status 3 with `execution.failed_images`; MorphoCoverage's record on a feature
+  output; MorphoFeature's TOML settings and removed run-file CLI; one border rule per run through MorphoFeature; a
+  user-fitted model's digest in `brick.weights`.
 - **Amends:** nothing normative of experiment-v1, ADR 0001, ADR 0002, ADR 0004 or ADR 0005. It adds
   one row to the [conformance plan](../conformance-plan.md) §4 ("Run-folder entry"). No fixture,
   golden or validator changes (`python -I tools/audit/refval.py fixtures .` unchanged): the entry
@@ -54,23 +70,23 @@ defaults, MorphoEmbed normalization); preprocessing's stale-folder refusals carr
 them; reruns overwrite, replace, make a new timestamped folder or refuse, depending on the brick; and
 only MorphoRelate (`init` placeholders) and MorphoCoverage (saved answers) ask a choice once.
 
-## Decisions (proposed)
+## Decisions
 
-| # | Proposed decision | Rejected alternative | Evidence |
+| # | Decision | Rejected alternative | Evidence |
 |---|---|---|---|
-| RE1 | **One entry contract, the same in every brick.** Python `<brick>.run_folder(run_folder, output=None, *, experiment_root=None, masks_root=None, check=False, choices_from=None, **choices) -> EntryResult`; CLI `<brick> run <run_folder> [--output DIR] [--choices FILE] [--<choice> VALUE ...]` and `<brick> check <run_folder> [same options]`; a notebook card "Run on a validated folder" built from the same declaration ([the contract](#the-entry-contract)) | One wrapper package that runs every brick (a new package and pin, against ADR 0002 AR2 "no brick depends on MorphoFeature"); keeping each brick's own signature and documenting it (the gap stays) | inventory, gap 1 |
+| RE1 | **One entry contract, the same in every brick.** Python `<brick>.run_folder(run_folder, output=None, *, experiment_root=None, masks_root=None, check=False, choices_from=None, **choices) -> EntryResult`; CLI `<brick> run <run_folder> [--output DIR] [--choices FILE] [--<choice> VALUE ...]` and `<brick> check <run_folder> [same options]`; a notebook card "Run on a validated folder" built from the same declaration ([the contract](#the-entry-contract)). **Revised 30 November 2026:** the choices are ADR 0011 settings, given with `settings=` / `--settings` ([revision of 30 November 2026](#revision-of-30-november-2026), R2) | One wrapper package that runs every brick (a new package and pin, against ADR 0002 AR2 "no brick depends on MorphoFeature"); keeping each brick's own signature and documenting it (the gap stays) | inventory, gap 1 |
 | RE2 | **Same folder in.** The run folder is the only required path. Everything the run records is taken from it: experiment and masks folders, axes, channel indices, mask pairing and representation, image type, calibration, conditions, repeats, references. Only the location of a moved experiment or masks folder may be given (`experiment_root`, `masks_root`), as `RunInputs.open` already allows; it is never part of the identity | Accepting the experiment root as an argument (CellPatcher today); letting a choice override a recorded fact (a calibration, a channel index) | inventory, gaps 2-3; preprocessing `run_inputs.py:201-244` |
 | RE3 | **Reading only through `RunInputs` and the resolver.** The entry opens the folder with `RunInputs.open`, builds one resolver `Request` from the choices, checks the resolver version (ADR 0005 BM10) and reads pixels and objects only through `RunInputs` (`read_plane`, `read_mask`, `read_objects`, the window readers). MorphoCoverage reads neither images nor run folders: it takes a feature brick's output, validates its tables' structure and proceeds (owner decision of 19 November 2026, [MorphoCoverage](#morphocoverage)) | A brick reading files itself (removed by ADR 0002 and the AR10 sweeps) | ADR 0002 AR1; ADR 0005 BM10 |
 | RE4 | **A folder that is not validated, or is stale, is refused before any read, with the fix named, by one code family** (`RUN_FOLDER_*`, plus the existing `A_DESCRIPTION_REQUIRED` and `A_DRAFT_REFUSED`), each built by one constructor in preprocessing and raised by `RunInputs.open` ([refusals](#refusals)) | One code per brick (CellPatcher's `preprocessing_run_refused` today); a code-less `RunInputsError` (a user cannot tell "not a run" from "stale") | inventory, gap 5; preprocessing `run_inputs_error.py:17-37` (at `ce650e3`); `RUN_FOLDER_STOPPED` and `RUN_FOLDER_REPORT_UNREADABLE` already shipped (preprocessing `1b2adc3`, `run_inputs_error.py:89-135`, `run_inputs_stopped.py:37-182`) |
-| RE5 | **Defaults only where the Spec defines one.** A closed list ([Spec defaults](#spec-defaults-closed-list)); every other choice that can change a value has no default in the entry. Brick defaults stay in the bricks' in-memory APIs and are not used by the entry | Using each brick's documented defaults (hidden choices that change results: CellPatcher's 128-pixel tiles, MorphoEmbed's normalization) | inventory, gap 4 |
-| RE6 | **Every remaining choice is asked once.** Each brick declares its choices in a static file ([declaration](#the-choice-declaration)); a call missing any is refused with one `ENTRY_CHOICE_MISSING` listing **all** of them with their allowed values from the folder; the given values are written to the output's record and can be given again from it (`--choices` with a record or a choices file) | Asking one at a time (several failed runs); notebook-only prompts (the CLI and Python ask again) | MorphoRelate `placeholders.py:1-30`; MorphoCoverage saved answers |
-| RE7 | **Execution settings are not choices.** A setting a brick shows to leave every output byte unchanged (worker counts, batch size where proven) may keep its brick default; it is recorded in the execution record (ADR 0004 EW9), never in the identity. **Thread settings are in the identity** as MorphoFeature's `brick_cache` keys them (matrix-run F3: a provider's own thread count, else the process's thread variables, the effective BLAS count on CUDA) | Treating thread counts as execution only (a model whose sums depend on the count would be reused across counts); treating batch size as execution without a test (CUDA batch size can change bits) | ADR 0004 EW9; MorphoRelate `n_jobs`; MorphoEmbed `num_workers` |
+| RE5 | **Defaults only where the Spec defines one.** A closed list ([Spec defaults](#spec-defaults-closed-list)); every other choice that can change a value has no default in the entry. Brick defaults stay in the bricks' in-memory APIs and are not used by the entry. **Revised 30 November 2026:** a brick's `defaults.toml` default reaches a run only when it is in the settings file the person passed (written there by `<brick> settings -o`); the entry never fills one in ([revision of 30 November 2026](#revision-of-30-november-2026), R2) | Using each brick's documented defaults (hidden choices that change results: CellPatcher's 128-pixel tiles, MorphoEmbed's normalization) | inventory, gap 4 |
+| RE6 | **Every remaining choice is asked once.** Each brick declares its choices in a static file ([declaration](#the-choice-declaration)); a call missing any is refused with one `ENTRY_CHOICE_MISSING` listing **all** of them with their allowed values from the folder; the given values are written to the output's record and can be given again from it (`--choices` with a record or a choices file). **Revised 30 November 2026:** one settings file (ADR 0011) is the choices file; `ENTRY_SETTING_MISSING` lists every missing setting ([revision of 30 November 2026](#revision-of-30-november-2026), R2) | Asking one at a time (several failed runs); notebook-only prompts (the CLI and Python ask again) | MorphoRelate `placeholders.py:1-30`; MorphoCoverage saved answers |
+| RE7 | **Execution settings are not choices.** A setting a brick shows to leave every output byte unchanged (worker counts, batch size where proven) may keep its brick default; it is recorded in the execution record (ADR 0004 EW9), never in the identity. *Thread settings: amended 1 December 2026 (owner decision 3, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858); ADR 0004 EW9): the thread count is recorded in the run record but is not identity.* | Treating thread counts as execution only (a model whose sums depend on the count would be reused across counts; *this rejection is superseded by owner decision 3 of 1 December 2026*); treating batch size as execution without a test (CUDA batch size can change bits) | ADR 0004 EW9; MorphoRelate `n_jobs`; MorphoEmbed `num_workers` |
 | RE8 | **One run record per output,** `morphobricks_entry.json`, written last, listing every output file with its SHA-256, the folder identity, the brick identity, every choice with its source, the resolver provenance as is (`mask_conversions` included) and the execution record ([record](#the-run-record)) | Each brick's own record only (MorphoRelate and CellPatcher `run_config.json`, MorphoFeature `run_manifest.json`): kept, but no common check of reuse or upstream identity is possible without one shared block | inventory, gap 6 |
 | RE9 | **A fixed output name next to the run folder:** `<parent>/<run folder name>__<brick_id>`, or the given `--output`. Never inside the run, experiment or masks folder, nor inside another entry output | Inside the run folder (it is preprocessing's publication; writing there makes its own checks fail); a timestamped folder per run (no reuse; unbounded folders) | preprocessing `discovery.py:43, 196` (its own `<experiment>_MorphoBricks_Preprocessing`) |
 | RE10 | **Reruns reuse or refuse, by identity.** Equal and certain identity with an intact output: reused, nothing computed or written. Any difference: refused, naming what differs. Uncertain identity (an editable install, an installed file of the brick that differs from its `RECORD`, an unknown record version, an output file whose SHA-256 differs, a moved source whose content was not verified): refused. A first run under an uncertain identity computes and publishes, records `uncertain` with the reason, and is never reused. An output is never overwritten or deleted by the entry | Overwriting (CellPatcher, MorphoRelate today); reusing on a partial match | MorphoFeature `README.md:264, 590-625` |
-| RE11 | **MorphoFeature is the orchestrator with the same contract.** `morphofeature run <run_folder> --choices FILE` runs several bricks; its choices file is today's run file without paths; each brick's part is checked against that brick's own declaration. The provider-only bricks (MorphoObjects, MorphoEmbed) are run by `morphofeature run <run_folder> --brick <id>` ([orchestrator](#morphofeature-the-orchestrator)). **This is an explicit exception to J0's "one entry per brick"** (owner decision of 17 November 2026, Q1): these two bricks get no `<brick>.run_folder` and no console script of their own until a later decision | A direct route in MorphoEmbed (needs MorphoFeature's run-level fits, `fits.py:1-15`, or their move to normalization; open question 1) | inventory (MorphoObjects, MorphoEmbed rows) |
+| RE11 | **Revised 30 November 2026 (owner decision D1). Every analysis brick has its own entry, and MorphoFeature is the orchestrator with the same contract.** `morphofeature run <run_folder> --settings FILE` runs several bricks; each brick's part is checked against that brick's own declaration. MorphoObjects and MorphoEmbed get `<brick>.run_folder` and a console `run` and `check` like every other brick; the exception of 17 November (Q1) is **removed**, and `--brick` is not built ([revision of 30 November 2026](#revision-of-30-november-2026), R1). MorphoEmbed's run-level fits move to the bricks that own their data ([ADR 0012](0012-run-level-fits-and-patch-sets.md)) | `morphofeature run --brick <id>` as the entry of the provider-only bricks (the 17 November decision, superseded by D1); keeping `--brick` as a second front door beside the brick's own (two entries for one brick, one more conformance row) | owner decision D1; [ADR 0012](0012-run-level-fits-and-patch-sets.md) |
 | RE12 | **Conformance tests on the Spec fixtures** in every brick: same folder in, refusal codes, outputs identical to the brick's existing route, reuse and refusal of reruns ([conformance](#conformance-tests)) | Unit tests per brick without shared fixtures (no cross-brick guarantee) | conformance plan §4 |
-| RE13 | **Migration one PR per brick (J2), right after that brick's ADR 0005 release**, after one preprocessing PR and one normalization PR that add the shared pieces ([migration](#migration-per-brick-j2)) | One big release wave (blocks on the slowest brick) | ADR 0005 [implementation order](0005-binary-masks.md#implementation-order) |
+| RE13 | **Revised 30 November 2026 (owner decision D3). One release wave:** the ADR 0011 settings, these entries and the ADR 0012 moves ship together; preprocessing **v0.10.0** carries the shared pieces and every brick re-pins to it ([revision of 30 November 2026](#revision-of-30-november-2026), R4). *Amended 1 December 2026 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858)): the wave ships resolver contract version 4 ([ADR 0002](0002-shared-request-resolver.md) AR12), and version 5 comes only after ADR 0010 ([#57](https://github.com/CellMigrationLab/MorphoBricks-Spec/pull/57)) is reviewed and accepted (owner decision 2); this row rules over [ADR 0011](0011-brick-settings.md)'s migration, whose table is the order of PRs inside this wave and whose `--settings` wording follows this ADR (owner decision 5)* | One PR and release per brick right after its ADR 0005 release (the 17 November text; superseded by D3) | owner decision D3 |
 
 ## The entry contract
 
@@ -112,7 +128,9 @@ in the brick's declaration is `ENTRY_CHOICE_INVALID`, never ignored.
   (`ENTRY_CHOICE_MISSING`).
 - Exit status, as MorphoFeature's today: `0` done or reused; `1` refused (one JSON object on stderr:
   `code`, `message`, `fix`, `subjects`), nothing written; `3` the output is written and some plane
-  failed (its record says which).
+  failed (its record says which). *Amended 2 December 2026 (owner decision of 2 December 2026,
+  [A6](#a6-exit-status-3)): every brick's entry uses `3` when the output is written and some image failed,
+  listed in the record's `execution.failed_images`; a reuse exits `0`.*
 - **Old forms are removed, not aliased** (ADR 0002 AR10): `morphorelate run CONFIG RUN OUTPUT_DIR`
   and `morphofeature run RUN_FILE` are refused with the new form named, never re-read.
 
@@ -190,21 +208,52 @@ Each code has one constructor in morphobricks-preprocessing, a function returnin
 a `RunInputsError` with `code` set (the ADR 0005 [construction and
 propagation](0005-binary-masks.md#construction-and-propagation) rules apply unchanged: bricks pass the
 error on with the same code and the same `str()`, never reworded). `RunInputs.open` raises them; the
-messages below are the proposed text, fixed at acceptance.
+messages below are fixed by the acceptance. *Amended 1 December 2026 ([#84](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/84)): preprocessing also
+raises `RUN_FOLDER_STALE` after the open, when a brick reads a file that changed since
+([a refusal at read time](#a-refusal-at-read-time)).*
 
-| Code | When | Message (proposed) |
+| Code | When | Message |
 |---|---|---|
 | `RUN_FOLDER_NOT_A_RUN` | the path is missing, not a directory, or holds no `run_manifest.json` and no report of a stopped run (no report, the report of `check`, a provisional or a `written` report) | `RUN_FOLDER_NOT_A_RUN: {path} is not a preprocessing run folder (no run_manifest.json). Give the output folder of a preprocessing run (by default <experiment>_MorphoBricks_Preprocessing next to the experiment), or run preprocessing first. Nothing was read or written.` |
 | `RUN_FOLDER_STOPPED` | no `run_manifest.json`, and the folder's final report (`report_version` `"1"`, `step` `"run"`, `status` `"stopped"`, `provisional` false) says preprocessing stopped the run (for example fixture `v29`, `R_HETEROGENEOUS_LAYOUT_NOT_ENABLED`). **Shipped** (`RunStoppedError`, preprocessing PR #324); its `issues` are the run's error issues ([a stopped run](#a-stopped-run)) | preprocessing's text, unchanged (`run_inputs_stopped.py:164-172` at `1b2adc3`): `RUN_FOLDER_STOPPED: the preprocessing run in {output} stopped with {n} error(s) ({codes}) and published no results. First: {first error's message} Fix what the errors say and run preprocessing again. No image or mask was read.` |
-| `RUN_FOLDER_REPORT_UNREADABLE` | no `run_manifest.json`, and the report cannot be read (not UTF-8, not JSON, a key given twice, `NaN`), is not of the shape report version 1 writes, says the run stopped without recording an error, or is of another `report_version`. **Shipped** (`RunReportUnreadableError`, with `path`, preprocessing PR #324); kept as its own code for now ([open question 8](#open-questions-for-the-owner)) | preprocessing's text, unchanged (`run_inputs_stopped.py:80-86, 175-182` at `1b2adc3`): `RUN_FOLDER_REPORT_UNREADABLE: {path} cannot be read as a preprocessing run report: {why}. ...` or, for another version, `RUN_FOLDER_REPORT_UNREADABLE: {path} is report version {found}; this preprocessing reads report version {expected}, ...` |
+| `RUN_FOLDER_REPORT_UNREADABLE` | no `run_manifest.json`, and the report cannot be read (not UTF-8, not JSON, a key given twice, `NaN`), is not of the shape report version 1 writes, says the run stopped without recording an error, or is of another `report_version`. **Shipped** (`RunReportUnreadableError`, with `path`, preprocessing PR #324); from preprocessing v0.10.0 a report of another version is `RUN_FOLDER_VERSION` instead ([R3](#r3-open-question-8-a-run-report-of-another-version)) | preprocessing's text, unchanged (`run_inputs_stopped.py:80-86, 175-182` at `1b2adc3`): `RUN_FOLDER_REPORT_UNREADABLE: {path} cannot be read as a preprocessing run report: {why}. ...` or, for another version, `RUN_FOLDER_REPORT_UNREADABLE: {path} is report version {found}; this preprocessing reads report version {expected}, ...` |
 | `A_DESCRIPTION_REQUIRED` | no published description (existing, ADR 0002 AR10, AR11) | today's message, unchanged (preprocessing `required_description.py:42-47` and `FIX`) |
 | `A_DRAFT_REFUSED` | an unconfirmed repeat (existing, experiment-v1 §8) | today's message, unchanged |
-| `RUN_FOLDER_VERSION` | the run manifest, histogram table or conversion record is of a version this preprocessing does not read (not the run report: its version is `RUN_FOLDER_REPORT_UNREADABLE` today, [open question 8](#open-questions-for-the-owner)) | `RUN_FOLDER_VERSION: {path} was written by another preprocessing ({what} version {found}; this one reads {expected}). Run preprocessing {release} again into the same output folder; nothing is converted. Nothing was read or written.` |
-| `RUN_FOLDER_STALE` | a file the run recorded (histogram table, design, calibration, description, conversion record, an image, a mask) changed, was added (`calibration.csv`) or is gone since the run | `RUN_FOLDER_STALE: {n} file(s) the run recorded changed or are gone since the run: {first 10, then ", and k more"}. Run preprocessing again (and the mask step when a mask changed). Nothing was read or written.` |
+| `RUN_FOLDER_VERSION` | the run manifest, histogram table or conversion record is of a version this preprocessing does not read (and, from preprocessing v0.10.0, the run report, [R3](#r3-open-question-8-a-run-report-of-another-version)). *Amended 1 December 2026 (owner decision 10, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)): an older run-manifest version stays readable, not refused ([ADR 0002](0002-shared-request-resolver.md) AR11 (7)); a version 5 histogram table is still refused (ADR 0008 PQ7)* | `RUN_FOLDER_VERSION: {path} was written by another preprocessing ({what} version {found}; this one reads {expected}). Run preprocessing {release} again into the same output folder; nothing is converted. Nothing was read or written.` |
+| `RUN_FOLDER_STALE` | a file the run recorded (histogram table, design, calibration, description, conversion record, an image, a mask) changed, was added (`calibration.csv`) or is gone since the run. *Amended 1 December 2026 ([#84](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/84#issuecomment-7303418261)): the error carries the files in `paths` and how they differ in `reason` and `reasons` ([stale reasons](#stale-reasons))* | `RUN_FOLDER_STALE: {n} file(s) the run recorded changed or are gone since the run: {first 10, then ", and k more"}. Run preprocessing again (and the mask step when a mask changed). Nothing was read or written.` |
+| `RUN_FOLDER_CONTENT_NOT_RECORDED` | content verification is asked (`RunInputs.open(..., verify_content=True)`) of a run whose manifest records no content SHA-256 (the run had `verify_content` off); raised before any image is checked; `paths` is the run folder. *Added 1 December 2026 ([#84](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/84#issuecomment-7303418261)); it replaces MorphoFeature's own `SOURCE_CONTENT_NOT_RECORDED`* | `RUN_FOLDER_CONTENT_NOT_RECORDED: {path} recorded no content hashes (the run had verify_content off), so its images' content cannot be checked. Run preprocessing again with verify_content on, or open it without content verification (verify_content=False or None). Nothing was read or written.` |
 | `RUN_FOLDER_MOVED` | every recorded image is missing at the recorded experiment root (or every mask at the masks root) | `RUN_FOLDER_MOVED: none of the {n} images the run recorded is in {root}. If the experiment folder was moved, give where it is now (experiment_root / --experiment-root; masks_root / --masks-root for the masks folder). Nothing was read or written.` |
 | `RUN_FOLDER_UNRECORDED` | images or masks added since the run (today's `UnrecordedFilesError`) | `RUN_FOLDER_UNRECORDED: {n} image(s) or mask(s) were added since the run: {first 10}. Run preprocessing again to record them, or exclude them there. Nothing was read or written.` |
 | `RUN_FOLDER_BUSY` | another run kept publishing while the folder was opened | `RUN_FOLDER_BUSY: another preprocessing run kept publishing in {path} while it was opened. Run again once it has finished. Nothing was read or written.` |
 | `RUN_FOLDER_LAYOUT` | the folder rules refuse the layout (an output folder inside the masks folder, a masks folder inside the experiment, ...; today's `masks_folder_issues`) | `RUN_FOLDER_LAYOUT: ` followed by the folder rule's message, unchanged |
+
+#### Stale reasons
+
+*Added 1 December 2026 ([#84](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/84#issuecomment-7303418261)).* `RUN_FOLDER_STALE` names the files in `paths`; `reason` says how
+they differ, from this closed list:
+
+| `reason` | The file |
+|---|---|
+| `added` | was recorded as absent and now exists (`calibration.csv`) |
+| `content` | has a content SHA-256 other than the recorded one |
+| `fingerprint` | has another size or modification time, and its content was not compared: the open did not verify content, the file is gone or unreadable, or it is a mask (a run records no mask SHA-256; preprocessing issue 609) |
+| `touched` | has another size or modification time, but its content SHA-256 is the recorded one. Still refused: running preprocessing again records the new fingerprint |
+
+The content is compared only when the open verifies content: `verify_content=True`, or the default
+`None` on a run that recorded hashes. Only the files whose fingerprint differs are hashed for it;
+`verify_content=False` reads no file whole. When the files differ in different ways, `reason` is the
+strongest, in the order `added`, `content`, `fingerprint`, `touched` (so `touched` means every file named
+was only touched), and `reasons` maps each path to its own. Bricks pass both on unchanged, with the error.
+
+#### A refusal at read time
+
+*Added 1 December 2026 ([#84](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/84)).* `RunInputs.open` checks the folder once; a brick then reads the
+files, and preprocessing checks each file's fingerprint again before decoding it. A file that changed
+after the open is `RUN_FOLDER_STALE` at that read. By then other files may have been read (a batch
+that goes on after a failed position records their results), so the closing sentence "Nothing was
+read or written." would be wrong. A run-folder refusal raised after `RunInputs.open` returned ends
+instead with **`The file(s) named were not read.`**; its code, `paths`, `reason` and the rest of its
+text are the open's. The same constructor builds both, told whether it is the open.
 
 #### A stopped run
 
@@ -224,15 +273,15 @@ refuse the folder; one they use is `A_MASK_UNCHECKED` at step 4, with the mask s
 A missing optional extra (OME-Zarr images without `zarr`) keeps its own message; it is an install
 problem, not a folder state.
 
-### The entry family (built by normalization)
+### The entry family (built by preprocessing since revision R4)
 
-Each code has one constructor in `morphobricks_normalization.contracts`, beside
-`refuse_resolver_version` (ADR 0005 BM10): normalization is the lowest brick and every brick that
-reads a run folder pins it. MorphoCoverage, which reads no run folder and pins no MorphoBricks
+Each code has one constructor in preprocessing, beside the record writer and the `RUN_FOLDER_*`
+constructors (open question 11, decided 30 November 2026, [revision R4](#revision-of-30-november-2026));
+every brick that reads a run folder pins preprocessing. MorphoCoverage, which reads no run folder and pins no MorphoBricks
 library (owner decision of 19 November 2026), copies the texts of the codes it raises
-([MorphoCoverage](#morphocoverage)). Proposed messages:
+([MorphoCoverage](#morphocoverage)). Messages:
 
-| Code | When | Message (proposed) |
+| Code | When | Message |
 |---|---|---|
 | `ENTRY_CHOICE_MISSING` | a declared choice without a Spec default is not given, or a choices file holds a placeholder | `ENTRY_CHOICE_MISSING: {brick} needs {n} choice(s) that have no default: {name} ({allowed}); ... Give each once (Python keyword, --{flag}, or a --choices file; --write-choices writes one to fill). Nothing was read or written.` |
 | `ENTRY_CHOICE_INVALID` | an unknown name; a value outside the allowed set; a value of the wrong type; a fact the run records given as a choice (a channel index, a calibration, an axis, a connectivity); a choice not applicable to this folder | one line per problem, joined: `ENTRY_CHOICE_INVALID: {name}: {reason}. {fix}` (for a recorded fact: `{name} is read from the run folder ({where}); it is not a choice. Change it in preprocessing and run it again.`) |
@@ -250,12 +299,15 @@ Each brick ships one static file, `entry_choices.json`, in its package, read wit
 the brick's computing modules (discovery stays inert). For a MorphoFeature provider the same
 entries sit in its provider manifest (`options` and `parameters`, extended with the fields below),
 so a choice has one name on both routes (fiberfeatures' direct `RGBInputConfig.preset` becomes
-`stain_preset`, the provider option's name).
+`stain_preset`, the provider option's name). *Superseded by R2 (30 November 2026), and amended 2 December 2026
+(owner decision of 2 December 2026, [A1](#a1-where-the-entrys-declaration-lives)): every brick with an entry, providers
+included, declares its entry in a static `entry_settings.json`; the provider manifest's `parameters` are what
+MorphoFeature passes to a provider, not the entry's declaration.*
 
 | Field | Meaning |
 |---|---|
 | `name` | the choice's name (snake_case), the Python keyword and the CLI flag |
-| `type` | `string`, `integer`, `number`, `boolean`, `list[...]`, `table` (choices file only), or `fov_subset`: either the string `"all"` or a non-empty `list[fov_key]` (choices file only), where a `fov_key` is a list of exactly four strings, `[condition, biological_repeat, technical_repeat, position_id]`, as `RunInputs.fovs()` gives the FOV key (experiment-v1 §3.4; ADR 0002 AR12). No other union type exists |
+| `type` | `string`, `integer`, `number`, `boolean`, `list[...]`, `table` (choices file only), or `fov_subset`: either the string `"all"` or a non-empty `list[fov_key]` (choices file only), where a `fov_key` is a list of exactly four strings, `[condition, biological_repeat, technical_repeat, position_id]`, as `RunInputs.fovs()` gives the FOV key (experiment-v1 §3.4; ADR 0002 AR12). No other union type exists. *Amended 2 December 2026 (owner decision of 2 December 2026, [A3](#a3-integer-or-auto)): a setting may accept an integer or the text `"auto"`; until preprocessing has a union type, its declaration says `integer` and the brick widens it for `"auto"` alone* |
 | `allowed` | a static list, or `{"from_folder": <source>}` with a source the shared reader computes from `RunInputs` without a pixel: `channel_ids`, `mask_ids` (with a `representation` filter), `time_points`, `rgb_units`, `fov_keys` (the run's FOV keys as `RunInputs.fovs()` gives them, for `fov_subset`) |
 | `required` | `always`, or `{"when": <condition>}` on the folder or other choices (for example `rgb_unit`, as in the provider options of MorphoFeature PR #236) |
 | `default` | allowed only with `spec`, a citation from the [closed list](#spec-defaults-closed-list); any other default is a declaration error, found by the brick's own test |
@@ -277,11 +329,17 @@ outputs across backends).
 A choice that has exactly one allowed value on this folder (a CPU-only brick's device, a run with
 one time point) is not asked: it is recorded with source `fixed`. `"all"` is an allowed value of a
 channel list: every channel ID the description gives the run's units, then checked by the resolver
-like any list (`A_SCOPE_INCOMPLETE` for a channel some units lack).
+like any list (`A_SCOPE_INCOMPLETE` for a channel some units lack). *Amended 2 December 2026 (owner
+decision of 2 December 2026, [A4](#a4-one-allowed-value-fixes-only-a-setting-that-would-be-asked)): one allowed value
+fixes only a setting that would be asked: `required` `always`, fixed; `{"when": ...}`, fixed once required; never
+required, never fixed.*
 
 Each recorded choice has a source: `given` (Python, flag or choices file), `record` (taken from an
 earlier output's record), `spec_default` (with its citation), `notebook_default` (the device, ADR
-0002 AR9) or `fixed`.
+0002 AR9) or `fixed`. *Amended 2 December 2026 (owner decision of 2 December 2026,
+[A2](#a2-the-sources-fitted-and-off) and [A5](#a5-a-left-out-key-means-off)): two more sources, `fitted` (a value the
+brick fitted, beside the value as given) and `off` (a setting off by default, left out of the settings file,
+recorded as `{"value": null, "source": "off"}`); both are in the identity.*
 
 ## Spec defaults (closed list)
 
@@ -293,6 +351,7 @@ Only these may fill a choice the user did not give. Anything else is asked.
 | inferential unit of a score or a statistical comparison | `scoring_unit`, `string` | `"repeat_group"` | ADR 0002 AR6 |
 | device, in the notebook card only | `device`, `string` | the notebook's default (`"cpu"` or `"cuda"`) | ADR 0002 AR9 |
 | the images a request uses | `fov_subset`, `fov_subset` (its keys allowed from `fov_keys`) | `"all"` (the resolver's `fov_subset = None`, recorded as `all`) | ADR 0002 AR12 |
+| objects touching the image border (added 30 November 2026) | `keep_border_objects`, `boolean` | `false`: removed, listed as not measured with reason `border` | owner decision of 30 November 2026 (this ADR's revision, R1; [ADR 0012](0012-run-level-fits-and-patch-sets.md) FP9) |
 
 A `default` in a declaration is valid only on a field with that `name` and `type` and that value;
 any other default is a declaration error (row E5).
@@ -318,12 +377,12 @@ presence marks a complete output. Fields:
 - `entry_version` (1), `brick` (`brick_id`, distribution, version, code identity, or `uncertain`
   with the reason). The code identity is **at least as strong as MorphoFeature's `brick_cache`
   key** (`implementation_identity`, `library_identity`, `thread_identity` at MorphoFeature `main`
-  `d277314`): the SHA-256 of the installed `RECORD` and the Git commit when installed from Git; the
+  `d277314`; *`thread_identity` is excluded from the identity by owner decision 3 of 1 December 2026: recorded only*): the SHA-256 of the installed `RECORD` and the Git commit when installed from Git; the
   Python version and the machine; for every library the brick may compute with (each requirement of
   its distribution, directly or through another, MorphoFeature's `RESULT_LIBRARIES`, every installed
   `nvidia-*` library), its name, installed version (and Git commit) and **the SHA-256 of its
   `RECORD` file**, as `brick_cache` records it (an absent library recorded as absent); the provider
-  manifest's SHA-256 for a provider; the thread setting (RE7); and the SHA-256 of every model weight
+  manifest's SHA-256 for a provider; *(the thread setting, RE7, left this list on 1 December 2026, owner decision 3)*; and the SHA-256 of every model weight
   file the run uses, verified against the brick's published checksum. **Verification on each run**
   (owner decision of 19 November 2026): **every installed file of the brick itself** is hashed and
   compared with its hash in the brick's `RECORD`; the computing libraries are checked by name,
@@ -333,19 +392,30 @@ presence marks a complete output. Fields:
   (`ENTRY_IDENTITY_UNCERTAIN`). A library's name, version and `RECORD` digest are identity fields:
   one that differs from the existing output's record is **another identity**
   (`ENTRY_OUTPUT_EXISTS`, naming it), never `uncertain`. One implementation computes and checks it: preprocessing's record writer
-  and checker (J2-0), which MorphoFeature's `brick_cache` key then also uses;
+  and checker (J2-0), which MorphoFeature's `brick_cache` key then also uses. *Amended 2 December 2026 (owner decision
+  of 2 December 2026, [A8](#a8-a-user-fitted-model-in-brickweights)): a model the user fitted, with no published checksum
+  (fiberfeatures' pixel-category model), has its SHA-256 in `brick.weights` like a published weight file, and the record
+  names it as user-fitted; MorphoFeature's record holds one provider-manifest SHA-256 per provider
+  ([A7](#a7-morphofeature));*
 - `run_folder`: its path (information only), the SHA-256 of `run_manifest.json`, the description's
   SHA-256 and section digests, the histogram table's **`content_sha256`** (ADR 0008 PQ6; for a
-  version 5 table, before the normalization release that implements version 6, its file SHA-256)
+  version 5 table, before the normalization release that implements version 6, its file SHA-256 (moot within the v0.10.0 wave, owner decision 11))
   in the identity, and the table's file SHA-256 as information only (`RunInputs.open` checks it for
   integrity at step 2), so a table rewritten with the same content under another `pyarrow` keeps the
   identity; `source`: for every image and mask the
   request reads, its content SHA-256 as `RunInputs.open` verified it, or `fingerprint_only` when the
-  run recorded no content hash;
+  run recorded no content hash. *Amended 2 December 2026 (owner decision of 2 December 2026,
+  [A9](#a9-morphocoverage-on-a-feature-output-e8)): an entry on a feature output (MorphoCoverage) records
+  `run_folder.plane_histograms` as `{}` (the key stays required), the digests of the tables it read in `run_folder`
+  (identity) and the feature output's own identity in `source` (information only);*
 - `resolver`: `Provenance` as the resolver returned it, `mask_conversions` included, copied as is
   (ADR 0005 BM2, BM10);
 - `choices`: every declared choice with its value and source; `execution`: the execution settings
-  and the ADR 0004 EW9 execution record;
+  and the ADR 0004 EW9 execution record. *Amended 2 December 2026 (owner decision of 2 December 2026,
+  [A2](#a2-the-sources-fitted-and-off), [A5](#a5-a-left-out-key-means-off), [A6](#a6-exit-status-3)): the `settings`
+  part (R2) holds a fitted value under its own key with source `fitted` and a left-out setting as
+  `{"value": null, "source": "off"}`; `execution.failed_images` lists the images that failed in an output written
+  with exit status 3;*
 - `locations`: `experiment_root` and `masks_root` as used (information only);
 - `outputs`: every file the entry wrote, with its SHA-256; the brick's own record
   (`run_config.json`, `run_manifest.json`) is one of them;
@@ -381,31 +451,35 @@ caches provider outputs inside a run and keeps its own, stricter key.
   requests=..., bricks=..., masks=..., patch_sets=...)`. The choices file is today's run file
   without `preprocessing_run`, `experiment_root`, `masks_root` and `output` (the entry's arguments)
   and without `channels` and `shared_channel_layout` (read from the description; MorphoFeature
-  checks them today against it, `README.md:193-199`).
+  checks them today against it, `README.md:193-199`). *Amended 2 December 2026 (owner decision of
+  2 December 2026, [A7](#a7-morphofeature)): `morphofeature run|check <run_folder> --settings FILE` is the only
+  command-line route (the run-file CLI is removed in v0.10.0); its settings file is TOML, not YAML.*
 - Each brick's part (its parameters and options, MorphoFeature PR #236's `provider_options`) is
   checked against that brick's declaration: the same names, allowed values and Spec defaults as
   its direct entry. MorphoFeature's own choices (`fit_from_histograms`, which changes the fitted
-  values, `observation_units`, `keep_border_objects`) follow RE5: asked, or `fixed`. One
+  values, `observation_units`) follow RE5: asked, or `fixed`; `keep_border_objects` is a Spec default since R1
+  (*amended 2 December 2026, owner decision of 2 December 2026, [A7](#a7-morphofeature): one border rule per run, so a
+  brick's `common.keep_border_objects` is accepted only when it equals MorphoFeature's run-level value and is not passed
+  to the provider*). One
   `fov_subset` for the whole run, passed unchanged to every brick's part and every resolver call
   (ADR 0002 AR12, "One scope per analysis").
-- `--brick <id>` restricts the run to one provider; its output name is `<run folder>__<id>`, with
-  the orchestrator named in the record. This is the entry of MorphoObjects and MorphoEmbed (RE11).
+- **No `--brick`** (D1, 30 November 2026): MorphoObjects and MorphoEmbed have their own entries; a
+  MorphoFeature run of one provider is a settings file that names one provider, with no flag of its
+  own ([revision of 30 November 2026](#revision-of-30-november-2026), R1).
 - Its output is one run folder (schema 4 at PR #236) plus `morphobricks_entry.json`; the
   per-brick tables are inside it, never copied into the bricks' own entry outputs.
 
 ## MorphoCoverage
 
 **Owner decision of 19 November 2026** ("Feature tables are feature tables. Checks should happen
-before. MorphoCoverage validates the table structure and goes with it."), superseding the
-17 November wording "MorphoCoverage takes the run folder" (Q5) and the review's refinement of Q4:
+before. MorphoCoverage validates the table structure and goes with it."; it replaced Q4 and Q5 of 17 November):
 
 - **MorphoCoverage takes feature tables, not a run folder.** Its entry's one required path is a
   feature brick's output (MorphoFeature's entry output holding its export, `coverage.json` schema 3,
   with the `objects` and `fovs` tables): `morphocoverage run <feature_output>` and
   `morphocoverage.run_folder(feature_output, ...)` (the name kept for one contract). It opens no run
   folder, calls no `RunInputs.open` and **does not depend on preprocessing**. This is a stated
-  exception to RE1-RE2's "the run folder is the only required path", as Q1 is for MorphoObjects and
-  MorphoEmbed.
+  exception to RE1-RE2's "the run folder is the only required path".
 - **Upstream validation is the feature brick's, done before.** A stale, stopped or unvalidated run
   folder is refused by the feature brick's own entry (steps 1-2), so its output exists only for a
   validated folder. MorphoCoverage does not re-check the run folder.
@@ -415,18 +489,20 @@ before. MorphoCoverage validates the table structure and goes with it."), supers
   (`PairingRefused`), and one acquisition per report (the acquisition identity of MorphoCoverage
   #637, `_acquisition.py`: results of different acquisitions are never assembled). No
   `ENTRY_UPSTREAM_*` code exists: a path that is not a feature output fails these structure checks.
-- **Its dependencies: no new MorphoBricks dependency** (owner decision of 19 November 2026,
-  superseding the 17 November "MorphoCoverage pins normalization", Q4). It imports neither
+- **Its dependencies: no new MorphoBricks dependency** (owner decision of 19 November 2026). It imports neither
   normalization nor preprocessing and keeps its current dependencies (at `main` `209b9be`,
   `pyproject.toml`: matplotlib, numpy, pandas, scikit-learn, scipy, umap-learn). The `ENTRY_*`
   refusals it raises for its own choices and output carry the code and the exact text of
-  normalization's constructors, copied into MorphoCoverage; its conformance test compares them with
-  normalization's constructors in the test environment only, never at run time.
+  preprocessing's constructors (Q11), copied into MorphoCoverage; its conformance test compares them with
+  preprocessing's constructors in the test environment only, never at run time.
 - **Output and record.** Its output is named `<feature output name>__morphocoverage` next to the
   feature output (RE9 applied to its input), never inside it. The choice `features_from` is gone (the
   path names the output). Its record lists the SHA-256 of each input table it read and the feature
   output's own entry identity (information), and its identity is those table digests, its code and
-  its choices (RE10). The controls come from the export's description block (`described.py`). Its
+  its choices (RE10). *Amended 2 December 2026 (owner decision of 2 December 2026,
+  [A9](#a9-morphocoverage-on-a-feature-output-e8)): the table digests go in `run_folder`, the feature output's identity
+  in `source`, and `run_folder.plane_histograms` is `{}`; the export is verified against MorphoFeature's
+  `run_manifest.json` digests before any value is read (`coverage_export_malformed`).* The controls come from the export's description block (`described.py`). Its
   saved `guide()` answers become its recorded choices. It writes `morphobricks_entry.json` with its
   own code (preprocessing's writer is not available to it), and its conformance test checks the
   record with preprocessing's checker in the test environment only. Its notebook card is its own, rendered from
@@ -455,14 +531,14 @@ before. MorphoCoverage validates the table structure and goes with it."), supers
 
 ### ADR 0004 (execution windows)
 
-- The execution route is the one choice with a Spec default (`whole_plane`). A windowed scope is
+- The execution route is one of the choices with a Spec default (`whole_plane`). A windowed scope is
   allowed only for a provider that declares `windowed_execution` (EW10); otherwise it is
   `ENTRY_CHOICE_INVALID` at step 3, before any read.
 - The execution record (EW9: device, precision, thread counts) is the record's `execution` part.
-  The device and the thread settings are **also part of the identity**: the device as a choice
-  (AR9), the thread setting in the code identity (RE7), and so is a precision setting that is a
+  The device is **also part of the identity**, as a choice (AR9), and so is a precision setting that is a
   declared choice (MorphoEmbed `tf32`). Only the other execution settings (RE7: worker counts, a
-  batch size proven byte-neutral) are outside the identity. Window margins are the provider's
+  batch size proven byte-neutral) are outside the identity, *with the thread setting (amended 1 December 2026, owner
+  decision 3, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858): recorded, not identity)*. Window margins are the provider's
   (EW6), not choices.
 - The patch catalogue (EW3) and window histograms (EW11) are outputs listed in the record; a
   catalogue of another format version stays refused (EW3), whatever RE10 says.
@@ -512,13 +588,13 @@ reader added later joins the helper in the same PR. "0 reads" means 0 counted ca
 | Row | Assertion |
 |---|---|
 | E1 Same folder in | The entry runs with the run folder as its only path; every recorded fact in the record equals the run's (`RunInputs`), and a recorded fact given as a choice is `ENTRY_CHOICE_INVALID` |
-| E2 Refusals | Each folder state gives its code (table above), with `str()` equal to the constructor's output for the same arguments, 0 reads and no output folder created; the stopped run gives `RUN_FOLDER_STOPPED` as the brick's first report (no brick notice before it), with its issues equal, in order, to the report's error issues (code, message, paths, action, compared byte for byte); the two bad reports give `RUN_FOLDER_REPORT_UNREADABLE` naming the report file; on `v08` without the policy `A_MASK_NOT_INSTANCES`; on `v28` without `stain_preset` the provider's `provider_option_missing`, unchanged and not also an `ENTRY_CHOICE_MISSING` item; the unsupported resolver versions of ADR 0005 F13 (a) and (b) give `RESOLVER_VERSION_UNSUPPORTED` and a cached output is not read; a `fov_subset` naming a key the run does not have gives `A_FOV_NOT_IN_RUN` alone, with 0 reads |
+| E2 Refusals | Each folder state gives its code (table above), with `str()` equal to the constructor's output for the same arguments, 0 reads and no output folder created; the stopped run gives `RUN_FOLDER_STOPPED` as the brick's first report (no brick notice before it), with its issues equal, in order, to the report's error issues (code, message, paths, action, compared byte for byte); the two bad reports give `RUN_FOLDER_REPORT_UNREADABLE` naming the report file; on `v08` without the policy `A_MASK_NOT_INSTANCES`; on `v28` without `stain_preset` the provider's `provider_option_missing`, unchanged and not also an `ENTRY_CHOICE_MISSING` item; the unsupported resolver versions of ADR 0005 F13 (a) and (b) give `RESOLVER_VERSION_UNSUPPORTED` and a cached output is not read; a `fov_subset` naming a key the run does not have gives `A_FOV_NOT_IN_RUN` alone, with 0 reads. *Amended 1 December 2026 ([#84](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/84#issuecomment-7303418261)): content verification asked of a run without hashes gives `RUN_FOLDER_CONTENT_NOT_RECORDED` with 0 reads; with content verified, an image changed after the run gives `RUN_FOLDER_STALE` with `reason` `content`, and an image only touched gives `touched`; an image changed between the open and its read gives `RUN_FOLDER_STALE` ending "The file(s) named were not read." ([a refusal at read time](#a-refusal-at-read-time))* |
 | E3 Same outputs | With the same choices, the entry's output files are byte-identical to the brick's existing route on the same folder (CellPatcher `run_patching_condition_repeat_tree`, MorphoRelate `run` and `write_run`, MorphoFeature `run_from_config`), the volatile field excepted. fiberfeatures, whose direct route writes no file, is compared with an **independent serialised baseline**: files committed in fiberfeatures, written once from `analyze_run`'s data frames by a test-only writer that shares no code with the entry's writer. AR4's cross-route comparison of shared columns stays as it is, beside this row |
 | E4 Asked once | A call without choices gives one `ENTRY_CHOICE_MISSING` naming every choice with no Spec default (provider options excepted, E2); `--write-choices` then `--choices` reproduces E3; `choices_from=<output>` reproduces it again |
 | E5 No hidden default | Every `default` of the declaration is on a field whose `name`, `type` and value are a row of the closed list, with its citation; the field-by-field inventory test passes (every configuration field, CLI flag and manifest entry declared or refused); a run given only the required choices records every other one as `spec_default`, `notebook_default` or `fixed` |
-| E6 Rerun | A second identical call reuses (0 reads, no write, `reused = true`); one changed choice is `ENTRY_OUTPUT_EXISTS` naming it (another `fov_subset` included: its `scope_digest` differs); so is each of: a changed version of a library in the identity, a changed `RECORD` digest of a library at the same version, a changed model weight file, another device, another thread setting; a changed file of the brick itself (its `RECORD` unchanged) is found by the per-run hashing (`ENTRY_IDENTITY_UNCERTAIN`), and the run hashes no library file one by one (a spy on the hashing counts only the brick's files); a changed output file, an extra file or a link in the output is `ENTRY_OUTPUT_INCOMPLETE`; an editable install, an installed file of the brick that differs from its `RECORD` hash, and a moved experiment folder whose content was not verified are `ENTRY_IDENTITY_UNCERTAIN`; a moved, content-verified folder with equal content is reused; changed image content is refused at step 2 (`RUN_FOLDER_STALE`); provider checks run before reuse (a missing weight file refuses even when an equal output exists); two concurrent calls for one output publish exactly one output, the other reuses or refuses, and no staging folder is left |
-| E7 Orchestrator | MorphoFeature checks each brick's choices against that brick's declaration (one wrong name or value refused per brick, before any read); `--brick morphoobjects` and `--brick morphoembed` meet E1-E6 |
-| E8 Coverage | MorphoCoverage given a feature output computes from its tables alone: it imports no normalization or preprocessing module (an import scan of its package and its declared dependencies unchanged) and opens no run folder; the `ENTRY_*` texts it raises equal normalization's constructors' (in its test environment only); a malformed export, a description block that does not fit the tables, or results of two acquisitions are refused with its own codes before anything is computed; a run folder given in place of a feature output is refused by the same structure checks; E4-E6 apply to its own output |
+| E6 Rerun | A second identical call reuses (0 reads, no write, `reused = true`); one changed choice is `ENTRY_OUTPUT_EXISTS` naming it (another `fov_subset` included: its `scope_digest` differs); so is each of: a changed version of a library in the identity, a changed `RECORD` digest of a library at the same version, a changed model weight file, another device; a changed file of the brick itself (its `RECORD` unchanged) is found by the per-run hashing (`ENTRY_IDENTITY_UNCERTAIN`), and the run hashes no library file one by one (a spy on the hashing counts only the brick's files); a changed output file, an extra file or a link in the output is `ENTRY_OUTPUT_INCOMPLETE`; an editable install, an installed file of the brick that differs from its `RECORD` hash, and a moved experiment folder whose content was not verified are `ENTRY_IDENTITY_UNCERTAIN`; a moved, content-verified folder with equal content is reused; changed image content is refused at step 2 (`RUN_FOLDER_STALE`, `reason` `content`); provider checks run before reuse (a missing weight file refuses even when an equal output exists); two concurrent calls for one output publish exactly one output, the other reuses or refuses, and no staging folder is left. *Amended 1 December 2026 (owner decision 3, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858); ADR 0004 EW9): another thread setting left this list; the thread count is recorded in the run record but is not identity.* |
+| E7 Orchestrator | MorphoFeature checks each brick's settings against that brick's declaration (one wrong name or value refused per brick, before any read). **Revised 30 November 2026:** MorphoObjects' and MorphoEmbed's own entries meet E1-E6; E3 for each compares its tables with the same provider's tables in a MorphoFeature run with the same settings ([revision of 30 November 2026](#revision-of-30-november-2026), R1), and MorphoEmbed's fitted values are byte-identical on both routes ([ADR 0012](0012-run-level-fits-and-patch-sets.md) T7) |
+| E8 Coverage | MorphoCoverage given a feature output computes from its tables alone: it imports no normalization or preprocessing module (an import scan of its package and its declared dependencies unchanged) and opens no run folder; the `ENTRY_*` texts it raises equal preprocessing's constructors (Q11) (in its test environment only); a malformed export, a description block that does not fit the tables, or results of two acquisitions are refused with its own codes before anything is computed; a run folder given in place of a feature output is refused by the same structure checks; E4-E6 apply to its own output. *Amended 2 December 2026 (owner decision of 2 December 2026, [A9](#a9-morphocoverage-on-a-feature-output-e8)): its record has `run_folder.plane_histograms` `{}` and preprocessing's `check_entry_record` accepts it; an export whose tables differ from the digests of MorphoFeature's `run_manifest.json` is `coverage_export_malformed` before any value is read* |
 
 ## Migration per brick (J2)
 
@@ -528,32 +604,24 @@ above for its brick.
 | Step | Repository | What it adds or removes |
 |---|---|---|
 | J2-0 | morphobricks-preprocessing | the `RUN_FOLDER_*` constructors, raised by `RunInputs.open` with `code` set (today's code-less refusals; `RUN_FOLDER_STOPPED` and `RUN_FOLDER_REPORT_UNREADABLE` are already shipped, PR #324, and keep their text); the shared choice reader (`from_folder` sources); the record writer and checker, with the code identity of [the run record](#the-run-record) (one implementation for every brick that depends on preprocessing, MorphoFeature's `brick_cache` included; MorphoCoverage writes the same record schema with its own code, tested against this checker); the notebook card renderer, which reads only the static declarations; the folder-state test helper |
-| J2-0 | morphobricks-normalization | the `ENTRY_*` constructors in `contracts` |
+| J2-0 | morphobricks-normalization | *Withdrawn by Q11 (30 November 2026): the `ENTRY_*` constructors are in preprocessing, and normalization needs no release in the wave ([revision of 30 November 2026](#revision-of-30-november-2026), R4).* *Amended 1 December 2026 (owner decision 9, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)): normalization has a release in the wave; it opens the wave and implements histogram schema 6 (ADR 0008). The `ENTRY_*` constructors stay in preprocessing.* |
 | J2 | CellPatcher | `cellpatcher.run_folder`, a `cellpatcher` console script, the card in its notebook; the experiment root taken from the run (no positional path); one call for every tree depth; `entry_choices.json` (mode, patch and tile sizes, number of patches, overlap, `seed`, `seed_scope`, `min_mask_fraction`, object set, `binary_mask_policy`, `t_policy`, normalization, export format), with no brick default used by the entry; RunInputs refusals passed on, not reworded (`run_open.py:211-260`); RE9 and RE10 instead of writing into an existing folder |
-| J2 | MorphoObjects | its choices declared in the provider manifest (object sets, intensity pairs, features, observation unit), no default; its entry is `morphofeature run --brick morphoobjects` |
-| J2 | MorphoEmbed | the same (model, normalization scope and method, crop mode, input size, `tf32`, device; `weights_dir` as a location, outside the identity; the model's verified checksum inside it); entry through `--brick morphoembed` |
+| J2 | MorphoObjects | its settings declared in the provider manifest and its `defaults.toml` (object sets, intensity pairs, features, observation unit). **Revised 30 November 2026:** `morphoobjects.run_folder` and a `morphoobjects` console script (`run`, `check`, `settings`); no fit needed ([revision of 30 November 2026](#revision-of-30-november-2026), R1) |
+| J2 | MorphoEmbed | the same (model, normalization scope and method, crop mode, input size, `tf32`, device; `weights_dir` as a location, outside the identity; the model's verified checksum inside it). **Revised 30 November 2026:** `morphoembed.run_folder` and `run` / `check` added to its console script; its run-level fits through preprocessing's `fit_scaling` and CellPatcher's `fit_max_object_extent` ([ADR 0012](0012-run-level-fits-and-patch-sets.md) FP6) |
 | J2 | MorphoRelate | `morphorelate run <run_folder>` and `morphorelate.run_folder`; the configuration becomes the choices file, `init` becomes `--write-choices`, `inspect` becomes `check`; the restated channel indices and the Z placeholder go (the resolver gives the indices; Z-stacks are refused upstream); `analysis.backend` and `random_seed` are choices; RE9 and RE10 instead of replacing an earlier output |
 | J2 | fiberfeatures | `fiberfeatures.run_folder`, a `fiberfeatures` console script, file outputs (features, patches, status) with the record; one `analysis_mode` with no default; `sample_id_from` a choice with no default; `preset` renamed `stain_preset`; the length unit read from the run, the lengths asked on a calibrated run; the device asked; channels explicit (`"all"` allowed) |
-| J2 | MorphoFeature | `morphofeature run <run_folder> --choices FILE`, `--brick`, `morphofeature.run_folder`; the run-file keys that the folder gives leave the choices; `fit_from_histograms` asked; checks of every brick's declaration |
-| J2 | MorphoCoverage | a `morphocoverage` console script with `run <feature_output>` (no run folder, no preprocessing dependency; owner decision of 19 November 2026); its structure checks as they are; no new MorphoBricks dependency (owner decision of 19 November 2026), the `ENTRY_*` texts copied and tested against normalization's; the saved answers as recorded choices |
+| J2 | MorphoFeature | `morphofeature run <run_folder> --settings FILE`, `morphofeature.run_folder`; the run-file keys that the folder gives leave the settings; `fit_from_histograms` asked; checks of every brick's declaration. **Revised 30 November 2026:** no `--brick`; the fits and patch sets of [ADR 0012](0012-run-level-fits-and-patch-sets.md) called, not computed |
+| J2 | MorphoCoverage | a `morphocoverage` console script with `run <feature_output>` (no run folder, no preprocessing dependency; owner decision of 19 November 2026); its structure checks as they are; no new MorphoBricks dependency (owner decision of 19 November 2026), the `ENTRY_*` texts copied and tested against preprocessing's constructors (Q11); the saved answers as recorded choices |
 
-**Order** (refreshed on 19 November 2026). Every brick's ADR 0005 release is tagged: CellPatcher
-v0.8.0, MorphoObjects, MorphoEmbed and MorphoRelate v0.6.0, fiberfeatures v0.8.0, MorphoFeature v0.5.0
-(PR #236 merged), on normalization v0.7.1 and preprocessing v0.7.0. J2-0 comes first, after the
-preprocessing v0.7.1 release passes its own gate: a preprocessing release and a normalization
-release with the shared pieces, and no brick change. Then each brick that reads a run folder pins
-the J2-0 tags: CellPatcher, fiberfeatures, MorphoRelate, MorphoObjects and MorphoEmbed in any
-order; MorphoFeature once every provider it runs has declared its choices. MorphoCoverage comes last,
-since it reads MorphoFeature's entry output; it pins no MorphoBricks library (owner decision of
-19 November 2026) and uses the J2-0 checker in its tests only.
+**Order.** *Superseded by the one-wave order of the [revision of 30 November 2026](#revision-of-30-november-2026), R4; the order of 19 November is in git history.*
 
 ## Modelling choices for the owner's review
 
 1. **The codes.** `RUN_FOLDER_*` for folder states, `ENTRY_*` for the entry; snake-case runtime
    codes outside experiment-v1 §8, like `RESOLVER_VERSION_UNSUPPORTED`. The two description codes
    keep their `A_*` names.
-2. **Where the constructors live.** Folder codes in preprocessing (`RunInputs.open` raises them);
-   entry codes in normalization (the lowest brick, as ADR 0005 BM10 placed its constructor).
+2. **Where the constructors live.** Folder codes and entry codes in preprocessing (`RunInputs.open`
+   raises the folder codes; the entry codes since Q11, revision R4).
 3. **The output name** `<run folder name>__<brick_id>`: one rule that does not parse the run
    folder's name.
 4. **`check` as part of the contract,** because MorphoFeature (`check`) and MorphoRelate (`inspect`)
@@ -565,22 +633,20 @@ since it reads MorphoFeature's entry output; it pins no MorphoBricks library (ow
 
 ## Owner decisions of 17 November 2026
 
-The owner accepted the recommendation of each of open questions 1-7 below; Q5 and the review's
-refinement of Q4 were superseded on 19 November 2026, and Q4 itself (the normalization pin) on the
-same day ([MorphoCoverage](#morphocoverage)). The external review of
-18 November 2026 agreed with all of them, and refined three, as recorded here:
+The owner accepted the recommendation of each of open questions 1-7; the external review of
+18 November 2026 agreed with all of them and refined three. Q1, Q4 and Q5 were superseded later, as marked:
 
 | # | Decision | Refinement by the review, applied in this text |
 |---|---|---|
-| Q1 | MorphoObjects and MorphoEmbed are run through `morphofeature run --brick` | An explicit exception to J0's one entry per brick (RE11) |
+| Q1 | *Superseded by owner decision D1 (30 November 2026): MorphoObjects and MorphoEmbed have their own entry ([R1](#r1-every-analysis-brick-has-its-own-entry-d1)).* | n/a |
 | Q2 | No brick default in the entry; optional, versioned named recipes | none |
 | Q3 | One output per brick and run folder, under the fixed name | Exclusive publication ([publication](#publication)) |
-| Q4 | ~~MorphoCoverage pins normalization~~ **Superseded on 19 November 2026:** MorphoCoverage gets no new MorphoBricks dependency (neither normalization nor preprocessing); it copies the `ENTRY_*` texts it raises, tested against normalization's constructors | The review's refinement (pin preprocessing too) is superseded with it ([MorphoCoverage](#morphocoverage)) |
-| Q5 | ~~MorphoCoverage takes the run folder, with `features_from`~~ **Superseded on 19 November 2026:** it takes a feature brick's output and validates the tables' structure | n/a |
+| Q4 | *Superseded on 19 November 2026: MorphoCoverage gets no new MorphoBricks dependency ([MorphoCoverage](#morphocoverage)).* | n/a |
+| Q5 | *Superseded on 19 November 2026: MorphoCoverage takes a feature brick's output ([MorphoCoverage](#morphocoverage)).* | n/a |
 | Q6 | One notebook-card renderer, in preprocessing | It reads only the static declaration; MorphoCoverage, which does not depend on preprocessing, renders its own card from the same declaration format |
 | Q7 | Brick defaults in the in-memory APIs are left to each brick's AR10 sweep | The entry never inherits them (RE5) |
 
-Question 8 stays open; the review agrees with its recommendation.
+Questions 8-13 were decided on 30 November 2026 ([R6](#r6-owner-answers-of-30-november-2026)).
 
 **Owner decision of 19 November 2026 (reuse verification).** On each run the entry hashes every
 installed file of the brick itself against the brick's `RECORD`, and checks each computing library
@@ -590,60 +656,270 @@ MorphoFeature's `brick_cache` does; it does not hash library files one by one
 
 ## Revision after the external review of 18 November 2026
 
-The review (MERGE AFTER FIXES) kept the architecture (RE1-RE3, RE5-RE6, RE8-RE9, RE11-RE13). Its
-ten blockers, and where each is fixed:
+*The review (MERGE AFTER FIXES) kept the architecture; its ten blockers are fixed in the sections above (blocker 4, MorphoCoverage, answered differently by the owner on 19 November 2026; blocker 10, the J2 order, superseded by R4). The blocker table is in git history.*
 
-| # | Blocker | Fixed in |
+## Revision of 30 November 2026
+
+**Accepted by the owner on 30 November 2026, with this revision.** This revision encodes the owner's decisions of 30 November 2026,
+reconciles this ADR with the accepted [ADR 0011](0011-brick-settings.md), answers open
+question 8, replaces the migration order, and corrects the current state. Its companion,
+[ADR 0012](0012-run-level-fits-and-patch-sets.md) (accepted 30 November 2026), moves the run-level fits and the patch
+sets. Where this section and an earlier paragraph of this ADR differ, this section rules.
+
+**Owner decisions of 30 November 2026** (accepted inputs, not reopened):
+
+- **D1.** Every analysis brick runs on its own on a validated run folder (Python function and CLI),
+  and also through MorphoFeature. This removes RE11's exception: MorphoObjects and MorphoEmbed get
+  their own `run_folder` and console `run` and `check`.
+- **D2.** Run-level fits and patching move out of MorphoFeature into the bricks that own the data;
+  normalization stays a pure library; repeat groups come from `RunInputs`; outputs stay
+  byte-identical, or identical within a stated tolerance where thread counts differ. Encoded in
+  [ADR 0012](0012-run-level-fits-and-patch-sets.md).
+- **D3.** One release wave: ADR 0011 settings, these entries and the ADR 0012 moves ship together;
+  preprocessing v0.10.0 carries the new shared pieces, and the other bricks re-pin to it.
+
+### R1. Every analysis brick has its own entry (D1)
+
+- **RE11 is revised** (table above). The analysis bricks with an entry of their own are CellPatcher,
+  MorphoObjects, MorphoEmbed, MorphoRelate and fiberfeatures; MorphoFeature runs several of them;
+  MorphoCoverage keeps its entry on a feature output (unchanged, [MorphoCoverage](#morphocoverage)).
+- **MorphoObjects:** `morphoobjects.run_folder(...)` and a new `morphoobjects` console script with
+  `run`, `check` and `settings` (it has no console script today). It needs no run-level fit: its
+  manifest declares no fitted parameter. It measures each FOV with its own `measure_fov`
+  (MorphoObjects `src/morphoobjects/measure.py:182`), on planes and objects read through `RunInputs`.
+- **MorphoEmbed:** `morphoembed.run_folder(...)`; `run` and `check` join the commands its console
+  script already has. Its defaults (normalization scope `biological_repeat`, crop mode `run_scale`)
+  need the two run-level fits, which it calls from preprocessing and CellPatcher
+  ([ADR 0012](0012-run-level-fits-and-patch-sets.md) FP6), freezing them into its own requests and
+  recording them under the same keys as MorphoFeature.
+- **MorphoFeature's `--brick` is not built** (open question 9, decided): it existed only as
+  the entry of the two provider-only bricks; with D1 it would be a second front door for one brick,
+  with its own output name and one more conformance row (E7) to keep. A MorphoFeature run of one
+  provider stays possible as a settings file that names one provider; it is MorphoFeature's output,
+  named `<run folder>__morphofeature`, not the brick's.
+- **What a provider brick's own entry writes** (open question 12, **decided by the owner on
+  30 November 2026**: "this should be a setting that is user defined. default is to remove the object
+  touching the edges. The code that remove the object touching the edges should not be duplicated
+  and instead moved to preprocessing"). One table per request kind (objects, patches), one row per
+  object or patch, with the FOV key fields and the label or `patch_id` as the resolver and CellPatcher
+  give them, and the brick's feature columns. **Objects touching the image border** follow one
+  setting, `keep_border_objects` (boolean), the same name in every brick that measures or cuts
+  objects and in MorphoFeature (its run-file key today, MorphoFeature
+  `src/morphofeature/run_config.py:143`); its default `false` (border objects removed and listed as
+  not measured, reason `border`) is a Spec default ([closed list](#spec-defaults-closed-list)). The
+  rule has one implementation, preprocessing's `border_labels`, moved from CellPatcher
+  ([ADR 0012](0012-run-level-fits-and-patch-sets.md) FP9); no brick tests the edge itself. The other
+  assembly rules of MorphoFeature (observation units, the joins across providers) stay MorphoFeature's.
+  **E3 for these two bricks** compares the brick's table with the same provider's columns in a
+  MorphoFeature run with the same settings: the same rows, keys and values, byte for byte at the same
+  thread setting.
+
+### R2. One settings file: the choices of this ADR are the settings of ADR 0011
+
+Decided (open question 10): **one file.** The file a person edits, saves, passes to a brick's
+entry and gets back in the output is ADR 0011's settings file (`<pkg>.settings`, TOML, `[common]` and
+the brick's own sections). Reasons:
+
+1. **One user story.** ADR 0011's "load, modify, run" and this ADR's "asked once, given again from
+   the record" are the same act; two files would hold the same keys under two names (the
+   `preset` / `stain_preset` gap the inventory found), with two writers (`--write-choices`,
+   `settings -o`) and two records.
+2. **One reader, already vendored.** `set_values` of `tools/brick_settings.py` returns exactly the
+   values a file sets, checked against the brick's defaults, with no default added: what this ADR's
+   RE5 asks of the entry and what ADR 0011 already makes MorphoFeature pass (its decision 9).
+3. **Nothing to migrate.** No brick has built `entry_choices.json`, `--choices` or
+   `--write-choices`; MorphoRelate's `<CHOOSE: …>` placeholders already live in its settings
+   (ADR 0011 migration step 5).
+
+R2 adds to ADR 0011 (the `--run-folder` option of `settings -o`, the `entry_settings.json` fields, `--set`) and changes nothing it decided.
+
+**What changes in this ADR's text** (each earlier occurrence reads as below):
+
+| This ADR said | It now means |
+|---|---|
+| a choice | a setting: a key of the brick's settings (`[common]` or a section), or one of the Spec's closed-list keys |
+| `choices_from=`, `**choices` (Python) | `settings=`: a settings file, an earlier entry output (its `settings_used.toml`) or a mapping from `<pkg>.settings.load_settings` / `update_settings`. No keyword per setting: the modify step is ADR 0011's `update_settings` |
+| `--choices FILE`, `--<choice> VALUE` (CLI) | `--settings FILE` (or an earlier output), and `--set <section>.<key>=<TOML value>`, repeatable, for a change on the command line |
+| `--write-choices FILE` | `<brick> settings -o FILE` (ADR 0011), and with `--run-folder RUN` it also writes each required setting that has no default as a `"<CHOOSE: …>"` placeholder listing the allowed values from that folder (steps 1-2 run first; an existing `FILE` is refused) |
+| `entry_choices.json` (the declaration) | the brick's `defaults.toml` (`default`, `unit`, `help`; ADR 0011, unchanged) plus, for the fields it does not hold (`type`, `allowed` with `from_folder`, `required`, `affects_values`), the provider manifest's `parameters` for a provider and a static `entry_settings.json` keyed `<section>.<key>` for CellPatcher and MorphoRelate; a brick test keeps both key sets equal. *Amended 2 December 2026 (owner decision of 2 December 2026, [A1](#a1-where-the-entrys-declaration-lives)); as built in v0.10.0 it reads:* the brick's `defaults.toml` (`default`, `unit`, `help`; ADR 0011, unchanged) plus a static `entry_settings.json` keyed `<section>.<key>` for the fields it does not hold (`type`, `allowed` with `from_folder`, `required`, `affects_values`), in every brick with an entry, read with preprocessing's `read_declaration`, which refuses unequal key sets |
+| `ENTRY_CHOICE_MISSING`, `ENTRY_CHOICE_INVALID` | `ENTRY_SETTING_MISSING`, `ENTRY_SETTING_INVALID` (renamed before anything shipped; open question 13). A structure refusal of `brick_settings` (`SettingsError`: unknown section or key, another `settings_version`) is an `ENTRY_SETTING_INVALID` item with its message as the reason |
+| the record's `choices` part | its `settings` part: every key with its value and source; the effective settings are also written as `settings_used.toml` in the output and listed in `outputs` (ADR 0011's record, one file per brick) |
+| MorphoFeature's choices file | its run file without paths (as before), whose `bricks: <provider>:` may name a settings file (ADR 0011); `morphofeature run <run_folder> --settings FILE`. *Amended 2 December 2026 (owner decision of 2 December 2026, [A7](#a7-morphofeature)): the run-file CLI is removed in v0.10.0; `morphofeature run\|check <run_folder> --settings FILE` is the only command-line route, and the settings file is TOML* |
+
+**How RE5 coexists with the bricks' `defaults.toml`.** A `defaults.toml` default is documentation,
+a form hint and the brick's in-memory fallback (ADR 0011, its "Amends"). **The entry never applies
+it:** a value reaches an entry run only from what the person passed (a settings file, which may be a
+file `<brick> settings -o` wrote with every default written out, or a mapping they built with
+`load_settings`), from an earlier output's settings, from the Spec's [closed list](#spec-defaults-closed-list)
+(`spec_default`), as the notebook's device (`notebook_default`), or `fixed` (one allowed value). A
+required setting given by none of these is an `ENTRY_SETTING_MISSING` item, **even when
+`defaults.toml` declares a default**. So RE5's "no default unless the Spec defines one" and ADR
+0011's "everything a run uses is in the file the person saw" are one rule: nothing the person did not
+see reaches the run. The record's source of a value from a file is `given`, with `equals_default`
+(information only) when it equals the declared default. The named recipes of decided question 2 are
+settings files shipped as package data (`<brick> settings -o FILE --recipe grid_128_v1`).
+
+E4 and E5 read accordingly: E4's "`--write-choices` then `--choices`" is "`settings -o --run-folder`,
+filled, then `--settings`"; E5 adds that a run given no settings file is `ENTRY_SETTING_MISSING` for
+every required setting without a Spec default, `defaults.toml` notwithstanding.
+
+### R3. Open question 8: a run report of another version
+
+Decided (question 8, as proposed): **move the report's unknown version to
+`RUN_FOLDER_VERSION` in preprocessing v0.10.0**, the release of the wave that introduces
+`RUN_FOLDER_VERSION` for the run manifest, the histogram table and the conversion record. From then
+on one rule holds, "a file of another version is `RUN_FOLDER_VERSION`, whatever the file" (*amended 1 December 2026, owner
+decision 10: an older run-manifest version stays readable*), and
+`RUN_FOLDER_REPORT_UNREADABLE` keeps only a report that cannot be read or is malformed. This is the
+17 November recommendation ("together, in one later preprocessing PR"); D3 makes that later PR the
+wave's preprocessing PR, so there is no second change to the shipped refusal. Its cost: preprocessing
+`RunReportUnreadableError` stops covering the version case (preprocessing
+`src/morphobricks_preprocessing/run_inputs_error.py:183-200`, `run_inputs_stopped.py:76-86`), and the
+two bricks that match the shipped codes add `RUN_FOLDER_VERSION` in the same wave (MorphoFeature
+`src/morphofeature/notebook_handoff.py:48`, `fov_files.py:95-101`; CellPatcher
+`src/cellpatcher/run_open.py:228-233`). Alternative: keep `RUN_FOLDER_REPORT_UNREADABLE` for the
+report's version for good (two codes for "another version").
+
+### R4. Migration order (replaces RE13 and "Order")
+
+**Current state (30 November 2026).** Nothing of this ADR is built: no brick has `run_folder`, an
+`ENTRY_*` code, `morphobricks_entry.json`, `entry_choices.json` or a `--choices` option at the
+commits of R5. Two `RUN_FOLDER_*` codes exist, both in preprocessing:
+`RunStoppedError` (`RUN_FOLDER_STOPPED`) and `RunReportUnreadableError`
+(`RUN_FOLDER_REPORT_UNREADABLE`), `run_inputs_error.py:157-200`. The other folder states of
+`RunInputs.open` (not a run, stale, moved, unrecorded, busy, another version) still carry
+`code = None`; refusals added since the inventory carry lower-case codes of their own
+(`masks_folder_not_found`, `masks_folder_unreadable`, `manifest_section_digest_mismatch`,
+`manifest_channel_coverage_mismatch`, `manifest_unit_record_mismatch`, `run_inputs_error.py:102-154`),
+which J2-0 keeps as they are, beside the family, as it keeps `A_DESCRIPTION_REQUIRED`. ADR 0011 is
+partly shipped: preprocessing, normalization, MorphoEmbed and MorphoRelate vendor `_brick_settings.py`
+and ship a `defaults.toml`, fiberfeatures ships a `defaults.toml`, and MorphoEmbed and MorphoRelate
+have a `settings` command (R5); CellPatcher, MorphoObjects, MorphoCoverage and MorphoFeature have
+neither. preprocessing has a
+verified code identity (`code_identity.py`, ADR 0005 BM15), which the J2-0 record writer reuses.
+
+| Step | Repository | What |
 |---|---|---|
-| 1 | Provider artifact and identity checks came after the reuse decision | [Order of the checks](#order-of-the-checks), steps 5-6 |
-| 2 | The reuse identity was weaker than MorphoFeature's `brick_cache` | [The run record](#the-run-record), `brick`; RE7 (threads) |
-| 3 | A moved source was reused on fingerprints | [Reuse or refuse](#reuse-or-refuse-re10), "A moved source"; `source` in the record; RE10 |
-| 4 | MorphoCoverage read tables without validating the folder | Answered differently by the owner on 19 November 2026: the feature brick validates the folder before; MorphoCoverage validates the tables' structure ([MorphoCoverage](#morphocoverage); RE3; E8) |
-| 5 | The choice inventory was incomplete | [The choice declaration](#the-choice-declaration), "complete, field by field"; J2 rows; inventory |
-| 6 | The shared layout was taken from `channels_from` markers | [ADR 0006](#adr-0006-fast-mode-channel-layout) |
-| 7 | A missing `stain_preset` had two refusals | "Missing provider options: one precedence"; step 3; E2, E4 |
-| 8 | Conformance rows could pass without testing their claims | [Conformance tests](#conformance-tests): the spy, E3, E5, E6 |
-| 9 | Publication was not exclusive | [Publication](#publication) |
-| 10 | The J2 order named old releases | [Migration](#migration-per-brick-j2), "Order" |
+| 0 | MorphoBricks-Spec | This revision and ADR 0012, accepted |
+| 1 | morphobricks-preprocessing | **One PR, the shared pieces of the wave:** the `RUN_FOLDER_*` constructors raised by `RunInputs.open` (Q8 as R3); the `ENTRY_*` constructors (moved here from normalization, open question 11, decided); the entry settings reader (`from_folder` sources, placeholders, `set_values`); the record writer and checker on `code_identity.py`; the notebook card renderer; the folder-state helper and the decoder spy; and ADR 0012's `RunInputs.repeat_groups`, `fit_scaling`, `ScalingFit`, `FIT_*` constructors and `border_labels` (FP9). Merged; tagged v0.10.0 at step 6 |
+| 2 | CellPatcher | ADR 0012's moves (crop extent, patch sets, repeat groups and group fit from preprocessing); its entry; its ADR 0011 settings. Pins step 1's commit |
+| 3 | MorphoObjects, MorphoEmbed, MorphoRelate, fiberfeatures | each its entry and ADR 0011 settings, in any order after step 1 (MorphoEmbed and MorphoObjects after step 2, which they pin) |
+| 4 | MorphoFeature | after every provider of step 3: its entry and settings; the ADR 0012 removals; no `--brick` |
+| 5 | MorphoCoverage | its entry on a feature output (unchanged plan); the `ENTRY_*` texts copied and tested against preprocessing's constructors (open question 11) |
+| 6 | release | in dependency order: *first a normalization release that implements histogram schema 6 ([ADR 0008](0008-plane-histograms-v6.md)), which every brick, preprocessing v0.10.0 included, pins (amended 1 December 2026, owner decision 9, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279))*; preprocessing v0.10.0, CellPatcher, the bricks of step 3, MorphoFeature, MorphoCoverage. Each brick replaces its commit pin by the tag in its release commit |
+
+### R5. Current state corrected since the inventory of 19 November 2026
+
+Read on 30 November 2026 at preprocessing `614d52e`, normalization `a58ced4` (= `v0.9.0`),
+CellPatcher `eed15cd`, MorphoObjects `b6dfd0b`, MorphoEmbed `a996560`, MorphoRelate `de6f2d1`,
+fiberfeatures `b5bd269`, MorphoCoverage `5c5f582`, MorphoFeature `863f62e`. Paths are in each
+repository.
+
+| Brick | Now | Evidence |
+|---|---|---|
+| preprocessing (0.9.1+) | `RUN_FOLDER_STOPPED` and `RUN_FOLDER_REPORT_UNREADABLE` shipped; the other folder states code-less; new lower-case codes; `_brick_settings.py` vendored, `defaults.toml`; `code_identity.py` | `src/morphobricks_preprocessing/run_inputs_error.py:102-200`; `code_identity.py:1-20` |
+| CellPatcher (0.9.1+) | **no CLI** (no console script in `setup.py`); `run_patching_condition_repeat_tree` and `run_patching_pipeline` as before | `setup.py`; `src/cellpatcher/__init__.py:1-10` |
+| MorphoObjects (0.7.1) | no CLI, no run-folder function; `measure_fov` on arrays; a MorphoFeature provider only | `pyproject.toml:36-37` (provider entry point only); `src/morphoobjects/measure.py:182`; `provider.py:178, 278` |
+| MorphoEmbed (0.7.1) | its CLI has `verify`, `report`, `models`, `describe`, `settings`, `access`, `obtain`: **no `run`**; ADR 0011 `settings` shipped | `src/morphoembed/cli.py:41-76`; `settings.py`; `defaults.toml` |
+| MorphoRelate (0.7.2) | CLI `init RUN --out PROJECT`, `inspect CONFIG RUN`, `run CONFIG RUN OUTPUT_DIR` and `settings -o FILE` | `src/morphorelate/cli.py:128-133, 145-149, 162-165, 184-190` |
+| fiberfeatures (0.8.3) | `analyze_run(preprocessing_run, analysis_mode="ecm", *, channel_ids=None, sample_id_from="fov", **options)` **returns data frames** and writes no file; **no CLI** (only the provider entry point) | `src/fiberfeatures/batch.py:647-654`; `pyproject.toml:67-68` |
+| MorphoCoverage | **only** `python -m morphocoverage.workflows OBJECTS [FOVS] [--folder RESULTS] [--n-jobs N]`; no console script | `src/morphocoverage/workflows/__main__.py:17-27`; `pyproject.toml` |
+| MorphoFeature (0.7.0) | `morphofeature check|run RUN_FILE`; the run-level fits and patch sets of [ADR 0012](0012-run-level-fits-and-patch-sets.md) | `src/morphofeature/cli.py:390`; `fits.py`, `patch_sets.py` |
+
+The [inventory](../design/run-folder-entry-inventory.md) stays as dated evidence of 16-19 November.
+
+### R6. Owner answers of 30 November 2026
+
+The owner answered open questions 8-13 the same day; the owner then accepted this ADR, with this revision, as a whole ("accept both ADRs and merge").
+
+| # | Answer |
+|---|---|
+| Q8 | The report's unknown version moves to `RUN_FOLDER_VERSION` in preprocessing v0.10.0 (R3) |
+| Q9 | `--brick` is not built (R1) |
+| Q10 | One file: ADR 0011's settings file, mapped as in R2 |
+| Q11 | The `ENTRY_*` constructors live in preprocessing; normalization needs no release in the wave (R4). *Amended 1 December 2026 (owner decision 9): the wave opens with a normalization release (R4)* |
+| Q12 | Border objects follow the setting `keep_border_objects`, default `false` (a Spec default); the rule's code moves to preprocessing and is not duplicated (R1; ADR 0012 FP9). Not the recommendation offered (keep every object with a `touches_border` column) |
+| Q13 | `ENTRY_SETTING_MISSING` and `ENTRY_SETTING_INVALID` |
+
+## Amendment of 2 December 2026: as built in v0.10.0
+
+**Owner decision of 2 December 2026.** The v0.10.0 wave built the entries of this ADR across preprocessing and the
+bricks, and the owner settled the details below that day. This section records them; it is **effective in v0.10.0**.
+Each row it changes carries an italic note that points here; no earlier clause is removed. Where this section and an
+earlier paragraph differ, this section rules. The settings sections each entry uses are recorded in
+[ADR 0011](0011-brick-settings.md#amendment-of-2-december-2026-as-built-in-v0100); a proposal to give them one name in
+the next minor is [ADR 0013](0013-one-entry-settings-section.md) (**proposed**).
+
+### A1. Where the entry's declaration lives
+
+R2 said the fields `defaults.toml` does not hold (`type`, `allowed` / `from_folder`, `required`, `affects_values`) come
+from the provider manifest's `parameters` for a provider, and from a static `entry_settings.json` for CellPatcher and
+MorphoRelate. **As built, every brick with an entry uses a static `entry_settings.json`**, keyed `<section>.<key>`,
+read by preprocessing's `read_declaration` together with `defaults.toml`. This covers MorphoObjects, MorphoEmbed and
+fiberfeatures, which are also providers. `read_declaration` refuses a declaration whose key set differs from
+`defaults.toml`'s. The provider manifest's `parameters` stay what MorphoFeature passes to a provider; they are not the
+entry's declaration. R2's row for `entry_choices.json` reads accordingly.
+
+### A2. The sources `fitted` and `off`
+
+A fitted value is recorded with the source **`fitted`**. CellPatcher's `cell.patch_size = "auto"`, for example, records
+`"auto"` as given and the fitted side as `cell.patch_size_fitted` with source `fitted`, which is in the identity.
+The list of sources is `given`, `record`, `spec_default`, `notebook_default`, `fixed`, `fitted` and `off` ([A5](#a5-a-left-out-key-means-off)).
+preprocessing adds `off` and `fitted` to its `SOURCES` in the next minor; in v0.10.0 MorphoRelate and CellPatcher record
+them, and preprocessing's record check accepts them.
+
+### A3. Integer or `"auto"`
+
+A setting may accept an integer or the text `"auto"`. Until preprocessing has a union type, the declaration says
+`integer`, and the brick widens it for `"auto"` alone; any other text is `ENTRY_SETTING_INVALID`.
+
+### A4. One allowed value fixes only a setting that would be asked
+
+The rule "a choice that has exactly one allowed value on this folder is recorded with source `fixed`" applies only to a
+setting that would be asked (preprocessing `c9f8891`):
+
+| `required` | One allowed value on this folder |
+|---|---|
+| `always` | fixed |
+| `{"when": ...}` | fixed once the condition makes it required |
+| never required | never fixed |
+
+### A5. A left-out key means off
+
+A setting that is off by default and has no value (TOML has no null), such as MorphoRelate's `features`, is left out of
+the settings file. The record states it as `{"value": null, "source": "off"}`, and it counts in the identity.
+
+### A6. Exit status 3
+
+Every brick's entry exits `3` when its output is written and some image failed; the record lists those images in
+`execution.failed_images`. A reuse exits `0`. Exit `0` (done or reused) and `1` (refused, nothing written) are unchanged.
+
+### A7. MorphoFeature
+
+- **The run-file CLI is removed in v0.10.0.** `morphofeature run|check <run_folder> --settings FILE` is the only
+  command-line route.
+- **Its own settings file is TOML**, like every brick's (it was YAML).
+- **The output always holds `settings_used.json`**, and also `settings_used.toml` when TOML can hold every value (TOML has
+  no null).
+- **The record identity holds one provider-manifest digest per provider**, so `ENTRY_OUTPUT_EXISTS` names the provider.
+- **One border rule per run.** A brick's `common.keep_border_objects` is accepted when it equals MorphoFeature's run-level
+  `keep_border_objects`, is not passed to the provider, and is refused when it differs. The rule
+  itself stays preprocessing's `border_labels` ([ADR 0012](0012-run-level-fits-and-patch-sets.md) FP9).
+- **What it passes to a provider:** only `common` and the request's section (by `section_by`); see
+  [ADR 0011](0011-brick-settings.md#amendment-of-2-december-2026-as-built-in-v0100).
+
+### A8. A user-fitted model in `brick.weights`
+
+A model the user fitted, with no published checksum (fiberfeatures' pixel-category model, for example), has its SHA-256 in
+the record's `brick.weights`, like a published weight file, and the record names it as user-fitted.
+
+### A9. MorphoCoverage on a feature output (E8)
+
+An entry on a feature output records `run_folder.plane_histograms` as `{}`; preprocessing's `check_entry_record` accepts it,
+and the key stays required. The digests of the tables read go in `run_folder` (identity); the feature output's own
+identity goes in `source` (information only). The entry verifies the export against MorphoFeature's `run_manifest.json`
+digests before reading a value; a mismatch is `coverage_export_malformed`.
 
 ## Open questions for the owner
 
-Each with the recommendation first. Questions 1-7 are decided
-([owner decisions](#owner-decisions-of-17-november-2026)); question 8 is open.
-
-1. **MorphoObjects and MorphoEmbed: entry through MorphoFeature (`--brick`).** *Recommended.* Their
-   runs need MorphoFeature's run-level fits and output layout; a direct route would duplicate them or
-   move the fits to normalization (a larger change, and a new cross-route test under AR4).
-   Alternative: a direct `morphoobjects run` now (feasible: CPU only, no fits), MorphoEmbed later.
-2. **No brick default in the entry.** *Recommended:* none, with an optional, versioned **named
-   recipe** that a brick may declare (for example `grid_128_v1` for CellPatcher): choosing it is one
-   explicit choice, expanded in full into the record. Alternative: allow each brick's documented
-   defaults, recorded with source `brick_default` (easier, but a value-changing default the user did
-   not see).
-3. **One output per brick and run folder.** *Recommended:* the fixed name, and a second set of
-   choices refused with "give another `--output`". Alternative: a suffix from the choices' digest
-   (several outputs side by side automatically, names that are harder to read).
-4. **MorphoCoverage's dependencies.** *Recommended:* MorphoCoverage pins normalization for the
-   `ENTRY_*` constructors (a small dependency, one shared text). Alternative: it copies the messages
-   verbatim with a source-scan test. **Decided (19 November 2026, superseding the 17 November
-   choice of the pin): no new MorphoBricks dependency;** MorphoCoverage copies the messages, tested
-   against normalization's constructors in its test environment.
-5. **MorphoCoverage's argument.** *Recommended at first:* the run folder, with the feature output
-   found by RE9 (`features_from`). Alternative: the feature output folder itself. **Decided
-   (19 November 2026): the feature output itself;** MorphoCoverage validates the tables' structure
-   and opens no run folder.
-6. **The notebook card's code.** *Recommended:* one renderer in preprocessing (every brick but
-   MorphoCoverage depends on it, and its notebook guidelines exist). Alternative: each brick renders
-   the card from the declaration. **Decided (17 November 2026): one renderer in preprocessing;**
-   MorphoCoverage renders its own card from the same declaration format.
-7. **Brick defaults in the in-memory APIs** (`CellPatcherConfig`, `analyze_run`). *Recommended:* left
-   as they are now, outside this ADR, and decided in each brick's AR10 sweep. Alternative: removed
-   with the entry.
-8. **A run report of another version.** *Recommended:* keep `RUN_FOLDER_REPORT_UNREADABLE` as the
-   one code for a stopped run's report that preprocessing cannot read, its unknown version included,
-   as preprocessing ships it now (preprocessing reviewer's recommendation on PR #324), and move the
-   report's and the manifest's version refusals to `RUN_FOLDER_VERSION` together, in one later
-   preprocessing PR (J2-0, when the manifest's version refusal gets its code); after that,
-   `RUN_FOLDER_REPORT_UNREADABLE` keeps only a report that cannot be read or is malformed.
-   Alternative: fold the report's unknown version into `RUN_FOLDER_VERSION` now (a second
-   preprocessing change to a shipped refusal, made ahead of and apart from the manifest's).
+*Questions 1-7 were decided on 17 November 2026 ([owner decisions](#owner-decisions-of-17-november-2026); Q1 later superseded by D1, Q4 and Q5 by the decision of 19 November 2026 on [MorphoCoverage](#morphocoverage)); questions 8-13 on 30 November 2026 ([R6](#r6-owner-answers-of-30-november-2026)). The questions, with their recommendations and alternatives, are in git history.*

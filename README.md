@@ -187,9 +187,8 @@ The work is staged; each stage has a gate that is declared only after the tests 
 | 3: Mixed layouts | Acquisitions with different channel sets or orders processed in one experiment | Started (owner decision of 11 November 2026, roadmap S3.3): preprocessing processes different channel lists of one image type, checked per unit. A described run whose acquisitions have different image types (RGB beside channel images) is still refused (`R_HETEROGENEOUS_LAYOUT_NOT_ENABLED`). Gate G3, a verification gate on the released set, was declared by the owner on 17 November 2026 ([roadmap](docs/roadmap.md)) |
 | 4: Masks and regression | Progressive segmentation, end-to-end tests across all bricks, migration guide | Not started |
 
-The detailed plan, with gates and acceptance tests, is [docs/roadmap.md](docs/roadmap.md);
-how it is sequenced against everything else in MorphoBricks is
-[docs/master-roadmap.md](docs/master-roadmap.md). The architectural discussion is
+The detailed plan, with gates and acceptance tests, is [docs/roadmap.md](docs/roadmap.md).
+The architectural discussion is
 [RFC #1](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/1).
 
 ## For developers
@@ -206,7 +205,11 @@ writer or a brick that consumes the description.
   verbatim, with the alternatives that were rejected and why.
 - [Conformance plan](docs/conformance-plan.md): how preprocessing turns the fixtures into
   executable tests, the physical scenarios P01 to P35, and the exit criteria of gate G1.
-- [Roadmap](docs/roadmap.md) and [master roadmap](docs/master-roadmap.md).
+- [Roadmap](docs/roadmap.md).
+- [Calibration decisions of 2 November 2026](docs/decisions/calibration-decisions-2026-11-02.md):
+  how the bricks apply pixel calibration (imported unchanged from MorphoFeature, #73).
+- [The `experiment` block of `coverage.json` schema 3](docs/coverage-experiment-block.md): written
+  by MorphoFeature, read by MorphoCoverage (imported unchanged from MorphoFeature, #73).
 - [One route for every image size and type](docs/design/one-route.md): **proposed, not
   normative**. The whole-slide, multithreaded, bridge-compatible design (umbrella #2), with its
   acceptance gates.
@@ -222,7 +225,7 @@ writer or a brick that consumes the description.
   experiment (`channel_layout`), materialised in every unit with `channels_from`; matching headers are
   trusted, and every contradicting image is listed before any pixel read
   (`R_FAST_LAYOUT_CONTRADICTION`). Amends experiment-v1 §4.3a, §4.4, §6-§10.
-- [ADR 0007](docs/adr/0007-run-folder-entry.md) (**proposed**, owner request of 16 November 2026):
+- [ADR 0007](docs/adr/0007-run-folder-entry.md) (**accepted** 30 November 2026, with its revision of that day; owner request of 16 November 2026):
   one entry per brick on a validated run folder (`<brick>.run_folder`, `<brick> run <run_folder>`, a
   notebook card), the `RUN_FOLDER_*` and `ENTRY_*` refusals, defaults only where the Spec defines
   one, fixed output names and reuse by identity; the per-brick inventory is
@@ -240,6 +243,21 @@ writer or a brick that consumes the description.
   MorphoFeature. A TOML defaults file per brick (`[<section>.<key>]` with `default`, `unit`, `help`),
   plain settings files merged onto it, `request_parameters` for each request, and the reference
   module [`tools/brick_settings.py`](tools/brick_settings.py) vendored byte for byte by every brick.
+- [ADR 0012](docs/adr/0012-run-level-fits-and-patch-sets.md) (**accepted** 30 November 2026, owner decision D2 of that day):
+  the run-level scaling fit and the biological-repeat groups move to preprocessing (`fit_scaling`,
+  `RunInputs.repeat_groups`; normalization stays a pure library), the crop extent and patch-set cutting to
+  CellPatcher, the border rule (`border_labels`, `keep_border_objects` default `false`) to preprocessing;
+  MorphoFeature keeps orchestration; each move gated by byte-identical outputs. Owner answers of 30 November 2026 recorded. Its companion is the
+  [revision of ADR 0007 of 30 November 2026](docs/adr/0007-run-folder-entry.md#revision-of-30-november-2026)
+  (**accepted**): every analysis brick gets its own entry, ADR 0007's choices become ADR 0011's settings, one
+  release wave.
+- [ADR 0013](docs/adr/0013-one-entry-settings-section.md) (**proposed** 2 December 2026, not accepted; for the next
+  minor after v0.10.0): each brick's entry-only settings in one section with a fixed name, `[entry]`, in every brick,
+  replacing the per-brick sections v0.10.0 ships with (recorded, with the rest of what the wave built, in the
+  amendments of 2 December 2026 to [ADR 0007](docs/adr/0007-run-folder-entry.md#amendment-of-2-december-2026-as-built-in-v0100)
+  and [ADR 0011](docs/adr/0011-brick-settings.md#amendment-of-2-december-2026-as-built-in-v0100)). The owner answered
+  its two questions on 2 December 2026: the section is `[entry]`, and shared keys (`channel_ids`, `device`,
+  `keep_border_objects`) go in `[common]`.
 
 ### Fixtures and goldens
 

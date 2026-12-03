@@ -1,11 +1,9 @@
 # ADR 0006: fast-mode channel layout (one channel list for the experiment)
 
-- **Status:** **Accepted** by the owner on **20 November 2026** (owner decisions of 16 November 2026,
-  FC1-FC4 below, final and not to be reopened by the review). What this ADR adds is their encoding: the description field, how the
-  confirmation is represented, the refusal code, its place among the existing codes, and the
-  interactions with RGB, heterogeneous layouts, reconciliation and aliases. Those choices are
-  listed under [modelling choices](#modelling-choices-for-the-owners-review). Preprocessing
-  implements it (draft PR #362 at the time of acceptance) with its Spec pin at or after this acceptance.
+- **Status:** **Accepted** by the owner on **20 November 2026**; it encodes the owner decisions
+  FC1-FC4 of 16 November 2026 (the encoding choices are listed under
+  [modelling choices](#modelling-choices-for-the-owners-review)). Implementation: preprocessing
+  (draft PR #362 at the time of acceptance), with its Spec pin at or after this acceptance.
 - **Amends** the normative [`experiment-v1.md`](../experiment-v1.md): §3.3 (NFC), §4.1 (a new
   optional top-level table), §4.3 and the new §4.3a, §4.4 (a new unit key), §6 (two `E_*` codes,
   four extended), §7 (an amendment of v1, no new version), §8 (`R_FAST_LAYOUT_CONTRADICTION` and its
@@ -205,7 +203,7 @@ whose order becomes the experiment list, its header names are confirmed as `head
 Saving an alias is adding (not a changed entity, §4.6) and reopens nothing. Two images of one fast
 unit whose names at C*i* are different confirmed aliases of the same channel (`DAPI` and
 `Hoechst 33342`) are accepted: each carries evidence for that channel, and each name is recorded as
-read (see open question O1).
+read (experiment-v1 §8).
 
 **Switching modes.** Adopting fast mode on a published strict file (`t16`), giving it up, and
 moving one unit between `experiment` and `unit` are user actions published as a new file; no reader
@@ -301,20 +299,10 @@ Not owner decisions; each may be amended.
    extended in meaning, instead of new codes per rule.
 7. **One fast-mode code** that replaces the per-unit count, header and type codes in fast units
    (above), with the kind as message detail, not as separate codes. An image's entry lists every
-   kind found in it (revised after the external review of 18 November 2026; the first draft kept
-   only the first kind per image).
+   kind found in it.
 
 ## Open questions
 
-- **O1. Different confirmed aliases inside one fast unit.** Recommendation: accept (each image has
-  evidence for the channel at its index; FC3 is a per-image rule) and record each name as read.
-  Alternative: keep strict's rule that header names at one C index are equal across a unit's FOVs,
-  reported as a fast contradiction.
-- **O2. The `rgb_header_override` hint.** Recommendation: the fast-mode message names the RH1 key for
-  an image with three interleaved samples whose header contradicts `rgb`, beside the per-unit fix,
-  as `R_IMAGE_TYPE_CONTRADICTS_HEADER` does today. Alternative: name only FC4's fix.
-- **O3. Spec §8 was behind preprocessing on heterogeneity (resolved).** At preprocessing `9115f39`,
-  `src/morphobricks_preprocessing/description_layouts.py:1-12` refuses only units of different image
-  types (owner decision of 11 November 2026, S3.3). Spec #49 (merged as `d59d62f`) recorded that
-  decision in experiment-v1 §8: `R_HETEROGENEOUS_LAYOUT_NOT_ENABLED` refuses only units of different
-  image types. This ADR follows that rule ("Heterogeneous layouts" above, `v42`, P37 (f)).
+*O1 and O2: the normative text accepted on 20 November 2026 follows their recommendations; O3 was resolved and O3 by Spec #49
+(`d59d62f`); all three are normative in [experiment-v1 §8](../experiment-v1.md). The earlier text is
+in git history.*
