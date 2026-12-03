@@ -64,6 +64,17 @@ HPMEC uint16, JUMP full-range uint16):
 | PQ8 | **`pyarrow` becomes required** for every brick that reads or writes plane histograms: **normalization** (a core dependency, `pyarrow>=18`), and through it **preprocessing, CellPatcher and MorphoFeature**, which declare the same minimum explicitly (MorphoFeature's `cli` extra rises from `pyarrow>=14`). **No upper bound** (owner, 17 and 19 November 2026, Q3): PQ6 makes the version irrelevant to identity, and **the [release gate](#release-gate-across-pyarrow-versions) is required** before each release of these bricks. **Import stays inert**: `pyarrow` is imported inside the histogram read and write functions, never at package import, so `import morphobricks_normalization` and MorphoFeature's discovery do not load it. A missing `pyarrow` is an installation error naming the requirement; there is no CSV fallback | An optional extra (every route reads the table: the run would fail late); a lower floor than the oldest version tested (18 is the first release with wheels for Python 3.13, the study's interpreter; 18.1.0 is tested) | each brick's dependency list; `tools/requirements.txt` for the Spec's own tools only | the tests run under `pyarrow` 18.1.0 and 26.0.1 |
 | PQ9 | **Unchanged:** one row per XYC plane (N41); the presence column and HV3; the in-memory `PlaneHistogram` with dense counts; pooling, `fit`, summaries and checks (bit-identical, study); the exact bins (PQ1); the text of the intensity and binning limits (version 5's, kept as `string`, PQ2 types). **ADR 0004 EW11 keeps its CSV `window_histograms.csv` and its sparse `counts` grammar exactly as merged**; since this ADR's acceptance, EW11's references to "`plane_histograms.csv` (schema version 5)" read as the version 6 table, and its `reference_sha256` holds the table's `content_sha256` (still 64 hex characters), so a window table stays valid across environments that write other bytes ([normative clause](#ew11s-reference-digest-normative-supersedes-adr-0004-ew11-on-this-point)) | Moving EW11 to Parquet too (EW11 is accepted, unimplemented and small; nothing measured asks for it); keeping `reference_sha256` on file bytes (a re-run under another `pyarrow` would report `plane_histogram_mismatch` for the same histograms) | ADR 0003; ADR 0004 EW11 | the bit-identity table of the study |
 
+A volume (ADR 0010: an image whose confirmed `Z` role has size > 1) has **no** row in the table, and
+the manifest records it as `plane_statistics = "not_computed_volume"`; the table version does not
+change. A run with at least one plane image writes the table, holding the plane images' rows only,
+with **both** digests, as above. A run whose included images are **all** volumes writes **no**
+table: its manifest records
+`statistics_artifacts = {"state": "not_computed", "reason": "all_volumes"}` and the two digest
+fields present and `null`, and no table file exists; this is the only case in which the digests are
+absent, and a table with no row stays invalid (`no_rows`). `RunInputs` refuses a run folder whose
+rows do not cover exactly the planes of its plane images, or whose artifacts disagree with that
+state (ADR 0010 VC1, VC3).
+
 ### Column types (PQ2)
 
 | Columns | Arrow / Parquet type | Null |

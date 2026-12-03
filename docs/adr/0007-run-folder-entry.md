@@ -9,11 +9,14 @@
   can make it as easy as possible to run on a validated folder"; MorphoFeature's roadmap track J, steps J0 and J1);
   [owner decisions of 17 November 2026](#owner-decisions-of-17-november-2026); revised after the
   [external review of 18 November 2026](#revision-after-the-external-review-of-18-november-2026); owner decision of
-  19 November 2026 on [MorphoCoverage](#morphocoverage). Aligned with ADR 0002 AR12 (resolver contract version 4,
-  Spec #52). Not implemented ([current state](#r4-migration-order-replaces-re13-and-order)).
+  19 November 2026 on [MorphoCoverage](#morphocoverage). Aligned with ADR 0002 AR12 (released in resolver contract version 5
+  with ADR 0010; Spec #52). Not implemented ([current state](#r4-migration-order-replaces-re13-and-order)).
   Amended on 1 December 2026 by owner decisions 2, 3 and 5 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858)): the v0.10.0 wave ships resolver contract
   version 4 (RE13); the device is identity and the thread count is not (RE7, E6; ADR 0004 EW9); ADR 0011's
   migration table is the order of PRs inside the wave (RE13).
+  Amended on 3 December 2026 by the owner's choice on ADR 0010 (VZ37): the v0.10.0 wave shipped resolver
+  contract version 3, as built; AR12 ships with ADR 0010 in resolver contract version 5 (VZ27, VZ35), and
+  version 4 is never released. Decision 2 of #66 ("the v0.10.0 wave ships the accepted v4") is superseded.
   Amended the same day by owner decisions 9 and 10 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)): the wave opens with a normalization release that
   implements histogram schema 6 (R4); older run-manifest versions stay readable (`RUN_FOLDER_VERSION`).
   Amended the same day by the owner decisions recorded on [#84](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/84) and [its comment](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/84#issuecomment-7303418261):
@@ -513,11 +516,11 @@ before. MorphoCoverage validates the table structure and goes with it."; it repl
   AR4's cross-route test is unchanged. RE12 adds that each entry's output equals its own route's.
 - The resolver is the only interpreter of the description (AR1); the entry builds one `Request`
   from the choices and never classifies scope itself (AR7).
-- AR12 (resolver contract version 4): the entry's `fov_subset` choice becomes `Request.fov_subset`
+- AR12 (resolver contract version 5, with ADR 0010): the entry's `fov_subset` choice becomes `Request.fov_subset`
   unchanged (`"all"` as None); the resolver's `fov_scope` is copied as is into the record's
   `resolver` part, and its `scope_digest` is part of the entry identity (below), so an output of
   another subset is `ENTRY_OUTPUT_EXISTS`, never reused. The entry accepts the resolver versions of
-  BM10's supported set (`{4}` after the AR12 wave) and checks them as BM10 and F13 state.
+  BM10's supported set (`{5}` after the AR12 and ADR 0010 wave) and checks them as BM10 and F13 state.
 - The device is a choice (AR9): asked in Python and on the command line when the brick declares
   more than one device, the notebook default in the card, `cuda` without a GPU refused, recorded.
 - BM10 applies at step 4 and to every reuse. The conversion record is copied as is. Connectivity is

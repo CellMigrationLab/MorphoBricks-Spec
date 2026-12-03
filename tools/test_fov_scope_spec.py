@@ -1,8 +1,12 @@
-"""Golden cases of ADR 0002 AR12 (resolver contract version 4): the recorded FOV subset.
+"""Golden cases of the request's scope (resolver contract version 5): the recorded FOV subset
+(ADR 0002 AR12, version 4) and the explicit Z indices (ADR 0010, version 5).
 
-Run with ``python -I -m pytest tools``. morphobricks-preprocessing's ``Request.fov_subset`` check,
-its ``A_FOV_NOT_IN_RUN`` refusal and ``Provenance.fov_scope`` reproduce these values exactly (the
-record key for key, the message and the digests character for character). The run is the
+Run with ``python -I -m pytest tools``. morphobricks-preprocessing's ``Request.fov_subset`` and
+``Request.z_indices`` checks, its ``A_FOV_NOT_IN_RUN`` refusal and ``Provenance.fov_scope``
+reproduce these values exactly (the record key for key, the messages and the digests character for
+character). Since version 5 the ``scope_digest`` JSON always holds ``z_indices`` (``null`` without
+it), so every digest differs from version 4's; the version 4 example record of ADR 0002 is kept as
+written there and checked against :data:`DIGEST_R001_V4`. The run is the
 MorphoFeature G4 tree ``s07_missing_optional`` reduced to its keys: PAXILLIN in every image of
 R001 and in no image of R002. The keys are those of the tree that MorphoFeature's
 ``adversarial/generate.py`` writes at commit ``952c4be`` (draft PR #240; ``img{index}.tif``, two
@@ -35,9 +39,13 @@ RUN = tuple(
 R001 = tuple(key for key, group in RUN if group == "R001")
 R002 = tuple(key for key, group in RUN if group == "R002")
 
-DIGEST_ALL = "f02bffc83abcc361b71256099ca8836211e4254f86d643839a4c00de52d3d011"
-DIGEST_R001 = "df6472408c96f35ba7fc4ebe0aff8925a5901716099470376a5cc3100635c69d"
-DIGEST_EVERY_KEY_EXPLICIT = "f0ddfd701846c4526aae4341b759d840a0aa78ca383f80c4b6689fc6231b6815"
+DIGEST_ALL = "6abee0acfce069537439028c3c174b071836280a4c7d33be7cbcd800f6140266"
+DIGEST_R001 = "a9df10f08baac7adaeb40154f376dda74904c8ecc0190e35d9a7017f8ecea450"
+DIGEST_EVERY_KEY_EXPLICIT = "b29634b05d981f8c1cf5186eada9f59e387733675359c8238a2547e8d58732b9"
+DIGEST_ALL_Z13 = "8549fd210058471c88a562168fcee093d2f5828fec5c81b89f7dadbf2aa0214c"
+DIGEST_R001_Z13 = "50a4852c0a2f1b8897dd0d9f6c8a824b0afc39a016000d955c218bc8cf2e7d82"
+DIGEST_R001_V4 = "df6472408c96f35ba7fc4ebe0aff8925a5901716099470376a5cc3100635c69d"
+"""The version 4 digest of the R001 subset (no ``z_indices`` key), as ADR 0002's v4 example."""
 
 
 class Record(unittest.TestCase):
@@ -56,6 +64,7 @@ class Record(unittest.TestCase):
             ],
         )
         self.assertEqual(record["selected_biological_repeats"], 2)
+        self.assertIsNone(record["z_indices"])
         self.assertEqual(record["scope_digest"], DIGEST_ALL)
 
     def test_explicit_subset_records_included_excluded_and_biological_n(self) -> None:
@@ -72,6 +81,7 @@ class Record(unittest.TestCase):
             ],
         )
         self.assertEqual(record["selected_biological_repeats"], 1)
+        self.assertIsNone(record["z_indices"])
         self.assertEqual(record["scope_digest"], DIGEST_R001)
 
     def test_selected_repeats_is_not_a_comparison_n(self) -> None:
@@ -88,7 +98,7 @@ class Record(unittest.TestCase):
         text = (
             '{"fov_subset":"explicit","fovs":[["CTRL","rep1","single","img0"],'
             '["CTRL","rep1","single","img1"],["DrugA","rep1","single","img0"],'
-            '["DrugA","rep1","single","img1"]]}'
+            '["DrugA","rep1","single","img1"]],"z_indices":null}'
         )
         self.assertEqual(hashlib.sha256(text.encode()).hexdigest(), DIGEST_R001)
         self.assertEqual(f.fov_scope(RUN, tuple(reversed(R001)))["scope_digest"], DIGEST_R001)
@@ -98,6 +108,79 @@ class Record(unittest.TestCase):
         self.assertEqual(record["fovs"], f.fov_scope(RUN, None)["fovs"])
         self.assertEqual(record["scope_digest"], DIGEST_EVERY_KEY_EXPLICIT)
         self.assertNotEqual(DIGEST_EVERY_KEY_EXPLICIT, DIGEST_ALL)
+
+
+class ZIndices(unittest.TestCase):
+    """Resolver contract version 5 (ADR 0010): ``z_indices`` recorded and covered by the digest."""
+
+    def test_recorded_between_excluded_and_digest(self) -> None:
+        record = f.fov_scope(RUN, R001, (1, 3))
+        self.assertEqual(tuple(record), f.RECORD_KEYS)
+        self.assertEqual(f.RECORD_KEYS[-3:], ("excluded", "z_indices", "scope_digest"))
+        self.assertEqual(record["z_indices"], [1, 3])
+        self.assertEqual(record["fovs"], f.fov_scope(RUN, R001)["fovs"])
+        self.assertEqual(record["scope_digest"], DIGEST_R001_Z13)
+        self.assertEqual(f.fov_scope(RUN, None, (1, 3))["scope_digest"], DIGEST_ALL_Z13)
+
+    def test_z_indices_change_the_identity(self) -> None:
+        self.assertNotEqual(DIGEST_R001_Z13, DIGEST_R001)
+        self.assertNotEqual(DIGEST_ALL_Z13, DIGEST_ALL)
+        self.assertNotEqual(f.fov_scope(RUN, R001, (1,))["scope_digest"], DIGEST_R001_Z13)
+
+    def test_digest_is_the_canonical_json_hash(self) -> None:
+        text = (
+            '{"fov_subset":"explicit","fovs":[["CTRL","rep1","single","img0"],'
+            '["CTRL","rep1","single","img1"],["DrugA","rep1","single","img0"],'
+            '["DrugA","rep1","single","img1"]],"z_indices":[1,3]}'
+        )
+        self.assertEqual(hashlib.sha256(text.encode()).hexdigest(), DIGEST_R001_Z13)
+
+    def test_version_4_digest_had_no_z_indices_key(self) -> None:
+        text = (
+            '{"fov_subset":"explicit","fovs":[["CTRL","rep1","single","img0"],'
+            '["CTRL","rep1","single","img1"],["DrugA","rep1","single","img0"],'
+            '["DrugA","rep1","single","img1"]]}'
+        )
+        self.assertEqual(hashlib.sha256(text.encode()).hexdigest(), DIGEST_R001_V4)
+        self.assertNotEqual(DIGEST_R001_V4, DIGEST_R001)
+
+    def test_malformed_refused_with_exact_messages(self) -> None:
+        type_message = (
+            "z_indices must be None or a tuple of int (type int exactly: not bool, not a NumPy "
+            "integer, not float), not {!r}"
+        )
+        cases = (
+            ((), "plane", "z_indices is empty; name at least one Z index, or leave it unset"),
+            ([1, 3], "plane", type_message.format([1, 3])),
+            ((True,), "plane", type_message.format((True,))),
+            ((1.0,), "plane", type_message.format((1.0,))),
+            (("1",), "plane", type_message.format(("1",))),
+            ((-1, 2), "plane", "z_indices must be 0 or more, not (-1, 2)"),
+            ((1, 1), "plane", "z_indices must be strictly increasing (no repeat), not (1, 1)"),
+            ((3, 1), "plane", "z_indices must be strictly increasing (no repeat), not (3, 1)"),
+            (
+                (1,),
+                "volume",
+                (
+                    "z_indices names planes of a volume: it is only valid with planes='plane', "
+                    "not 'volume'"
+                ),
+            ),
+        )
+        for z_indices, planes, message in cases:
+            with self.subTest(z_indices=z_indices, planes=planes):
+                with self.assertRaises(ValueError) as raised:
+                    f.check_z_indices(z_indices, planes)
+                self.assertEqual(str(raised.exception), message)
+                with self.assertRaises(ValueError) as raised:
+                    f.fov_scope(RUN, R001, z_indices, planes=planes)
+                self.assertEqual(str(raised.exception), message)
+
+    def test_none_and_valid_accepted(self) -> None:
+        for z_indices in (None, (0,), (0, 2, 5)):
+            with self.subTest(z_indices=z_indices):
+                f.check_z_indices(z_indices, "plane")
+        f.check_z_indices(None, "volume")
 
 
 class Malformed(unittest.TestCase):
@@ -163,18 +246,33 @@ class AdrText(unittest.TestCase):
         text = self.ADR.read_text(encoding="utf-8")
         start = text.index("### Resolver contract version 4")
         self.section = text[start : text.index("\n### ", start + 1)]
+        start = text.index("### Resolver contract version 5")
+        self.v5 = text[start : text.index("\n### ", start + 1)]
 
     def test_version_and_code(self) -> None:
-        self.assertIn(f"`RESOLVER_VERSION = {f.RESOLVER_VERSION}`", self.section)
+        self.assertIn(f"`RESOLVER_VERSION = {f.RESOLVER_VERSION}`", self.v5)
         self.assertIn(f.CODE, self.section)
 
     def test_record_keys_in_order(self) -> None:
-        rows = re.findall(r"^\| `([a-z_]+)` \|", self.section, re.M)
+        """Version 4's table, with the key version 5 adds after ``excluded``."""
+        rows = list(re.findall(r"^\| `([a-z_]+)` \|", self.section, re.M))
+        rows.insert(rows.index("excluded") + 1, "z_indices")
         self.assertEqual(tuple(rows), f.RECORD_KEYS)
+        flat = " ".join(self.v5.split())
+        self.assertIn(
+            "`Provenance.fov_scope` gains the key `z_indices` (after `excluded`, before "
+            "`scope_digest`)",
+            flat,
+        )
+        self.assertIn('"z_indices": <null or the list>}`', flat)
 
     def test_example_record_is_the_golden(self) -> None:
+        """Version 4's example is the version 5 record without ``z_indices``, with v4's digest."""
         example = re.search(r"```json\n(.*?)\n```", self.section, re.S).group(1)
-        self.assertEqual(json.loads(example), f.fov_scope(RUN, R001))
+        record = f.fov_scope(RUN, R001)
+        del record["z_indices"]
+        record["scope_digest"] = DIGEST_R001_V4
+        self.assertEqual(json.loads(example), record)
 
     def test_messages_are_stated_verbatim(self) -> None:
         flat = " ".join(self.section.split())
