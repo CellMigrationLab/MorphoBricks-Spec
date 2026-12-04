@@ -258,6 +258,11 @@ writer or a brick that consumes the description.
   and [ADR 0011](docs/adr/0011-brick-settings.md#amendment-of-2-december-2026-as-built-in-v0100)). The owner answered
   its two questions on 2 December 2026: the section is `[entry]`, and shared keys (`channel_ids`, `device`,
   `keep_border_objects`) go in `[common]`.
+- [ADR 0014](docs/adr/0014-inspection-outputs-and-generated-masks.md) (**proposed** 4 December 2026, not accepted; owner
+  proposal and audit of that day): every entry writes inspection thumbnails of what it read, transformed and measured
+  (`<output>/inspection/`, never identity), one `[common] inspection` setting (`thumbnails`, `none`, `full`), a
+  segmentation used for measurement is a registered, compressed, full-resolution mask with a `purpose`, and one order
+  for choosing it (`ENTRY_MASK_OTHER_RULE`); five open questions.
 
 ### Fixtures and goldens
 
