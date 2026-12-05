@@ -220,7 +220,9 @@ two bricks.
 - **Baseline entries** are keyed without line numbers and record the gate, file, function, what, size and a
   one-line reason (G2). `--lower-baseline` only lowers; `--write-baseline --reason` is the explicit regeneration,
   and `--check-against` still refuses every new or grown entry (this baseline and the brick's other baselines,
-  such as `code_rules_baseline.json`).
+  such as `code_rules_baseline.json`) and every loosening of the register against the base (a raised limit, a
+  new primitive home, a dropped constant, route, refusal, baseline or wrapper rule). The owner's recorded
+  decision is quoted in the commit as an `Owner-decision: ...` trailer, which admits them and is printed.
 
 **The shared helpers (owner request of 5 December 2026).** The same reasoning applies to checks each brick had
 written for itself; they are vendored with the gates, in the same folder and under the same pin:

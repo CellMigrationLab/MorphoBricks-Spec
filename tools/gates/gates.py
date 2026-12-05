@@ -34,6 +34,7 @@ import argparse
 import ast
 import fnmatch
 import json
+import re
 import subprocess
 import sys
 import tomllib
@@ -51,8 +52,15 @@ from scan import Finding, Limits, Unit  # noqa: E402
 DEFAULT_REGISTER = "tools/gates_register.toml"
 DEFAULT_BASELINE = "tools/gates_baseline.json"
 BASELINE_SCHEMA = 1
-EDGE_CASES = {"constant": ("constant",), "missing": ("nan", "missing"), "tied": ("tie", "tied", "degenerate")}
-"""G7: the words a test of a fast variant names its edge cases with (S2: constant, missing, tied)."""
+EDGE_CASES = {"random data": ("random", "rng", "default_rng", "normal", "uniform", "given"),
+              "constant": ("constant", "constants"), "missing": ("nan", "missing"),
+              "tied": ("tie", "tied", "ties", "degenerate")}
+"""G7: the words a test of a fast variant names its inputs with (S2: random data, and the constant,
+missing and tied edge cases), matched as whole words of its identifiers and strings."""
+OWNER_DECISION = re.compile(r"^Owner-decision:\s*(\S.*)$", re.MULTILINE)
+"""G2: the commit trailer that records the owner's decision to raise a baseline or loosen the register."""
+CELL_MAGICS_IN_PYTHON = frozenset({"time", "timeit", "capture", "prun"})
+"""Cell magics whose body is Python (read by the gates); any other ``%%`` cell (bash, writefile) is not."""
 
 
 class GateError(Exception):
@@ -74,6 +82,7 @@ class Brick:
     cells: list[Unit] = field(default_factory=list)
     tests: list[Unit] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
+    findings: list[Finding] = field(default_factory=list)
 
     def relative(self, path: Path) -> str:
         """Return ``path`` relative to the brick's root, in POSIX form."""
@@ -104,17 +113,20 @@ def load(root: Path, register_path: str = DEFAULT_REGISTER) -> Brick:
     source = root / config.get("source", "src") / brick.package
     if not source.is_dir():
         raise GateError(f"G1: the package folder {brick.relative(source)} does not exist")
-    for file in sorted(source.rglob("*.py")):
+    excluded = list(config.get("exclude", []))  # fixtures the gates must not read (tests/data/bad_syntax.py)
+
+    def kept(file: Path) -> bool:
+        return not any(fnmatch.fnmatchcase(brick.relative(file), pattern) for pattern in excluded)
+
+    for file in sorted(filter(kept, source.rglob("*.py"))):
         parts = file.relative_to(source.parent).with_suffix("").parts
         is_package = parts[-1] == "__init__"
         module = ".".join(parts[:-1] if is_package else parts)
         _parse(brick, brick.units, brick.relative(file), file.read_text(encoding="utf-8"), module, is_package)
-    for pattern in config.get("notebooks", ["notebooks/**/*.ipynb"]):
-        for notebook in sorted(root.glob(pattern)):
-            if ".ipynb_checkpoints" not in notebook.parts:
-                _read_notebook(brick, notebook)
+    for name in notebooks.brick_notebooks(root, register):  # [brick] notebooks, else every notebook git tracks
+        _read_notebook(brick, root / name)
     for pattern in config.get("tests", ["tests/**/test_*.py"]):
-        for test in sorted(root.glob(pattern)):
+        for test in sorted(filter(kept, root.glob(pattern))):
             _parse(brick, brick.tests, brick.relative(test), test.read_text(encoding="utf-8"))
     return brick
 
@@ -128,25 +140,33 @@ def _parse(brick: Brick, into: list[Unit], name: str, text: str, module: str | N
         brick.problems.append(f"G1: {name} does not parse ({error.msg}, line {error.lineno}); the gates cannot read it")
 
 
-def _cell_title(source: str, index: int) -> str:
-    """Return a cell's ``# @title`` (its stable name), else its position among the code cells."""
-    for line in source.splitlines():
-        if line.strip().startswith("# @title"):
-            return line.strip().removeprefix("# @title").strip()
-    return f"code cell {index}"
-
-
 def _read_notebook(brick: Brick, path: Path) -> None:
-    """Add every code cell, named ``<notebook>#<title>``; IPython magics and shell lines are blanked."""
+    """Add every code cell, named ``<notebook>#<title>`` (else ``code cell <n>``).
+
+    IPython line magics and shell lines are blanked; a cell magic whose body is not Python
+    (``%%bash``, ``%%writefile``) is not read. Two cells with one title get one key each (the
+    second ``<title> (2)``) and a G9 finding: the title is the cell's name in the baseline.
+    """
+    name = brick.relative(path)
     try:
         cells = [cell for cell in json.loads(path.read_text(encoding="utf-8"))["cells"] if cell["cell_type"] == "code"]
-    except (json.JSONDecodeError, KeyError) as error:
-        brick.problems.append(f"G1: {brick.relative(path)} is not a readable notebook ({error})")
+    except (json.JSONDecodeError, KeyError, TypeError) as error:
+        brick.problems.append(f"G1: {name} is not a readable notebook ({error})")
         return
+    seen: dict[str, int] = {}
     for index, cell in enumerate(cells):
         source = "".join(cell["source"]) if isinstance(cell["source"], list) else cell["source"]
+        title = notebooks._cell_title(source) or f"code cell {index}"
+        seen[title] = seen.get(title, 0) + 1
+        if seen[title] > 1:
+            brick.findings.append(Finding("G9", name, f"#{title}", "title not unique", 1,
+                                          f"{name}: two cells are titled {title!r}; a title names one cell"))
+            title = f"{title} ({seen[title]})"
+        first = source.lstrip().split("\n", 1)[0]
+        if first.startswith("%%") and first[2:].split(" ")[0].strip() not in CELL_MAGICS_IN_PYTHON:
+            source = ""
         code = "\n".join("" if line.lstrip().startswith(("%", "!")) else line for line in source.splitlines())
-        _parse(brick, brick.cells, f"{brick.relative(path)}#{_cell_title(source, index)}", code + "\n")
+        _parse(brick, brick.cells, f"{name}#{title}", code + "\n")
 
 
 def layers(brick: Brick) -> dict[str, str]:
@@ -158,7 +178,8 @@ def layers(brick: Brick) -> dict[str, str]:
     declared = dict(data.get("tool", {}).get("morphobricks", {}).get("code-rules", {}).get("layers", {}))
     if not declared:
         raise GateError("G1: pyproject.toml declares no [tool.morphobricks.code-rules.layers]; G8 cannot run")
-    declared = {(name if name.startswith(brick.package) else f"{brick.package}.{name}"): layer
+    declared = {(name if name == brick.package or name.startswith(brick.package + ".")
+                 else f"{brick.package}.{name}"): layer
                 for name, layer in declared.items()}
     wrappers = brick.register.get("wrappers", {})
     wrapper_layers = set(wrappers.get("layers", []))
@@ -236,6 +257,20 @@ def _test_functions(tests: Sequence[Unit]) -> dict[str, ast.FunctionDef | ast.As
     return found
 
 
+def _words(node: ast.AST) -> set[str]:
+    """Return the whole words of a test's identifiers, attribute names and strings, lower case.
+
+    ``equal_nan`` (a keyword's name) is not a word of the test; ``np.nan`` gives ``nan``;
+    ``properties`` does not give ``tie``.
+    """
+    texts = [n.id for n in ast.walk(node) if isinstance(n, ast.Name)]
+    texts += [n.name for n in ast.walk(node) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    texts += [n.attr for n in ast.walk(node) if isinstance(n, ast.Attribute)]
+    texts += [n.value for n in ast.walk(node) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+    return {word for text in texts for word in re.split(r"[^a-z0-9]+", text.lower()) if word} | {
+        text.lower() for text in texts}
+
+
 def _names(node: ast.AST) -> set[str]:
     """Return every identifier and attribute name used in ``node``."""
     return {n.id for n in ast.walk(node) if isinstance(n, ast.Name)} | {
@@ -259,17 +294,16 @@ def _shared_check(test: ast.AST) -> bool:
 def fast_variant_findings(brick: Brick) -> list[Finding]:
     """G7: return each fast variant without a test that calls it and its canonical function on every edge case.
 
-    A test covers the edge cases when it names them (constant, missing or NaN, tied), or when it
-    calls the shared ``fast_variants.check_fast_variant`` without narrowing its ``cases``.
+    A test covers the inputs when it names them as whole words (random, constant, missing or NaN,
+    tied), or when it calls the shared ``fast_variants.check_fast_variant`` without narrowing its
+    ``cases`` (the recommended form: the words are only a heuristic).
     """
     findings = []
     for entry, variant, tests in variant_tests(brick):
-        text = " ".join(ast.unparse(node).lower() for node in tests.values())
-        missing = [case for case, words in EDGE_CASES.items() if not any(word in text for word in words)]
+        used = set().union(*(_words(node) for node in tests.values())) if tests else set()
+        missing = [case for case, words in EDGE_CASES.items() if not used & set(words)]
         if any(_shared_check(node) for node in tests.values()):
             missing = []
-        if not tests:
-            missing = ["random data", *EDGE_CASES]
         if missing:
             what = f"{variant['home']}.{variant['name']} ~ {entry['home']}.{entry['name']}"
             findings.append(Finding("G7", brick.register_name, "<fast variants>", what, len(missing),
@@ -289,14 +323,27 @@ def documented_routes(brick: Brick) -> set[str]:
     return routes | {f"notebook:{cell.name.split('#')[0]}" for cell in brick.cells}
 
 
-def _names_with_helpers(test: ast.AST, tests: Sequence[Unit], file: str) -> set[str]:
-    """Return the names a test uses, with those of the module-level helpers of its file it calls."""
-    names = _names(test)
-    helpers = {node.name: node for unit in tests if unit.name == file for node in unit.tree.body
-               if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
+def _route_names(node: ast.AST, aliases: Mapping[str, str], package: str) -> set[str]:
+    """Return the callables a test can reach a route through: bare names not imported from outside the
+    package (``run``, not ``subprocess.run`` imported as ``run``), and attributes of the package
+    (``pkg.cli.main``), never an attribute of another object (``subprocess.run``)."""
+    names = {n.id for n in ast.walk(node) if isinstance(n, ast.Name) and aliases.get(n.id, package).split(".")[0]
+             == package}
+    names |= {n.attr for n in ast.walk(node) if isinstance(n, ast.Attribute)
+              and scan.dotted(n.value, aliases).split(".")[0] == package}
+    return names
+
+
+def _names_with_helpers(test: ast.AST, tests: Sequence[Unit], file: str, package: str) -> set[str]:
+    """Return the callables a test reaches (:func:`_route_names`), with those of the module-level
+    helpers of its file it calls."""
+    unit = next(unit for unit in tests if unit.name == file)
+    aliases = scan.import_aliases(unit)
+    helpers = {node.name: node for node in unit.tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    names = _route_names(test, aliases, package)
     for name in list(names):
         if name in helpers and not name.startswith("test"):
-            names |= _names(helpers[name])
+            names |= _route_names(helpers[name], aliases, package)
     return names
 
 
@@ -322,7 +369,7 @@ def route_findings(brick: Brick) -> list[Finding]:
             if test not in functions:
                 brick.problems.append(f"G10 register: refusal {refusal['code']} names a test that does not exist: {test}")
                 continue
-            names = _names_with_helpers(functions[test], brick.tests, test.split("::")[0])
+            names = _names_with_helpers(functions[test], brick.tests, test.split("::")[0], brick.package)
             reached |= {route for route, name in callables.items() if name in names}
         missing = sorted(set(refusal["applies_to"]) - reached)
         if missing:
@@ -391,7 +438,7 @@ def all_findings(brick: Brick) -> tuple[list[Finding], list[str]]:
     register, limits = brick.register, brick.limits
     primitives, wrappers = register.get("primitives", {}), register.get("wrappers", {})
     layer_of = layers(brick)
-    findings: list[Finding] = []
+    findings: list[Finding] = list(brick.findings)
     for unit in brick.units:
         findings += scan.primitive_calls(unit, primitives.get("extra", []), primitives.get("homes", {}))
         findings += scan.constant_uses(unit, register.get("constants", []))
@@ -403,7 +450,8 @@ def all_findings(brick: Brick) -> tuple[list[Finding], list[str]]:
         findings += scan.thin_cell(cell, allowed_imports, wrappers.get("display_calls", []), brick.package, limits)
     commands = _commands(brick)
     for unit, command in commands:
-        findings += scan.thin_command(unit, command, wrappers.get("forbidden_imports", []), limits)
+        findings += scan.thin_command(unit, command, wrappers.get("forbidden_imports", []), limits,
+                                      wrappers.get("display_calls", []))
     for unit in {id(unit): unit for unit, _ in commands}.values():
         findings += scan.forbidden_imports(unit, wrappers.get("forbidden_imports", []))
     findings += fast_variant_findings(brick) + route_findings(brick)
@@ -456,12 +504,17 @@ def _at(root: Path, ref: str, path: str) -> str | None:
                             capture_output=True, text=True, check=False)
     if exists.returncode != 0:
         raise GateError(f"G2: the base {ref!r} is not available here (fetch it); the gate cannot run, so it fails")
-    shown = subprocess.run(["git", "show", f"{ref}:{path}"], cwd=root, capture_output=True, text=True, check=False)
+    shown = subprocess.run(["git", "show", f"{ref}:./{path}"], cwd=root, capture_output=True, text=True,
+                           check=False)  # ``./``: relative to the brick, also when it is a subfolder of the repository
     return shown.stdout if shown.returncode == 0 else None
 
 
 def _sizes(text: str) -> dict[str, int]:
-    """Return a baseline's sizes by key: this tool's entries, or any nested mapping of counts."""
+    """Return a baseline's sizes by key: this tool's entries, or any nested mapping.
+
+    In another tool's baseline a number is a size; a string (a reason) or a list of strings counts
+    each key or item as an entry of size 1, so that a new one is seen; another list counts its length.
+    """
     data = json.loads(text)
     if isinstance(data, dict) and data.get("schema") == BASELINE_SCHEMA and "entries" in data:
         return {key: int(entry["size"]) for key, entry in data["entries"].items()}
@@ -471,30 +524,144 @@ def _sizes(text: str) -> dict[str, int]:
         if isinstance(value, dict):
             for key, inner in value.items():
                 walk(inner, f"{prefix} {key}".strip())
+        elif isinstance(value, list) and value and all(isinstance(item, str) for item in value):
+            flat.update({f"{prefix} {item}".strip(): 1 for item in value})
         elif isinstance(value, list):
             flat[prefix] = len(value)
         elif isinstance(value, (int, float)) and not isinstance(value, bool):
             flat[prefix] = int(value)
+        else:
+            flat[prefix] = 1
 
     walk(data, "")
     return flat
 
 
+def _renamed(text: str) -> dict[str, str]:
+    """Return ``{key: key it had before}`` from this tool's baseline entries moved by ``--rename``."""
+    data = json.loads(text)
+    entries = data.get("entries", {}) if isinstance(data, dict) and data.get("schema") == BASELINE_SCHEMA else {}
+    return {key: entry["renamed_from"] for key, entry in entries.items() if entry.get("renamed_from")}
+
+
+def owner_decisions(root: Path, ref: str) -> list[str]:
+    """Return the ``Owner-decision:`` trailers of the commits in ``ref..HEAD`` (G2)."""
+    done = subprocess.run(["git", "log", "--format=%B", f"{ref}..HEAD"], cwd=root, capture_output=True, text=True,
+                          check=False)
+    if done.returncode != 0:
+        raise GateError(f"G2: cannot read the commits since {ref!r}: {done.stderr.strip()}")
+    return OWNER_DECISION.findall(done.stdout)
+
+
+def _limit_values(register: Mapping) -> dict[str, float]:
+    """Return the register's limits, ADR 0014's defaults filled in."""
+    adr = Limits()
+    return {name: register.get("limits", {}).get(name, getattr(adr, name)) for name in adr.__dataclass_fields__}
+
+
+def register_loosenings(old: Mapping, new: Mapping) -> list[str]:
+    """G2: return how the register at HEAD lets more through than at the base.
+
+    A threshold raised, a primitive given a new home, a constant or a fast variant removed or its
+    literal scan turned off, a wrapper rule removed, a display call or import added, a route or a
+    refusal removed or narrowed, a notebook excluded or allowed a tag, a baseline dropped, a
+    folder the gates read changed: each needs the owner's recorded decision, as a baseline raise does.
+    """
+    found = []
+
+    def gained(what: str, before: Iterable, after: Iterable) -> None:
+        extra = sorted(set(map(str, after)) - set(map(str, before)))
+        if extra:
+            found.append(f"{what}: {extra}")
+
+    before_limits, after_limits = _limit_values(old), _limit_values(new)
+    found += [f"[limits] {name} {before_limits[name]} -> {value}" for name, value in after_limits.items()
+              if isinstance(value, (int, float)) and value > before_limits[name]]
+    for module, names in new.get("primitives", {}).get("homes", {}).items():
+        gained(f"[primitives.homes] {module}", old.get("primitives", {}).get("homes", {}).get(module, []), names)
+    gained("[primitives] extra removed", new.get("primitives", {}).get("extra", []),
+           old.get("primitives", {}).get("extra", []))
+    old_constants = {c["name"]: c for c in old.get("constants", [])}
+    new_constants = {c["name"]: c for c in new.get("constants", [])}
+    gained("[[constants]] removed", new_constants, old_constants)
+    gained("[[constants]] literal scan turned off", [n for n, c in old_constants.items() if not c.get("scan_value", True)],
+           [n for n, c in new_constants.items() if not c.get("scan_value", True)])
+    variants = lambda register: [f"{e['name']}~{v['name']}" for e in register.get("math", [])  # noqa: E731
+                                 for v in e.get("fast_variants", [])]
+    gained("[[math]] fast variant removed", variants(new), variants(old))
+    old_wrappers, new_wrappers = old.get("wrappers", {}), new.get("wrappers", {})
+    for key in ("modules", "layers", "commands", "forbidden_imports"):
+        gained(f"[wrappers] {key} removed", new_wrappers.get(key, []), old_wrappers.get(key, []))
+    for key in ("display_imports", "display_calls"):
+        gained(f"[wrappers] {key}", old_wrappers.get(key, []), new_wrappers.get(key, []))
+    gained("[[routes]] removed", [r["name"] for r in new.get("routes", [])], [r["name"] for r in old.get("routes", [])])
+    refusals = lambda register: [f"{r['code']} on {route}" for r in register.get("refusals", [])  # noqa: E731
+                                 for route in r.get("applies_to", [])]
+    gained("[[refusals]] removed", refusals(new), refusals(old))
+    old_books, new_books = old.get("notebooks", {}), new.get("notebooks", {})
+    gained("[[notebooks.excluded]]", [e["path"] for e in old_books.get("excluded", [])],
+           [e["path"] for e in new_books.get("excluded", [])])
+    tags = lambda books: [f"{r['path']}: {t}" for r in books.get("run", []) for t in r.get("allow_tags", [])]  # noqa: E731
+    gained("[[notebooks.run]] allow_tags", tags(old_books), tags(new_books))
+    if new_books.get("timeout", notebooks.DEFAULT_TIMEOUT) > old_books.get("timeout", notebooks.DEFAULT_TIMEOUT):
+        found.append(f"[notebooks] timeout {old_books.get('timeout')} -> {new_books.get('timeout')}")
+    old_brick, new_brick = old.get("brick", {}), new.get("brick", {})
+    gained("[brick] other_baselines removed", new_brick.get("other_baselines", []), old_brick.get("other_baselines", []))
+    gained("[brick] exclude", old_brick.get("exclude", []), new_brick.get("exclude", []))
+    for key in ("package", "source", "notebooks", "tests"):
+        if old_brick.get(key) != new_brick.get(key):
+            found.append(f"[brick] {key} {old_brick.get(key)!r} -> {new_brick.get(key)!r}")
+    return [f"G2 register: {line}" for line in found]
+
+
 def grown_against(brick: Brick, ref: str) -> tuple[list[str], list[str]]:
-    """G2: return ``(problems, notes)``: the entries of every baseline that are new or larger than on ``ref``."""
-    problems, notes = [], []
-    for path in [brick.relative(brick.baseline), *brick.other_baselines]:
+    """G2: return ``(problems, notes)``: what lets more through than on ``ref``.
+
+    Every baseline entry new or larger than on ``ref`` (a new entry of size 0 included), and every
+    loosening of the register (:func:`register_loosenings`). The baselines are those the register
+    named at ``ref``, compared with the ones it names now (a renamed baseline is still compared; a
+    dropped one is a loosening). An ``Owner-decision:`` trailer in a commit of ``ref..HEAD`` admits
+    them: they are then printed as notes with the decision, never silently.
+    """
+    problems, notes, raised = [], [], []
+    old_text = _at(brick.root, ref, brick.register_name)
+    old_register = tomllib.loads(old_text) if old_text is not None else None
+    current = [brick.relative(brick.baseline), *brick.other_baselines]
+    if old_register is None:
+        notes.append(f"G2: {brick.register_name} does not exist at {ref}; this change introduces the gates")
+        pairs = [(path, path) for path in current]
+    else:
+        old_config = old_register.get("brick", {})
+        pairs = [(old_config.get("baseline", DEFAULT_BASELINE), current[0]),
+                 *((path, path) for path in old_config.get("other_baselines", []) if path in brick.other_baselines),
+                 *((path, path) for path in brick.other_baselines if path not in old_config.get("other_baselines", []))]
+        raised += register_loosenings(old_register, brick.register)
+    for old_path, path in pairs:
         if not (brick.root / path).is_file():
             problems.append(f"G1: the baseline {path} the register names does not exist")
             continue
-        before = _at(brick.root, ref, path)
+        before = _at(brick.root, ref, old_path)
         if before is None:
-            notes.append(f"G2: {path} does not exist at {ref}; this change introduces it")
+            if old_register is not None and old_path in [current[0], *old_register.get("brick", {}).get(
+                    "other_baselines", [])]:
+                raised.append(f"G2 {path}: the register named it at {ref}, where it does not exist")
+            notes.append(f"G2: {old_path} does not exist at {ref}; this change introduces it")
+            if old_register is not None:
+                raised += [f"G2 {path}: {key} is new ({size})"
+                           for key, size in sorted(_sizes((brick.root / path).read_text(encoding="utf-8")).items())]
             continue
-        old, new = _sizes(before), _sizes((brick.root / path).read_text(encoding="utf-8"))
-        problems += [f"G2 {path}: {key} is new or grew ({old.get(key, 0)} -> {size}); raising a baseline needs "
-                     "the owner's recorded decision, quoted in the commit" for key, size in sorted(new.items())
-                     if size > old.get(key, 0)]
+        text = (brick.root / path).read_text(encoding="utf-8")
+        old, new, renamed = _sizes(before), _sizes(text), _renamed(text)
+        for key, size in sorted(new.items()):
+            known = key if key in old else renamed.get(key)
+            if known not in old or size > old[known]:
+                raised.append(f"G2 {path}: {key} is new or grew ({old.get(known, 0) if known else 0} -> {size})")
+    decisions = owner_decisions(brick.root, ref) if raised else []
+    if decisions:
+        notes += [f"{line} (admitted by the owner's decision: {'; '.join(decisions)})" for line in raised]
+    else:
+        problems += [f"{line}; this needs the owner's recorded decision, as an 'Owner-decision:' trailer in a commit "
+                     f"since {ref}" for line in raised]
     return problems, notes
 
 
@@ -503,6 +670,33 @@ def _write(path: Path, entries: Mapping[str, Mapping]) -> None:
     text = json.dumps({"schema": BASELINE_SCHEMA, "entries": dict(sorted(entries.items()))}, indent=1,
                       ensure_ascii=False, sort_keys=True)
     path.write_text(text + "\n", encoding="utf-8")
+
+
+def rename_baseline(brick: Brick, renames: Sequence[str]) -> int:
+    """Move baseline entries to a new location (``OLD=NEW``, e.g. ``src/p/a.py::f=src/p/b.py::g``).
+
+    Each entry whose ``file::function`` is ``OLD`` (or starts with ``OLD.``, a method) moves, keeping
+    its size and reason and recording ``renamed_from``, so that ``--check-against`` compares it with
+    its old entry instead of calling it new. Return how many moved.
+    """
+    baseline, moved = read_baseline(brick.baseline), 0
+    for rename in renames:
+        old, sep, new = rename.partition("=")
+        if not sep or "::" not in old or "::" not in new:
+            raise GateError(f"G2: --rename takes OLD=NEW, each file::function; got {rename!r}")
+        for key, entry in list(baseline.items()):
+            location = f"{entry['file']}::{entry['function']}"
+            if location != old and not location.startswith(old + "."):
+                continue
+            file, _, function = (new + location[len(old):]).partition("::")
+            moved_entry = {**entry, "file": file, "function": function,
+                           "renamed_from": entry.get("renamed_from") or key}
+            new_key = f"{entry['gate']} {file}::{function} {entry['what']}"
+            del baseline[key]
+            baseline[new_key] = moved_entry
+            moved += 1
+    _write(brick.baseline, baseline)
+    return moved
 
 
 def lower_baseline(brick: Brick, findings: Iterable[Finding]) -> int:
@@ -547,11 +741,15 @@ def run(argv: Sequence[str]) -> int:
     parser.add_argument("--write-baseline", action="store_true", help="regenerate the baseline (needs --reason)")
     parser.add_argument("--reason", help="the reason recorded for new entries of --write-baseline")
     parser.add_argument("--list", action="store_true", help="print every finding, baselined or not")
+    parser.add_argument("--rename", action="append", default=[], metavar="OLD=NEW",
+                        help="move baseline entries from file::function OLD to NEW (code moved or renamed)")
     args = parser.parse_args(argv)
     if args.write_baseline and not (args.reason or "").strip():
         parser.error("--write-baseline needs --reason (the audit or the owner's decision it records)")
     try:
         brick = load(args.root.resolve(), args.register)
+        if args.rename:
+            print(f"Baseline entries moved: {rename_baseline(brick, args.rename)}")
         findings, problems = all_findings(brick)
         if args.list:
             for finding in findings:

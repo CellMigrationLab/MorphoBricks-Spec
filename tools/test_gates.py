@@ -360,7 +360,10 @@ class RegisterGate(Toy):
         self.write("tests/test_fast.py", "def test_fast_d_equals_cohens_d_on_random_constant_nan_and_tied():\n"
                                          "    assert fast_d and cohens_d\n")
         self.assertEqual(self.keys("G7"), [])
-
+        self.write("tests/test_fast.py", "import numpy as np\n\n\ndef test_fast():\n    properties = constants = 1\n"
+                                         "    np.testing.assert_allclose(fast_d(np.ones(3)), cohens_d(np.ones(3)),"
+                                         " equal_nan=True)\n")
+        self.assertEqual(len(self.keys("G7")), 1)  # equal_nan, properties: no NaN, no tie, no random data
 
     def test_the_shared_check_covers_the_edge_cases_unless_narrowed(self) -> None:
         register = REGISTER.replace('what = "Cohen\'s d with the pooled SD"',
@@ -477,9 +480,6 @@ class RunRules(Toy):
         self.assertEqual(code, 1)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class Vendoring(unittest.TestCase):
     """``tools/vendor_gates.py`` and the brick's offline pin test."""
@@ -537,3 +537,131 @@ class Vendoring(unittest.TestCase):
         (self.brick / "tools/gates/mine.py").write_text("x = 1\n")
         with self.assertRaises(self.vendor_gates.VendorError):
             self.vendor_gates.vendor(self.spec, self.brick, newer)
+
+
+class ReviewRegressions(Toy):
+    """The defects the audit of the shared gates reproduced (Spec PR 93), each refused now."""
+
+    def git(self, *argv: str) -> None:
+        subprocess.run(["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@t", *argv],
+                       check=True, capture_output=True)
+
+    def commit_base(self) -> None:
+        self.git("init", "-q")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "base")
+
+    def test_g4_reads_draws_and_statistics_through_every_import_form(self) -> None:
+        self.append("src/toy/flow.py", """
+            import numpy as np
+            import numpy.random as npr
+            from numpy.random import choice
+            from scipy.stats import *
+
+
+            def a(x, gen):
+                return npr.permutation(x), choice(x, size=10), gen.permutation(x), np.log2(np.mean(x) / np.mean(x))
+            """)
+        self.assertEqual(self.keys("G4"), [
+            "G4 src/toy/flow.py::<module> calls scipy.stats.* (a star import hides which primitives are called)",
+            "G4 src/toy/flow.py::a calls log of a ratio of means",
+            "G4 src/toy/flow.py::a calls permutation draw",
+            "G4 src/toy/flow.py::a calls resampling draw"])
+
+    def test_g6_scans_alpha_and_size_keywords_and_every_binding(self) -> None:
+        self.append("src/toy/reader.py", "\n\ndef fdr(p):\n    return multipletests(p, alpha=0.05)\n\n\n"
+                                         "ALPHA, BETA = 0.05, 2\n")
+        self.assertEqual(self.keys("G6"), ["G6 src/toy/reader.py::<module> assigns ALPHA",
+                                           "G6 src/toy/reader.py::fdr literal ALPHA"])
+
+    def test_g8_lets_orchestration_import_the_root_and_reads_import_module(self) -> None:
+        self.append("src/toy/flow.py", "\nfrom toy import run as again\n")
+        self.append("src/toy/stats.py", "\nimport importlib\nflow = importlib.import_module('toy.flow')\n")
+        self.assertEqual(self.keys("G8"), ["G8 src/toy/stats.py::<imports> imports toy.flow"])
+
+    def test_g9_refuses_a_private_import_in_a_cell_and_a_computing_command(self) -> None:
+        self.write("notebooks/demo.ipynb", notebook("# @title Run\nfrom toy._helpers import VALUE\nimport toy\n"))
+        self.append("src/toy/cli.py", "\nimport torch\n\n\ndef main(argv=None):\n    return torch.mean(argv)\n")
+        self.assertEqual(self.keys("G9"), ["G9 notebooks/demo.ipynb::#Run imports the private module toy._helpers",
+                                           "G9 src/toy/cli.py::main calls torch.mean"])
+
+    def test_g9_cell_titles_are_unique_and_colab_forms_and_cell_magics_are_read(self) -> None:
+        self.write("notebooks/demo.ipynb", notebook("#@title Run { display-mode: 'form' }\nimport toy\n",
+                                                    "# @title Run\nimport toy\n", "%%bash\nls -la | wc -l\n"))
+        findings, problems = self.findings()
+        self.assertEqual(problems, [])
+        self.assertEqual([f.key for f in findings if f.gate == "G9"],
+                         ["G9 notebooks/demo.ipynb::#Run title not unique"])
+
+    def test_g10_an_attribute_named_like_a_route_callable_reaches_nothing(self) -> None:
+        self.write("tests/test_routes.py", "import subprocess\nfrom toy.cli import main\n\n\n"
+                                           "def test_cli_equals_python():\n    subprocess.run(['toy'])\n    assert main\n")
+        self.assertEqual(self.keys("G10"), ["G10 tools/gates_register.toml::<refusals> refusal E_EMPTY empty table"])
+
+    def test_a_non_finite_limit_fails(self) -> None:
+        self.write("tools/gates_register.toml", REGISTER + "\n[limits]\nsimilarity = nan\n")
+        code, out = self.run_gates()
+        self.assertEqual(code, 1)
+        self.assertIn("not a finite positive number", out)
+
+    def test_excluded_fixtures_are_not_read(self) -> None:
+        self.write("tests/data/test_broken.py", "def broken(:\n")
+        self.write("tools/gates_register.toml", REGISTER.replace('package = "toy"',
+                                                                 'package = "toy"\nexclude = ["tests/data/*"]'))
+        self.assertEqual(self.findings()[1], [])
+
+    def test_g2_a_renamed_baseline_a_new_zero_size_entry_and_a_loosened_register_fail(self) -> None:
+        self.write("tools/other.json", '{"problems": {}}')
+        self.write("tools/gates_register.toml", REGISTER.replace(
+            'package = "toy"', 'package = "toy"\nother_baselines = ["tools/other.json"]'))
+        self.commit_base()
+        self.write("tools/other.json", '{"problems": {"identical bodies f and g": 0}}')
+        code, out = self.run_gates("--check-against", "HEAD")
+        self.assertEqual(code, 1, out)
+        self.assertIn("identical bodies f and g is new", out)
+        self.write("tools/other.json", '{"problems": {}}')
+        self.append("src/toy/reader.py", "\n\ndef check(p):\n    return p < 0.05\n")
+        register = REGISTER.replace('package = "toy"', 'package = "toy"\nbaseline = "tools/b2.json"\n'
+                                    'other_baselines = ["tools/other.json"]')
+        self.write("tools/gates_register.toml", register.replace('"toy.stats" = ["*"]',
+                                                                 '"toy.stats" = ["*"]\n"toy.flow" = ["*"]'))
+        self.run_gates("--write-baseline", "--reason", "x")
+        code, out = self.run_gates("--check-against", "HEAD")
+        self.assertEqual(code, 1, out)
+        self.assertIn("G6 src/toy/reader.py::check literal ALPHA is new", out)
+        self.assertIn("[primitives.homes] toy.flow: ['*']", out)
+        self.git("add", "-A")
+        self.git("commit", "-qm", "raise\n\nOwner-decision: the owner, 5 December 2026, issue 1")
+        code, out = self.run_gates("--check-against", "HEAD~1")
+        self.assertEqual(code, 0, out)
+        self.assertIn("admitted by the owner's decision: the owner, 5 December 2026, issue 1", out)
+
+    def test_g2_reads_the_base_of_a_brick_in_a_subfolder(self) -> None:
+        brick = self.root
+        self.root = brick / "inner"
+        shutil.copytree(brick, self.root, ignore=shutil.ignore_patterns("inner"))
+        self.root = brick
+        self.commit_base()
+        self.root = brick / "inner"
+        self.append("src/toy/reader.py", "\n\ndef check(p):\n    return p < 0.05\n")
+        self.run_gates("--write-baseline", "--reason", "x")
+        code, out = self.run_gates("--check-against", "HEAD")
+        self.assertEqual(code, 1, out)
+        self.assertIn("is new or grew (0 -> 1)", out)
+
+    def test_rename_moves_an_entry_and_check_against_follows_it(self) -> None:
+        self.append("src/toy/reader.py", "\n\ndef check(p):\n    return p < 0.05\n")
+        self.run_gates("--write-baseline", "--reason", "audit")
+        self.commit_base()
+        path = self.root / "src/toy/reader.py"
+        path.write_text(path.read_text().replace("def check(", "def verify("))
+        code, out = self.run_gates("--rename", "src/toy/reader.py::check=src/toy/reader.py::verify",
+                                   "--check-against", "HEAD")
+        self.assertEqual(code, 0, out)
+        entries = json.loads((self.root / "tools/gates_baseline.json").read_text())["entries"]
+        self.assertEqual(entries["G6 src/toy/reader.py::verify literal ALPHA"]["renamed_from"],
+                         "G6 src/toy/reader.py::check literal ALPHA")
+
+
+if __name__ == "__main__":
+    unittest.main()

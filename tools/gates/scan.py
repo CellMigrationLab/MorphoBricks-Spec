@@ -29,6 +29,8 @@ import ast
 import difflib
 import io
 import itertools
+import math
+import re
 import sys
 import tokenize
 from collections import Counter, defaultdict
@@ -37,17 +39,21 @@ from dataclasses import dataclass, field
 
 STATISTICS_PRIMITIVES = ("false_discovery_control",)
 """G4 primitives matched by their own name (``scipy.stats`` calls and ``ttest_*`` are matched apart)."""
-DRAWS = {"permutation": "permutation draw", "choice": "resampling draw", "integers": "resampling draw"}
+DRAWS = {"permutation": "permutation draw", "permuted": "permutation draw", "shuffle": "permutation draw",
+         "choice": "resampling draw", "integers": "resampling draw", "randint": "resampling draw"}
 """Generator methods that draw permutations or resampling indices (G4)."""
 ANY_PRIMITIVE = "*"
 """In the register's ``[primitives.homes]``: the module is a home of every primitive."""
 NUMERICAL_MODULES = ("numpy", "pandas", "scipy", "torch")
 """G9: a call into these modules from a wrapper is a computation, unless listed as a display call."""
 GEOMETRY_KEYWORDS = frozenset(
-    {"min", "max", "step", "value", "width", "height", "figsize", "dpi", "fontsize", "linewidth",
-     "alpha", "size", "maxsize", "layout", "s", "markersize", "zorder", "pad", "rotation"}
+    {"width", "height", "figsize", "dpi", "fontsize", "linewidth", "maxsize", "layout", "s", "markersize",
+     "zorder", "pad", "rotation"}
 )
-"""G6: keyword arguments of plot and widget geometry, which ADR 0014 G6 does not scan."""
+"""G6: keyword arguments of plot geometry, which ADR 0014 G6 does not scan. ``alpha``, ``size``,
+``value``, ``min``, ``max`` and ``step`` are scanned: they carry an alpha, a permutation count or a
+threshold as often as an opacity or a slider's range."""
+LOGARITHMS = frozenset({"log", "log2", "log10", "log1p"})
 
 
 @dataclass(frozen=True)
@@ -67,9 +73,17 @@ class Limits:
 
     def weaker_than_adr(self) -> list[str]:
         """Return each threshold set weaker than ADR 0014's minimum (G1: the gate then fails)."""
-        adr = Limits()
-        return [f"{name} = {getattr(self, name)} is weaker than ADR 0014's {getattr(adr, name)}"
-                for name in adr.__dataclass_fields__ if getattr(self, name) > getattr(adr, name)]
+        adr, problems = Limits(), []
+        for name in adr.__dataclass_fields__:
+            value, minimum = getattr(self, name), getattr(adr, name)
+            kinds = int if isinstance(minimum, int) else (int, float)
+            if isinstance(value, bool) or not isinstance(value, kinds):
+                problems.append(f"{name} = {value!r} is not a {type(minimum).__name__}")
+            elif not math.isfinite(value) or value <= 0:
+                problems.append(f"{name} = {value!r} is not a finite positive number")
+            elif value > minimum:
+                problems.append(f"{name} = {value} is weaker than ADR 0014's {minimum}")
+        return problems
 
 
 @dataclass(frozen=True)
@@ -198,11 +212,12 @@ def primitive(call: ast.Call, aliases: Mapping[str, str], extra: Iterable[str]) 
     if last in {"median", "nanmedian"} and call.args and isinstance(call.args[0], ast.Call):
         if dotted(call.args[0].func, aliases).rsplit(".", 1)[-1] in {"abs", "absolute"}:
             return "median of absolute deviations"
-    if last == "log" and call.args and _ratio_of_means(call.args[0], aliases):
+    if last in LOGARITHMS and call.args and _ratio_of_means(call.args[0], aliases):
         return "log of a ratio of means"
-    if last in DRAWS and isinstance(call.func, ast.Attribute) and _is_generator(call.func.value):
+    if last in DRAWS and (name.startswith("numpy.random.") or (
+            isinstance(call.func, ast.Attribute) and _is_generator(call.func.value, aliases))):
         return DRAWS[last]
-    if last == "argsort" and any(_random_keys(node) for node in ast.walk(call)):
+    if last == "argsort" and any(_random_keys(node, aliases) for node in ast.walk(call)):
         return "permutation keys"
     return last if last in set(extra) or name in set(extra) else None
 
@@ -217,16 +232,20 @@ def _ratio_of_means(node: ast.AST, aliases: Mapping[str, str]) -> bool:
     )
 
 
-def _is_generator(node: ast.AST) -> bool:
-    """Return whether ``node`` names a random generator (``rng``, ``generator``, ``np.random``...)."""
-    text = ast.unparse(node).lower()
-    return any(word in text for word in ("rng", "generator", "random"))
+GENERATOR = re.compile(r"rng|random|generator|(^|[._])gen($|[._\d])")
+"""What a random generator's name looks like (``rng``, ``gen``, ``np.random``, ``self._generator``)."""
 
 
-def _random_keys(node: ast.AST) -> bool:
+def _is_generator(node: ast.AST, aliases: Mapping[str, str]) -> bool:
+    """Return whether ``node`` names a random generator, read through the imports (``npr`` -> numpy.random)."""
+    text = (dotted(node, aliases) if isinstance(node, (ast.Name, ast.Attribute)) else ast.unparse(node)).lower()
+    return bool(GENERATOR.search(text))
+
+
+def _random_keys(node: ast.AST, aliases: Mapping[str, str]) -> bool:
     """Return whether ``node`` draws uniform random keys (``rng.random(...)``)."""
     return (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "random"
-            and _is_generator(node.func.value))
+            and _is_generator(node.func.value, aliases))
 
 
 def primitive_calls(unit: Unit, extra: Iterable[str], homes: Mapping[str, Sequence[str]]) -> list[Finding]:
@@ -238,12 +257,16 @@ def primitive_calls(unit: Unit, extra: Iterable[str], homes: Mapping[str, Sequen
     counts: Counter[tuple[str, str]] = Counter()
     lines: defaultdict[tuple[str, str], list[int]] = defaultdict(list)
     for node in ast.walk(unit.tree):
+        found = None
         if isinstance(node, ast.Call):
             found = primitive(node, aliases, extra)
-            if found and found not in allowed:
-                key = (_location(unit, spans, node.lineno), found)
-                counts[key] += 1
-                lines[key].append(node.lineno)
+        elif isinstance(node, ast.ImportFrom) and resolve_from(node, unit) == "scipy.stats" and any(
+                alias.name == "*" for alias in node.names):
+            found = "scipy.stats.* (a star import hides which primitives are called)"
+        if found and found not in allowed:
+            key = (_location(unit, spans, node.lineno), found)
+            counts[key] += 1
+            lines[key].append(node.lineno)
     return [_finding("G4", location, f"calls {found}", count,
                      f"{unit.name}:{lines[(location, found)]} calls {found} outside its home module")
             for (location, found), count in sorted(counts.items())]
@@ -363,14 +386,14 @@ def token_clones(units: Sequence[Unit], limits: Limits = Limits()) -> list[Findi
             windows[hash(tuple(words[start: start + width]))].append((index, start))
     covered: defaultdict[tuple[str, str], set[tuple[int, int]]] = defaultdict(set)
     for places in windows.values():
-        for (unit_a, start_a), (unit_b, start_b) in itertools.combinations(places, 2):
-            here = streams[unit_a][1][streams[unit_a][0][start_a][1]]
-            there = streams[unit_b][1][streams[unit_b][0][start_b][1]]
-            if here == there:
-                continue
-            (first, unit_first, start_first), (second, _, _) = sorted(
-                ((here, unit_a, start_a), (there, unit_b, start_b)))
-            covered[(first, second)].update((unit_first, start_first + k) for k in range(width))
+        if len(places) < 2:
+            continue
+        by_location: defaultdict[str, list[tuple[int, int]]] = defaultdict(list)
+        for unit_index, start in places:  # a window repeated inside one place is not a clone of it
+            by_location[streams[unit_index][1][streams[unit_index][0][start][1]]].append((unit_index, start))
+        for first, second in itertools.combinations(sorted(by_location), 2):
+            covered[(first, second)].update((unit_index, start + k) for unit_index, start in by_location[first]
+                                            for k in range(width))
     return [_finding("G5", first, f"clone ~ {second}", len(tokens),
                      f"{first} ~ {second}: {len(tokens)} tokens repeated")
             for (first, second), tokens in sorted(covered.items())]
@@ -405,6 +428,19 @@ def _checked_literals(tree: ast.AST) -> Iterator[ast.AST]:
             yield node.value
 
 
+def _bound_names(node: ast.AST) -> set[str]:
+    """Return the names a statement or expression binds (assignments, unpacking, walrus, loop targets)."""
+    if isinstance(node, ast.Assign):
+        targets = node.targets
+    elif isinstance(node, (ast.AnnAssign, ast.AugAssign, ast.NamedExpr, ast.For, ast.AsyncFor, ast.comprehension)):
+        targets = [node.target]
+    elif isinstance(node, (ast.With, ast.AsyncWith)):
+        targets = [item.optional_vars for item in node.items if item.optional_vars is not None]
+    else:
+        return set()
+    return {n.id for target in targets for n in ast.walk(target) if isinstance(n, ast.Name)}
+
+
 def constant_uses(unit: Unit, constants: Sequence[Mapping[str, object]]) -> list[Finding]:
     """G6: return second assignments of registered constants, and their values written as literals.
 
@@ -420,10 +456,9 @@ def constant_uses(unit: Unit, constants: Sequence[Mapping[str, object]]) -> list
         if unit.module == home:
             continue
         for node in ast.walk(unit.tree):
-            targets = node.targets if isinstance(node, ast.Assign) else [getattr(node, "target", None)]
-            if isinstance(node, (ast.Assign, ast.AnnAssign)) and any(
-                    isinstance(t, ast.Name) and t.id == name for t in targets):
-                findings[(_location(unit, spans, node.lineno), f"assigns {name}")] += 1
+            if name in _bound_names(node):
+                line = node.target.lineno if isinstance(node, ast.comprehension) else node.lineno
+                findings[(_location(unit, spans, line), f"assigns {name}")] += 1
         if value in imported or not constant.get("scan_value", True):
             continue
         for node in _checked_literals(unit.tree):
@@ -437,7 +472,9 @@ def constant_uses(unit: Unit, constants: Sequence[Mapping[str, object]]) -> list
 # --- G8: layers --------------------------------------------------------------------------
 
 ORDER = {"pure": 0, "io": 0, "orchestration": 1, "ui": 1, "api": 2, "wrapper": 3}
-"""Layers from the core outwards: a module imports only from its own layer or an inner one (G8).
+"""Layers from the core outwards (G8): the core imports only the core, nothing imports a wrapper,
+and a wrapper imports only the public API (the root and orchestration, never a core module or a
+private name). Orchestration may import the package root (its version, its public names).
 
 ``pure`` and ``io`` are the core; ``orchestration`` and ``ui`` (the ``code_rules.py`` layers)
 are orchestration; ``api`` is the package root that re-exports the public API; ``wrapper`` is a
@@ -449,8 +486,17 @@ CORE = frozenset({"pure", "io"})
 
 
 def imported_modules(unit: Unit, package: str) -> Iterator[tuple[str, str, int]]:
-    """Yield ``(module, name, line)`` for every name the unit imports from ``package`` (lazy ones too)."""
+    """Yield ``(module, name, line)`` for every name the unit imports from ``package``.
+
+    Lazy imports inside functions count, and so does ``importlib.import_module("pkg.x")`` with a
+    literal name.
+    """
     for node in ast.walk(unit.tree):
+        if (isinstance(node, ast.Call) and dotted(node.func, {}).rsplit(".", 1)[-1] == "import_module"
+                and node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str)):
+            name = node.args[0].value
+            if name == package or name.startswith(package + "."):
+                yield name, "", node.lineno
         if isinstance(node, ast.ImportFrom):
             base = resolve_from(node, unit)
             if base == package or base.startswith(package + "."):
@@ -478,9 +524,7 @@ def _layer_rule(layer: str, target: str, target_module: str, name: str) -> str |
         return None
     if target == "wrapper":
         return f"{layer} imports the wrapper {target_module}"
-    if layer == "api" or layer not in ORDER or target not in ORDER:
-        return None
-    if ORDER[target] > ORDER[layer] and not (layer in CORE and target in CORE):
+    if layer in CORE and target in ORDER and target not in CORE:
         return f"{layer} imports {target} module {target_module}"
     return None
 
@@ -512,9 +556,16 @@ def _import_problems(tree: ast.AST, allowed: Sequence[str], package: str) -> Ite
             names = [alias.name for alias in node.names]
         elif isinstance(node, ast.ImportFrom):
             names = [node.module or ""] if not node.level else [f"{package}.<relative>"]
+            if names[0].split(".")[0] == package and not _private(names[0], ""):
+                for alias in node.names:
+                    if _private("", alias.name):  # the public API only
+                        yield f"imports the private name {names[0]}.{alias.name}"
         else:
             continue
         for name in names:
+            if name.split(".")[0] == package and _private(name, ""):
+                yield f"imports the private module {name}"
+                continue
             top = name.split(".")[0]
             if name == package or top in sys.stdlib_module_names or top == "__future__" or any(
                     name == a or name.startswith(a + ".") for a in allowed):
@@ -569,8 +620,12 @@ def thin_cell(unit: Unit, allowed: Sequence[str], display: Sequence[str], packag
     return findings
 
 
-def thin_command(unit: Unit, command: str, forbidden: Sequence[str], limits: Limits = Limits()) -> list[Finding]:
+def thin_command(unit: Unit, command: str, forbidden: Sequence[str], limits: Limits = Limits(),
+                 display: Sequence[str] = ()) -> list[Finding]:
     """G9: return what makes a CLI command more than parsing, one orchestration call and a report.
+
+    Like a cell, a command may not compute: a call into a numerical module (other than the display
+    calls) or of a G4 primitive is a finding.
 
     The command module's own imports of ``forbidden`` modules (numerical or file-format libraries)
     are reported once per module, under the function ``<imports>``.
@@ -584,7 +639,10 @@ def thin_command(unit: Unit, command: str, forbidden: Sequence[str], limits: Lim
                 findings.append(_finding("G9", location, "statements", statements,
                                          f"{location}: {statements} statements (at most "
                                          f"{limits.max_command_statements})"))
-            for kind, count in sorted(Counter(k for stmt in node.body for k in _logic(stmt)).items()):
+            aliases = import_aliases(unit)
+            kinds = Counter([*(k for stmt in node.body for k in _logic(stmt)),
+                             *(k for stmt in node.body for k in _numerical_calls(stmt, aliases, display))])
+            for kind, count in sorted(kinds.items()):
                 if kind != "own refusal (raise)":  # a CLI turns a refusal into an exit code
                     findings.append(_finding("G9", location, kind, count, f"{location}: {kind} ({count}x)"))
     return findings

@@ -20,18 +20,25 @@ def _pin() -> dict[str, str]:
     return {key.strip(): value.strip().strip('"') for key, value in pairs}
 
 
-def _tree_id(folder: Path) -> str:
-    """Return the git tree ID of ``folder`` (plain files, ``__pycache__`` ignored, CRLF read as LF)."""
+def _tree_id(folder: Path) -> str | None:
+    """Return the git tree ID of ``folder`` (plain files, ``__pycache__`` ignored, CRLF read as LF).
+
+    A folder with no file (empty, or holding only ``__pycache__``) has no tree, as in git: None.
+    """
     entries = []
     for path in folder.iterdir():
         if path.name == "__pycache__":
             continue
         if path.is_dir():
-            entries.append((path.name.encode() + b"/", b"40000 " + path.name.encode(), bytes.fromhex(_tree_id(path))))
+            inner = _tree_id(path)
+            if inner is not None:
+                entries.append((path.name.encode() + b"/", b"40000 " + path.name.encode(), bytes.fromhex(inner)))
         else:
             data = path.read_bytes().replace(b"\r\n", b"\n")
             blob = hashlib.sha1(b"blob %d\0" % len(data) + data).digest()
             entries.append((path.name.encode(), b"100644 " + path.name.encode(), blob))
+    if not entries:
+        return None
     body = b"".join(head + b"\0" + sha for _, head, sha in sorted(entries))
     return hashlib.sha1(b"tree %d\0" % len(body) + body).hexdigest()
 

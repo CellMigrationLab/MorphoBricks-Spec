@@ -5,7 +5,8 @@
 [brick]
 package = "CHANGE_ME"                         # the package under src/
 # source = "src"                              # default
-# notebooks = ["notebooks/**/*.ipynb"]        # default
+# notebooks = ["notebooks/**/*.ipynb"]        # default: every .ipynb git tracks
+# exclude = ["tests/data/*"]                  # fixtures the gates must not read
 # tests = ["tests/**/test_*.py"]              # default
 # baseline = "tools/gates_baseline.json"      # default
 other_baselines = ["tools/code_rules_baseline.json"]  # G2: --check-against also refuses their growth
