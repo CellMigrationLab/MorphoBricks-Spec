@@ -29,8 +29,8 @@
   setting that would be asked; exit status 3 with `execution.failed_images`; MorphoCoverage's record on a feature
   output; MorphoFeature's TOML settings and removed run-file CLI; one border rule per run through MorphoFeature; a
   user-fitted model's digest in `brick.weights`.
-  An amendment of 5 December 2026 is **proposed, not accepted**: MorphoCoverage's entry also reads any feature table
-  with the right keys ([T1-T13](#amendment-of-5-december-2026-proposed-morphocoverage-on-any-feature-table)).
+  An amendment of 5 December 2026 is **proposed, not accepted** (its three questions answered by the owner the same day):
+  MorphoCoverage's entry also reads any feature table with the right keys ([T1-T13](#amendment-of-5-december-2026-proposed-morphocoverage-on-any-feature-table)).
 - **Amends:** nothing normative of experiment-v1, ADR 0001, ADR 0002, ADR 0004 or ADR 0005. It adds
   one row to the [conformance plan](../conformance-plan.md) §4 ("Run-folder entry"). No fixture,
   golden or validator changes (`python -I tools/audit/refval.py fixtures .` unchanged): the entry
@@ -954,8 +954,8 @@ kinds).
 
 CSV (`.csv`, comma), TSV (`.tsv`, `.tab`) and Parquet (`.parquet`). The format is the extension, or
 `table.format` when given; the delimiter is never sniffed. Parquet needs `pyarrow`, which MorphoCoverage does not
-declare: without it the table is refused with the install line, never read another way. An unknown extension is
-refused, naming the accepted ones. Identity columns are read as text (MorphoCoverage #659), so `01` stays `01`.
+declare: without it the table is refused with the install line, never read another way. An unknown extension (`.xlsx`
+included, owner answer Q-T2) is refused, naming the accepted ones. Identity columns are read as text (MorphoCoverage #659), so `01` stays `01`.
 
 ### T3. The keys
 
@@ -996,7 +996,7 @@ settings say what it is: `table.group_cols = ["channel"]` analyses each value ap
 ### T7. A feature column with no value
 
 A named feature column that holds no value in any row is dropped and listed in the record and the report, as
-MorphoFeature's exporter removes and lists it ([Q-T1](#questions-for-the-owner-on-this-amendment)); a column with some
+MorphoFeature's exporter removes and lists it (owner answer [Q-T1](#owner-answers-of-5-december-2026)); a column with some
 values keeps every value, missing ones included (no imputation).
 
 ### T8. Two functions
@@ -1044,18 +1044,18 @@ table**".
 - **Conformance (E8, amended):** `fiberfeatures run`'s `features.csv` from a run folder of `v01`, through
   `morphocoverage run` with `table.select` on its channel, equals `report` on the same tables in Python; a table from
   another tool through `[table.columns]`; and each T11 refusal before anything is computed or written.
-- **Migration:** a MorphoCoverage minor release (the two functions and the entry's table input); then fiberfeatures'
-  "Comparing conditions" page names `morphocoverage run features.csv`. MorphoFeature and preprocessing are unchanged.
+- **Migration:** a MorphoCoverage minor release (the two functions and the entry's table input); fiberfeatures writes
+  `fovs.csv` (owner answer Q-T3) and its "Comparing conditions" page names `morphocoverage run features.csv` with
+  `table.fovs = "fovs.csv"`. MorphoFeature and preprocessing are unchanged.
 
-### Questions for the owner on this amendment
+### Owner answers of 5 December 2026
 
-- **Q-T1. A feature column with no value:** drop and list it (recommended, as MorphoFeature's exporter does), or refuse
-  the table naming it?
-- **Q-T2. Excel files:** out of scope (recommended: save as CSV; it would add a dependency), or read `.xlsx` when
-  `openpyxl` is installed?
-- **Q-T3. A FOV table from fiberfeatures:** should `fiberfeatures run` also write a FOV table (every processed and
-  valid-empty field), so empty fields count? Its `status.csv` lists failed images too, which must not read as empty
-  fields, so it cannot serve as is.
+- **Q-T1. A feature column with no value:** dropped and listed ("Drop and list it"), as [T7](#t7-a-feature-column-with-no-value) says.
+- **Q-T2. Excel files:** out of scope ("No, save as CSV"): no `.xlsx` reader and no new dependency; an `.xlsx` path is
+  `coverage_table_unreadable`, whose fix says to save the sheet as CSV.
+- **Q-T3. A FOV table from fiberfeatures:** yes ("write fovs.csv"): `fiberfeatures run` writes `fovs.csv`, one row per
+  processed or valid-empty field, failed and excluded images left out, so fields without observations count; `table.fovs`
+  names it. A fiberfeatures change, listed in [T13](#t13-conformance-and-migration).
 
 ## Open questions for the owner
 
