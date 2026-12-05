@@ -5,7 +5,7 @@
   standard (quoted in [Context](#context)). **Effective for new code at once.** Existing code migrates brick by brick
   ([Migration](#migration)); until a brick's gates are in place, its `AGENTS.md` records which gates are still missing.
   **Amendment S9 of 5 December 2026: accepted (owner decision of 5 December 2026), requested by the owner the same day: [S9](#s9-one-gate-tool-shared-by-every-brick).**
-  The gates G2-G10 are implemented once, in this Spec (`tools/gates/`), and vendored into every brick as a pinned
+  The gates G1-G10 are implemented once, in this Spec (`tools/gates/`), and vendored into every brick as a pinned
   copy, instead of each brick writing its own. Requested after a review found two independent implementations
   (preprocessing PRs #631 and #632, fiberfeatures branch `claude/sleepy-keller-etp4ba`) that already disagreed on G4,
   G6, G8 and on the register and baseline formats. Extended the same day at the owner's request with four shared
