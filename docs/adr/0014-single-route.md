@@ -8,7 +8,9 @@
   The gates G2-G10 are implemented once, in this Spec (`tools/gates/`), and vendored into every brick as a pinned
   copy, instead of each brick writing its own. Requested after a review found two independent implementations
   (preprocessing PRs #631 and #632, fiberfeatures branch `claude/sleepy-keller-etp4ba`) that already disagreed on G4,
-  G6, G8 and on the register and baseline formats.
+  G6, G8 and on the register and baseline formats. Extended the same day at the owner's request with four shared
+  helpers in the same folder: the route-equivalence comparison, the fast-variant check, `code_rules.py` and the
+  notebook runner.
 - **Applies to:** every brick (CellPatcher, MorphoObjects, MorphoEmbed, MorphoRelate, fiberfeatures, MorphoCoverage,
   MorphoFeature, preprocessing, normalization).
 - **Complements:** [ADR 0002](0002-shared-request-resolver.md) AR2 and AR4 (two routes kept; cross-route conformance between
@@ -198,10 +200,12 @@ two bricks.
   brick's offline test ([template](../../tools/brick_templates/test_gates_pin.py)) and
   `vendor_gates.py --check` in CI fail on any changed byte. The pin is its own: re-pinning the gates never forces a
   fixture or settings re-pin.
-- **What stays in the brick.** Only what is the brick's own: the register `tools/gates_register.toml` (G3, and the
-  gates' configuration: package, wrappers, commands, routes, refusals); the baseline `tools/gates_baseline.json`
-  (G2); the layer of each module in `pyproject.toml` (the `code_rules.py` layers, read by G8); and the
-  route-equivalence tests themselves (S6), since only the brick can run its routes. The formats are those of
+- **What stays in the brick.** Only what is the brick's own: the register `tools/gates_register.toml` (G3, and
+  the gates' configuration: package, wrappers, commands, routes, refusals, notebooks); the baseline
+  `tools/gates_baseline.json` (G2); the layer of each module in `pyproject.toml` (the `code_rules.py` layers, read
+  by G8); and the route-equivalence and fast-variant tests themselves (S6, S2), since only the brick can run its
+  routes and its functions. Those tests use the shared helpers below; the brick's own `tools/code_rules.py` and its
+  own output-comparison, fast-variant and notebook-running code go. The formats are those of
   `tools/gates/README.md`, the same in every brick.
 - **Stricter, never weaker.** A brick tightens a threshold in the register's `[limits]`; the tool fails on a value
   weaker than S7's (G1). A brick that wants a check S7 does not require adds it in its own tools, beside the copy,
@@ -218,19 +222,28 @@ two bricks.
   and `--check-against` still refuses every new or grown entry (this baseline and the brick's other baselines,
   such as `code_rules_baseline.json`).
 
-**Next shared pieces (not yet built).** The same reasoning applies to other checks each brick has written for
-itself. Each moves to the Spec in its own change, with its own tests:
+**The shared helpers (owner request of 5 December 2026).** The same reasoning applies to checks each brick had
+written for itself; they are vendored with the gates, in the same folder and under the same pin:
 
-1. **The S6/G10 output comparison.** G10 defines what "identical" means (tables: values, dtypes, missingness;
-   refusal codes; records; report bytes; only listed volatile fields removed). Today each route test carries its
-   own scrubbing and comparison (preprocessing's `_scrub` and `VOLATILE`, CellPatcher's `_same_run_config`,
-   MorphoRelate's and fiberfeatures' frame checks). One helper in the Spec makes the definition one. The brick
-   keeps running its routes.
-2. **The S2/G7 fast-variant harness.** One generator of random, constant, missing and tied inputs and one
-   comparison of a fast variant with its canonical function, so the edge cases of S2 are the same everywhere.
-3. **`code_rules.py`.** It is already byte-identical in eight bricks and kept so by a SHA-256 test in each, but it
-   has no home: no repository owns its canonical copy. It moves to the Spec and is vendored with the gates.
-4. **Notebook execution (G9).** One runner that executes every notebook of a brick in CI.
+1. **The S6/G10 output comparison** ([`tools/gates/equivalence.py`](../../tools/gates/equivalence.py)). G10 defines
+   what "identical" means; each route test had carried its own scrubbing and comparison (preprocessing's `_scrub`
+   and `VOLATILE`, CellPatcher's `_same_run_config`, MorphoRelate's and fiberfeatures' frame checks). Now one
+   definition: tables with the same columns, dtypes, index and missing cells and bit-identical values (CSV read as
+   text, so no type inference hides a difference); records equal after removing only the volatile keys the brick
+   lists (default: timestamps and durations) and replacing the run roots; every other file byte for byte;
+   refusals by code. The brick keeps running its routes and choosing its volatile fields.
+2. **The S2/G7 fast-variant check** ([`tools/gates/fast_variants.py`](../../tools/gates/fast_variants.py)). One
+   generator of random, constant, missing, tied and all-missing inputs from fixed seeds, and one comparison of a
+   fast variant with its canonical function (structure, dtype, NaN equal to NaN, exact unless the test states a
+   tolerance; the same refusal when the canonical function refuses). G7 accepts a test that calls it on every case.
+3. **`code_rules.py`** ([`tools/gates/code_rules.py`](../../tools/gates/code_rules.py)). It was byte-identical in
+   eight bricks, kept so by a SHA-256 test in each, with no repository owning its canonical copy. The Spec owns it
+   now; its rules are unchanged (only its docstring says where it comes from). A brick imports it from
+   `tools/gates/`, and the gates' pin test replaces its SHA-256 test.
+4. **Notebook execution (G9)** ([`tools/gates/notebooks.py`](../../tools/gates/notebooks.py)). One runner executes
+   every notebook of a brick in a fresh kernel and fails on any error output. The register declares speed-up
+   replacements (each must still match, so one that stops applying fails), injected cells, and the notebooks CI
+   cannot run, each with a `why`; a notebook neither run nor excluded with a reason fails the gates.
 
 ## Rule owners
 

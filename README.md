@@ -266,7 +266,8 @@ writer or a brick that consumes the description.
   thin-wrapper and route-equivalence gates); shared math exported by its owning brick instead of copied.
   Amendment S9 (**accepted**, owner decision of 5 December 2026): the gates are one tool, [`tools/gates/`](tools/gates/README.md),
   vendored into every brick with its own pin by [`tools/vendor_gates.py`](tools/vendor_gates.py); each brick keeps
-  only its register, its baseline and its route tests.
+  only its register, its baseline and its route tests. The same folder holds the shared route-equivalence
+  comparison, fast-variant check, notebook runner and `code_rules.py`.
 
 ### Fixtures and goldens
 

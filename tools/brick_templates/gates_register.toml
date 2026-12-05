@@ -66,3 +66,17 @@ code = "CHANGE_ME_CODE"
 rule = "one line"
 applies_to = ["python", "cli"]
 tests = ["tests/test_route_equivalence.py::test_the_cli_refuses_as_python"]
+
+# G9: notebook execution (tools/gates/notebooks.py). Every notebook the [brick] globs find runs, unless
+# excluded with a why. "replace" speeds a notebook up in CI; each replacement must still match.
+[notebooks]
+timeout = 600
+
+# [[notebooks.run]]
+# path = "notebooks/CHANGE_ME.ipynb"
+# replace = { "N_ITERATIONS = 1000" = "N_ITERATIONS = 10" }
+# inject = [{ after = "Settings", source = "DATA = 'tests/data'" }]
+
+# [[notebooks.excluded]]
+# path = "notebooks/CHANGE_ME_gpu.ipynb"
+# why = "needs a GPU; owner decision of ..."

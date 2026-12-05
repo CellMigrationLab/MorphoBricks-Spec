@@ -122,4 +122,7 @@ module, it is code, not a fixture, with a pin of its own: re-pinning it never fo
   [`tools/brick_templates/gates_register.toml`](../tools/brick_templates/gates_register.toml)) and
   `tools/gates_baseline.json`. Their formats and the commands are in [`tools/gates/README.md`](../tools/gates/README.md).
 - **Running it:** `python tools/gates/gates.py` in the brick's check command; in CI on every pull request
-  `python tools/gates/gates.py --check-against origin/<base> --test-report <JUnit XML of the test run>`.
+  `python tools/gates/gates.py --check-against origin/<base> --test-report <JUnit XML of the test run>` and
+  `python tools/gates/notebooks.py`.
+- **The folder also holds** the shared helpers for the brick's tests (`equivalence.py`, `fast_variants.py`) and
+  `code_rules.py`, which replaces the brick's own `tools/code_rules.py` and its SHA-256 test.

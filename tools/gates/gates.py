@@ -44,6 +44,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # ``python -I`` does not add the script's folder
 
+import notebooks  # noqa: E402
 import scan  # noqa: E402
 from scan import Finding, Limits, Unit  # noqa: E402
 
@@ -249,12 +250,24 @@ def variant_tests(brick: Brick) -> list[tuple[dict, dict, dict[str, ast.AST]]]:
             for entry in brick.register.get("math", []) for variant in entry.get("fast_variants", [])]
 
 
+def _shared_check(test: ast.AST) -> bool:
+    """Return whether a test calls the shared ``check_fast_variant`` on every S2 case (no ``cases=``)."""
+    return any(isinstance(node, ast.Call) and scan.dotted(node.func, {}).rsplit(".", 1)[-1] == "check_fast_variant"
+               and not any(keyword.arg == "cases" for keyword in node.keywords) for node in ast.walk(test))
+
+
 def fast_variant_findings(brick: Brick) -> list[Finding]:
-    """G7: return each fast variant without a test that calls it and its canonical function on every edge case."""
+    """G7: return each fast variant without a test that calls it and its canonical function on every edge case.
+
+    A test covers the edge cases when it names them (constant, missing or NaN, tied), or when it
+    calls the shared ``fast_variants.check_fast_variant`` without narrowing its ``cases``.
+    """
     findings = []
     for entry, variant, tests in variant_tests(brick):
         text = " ".join(ast.unparse(node).lower() for node in tests.values())
         missing = [case for case, words in EDGE_CASES.items() if not any(word in text for word in words)]
+        if any(_shared_check(node) for node in tests.values()):
+            missing = []
         if not tests:
             missing = ["random data", *EDGE_CASES]
         if missing:
@@ -394,7 +407,8 @@ def all_findings(brick: Brick) -> tuple[list[Finding], list[str]]:
     for unit in {id(unit): unit for unit, _ in commands}.values():
         findings += scan.forbidden_imports(unit, wrappers.get("forbidden_imports", []))
     findings += fast_variant_findings(brick) + route_findings(brick)
-    return merged(findings), [*brick.problems, *register_problems(brick)]
+    notebook_problems = notebooks.plan(brick.root, register)[1]  # G9: every notebook run or excluded with a why
+    return merged(findings), [*brick.problems, *register_problems(brick), *notebook_problems]
 
 
 def merged(findings: Iterable[Finding]) -> list[Finding]:

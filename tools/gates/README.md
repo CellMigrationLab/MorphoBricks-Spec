@@ -9,8 +9,14 @@ S9). A defect or a new need is fixed in the Spec, then every brick re-pins.
 |---|---|
 | `scan.py` | The source scanners: G4 primitives, G5 duplicates, G6 constants, G8 layers, G9 thin wrappers |
 | `gates.py` | The runner: reads the brick, checks G3, G7 and G10, applies the baseline rules (G2) and G1 |
+| `equivalence.py` | For the brick's route tests (S6, G10): what "identical" means between two routes |
+| `fast_variants.py` | For the brick's fast-variant tests (S2, G7): the edge-case inputs and the comparison |
+| `notebooks.py` | G9's notebook execution: every notebook, top to bottom, in a fresh kernel |
+| `code_rules.py` | The MorphoBricks code standards Ruff does not check (file and function size, layers, ownership) |
 
-Standard library only, Python 3.11 or newer.
+`gates.py`, `scan.py` and `code_rules.py` are standard library only; `equivalence.py` and `fast_variants.py`
+import `numpy`/`pandas` when they compare arrays or tables, and `notebooks.py` needs `nbclient`, `nbformat` and
+`ipykernel`. Python 3.11 or newer.
 
 ## In a brick
 
@@ -46,8 +52,52 @@ python tools/gates/gates.py --check-against origin/main --test-report report.xml
 
 Wiring (G1): `tools/check.py` runs `python tools/gates/gates.py`; CI on every pull request runs it with
 `--check-against origin/${{ github.base_ref }}` (fetch the base first) and `--test-report` on the test run's
-report, and checks the copy with `python spec/tools/vendor_gates.py --into . --check`. A failing gate blocks the
-merge.
+report, runs `python tools/gates/notebooks.py`, and checks the copy with
+`python spec/tools/vendor_gates.py --into . --check`. A failing gate blocks the merge.
+
+## The helpers for the brick's own tests
+
+The brick's tests import them from the vendored folder (in `tests/conftest.py`:
+`sys.path.insert(0, str(ROOT / "tools" / "gates"))`).
+
+**Route equivalence (S6, G10).** The brick runs its routes; `equivalence` decides whether they agree:
+
+```python
+from equivalence import VOLATILE_KEYS, Volatile, assert_routes_identical, assert_same_refusal, read_output
+
+volatile = Volatile(keys=(*VOLATILE_KEYS, r"_sha256$"), files=["*.log"])  # only what the brick lists
+assert_routes_identical({"python": read_output(python_out, volatile), "cli": read_output(cli_out, volatile)})
+assert_same_refusal({"python": lambda: run(empty), "cli": lambda: main([str(empty)])}, code="E_EMPTY")
+```
+
+Tables (DataFrames, `.parquet`, `.csv`, `.tsv`; CSV read as text) must have the same columns, dtypes, index and
+missing cells and bit-identical values; records (`.json`, `.jsonl`, `.toml`) are compared after removing the
+volatile keys (default: timestamps and durations) and replacing the run roots by `<ROOT>`; every other file byte
+for byte, roots replaced. A refusal is compared by its code (the exception's `code`, else the first `UPPER_CASE`
+word of its message).
+
+**Fast variants (S2, G7).**
+
+```python
+from fast_variants import check_fast_variant
+
+def test_fast_d_equals_cohens_d():
+    check_fast_variant(cohens_d, fast_d, make_args=lambda x: (x[:32], x[32:]))
+```
+
+It runs both functions on random, constant, missing (NaN), tied and all-missing inputs from three seeds, and
+requires equal outputs (structure, dtype, NaN equal to NaN; exact unless the test gives `rtol`/`atol`) and the
+same exception class when the canonical function refuses. G7 accepts a test that calls it without `cases=`.
+
+**Notebooks (G9).** `python tools/gates/notebooks.py` executes every notebook the register's `[brick]`
+`notebooks` globs find, a copy in a temporary folder; any error output fails. The register's `[notebooks]`
+declares per-notebook `replace` (speed-ups; each must still match), `inject` (cells added after a title),
+`env`, `cwd`, `timeout`, and `[[notebooks.excluded]]` with a `why` for a notebook CI cannot run. Brick tests can
+call `notebooks.run_notebook(path, replace=..., inject=...)` directly.
+
+**Code rules.** `code_rules.py` is the shared file every brick used to hold as `tools/code_rules.py`, kept
+identical by a SHA-256 test. The brick's `tools/check.py` imports it from `tools/gates/`, and the pin test
+replaces the SHA-256 test.
 
 ## The baseline
 
@@ -75,6 +125,7 @@ it with `--lower-baseline`), so the baseline always equals the code.
 | `[route_callables]` | G10 | route name = the function a test calls to run it |
 | `[[routes]]` | G10 | `name`, `ships` (`script:<name>`, `entry-point:<group>:<name>`, `notebook:<path>`), `tests` |
 | `[[refusals]]` | G10 | `code`, `rule`, `applies_to` (route names), `tests` |
+| `[notebooks]` | G9 | `timeout`, `kernel`; `[[notebooks.run]]` `path`, `replace`, `inject`, `env`, `cwd`, `timeout`; `[[notebooks.excluded]]` `path`, `why` |
 
 ## What each gate checks
 
@@ -97,6 +148,7 @@ it with `--lower-baseline`), so the baseline always equals the code.
 - **G9:** notebook cells with `def`, `class`, `lambda`, loops, comprehensions, `raise`, imports outside the
   package, the standard library and the display helpers, numerical calls, or more than 15 code lines; CLI
   commands of more than 25 statements or with definitions or loops, and their modules' forbidden imports.
+- **G9 (register):** every notebook is run or excluded with a `why`; `notebooks.py` runs them.
 - **G10:** each shipped route has its register row and a test; each declared refusal is reached by a test on
   every route that applies it; a test the register names exists. With `--test-report`, each passed.
 

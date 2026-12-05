@@ -362,6 +362,22 @@ class RegisterGate(Toy):
         self.assertEqual(self.keys("G7"), [])
 
 
+    def test_the_shared_check_covers_the_edge_cases_unless_narrowed(self) -> None:
+        register = REGISTER.replace('what = "Cohen\'s d with the pooled SD"',
+                                    'what = "d"\nfast_variants = [{ name = "fast_d", home = "toy.stats" }]')
+        self.write("tools/gates_register.toml", register)
+        self.append("src/toy/stats.py", "\n\ndef fast_d(a, b):\n    return cohens_d(a, b)\n")
+        self.write("tests/test_fast.py", "from fast_variants import check_fast_variant\n\n\n"
+                                         "def test_fast():\n    check_fast_variant(cohens_d, fast_d)\n")
+        self.assertEqual(self.keys("G7"), [])
+        self.write("tests/test_fast.py", "def test_fast():\n    check_fast_variant(cohens_d, fast_d, cases=['random'])\n")
+        self.assertEqual(len(self.keys("G7")), 1)
+
+    def test_an_unexplained_notebook_exclusion_is_a_problem(self) -> None:
+        self.write("tools/gates_register.toml", REGISTER + '\n[[notebooks.excluded]]\npath = "notebooks/demo.ipynb"\n')
+        self.assertIn("G9 register: notebooks/demo.ipynb is excluded from execution without a 'why'", self.findings()[1])
+
+
 class RouteGate(Toy):
     """G10."""
 
