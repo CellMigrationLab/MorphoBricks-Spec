@@ -29,6 +29,8 @@
   setting that would be asked; exit status 3 with `execution.failed_images`; MorphoCoverage's record on a feature
   output; MorphoFeature's TOML settings and removed run-file CLI; one border rule per run through MorphoFeature; a
   user-fitted model's digest in `brick.weights`.
+  An amendment of 5 December 2026 is **proposed, not accepted**: MorphoCoverage's entry also reads any feature table
+  with the right keys ([T1-T13](#amendment-of-5-december-2026-proposed-morphocoverage-on-any-feature-table)).
 - **Amends:** nothing normative of experiment-v1, ADR 0001, ADR 0002, ADR 0004 or ADR 0005. It adds
   one row to the [conformance plan](../conformance-plan.md) §4 ("Run-folder entry"). No fixture,
   golden or validator changes (`python -I tools/audit/refval.py fixtures .` unchanged): the entry
@@ -919,6 +921,141 @@ An entry on a feature output records `run_folder.plane_histograms` as `{}`; prep
 and the key stays required. The digests of the tables read go in `run_folder` (identity); the feature output's own
 identity goes in `source` (information only). The entry verifies the export against MorphoFeature's `run_manifest.json`
 digests before reading a value; a mismatch is `coverage_export_malformed`.
+
+## Amendment of 5 December 2026 (proposed): MorphoCoverage on any feature table
+
+*Proposed for the owner's review; **not accepted**, not implemented. Where it is accepted, it amends
+[MorphoCoverage](#morphocoverage) and [A9](#a9-morphocoverage-on-a-feature-output-e8); every other part of this ADR is unchanged.*
+
+**Owner request (5 December 2026):** "morphocoverage should work on any table that has the right keys"; "We need to
+relax morphocoverage. It needs to be compatible with a broad range of format. One small function to check the table and
+another one to load it would likely do the trick."
+
+**Context.** MorphoCoverage's library already takes any table with the right keys: `validate_input_tables`,
+`check_tables`, `scan_design`, `report` and `feature_discovery` read an observation table and a FOV table in the format
+of its `docs/common/data_format.md`. Only the entry does not: `morphocoverage run` reads MorphoFeature's export alone
+(`coverage/<set>/coverage.json` schema 3, verified against `run_manifest.json`) and refuses a table
+(`coverage_export_missing`). So a feature brick's own output, such as `fiberfeatures run`'s `features.csv`, reaches the
+report only through Python code, and the only command-line alternative would be a second copy of MorphoFeature's
+exporter in every brick. This amendment lets the entry read a table, by the rules the library already applies.
+
+### T1. One entry, two inputs
+
+`morphocoverage run|check <input>` and `morphocoverage.run_folder(input, ...)` take either:
+
+- a **feature output** (unchanged: MorphoFeature's run folder with its export, verified as in [A9](#a9-morphocoverage-on-a-feature-output-e8)); or
+- a **feature table**: one file of observations, with an optional FOV table ([T5](#t5-the-fov-table)).
+
+The input kind is what the path is: a folder holding `coverage/<set>/coverage.json` is a feature output; a file is a
+feature table. Nothing else is accepted, and no file's content is read to decide (`coverage_input_missing`, naming both
+kinds).
+
+### T2. Formats
+
+CSV (`.csv`, comma), TSV (`.tsv`, `.tab`) and Parquet (`.parquet`). The format is the extension, or
+`table.format` when given; the delimiter is never sniffed. Parquet needs `pyarrow`, which MorphoCoverage does not
+declare: without it the table is refused with the install line, never read another way. An unknown extension is
+refused, naming the accepted ones. Identity columns are read as text (MorphoCoverage #659), so `01` stays `01`.
+
+### T3. The keys
+
+The keys are MorphoCoverage's data format, unchanged: a field identifier (`position_id`, `image_file` or `fov_id`),
+`condition`, `biological_repeat`, `repeat_group` (by which repeats are paired; required as the format requires it),
+`technical_repeat` when present, and the feature columns named in the settings (`common` features, as the guided
+answers name them). A table is accepted when it meets the format, whatever brick or software wrote it. A table is
+one object set, so `common.object_set` is not asked for it (`ENTRY_SETTING_INVALID` when given).
+
+### T4. Other column names, mapped explicitly
+
+A table whose columns carry other names is mapped in the settings, never guessed:
+
+```toml
+[table.columns]
+condition = "Treatment"
+biological_repeat = "Replicate"
+position_id = "ImageNumber"
+```
+
+Each mapped column is renamed before validation, and the mapping is recorded. The validator's near-miss rule stays: a
+column that looks like a key and is not mapped is refused, and its fix now also offers the `[table.columns]` line. This
+mapping is what makes the entry work with tables from many tools without guessing any key.
+
+### T5. The FOV table
+
+`table.fovs` names a second file, one row per acquired field, fields without observations included, in the same
+formats. Without it, the FOV table is rebuilt from the observations (`fov_table_from_observations`, as the library
+does), with its warning; the record holds `fovs_from_observations = true`, and the report says that fields without
+observations cannot be counted.
+
+### T6. Rows of several channels or planes
+
+A column that splits one field into several rows (`channel`, `z`, `t`) is never ignored (the near-miss rule). The
+settings say what it is: `table.group_cols = ["channel"]` analyses each value apart (the library's `group_cols`), or
+`table.select = {channel = "collagen"}` keeps the rows of one value. The choice is recorded.
+
+### T7. A feature column with no value
+
+A named feature column that holds no value in any row is dropped and listed in the record and the report, as
+MorphoFeature's exporter removes and lists it ([Q-T1](#questions-for-the-owner-on-this-amendment)); a column with some
+values keeps every value, missing ones included (no imputation).
+
+### T8. Two functions
+
+MorphoCoverage adds two public functions; neither adds a rule of its own. Both read the file(s) (T2), map the columns
+(T4), apply `table.select` (T6) and drop the empty feature columns (T7); then:
+
+- `check_table(path, settings=None, *, fovs=None) -> DataCheck` runs the existing `check_tables` and returns every
+  problem with its fix, without raising for bad data. `morphocoverage check <table>` calls it.
+- `load_table(path, settings=None, *, fovs=None) -> LoadedTable` returns the observation and FOV tables, the feature
+  columns, the SHA-256 of each file read and what was mapped, selected and dropped; it raises
+  `coverage_tables_refused` with every problem `check_table` finds. The entry and every workflow take its tables.
+
+The export reader may later read each exported table through `load_table`, so that one loader serves both inputs; that
+is not required by this amendment.
+
+### T9. Record and identity
+
+The input identity is the SHA-256 of each file read, with the `[table]` settings among the recorded choices
+(RE10). `run_folder` holds those digests and `plane_histograms` `{}`, as in A9; `source` holds the table's path
+(information only). A table has no producer manifest, so no digest is verified against one: its provenance is the
+user's, and the record says so (`input_kind = "feature_table"`).
+
+### T10. The control, and the output
+
+The control is `common.control` in the settings (a table has no description block to suggest it); without one, the
+questions that need a control say "not applicable: no control is declared", as the report already does. The output is
+`<table stem>__morphocoverage` next to the table (RE9 applied to its input).
+
+### T11. Refusals
+
+Two new codes of the same family: `coverage_input_missing` (the path is neither a feature output nor a file) and
+`coverage_table_unreadable` (an unknown extension, a missing `pyarrow`, a file that cannot be parsed, a mapped column
+that is not there). A table that fails the data format is `coverage_tables_refused`, with the validator's problems,
+unchanged.
+
+### T12. What does not change
+
+MorphoCoverage still imports neither preprocessing nor normalization and adds no dependency. The feature-output route,
+its verification against `run_manifest.json` and its codes are unchanged. E8 reads "given a feature output **or a feature
+table**".
+
+### T13. Conformance and migration
+
+- **Conformance (E8, amended):** `fiberfeatures run`'s `features.csv` from a run folder of `v01`, through
+  `morphocoverage run` with `table.select` on its channel, equals `report` on the same tables in Python; a table from
+  another tool through `[table.columns]`; and each T11 refusal before anything is computed or written.
+- **Migration:** a MorphoCoverage minor release (the two functions and the entry's table input); then fiberfeatures'
+  "Comparing conditions" page names `morphocoverage run features.csv`. MorphoFeature and preprocessing are unchanged.
+
+### Questions for the owner on this amendment
+
+- **Q-T1. A feature column with no value:** drop and list it (recommended, as MorphoFeature's exporter does), or refuse
+  the table naming it?
+- **Q-T2. Excel files:** out of scope (recommended: save as CSV; it would add a dependency), or read `.xlsx` when
+  `openpyxl` is installed?
+- **Q-T3. A FOV table from fiberfeatures:** should `fiberfeatures run` also write a FOV table (every processed and
+  valid-empty field), so empty fields count? Its `status.csv` lists failed images too, which must not read as empty
+  fields, so it cannot serve as is.
 
 ## Open questions for the owner
 
