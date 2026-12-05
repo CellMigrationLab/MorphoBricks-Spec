@@ -258,10 +258,12 @@ writer or a brick that consumes the description.
   and [ADR 0011](docs/adr/0011-brick-settings.md#amendment-of-2-december-2026-as-built-in-v0100)). The owner answered
   its two questions on 2 December 2026: the section is `[entry]`, and shared keys (`channel_ids`, `device`,
   `keep_border_objects`) go in `[common]`.
-- [ADR 0014](docs/adr/0014-single-route.md) (**proposed** 5 December 2026, not accepted): one core per brick, one
+- [ADR 0014](docs/adr/0014-single-route.md) (**accepted**, owner decision of 5 December 2026): one core per brick, one
   orchestration per task, thin routes. Math (formulas, edge rules, constants) implemented once, faster variants tested
   against it; the Python API, CLI and notebooks run the same steps with the same defaults; a route-equivalence test,
-  a duplicate gate and a layer gate in every brick; shared math exported by its owning brick instead of copied.
+  ten mechanical gates G1-G10 in CI
+  (shrink-only baselines, a register of canonical math, primitive-call, duplicate, constants, fast-variant, layer,
+  thin-wrapper and route-equivalence gates); shared math exported by its owning brick instead of copied.
 
 ### Fixtures and goldens
 

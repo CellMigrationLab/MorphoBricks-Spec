@@ -1,7 +1,9 @@
 # ADR 0014: one core per brick, one orchestration, thin routes
 
-- **Status:** **Proposed** (5 December 2026), not accepted. Requested by the owner on 5 December 2026 after an audit of
-  MorphoCoverage against the owner's standard (quoted in [Context](#context)).
+- **Status:** **Accepted** (owner decision of 5 December 2026), after the gates were made mechanical
+  ([S7](#s7-gates)). Requested by the owner on 5 December 2026 after an audit of MorphoCoverage against the owner's
+  standard (quoted in [Context](#context)). **Effective for new code at once.** Existing code migrates brick by brick
+  ([Migration](#migration)); until a brick's gates are in place, its `AGENTS.md` records which gates are still missing.
 - **Applies to:** every brick (CellPatcher, MorphoObjects, MorphoEmbed, MorphoRelate, fiberfeatures, MorphoCoverage,
   MorphoFeature, preprocessing, normalization).
 - **Complements:** [ADR 0002](0002-shared-request-resolver.md) AR2 and AR4 (two routes kept; cross-route conformance between
@@ -85,15 +87,86 @@ byte-identical reports where the content is deterministic. This is the within-br
 
 ### S7. Gates
 
-Each brick runs, in its check command:
+The gates are mechanical, so they do not depend on review. Each brick meets **every** minimum below. A brick may use
+stricter tools, never weaker ones.
 
-- a **duplicate gate** (the brick's own tool, for example MorphoCoverage `tools/duplicates.py` or a jscpd/AST scan) whose
-  baseline may only shrink;
-- a **layer gate** that refuses imports from the wrong direction (core importing orchestration or wrappers;
-  orchestration importing wrappers);
-- a check that each scientific constant is defined once (a search for its literal value outside its home module).
+**G1. Where the gates run.** Every gate runs in the brick's check command **and** in CI on every pull request, and it
+blocks the merge. A gate that cannot run (a missing tool or file) **fails**; it does not skip. A skipped route or
+equivalence test counts as a failure in CI.
 
-A brick documents its gate commands in its `AGENTS.md`.
+**G2. Baselines only shrink.** A gate that allows known exceptions reads them from a checked-in baseline:
+
+- each entry names its file, function and a one-line reason;
+- the gate compares the baseline with the base branch's (`--check-against origin/main` or equivalent) and refuses any
+  new or grown entry;
+- raising a baseline, loosening a threshold or disabling a gate needs the owner's recorded decision, quoted in the
+  commit;
+- a gate that edits its own baseline in a normal run is refused; regeneration is an explicit command.
+
+**G3. Register of canonical math.** Each brick keeps a machine-readable register (for example MorphoCoverage's
+`function_index`) of its canonical math: each formula, statistic, edge rule and scientific constant, with its home
+module and the fast variants tied to it. The gates below read it.
+
+**G4. Primitive-call gate.** Clone detectors miss a formula re-derived in different code, as most of the audit's
+findings were. So the numerical primitives that implement statistics may be called **only** from the home modules
+named in the register:
+
+- the default list is `scipy.stats` tests and distributions, `false_discovery_control`, `ttest_*`, `np.var`/`np.std`
+  with `ddof`, `np.median` of absolute deviations, `np.log` of ratios of means, permutation draws (`rng.permutation`,
+  `rng.random` used as permutation keys) and bootstrap draws (`rng.choice`, `rng.integers` used as resampling indices);
+- each brick extends the list with its own primitives;
+- a call elsewhere is refused unless it is in the baseline (G2).
+
+**G5. Duplicate gate.** The function bodies are parsed (AST), and identifiers and literals are normalised. Any pair of
+bodies of 6 statements or more that are equal after normalisation, or whose token similarity is 0.85 or more, is
+refused unless it is in the baseline. A text clone detector (for example jscpd, minimum 50 tokens) runs as well over
+the code and the notebooks.
+
+**G6. Constants gate.** Each scientific constant (α, minimum repeats, effect caps, permutation counts, tolerances) is
+assigned once, in its home module. The gate reads the AST, not the text. It refuses:
+
+- a second assignment of a registered constant's name;
+- a function default, comparison or keyword argument whose literal equals a registered constant's value, in a module
+  that does not import that constant.
+
+Strings, comments and plot geometry are not scanned.
+
+**G7. Fast-variant gate.** Every fast variant in the register names its canonical function. The gate refuses a variant
+unless a test calls both, on random data and on the edge cases of S2: constant, missing and tied values.
+
+**G8. Layer gate.** Import contracts (for example `import-linter`) refuse:
+
+- core importing orchestration or wrappers;
+- orchestration importing wrappers;
+- wrappers importing a private module (`_name`) or a core module directly.
+
+A wrapper uses only the public orchestration API.
+
+**G9. Thin-wrapper gate.** For each CLI command and notebook code cell, the AST is checked. The gate refuses:
+
+- `def`, `class` or `lambda`;
+- loops or comprehensions over data;
+- imports other than the brick's public API, the standard library and the display helpers listed in the brick's
+  `AGENTS.md`;
+- numerical calls (G4's list, plus `numpy`, `pandas` or `scipy` computations other than display);
+- a CLI command body of more than 25 statements, or a notebook cell of more than 15 lines.
+
+Every notebook is also executed in CI.
+
+**G10. Route-equivalence gate.** The S6 test runs:
+
+- on the Spec fixtures and on one input that each declared refusal is expected to reject;
+- for every route the brick documents.
+
+It compares the tables (values, dtypes, missingness), the refusal codes, the records (settings, input identity) and the
+report files byte for byte, after removing only the fields listed as volatile (timestamps, durations, absolute paths).
+A new route without its row in this test is refused.
+
+A brick documents its gate commands and its register in its `AGENTS.md`.
+
+**What the gates do not catch.** Two formulas that compute the same quantity with different primitives (for example a
+hand-written sum of squares instead of `np.var`) can pass G4 and G5. Review still checks new math against the register,
+and the S6 test catches such a copy only when the two routes reach it.
 
 ### S8. Cross-brick reuse
 
@@ -105,15 +178,18 @@ whose scientific scope the math belongs to; a new public function follows that b
 
 | Rule | Owned by | Enforced in |
 |---|---|---|
-| S1 layers, S7 layer gate | each brick | its `AGENTS.md` and check command |
-| S2 math once, S8 reuse | the brick whose scope the math belongs to | duplicate gate; equivalence tests for fast variants |
-| S3, S4 one orchestration, same steps | each brick | S6 route-equivalence test |
-| S5 thin notebooks | each brick | notebook execution test |
+| Gate minimums G1, G2 | this Spec | each brick's CI |
+| S1 layers | each brick | G8 layer gate, G9 thin-wrapper gate |
+| S2 math once, S8 reuse | the brick whose scope the math belongs to | G3 register, G4 primitive calls, G5 duplicates, G6 constants, G7 fast variants |
+| S3, S4 one orchestration, same steps | each brick | G10 route-equivalence gate |
+| S5 thin notebooks | each brick | G9 thin-wrapper gate, notebook execution in CI |
 | Cross-brick routes | this Spec | [ADR 0002](0002-shared-request-resolver.md) AR4, [ADR 0007](0007-run-folder-entry.md) RE12 |
 
 ## Migration
 
 - Each brick audits itself against S1-S8 and records its findings in an issue.
+- Each brick adds the gates G1-G10. For existing code, the first baseline is the audit's list of findings, and it
+  only shrinks from then on (G2).
 - A fix that changes numbers (a duplicated formula replaced by the canonical one, a unified edge rule) is a
   numerical change: it needs the owner's decision, a CHANGELOG entry and a new minor version, and its consumers are
   re-pinned at the release.
