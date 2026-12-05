@@ -105,3 +105,21 @@ same code. Its pin is separate from the fixtures pin, so neither forces the othe
 - **Against the Spec:** `python spec/tools/vendor_settings.py --into . --package <pkg> --check`.
 - **In the brick's `pyproject.toml`:** the layer `"<pkg>._brick_settings" = "io"`. The file
   already fits a line length of 100 and the shared code rules.
+
+## The ADR 0014 gates: a tool, its own pin
+
+The gates of [ADR 0014](adr/0014-single-route.md) S7 are one tool shared by every brick (S9). Like the settings
+module, it is code, not a fixture, with a pin of its own: re-pinning it never forces a fixture or settings re-pin.
+
+- **Vendor:** `python tools/vendor_gates.py --into <brick root> [--commit <sha>]` writes the folder
+  `tools/gates/` (from the git objects of the commit, in binary mode) and `tools/gates.PIN` (repository, full
+  commit, git tree ID of the folder). A file of the brick's own in `tools/gates/` stops it; files a newer Spec
+  dropped are removed.
+- **Offline check:** copy [`tools/brick_templates/test_gates_pin.py`](../tools/brick_templates/test_gates_pin.py)
+  to `tests/`. It fails on any changed, added or missing byte (`__pycache__` ignored, CRLF compared as LF).
+- **Against the Spec:** `python spec/tools/vendor_gates.py --into . --check`.
+- **The brick's own files:** `tools/gates_register.toml` (from
+  [`tools/brick_templates/gates_register.toml`](../tools/brick_templates/gates_register.toml)) and
+  `tools/gates_baseline.json`. Their formats and the commands are in [`tools/gates/README.md`](../tools/gates/README.md).
+- **Running it:** `python tools/gates/gates.py` in the brick's check command; in CI on every pull request
+  `python tools/gates/gates.py --check-against origin/<base> --test-report <JUnit XML of the test run>`.

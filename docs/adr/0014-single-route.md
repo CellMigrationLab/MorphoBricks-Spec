@@ -4,6 +4,11 @@
   ([S7](#s7-gates)). Requested by the owner on 5 December 2026 after an audit of MorphoCoverage against the owner's
   standard (quoted in [Context](#context)). **Effective for new code at once.** Existing code migrates brick by brick
   ([Migration](#migration)); until a brick's gates are in place, its `AGENTS.md` records which gates are still missing.
+  **Amendment of 5 December 2026 (proposed, at the owner's request): [S9](#s9-one-gate-tool-shared-by-every-brick).**
+  The gates G2-G10 are implemented once, in this Spec (`tools/gates/`), and vendored into every brick as a pinned
+  copy, instead of each brick writing its own. Requested after a review found two independent implementations
+  (preprocessing PRs #631 and #632, fiberfeatures branch `claude/sleepy-keller-etp4ba`) that already disagreed on G4,
+  G6, G8 and on the register and baseline formats.
 - **Applies to:** every brick (CellPatcher, MorphoObjects, MorphoEmbed, MorphoRelate, fiberfeatures, MorphoCoverage,
   MorphoFeature, preprocessing, normalization).
 - **Complements:** [ADR 0002](0002-shared-request-resolver.md) AR2 and AR4 (two routes kept; cross-route conformance between
@@ -174,11 +179,66 @@ When two bricks need the same math, the owning brick exports it as a public func
 (as fiberfeatures depends on MorphoCoverage's `feature_discovery`), rather than copying it. The owning brick is the one
 whose scientific scope the math belongs to; a new public function follows that brick's API-change rules.
 
+### S9. One gate tool, shared by every brick
+
+*Amendment of 5 December 2026, proposed.* S2 applied to the gates themselves: a gate is a rule, and a rule
+implemented twice drifts. Two bricks had already implemented G4-G9 separately, and the two disagreed (the log of
+any ratio against the log of a ratio of means in G4; aliased imports followed or not; homes per primitive or per
+module; incompatible register and baseline files). A brick passing "G4" would not have meant the same thing in
+two bricks.
+
+- **One implementation, in this Spec.** The gates G1-G10 are implemented once, in
+  [`tools/gates/`](../../tools/gates/README.md) (`scan.py`: the scanners of G4, G5, G6, G8, G9; `gates.py`: G3,
+  G7, G10, the baseline rules of G2 and the failure rules of G1). Standard library only. The Spec's own tests
+  ([`tools/test_gates.py`](../../tools/test_gates.py)) hold, for each gate, a case it must refuse and a case it
+  must accept.
+- **Vendored, never edited.** Each brick holds a byte-identical copy in `tools/gates/`, written by
+  [`tools/vendor_gates.py`](../../tools/vendor_gates.py) with its pin in `tools/gates.PIN` (the Spec commit and the
+  folder's git tree ID), as the fixtures (`vendor.py`) and the settings module (`vendor_settings.py`) are. The
+  brick's offline test ([template](../../tools/brick_templates/test_gates_pin.py)) and
+  `vendor_gates.py --check` in CI fail on any changed byte. The pin is its own: re-pinning the gates never forces a
+  fixture or settings re-pin.
+- **What stays in the brick.** Only what is the brick's own: the register `tools/gates_register.toml` (G3, and the
+  gates' configuration: package, wrappers, commands, routes, refusals); the baseline `tools/gates_baseline.json`
+  (G2); the layer of each module in `pyproject.toml` (the `code_rules.py` layers, read by G8); and the
+  route-equivalence tests themselves (S6), since only the brick can run its routes. The formats are those of
+  `tools/gates/README.md`, the same in every brick.
+- **Stricter, never weaker.** A brick tightens a threshold in the register's `[limits]`; the tool fails on a value
+  weaker than S7's (G1). A brick that wants a check S7 does not require adds it in its own tools, beside the copy,
+  never in it. A check every brick needs goes to the Spec.
+- **A defect is fixed in the Spec.** A brick that finds a gate defect opens a Spec issue; the fix lands in the
+  Spec with a refuse-and-accept test, then bricks re-pin. A re-pin whose stricter gate finds existing code is the
+  one case where a baseline may grow without a new owner decision: the re-pin's commit quotes the Spec commit and
+  the Spec pull request that changed the gate, whose merge was the owner's decision.
+- **G1 made mechanical for skips.** `gates.py --test-report <JUnit XML>` fails when a test the gates rely on (each
+  route row, each refusal, each fast variant's test) is skipped, failed or absent from the run, so "a skipped
+  route or equivalence test counts as a failure in CI" no longer depends on review.
+- **Baseline entries** are keyed without line numbers and record the gate, file, function, what, size and a
+  one-line reason (G2). `--lower-baseline` only lowers; `--write-baseline --reason` is the explicit regeneration,
+  and `--check-against` still refuses every new or grown entry (this baseline and the brick's other baselines,
+  such as `code_rules_baseline.json`).
+
+**Next shared pieces (not yet built).** The same reasoning applies to other checks each brick has written for
+itself. Each moves to the Spec in its own change, with its own tests:
+
+1. **The S6/G10 output comparison.** G10 defines what "identical" means (tables: values, dtypes, missingness;
+   refusal codes; records; report bytes; only listed volatile fields removed). Today each route test carries its
+   own scrubbing and comparison (preprocessing's `_scrub` and `VOLATILE`, CellPatcher's `_same_run_config`,
+   MorphoRelate's and fiberfeatures' frame checks). One helper in the Spec makes the definition one. The brick
+   keeps running its routes.
+2. **The S2/G7 fast-variant harness.** One generator of random, constant, missing and tied inputs and one
+   comparison of a fast variant with its canonical function, so the edge cases of S2 are the same everywhere.
+3. **`code_rules.py`.** It is already byte-identical in eight bricks and kept so by a SHA-256 test in each, but it
+   has no home: no repository owns its canonical copy. It moves to the Spec and is vendored with the gates.
+4. **Notebook execution (G9).** One runner that executes every notebook of a brick in CI.
+
 ## Rule owners
 
 | Rule | Owned by | Enforced in |
 |---|---|---|
 | Gate minimums G1, G2 | this Spec | each brick's CI |
+| The gate tool G1-G10 ([S9](#s9-one-gate-tool-shared-by-every-brick)) | this Spec (`tools/gates/`) | each brick's check command and CI, through its pinned copy |
+| The register, the baseline, the route-equivalence tests | each brick | the shared gate tool |
 | S1 layers | each brick | G8 layer gate, G9 thin-wrapper gate |
 | S2 math once, S8 reuse | the brick whose scope the math belongs to | G3 register, G4 primitive calls, G5 duplicates, G6 constants, G7 fast variants |
 | S3, S4 one orchestration, same steps | each brick | G10 route-equivalence gate |
@@ -188,8 +248,14 @@ whose scientific scope the math belongs to; a new public function follows that b
 ## Migration
 
 - Each brick audits itself against S1-S8 and records its findings in an issue.
-- Each brick adds the gates G1-G10. For existing code, the first baseline is the audit's list of findings, and it
-  only shrinks from then on (G2).
+- Each brick adds the gates G1-G10 by vendoring the shared tool ([S9](#s9-one-gate-tool-shared-by-every-brick)),
+  writing its register and wiring the tool into its check command and CI. For existing code, the first baseline is
+  the audit's list of findings (`--write-baseline --reason`), and it only shrinks from then on (G2).
+- The bricks that started their own gate code (preprocessing PRs #631 and #632; fiberfeatures branch
+  `claude/sleepy-keller-etp4ba`; MorphoCoverage's older `tools/` checks that cover parts of G2, G3, G5 and G8) move
+  to the shared tool: their registers and baselines are converted, keeping every entry's reason, and their own gate
+  scripts are removed. A finding the shared tool reports that the brick's script did not is a finding, baselined
+  with the audit's reason, not a reason to keep the brick's script.
 - A fix that changes numbers (a duplicated formula replaced by the canonical one, a unified edge rule) is a
   numerical change: it needs the owner's decision, a CHANGELOG entry and a new minor version, and its consumers are
   re-pinned at the release.
