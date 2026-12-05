@@ -4,6 +4,13 @@
   ([S7](#s7-gates)). Requested by the owner on 5 December 2026 after an audit of MorphoCoverage against the owner's
   standard (quoted in [Context](#context)). **Effective for new code at once.** Existing code migrates brick by brick
   ([Migration](#migration)); until a brick's gates are in place, its `AGENTS.md` records which gates are still missing.
+  **Amendment S9 of 5 December 2026: accepted (owner decision of 5 December 2026), requested by the owner the same day: [S9](#s9-one-gate-tool-shared-by-every-brick).**
+  The gates G1-G10 are implemented once, in this Spec (`tools/gates/`), and vendored into every brick as a pinned
+  copy, instead of each brick writing its own. Requested after a review found two independent implementations
+  (preprocessing PRs #631 and #632, fiberfeatures branch `claude/sleepy-keller-etp4ba`) that already disagreed on G4,
+  G6, G8 and on the register and baseline formats. Extended the same day at the owner's request with four shared
+  helpers in the same folder: the route-equivalence comparison, the fast-variant check, `code_rules.py` and the
+  notebook runner.
 - **Applies to:** every brick (CellPatcher, MorphoObjects, MorphoEmbed, MorphoRelate, fiberfeatures, MorphoCoverage,
   MorphoFeature, preprocessing, normalization).
 - **Complements:** [ADR 0002](0002-shared-request-resolver.md) AR2 and AR4 (two routes kept; cross-route conformance between
@@ -174,11 +181,79 @@ When two bricks need the same math, the owning brick exports it as a public func
 (as fiberfeatures depends on MorphoCoverage's `feature_discovery`), rather than copying it. The owning brick is the one
 whose scientific scope the math belongs to; a new public function follows that brick's API-change rules.
 
+### S9. One gate tool, shared by every brick
+
+*Amendment of 5 December 2026, **accepted** (owner decision of 5 December 2026).* S2 applied to the gates themselves: a gate is a rule, and a rule
+implemented twice drifts. Two bricks had already implemented G4-G9 separately, and the two disagreed (the log of
+any ratio against the log of a ratio of means in G4; aliased imports followed or not; homes per primitive or per
+module; incompatible register and baseline files). A brick passing "G4" would not have meant the same thing in
+two bricks.
+
+- **One implementation, in this Spec.** The gates G1-G10 are implemented once, in
+  [`tools/gates/`](../../tools/gates/README.md) (`scan.py`: the scanners of G4, G5, G6, G8, G9; `gates.py`: G3,
+  G7, G10, the baseline rules of G2 and the failure rules of G1). Standard library only. The Spec's own tests
+  ([`tools/test_gates.py`](../../tools/test_gates.py)) hold, for each gate, a case it must refuse and a case it
+  must accept.
+- **Vendored, never edited.** Each brick holds a byte-identical copy in `tools/gates/`, written by
+  [`tools/vendor_gates.py`](../../tools/vendor_gates.py) with its pin in `tools/gates.PIN` (the Spec commit and the
+  folder's git tree ID), as the fixtures (`vendor.py`) and the settings module (`vendor_settings.py`) are. The
+  brick's offline test ([template](../../tools/brick_templates/test_gates_pin.py)) and
+  `vendor_gates.py --check` in CI fail on any changed byte. The pin is its own: re-pinning the gates never forces a
+  fixture or settings re-pin.
+- **What stays in the brick.** Only what is the brick's own: the register `tools/gates_register.toml` (G3, and
+  the gates' configuration: package, wrappers, commands, routes, refusals, notebooks); the baseline
+  `tools/gates_baseline.json` (G2); the layer of each module in `pyproject.toml` (the `code_rules.py` layers, read
+  by G8); and the route-equivalence and fast-variant tests themselves (S6, S2), since only the brick can run its
+  routes and its functions. Those tests use the shared helpers below; the brick's own `tools/code_rules.py` and its
+  own output-comparison, fast-variant and notebook-running code go. The formats are those of
+  `tools/gates/README.md`, the same in every brick.
+- **Stricter, never weaker.** A brick tightens a threshold in the register's `[limits]`; the tool fails on a value
+  weaker than S7's (G1). A brick that wants a check S7 does not require adds it in its own tools, beside the copy,
+  never in it. A check every brick needs goes to the Spec.
+- **A defect is fixed in the Spec.** A brick that finds a gate defect opens a Spec issue; the fix lands in the
+  Spec with a refuse-and-accept test, then bricks re-pin. A re-pin whose stricter gate finds existing code is the
+  one case where a baseline may grow without a new owner decision: the re-pin's commit quotes the Spec commit and
+  the Spec pull request that changed the gate, whose merge was the owner's decision.
+- **G1 made mechanical for skips.** `gates.py --test-report <JUnit XML>` fails when a test the gates rely on (each
+  route row, each refusal, each fast variant's test) is skipped, failed or absent from the run, so "a skipped
+  route or equivalence test counts as a failure in CI" no longer depends on review.
+- **Baseline entries** are keyed without line numbers and record the gate, file, function, what, size and a
+  one-line reason (G2). `--lower-baseline` only lowers; `--write-baseline --reason` is the explicit regeneration,
+  and `--check-against` still refuses every new or grown entry (this baseline and the brick's other baselines,
+  such as `code_rules_baseline.json`) and every loosening of the register against the base (a raised limit, a
+  new primitive home, a dropped constant, route, refusal, baseline or wrapper rule). The owner's recorded
+  decision is quoted in the commit as an `Owner-decision: ...` trailer, which admits them and is printed.
+
+**The shared helpers (owner request of 5 December 2026).** The same reasoning applies to checks each brick had
+written for itself; they are vendored with the gates, in the same folder and under the same pin:
+
+1. **The S6/G10 output comparison** ([`tools/gates/equivalence.py`](../../tools/gates/equivalence.py)). G10 defines
+   what "identical" means; each route test had carried its own scrubbing and comparison (preprocessing's `_scrub`
+   and `VOLATILE`, CellPatcher's `_same_run_config`, MorphoRelate's and fiberfeatures' frame checks). Now one
+   definition: tables with the same columns, dtypes, index and missing cells and bit-identical values (CSV read as
+   text, so no type inference hides a difference); records equal after removing only the volatile keys the brick
+   lists (default: timestamps and durations) and replacing the run roots; every other file byte for byte;
+   refusals by code. The brick keeps running its routes and choosing its volatile fields.
+2. **The S2/G7 fast-variant check** ([`tools/gates/fast_variants.py`](../../tools/gates/fast_variants.py)). One
+   generator of random, constant, missing, tied and all-missing inputs from fixed seeds, and one comparison of a
+   fast variant with its canonical function (structure, dtype, NaN equal to NaN, exact unless the test states a
+   tolerance; the same refusal when the canonical function refuses). G7 accepts a test that calls it on every case.
+3. **`code_rules.py`** ([`tools/gates/code_rules.py`](../../tools/gates/code_rules.py)). It was byte-identical in
+   eight bricks, kept so by a SHA-256 test in each, with no repository owning its canonical copy. The Spec owns it
+   now; its rules are unchanged (only its docstring says where it comes from). A brick imports it from
+   `tools/gates/`, and the gates' pin test replaces its SHA-256 test.
+4. **Notebook execution (G9)** ([`tools/gates/notebooks.py`](../../tools/gates/notebooks.py)). One runner executes
+   every notebook of a brick in a fresh kernel and fails on any error output. The register declares speed-up
+   replacements (each must still match, so one that stops applying fails), injected cells, and the notebooks CI
+   cannot run, each with a `why`; a notebook neither run nor excluded with a reason fails the gates.
+
 ## Rule owners
 
 | Rule | Owned by | Enforced in |
 |---|---|---|
 | Gate minimums G1, G2 | this Spec | each brick's CI |
+| The gate tool G1-G10 ([S9](#s9-one-gate-tool-shared-by-every-brick)) | this Spec (`tools/gates/`) | each brick's check command and CI, through its pinned copy |
+| The register, the baseline, the route-equivalence tests | each brick | the shared gate tool |
 | S1 layers | each brick | G8 layer gate, G9 thin-wrapper gate |
 | S2 math once, S8 reuse | the brick whose scope the math belongs to | G3 register, G4 primitive calls, G5 duplicates, G6 constants, G7 fast variants |
 | S3, S4 one orchestration, same steps | each brick | G10 route-equivalence gate |
@@ -188,8 +263,14 @@ whose scientific scope the math belongs to; a new public function follows that b
 ## Migration
 
 - Each brick audits itself against S1-S8 and records its findings in an issue.
-- Each brick adds the gates G1-G10. For existing code, the first baseline is the audit's list of findings, and it
-  only shrinks from then on (G2).
+- Each brick adds the gates G1-G10 by vendoring the shared tool ([S9](#s9-one-gate-tool-shared-by-every-brick)),
+  writing its register and wiring the tool into its check command and CI. For existing code, the first baseline is
+  the audit's list of findings (`--write-baseline --reason`), and it only shrinks from then on (G2).
+- The bricks that started their own gate code (preprocessing PRs #631 and #632; fiberfeatures branch
+  `claude/sleepy-keller-etp4ba`; MorphoCoverage's older `tools/` checks that cover parts of G2, G3, G5 and G8) move
+  to the shared tool: their registers and baselines are converted, keeping every entry's reason, and their own gate
+  scripts are removed. A finding the shared tool reports that the brick's script did not is a finding, baselined
+  with the audit's reason, not a reason to keep the brick's script.
 - A fix that changes numbers (a duplicated formula replaced by the canonical one, a unified edge rule) is a
   numerical change: it needs the owner's decision, a CHANGELOG entry and a new minor version, and its consumers are
   re-pinned at the release.
