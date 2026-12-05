@@ -264,7 +264,7 @@ writer or a brick that consumes the description.
   ten mechanical gates G1-G10 in CI
   (shrink-only baselines, a register of canonical math, primitive-call, duplicate, constants, fast-variant, layer,
   thin-wrapper and route-equivalence gates); shared math exported by its owning brick instead of copied.
-  Amendment S9 (proposed, 5 December 2026): the gates are one tool, [`tools/gates/`](tools/gates/README.md),
+  Amendment S9 (**accepted**, owner decision of 5 December 2026): the gates are one tool, [`tools/gates/`](tools/gates/README.md),
   vendored into every brick with its own pin by [`tools/vendor_gates.py`](tools/vendor_gates.py); each brick keeps
   only its register, its baseline and its route tests.
 

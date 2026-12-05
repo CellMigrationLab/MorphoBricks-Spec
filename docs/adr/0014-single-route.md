@@ -4,7 +4,7 @@
   ([S7](#s7-gates)). Requested by the owner on 5 December 2026 after an audit of MorphoCoverage against the owner's
   standard (quoted in [Context](#context)). **Effective for new code at once.** Existing code migrates brick by brick
   ([Migration](#migration)); until a brick's gates are in place, its `AGENTS.md` records which gates are still missing.
-  **Amendment of 5 December 2026 (proposed, at the owner's request): [S9](#s9-one-gate-tool-shared-by-every-brick).**
+  **Amendment S9 of 5 December 2026: accepted (owner decision of 5 December 2026), requested by the owner the same day: [S9](#s9-one-gate-tool-shared-by-every-brick).**
   The gates G2-G10 are implemented once, in this Spec (`tools/gates/`), and vendored into every brick as a pinned
   copy, instead of each brick writing its own. Requested after a review found two independent implementations
   (preprocessing PRs #631 and #632, fiberfeatures branch `claude/sleepy-keller-etp4ba`) that already disagreed on G4,
@@ -181,7 +181,7 @@ whose scientific scope the math belongs to; a new public function follows that b
 
 ### S9. One gate tool, shared by every brick
 
-*Amendment of 5 December 2026, proposed.* S2 applied to the gates themselves: a gate is a rule, and a rule
+*Amendment of 5 December 2026, **accepted** (owner decision of 5 December 2026).* S2 applied to the gates themselves: a gate is a rule, and a rule
 implemented twice drifts. Two bricks had already implemented G4-G9 separately, and the two disagreed (the log of
 any ratio against the log of a ratio of means in G4; aliased imports followed or not; homes per primitive or per
 module; incompatible register and baseline files). A brick passing "G4" would not have meant the same thing in
