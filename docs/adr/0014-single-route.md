@@ -11,9 +11,6 @@
   G6, G8 and on the register and baseline formats. Extended the same day at the owner's request with four shared
   helpers in the same folder: the route-equivalence comparison, the fast-variant check, `code_rules.py` and the
   notebook runner.
-  **Amendment S10 of 6 December 2026: proposed, not accepted: [S10](#s10-four-more-gates-and-the-gates-as-built).**
-  Four more mechanical gates (G11-G14) from a review of the ADRs against the shared tool, and two clarifications that
-  record what G9 and G10 check as built.
 - **Applies to:** every brick (CellPatcher, MorphoObjects, MorphoEmbed, MorphoRelate, fiberfeatures, MorphoCoverage,
   MorphoFeature, preprocessing, normalization).
 - **Complements:** [ADR 0002](0002-shared-request-resolver.md) AR2 and AR4 (two routes kept; cross-route conformance between
@@ -249,33 +246,6 @@ written for itself; they are vendored with the gates, in the same folder and und
    every notebook of a brick in a fresh kernel and fails on any error output. The register declares speed-up
    replacements (each must still match, so one that stops applying fails), injected cells, and the notebooks CI
    cannot run, each with a `why`; a notebook neither run nor excluded with a reason fails the gates.
-
-### S10. Four more gates, and the gates as built
-
-**Proposed, not accepted (6 December 2026).** From a review of ADRs 0001-0015 against `tools/gates/` after every brick
-was migrated to S9. Each proposed gate reads static files only, refuses a defect the bricks have actually had, and
-would be added to the shared tool (`tools/gates/`), so each brick only re-pins.
-
-| Gate | Rule it enforces | What it reads | Defect it refuses |
-|---|---|---|---|
-| **G11. Declared defaults from the closed list** | [ADR 0007](0007-run-folder-entry.md) RE5 and E5; [ADR 0011](0011-brick-settings.md) | The brick's `entry_settings.json` and defaults TOML, against a machine-readable closed list the Spec publishes (`tools/gates/defaults.toml`, new) | A default the Spec does not define, or a manifest default unequal to the defaults file (today left to "the brick's own test", ADR 0007) |
-| **G12. Shared `[common]` keys identical** | ADR 0011 `[common]`; [ADR 0013](0013-one-entry-settings-section.md) owner answers of 2 December 2026 | The brick's defaults TOML, against a Spec table of shared keys (`channel_ids`, `device`, `keep_border_objects`) with type, allowed values, default and `affects_values` | A shared key declared under another section, name, type or default (the five conventions of ADR 0013's context); `device` declared as not affecting values (#66 decision 3) |
-| **G13. Every refusal code registered** | ADR 0007 `RUN_FOLDER_*` and `ENTRY_*` tables; experiment-v1 §8; G10 | An AST scan of the package for string constants matching `^(ENTRY\|RUN_FOLDER)_[A-Z0-9_]+$`, against the Spec's code catalogue and the register's `[[refusals]]` | A refusal code that no Spec table defines, or that G10 never tests because it is not declared |
-| **G14. Route tests compare** | S6, G10; S9 helper 1 | Each test named in `[[routes]]`: its AST must call `assert_routes_identical` or `route_differences`; every file pattern a `Volatile` leaves out must be in the register with a `why` | A route test that runs both routes but compares nothing, or leaves out an output (for example `inspection/`, proposed ADR 0015) without saying why |
-
-Not proposed as a gate: "no write into the run folder" (ADR 0007 RE9). It needs a digest of the run folder before and
-after each route test, so it is a check inside the shared route comparison, not a static gate; it can be added to
-`assert_routes_identical` without a new gate number.
-
-**G9 and G10 as built (clarification, no rule change).** G9 refuses numerical calls on module names (G4's list,
-`numpy`, `pandas`, `scipy`); a method call on a value (`table.mean()`) cannot be resolved statically and is left to
-review ([`tools/gates/README.md`](../../tools/gates/README.md)). G10 checks that every route and declared refusal names
-a test that exists and calls its route; that the test runs on the Spec fixtures is each brick's responsibility, and
-G14 would make "compares" mechanical.
-
-**Rule IDs.** G1-G14 here are gates. They are not the stage gates G1-G3 of the [roadmap](../roadmap.md) and the
-conformance plan, ADR 0002 AR12's "G4 scenario", or ADR 0004's golden cases G1-G5. Elsewhere, cite a rule with its ADR:
-"ADR 0014 G4", "stage gate G1".
 
 ## Rule owners
 

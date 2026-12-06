@@ -10,6 +10,8 @@ import sys
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+CODE_SPAN = re.compile(r"(\x60+)(?:(?!\1).)+?\1")
+"""An inline code span: its text is shown literally, never a link."""
 LINK = re.compile(r"(?<!!)\[[^\]\n]*\]\(([^)\s]+)(?:\s+[^)]*)?\)")
 HEADING = re.compile(r"^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$")
 
@@ -50,7 +52,7 @@ def check(root, paths):
     issues, checked, cache = [], 0, {}
     for path in paths:
         for number, line in lines(path):
-            for raw in LINK.findall(line):
+            for raw in LINK.findall(CODE_SPAN.sub("", line)):
                 link = urlsplit(raw)
                 if link.scheme or link.netloc:
                     continue
@@ -66,15 +68,23 @@ def check(root, paths):
     return checked, issues
 
 
+def documents(root):
+    """Return every Markdown document of the repository, but the data folders under ``fixtures/``."""
+    found = []
+    for path in sorted(root.rglob("*.md")):
+        parts = path.relative_to(root).parts
+        if ".git" in parts or (parts[0] == "fixtures" and len(parts) > 2):
+            continue
+        found.append(path)
+    return found
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     args = parser.parse_args()
     root = args.root.resolve()
-    paths = [root / p for p in ("README.md", "docs/roadmap.md",
-             "docs/conformance-plan.md", "docs/experiment-v1.md", "tools/gates/README.md")]
-    paths.extend(sorted((root / "docs/adr").glob("*.md")))
-    checked, issues = check(root, paths)
+    checked, issues = check(root, documents(root))
     for issue in issues:
         print(issue)
     print(f"{checked} relative inline links checked; {len(issues)} issues")

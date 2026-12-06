@@ -148,6 +148,9 @@ gate, not at G1 (§5); the Stage 2 bullet below lists them.
 - **Stage 2, the resolver architecture ([ADR 0002](adr/0002-shared-request-resolver.md), owner decision of
   10 November 2026).** These rows are Stage 2 obligations beside the bullet above; each is shown on
   the named fixtures, through `RunInputs`, with the test run recorded at the Stage 2 gate.
+  A row that names a resolver contract version records the version the obligation was first shown on
+  (version 1 for the Resolver row); later versions keep the obligation, and the current contract is
+  version 5 ([ADR 0010](adr/0010-experiment-v1-volumes.md) VZ37; version 4 is never released).
 
   | Row | Where | Assertion |
   |---|---|---|

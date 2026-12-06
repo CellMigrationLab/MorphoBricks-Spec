@@ -275,9 +275,6 @@ writer or a brick that consumes the description.
   vendored into every brick with its own pin by [`tools/vendor_gates.py`](tools/vendor_gates.py); each brick keeps
   only its register, its baseline and its route tests. The same folder holds the shared route-equivalence
   comparison, fast-variant check, notebook runner and `code_rules.py`.
-  Amendment [S10](docs/adr/0014-single-route.md#s10-four-more-gates-and-the-gates-as-built) (**proposed** 6 December
-  2026, not accepted): gates G11-G14 (closed-list defaults, shared `[common]` keys, registered refusal codes, route
-  tests that compare) and what G9 and G10 check as built.
 
 ### Fixtures and goldens
 
