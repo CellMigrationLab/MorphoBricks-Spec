@@ -52,6 +52,64 @@
   its own version and conformance suite, gets its own file. This one rules on how every brick is
   started on a run folder; it changes no field, no resolver rule and no mask rule.
 
+## Rules in force (consolidated 6 December 2026)
+
+A reading aid, added on 6 December 2026 (owner decision on the external audit's
+[§2.2](../audits/spec-and-gates-review-2026-12-06.md#22-consolidation)). It says which text rules each decision today; it
+decides nothing. The decision and amendment text below is unchanged and remains the record; where this table and that
+text seem to differ, the text the table points to rules, and the difference is a defect to report.
+
+**Terms.** Since [R2](#r2-one-settings-file-the-choices-of-this-adr-are-the-settings-of-adr-0011), this ADR's "choices"
+are the settings of [ADR 0011](0011-brick-settings.md): a choice is a setting; `choices_from=` and `**choices` are
+`settings=`; `--choices FILE` and `--<choice> VALUE` are `--settings FILE` and `--set <section>.<key>=<TOML value>`;
+`--write-choices FILE` is `<brick> settings -o FILE` (with `--run-folder RUN` for the placeholders);
+`ENTRY_CHOICE_MISSING` and `ENTRY_CHOICE_INVALID` are `ENTRY_SETTING_MISSING` and `ENTRY_SETTING_INVALID`; the record's
+`choices` part is its `settings` part. The declaration is the brick's `defaults.toml` plus a static `entry_settings.json`
+([A1](#a1-where-the-entrys-declaration-lives)); no brick built `entry_choices.json`. "#66" and "#84" are the
+MorphoBricks-Spec issues that hold the owner decisions cited in the status and in the italic notes.
+
+| Rule | In force as | Where | Status |
+|---|---|---|---|
+| RE1 One entry contract | `<brick>.run_folder(run_folder, output=None, *, experiment_root=None, masks_root=None, check=False, settings=...)`, `<brick> run` and `<brick> check <run_folder>` with `--settings FILE` and `--set`, one notebook card; old forms removed, not aliased | [RE1](#decisions), [the entry contract](#the-entry-contract), [R2](#r2-one-settings-file-the-choices-of-this-adr-are-the-settings-of-adr-0011) | amended by R2 |
+| RE2 Same folder in | The run folder is the only required path; only a moved experiment or masks folder may be given, never in the identity | [RE2](#decisions) | in force (MorphoCoverage's input is a feature output: [MorphoCoverage](#morphocoverage)) |
+| RE3 Reading only through `RunInputs` | Pixels and objects only through `RunInputs` and one resolver `Request`; MorphoCoverage reads only a feature output's tables | [RE3](#decisions), [MorphoCoverage](#morphocoverage), [A9](#a9-morphocoverage-on-a-feature-output-e8) | in force; MorphoCoverage's part amended by A9 |
+| RE4 Folder refusals | One `RUN_FOLDER_*` family (plus `A_DESCRIPTION_REQUIRED`, `A_DRAFT_REFUSED`), built by preprocessing, before any read; a report of another version is `RUN_FOLDER_VERSION`; an older run-manifest version stays readable; `RUN_FOLDER_STALE` carries a `reason`; `RUN_FOLDER_CONTENT_NOT_RECORDED`; a refusal after the open ends "The file(s) named were not read." | [RE4](#decisions), [the run-folder family](#the-run-folder-family-built-by-preprocessing), [stale reasons](#stale-reasons), [a refusal at read time](#a-refusal-at-read-time), [R3](#r3-open-question-8-a-run-report-of-another-version) | amended by R3, #66 decision 10 and #84 |
+| RE5 Defaults only where the Spec defines one | Only the [closed list](#spec-defaults-closed-list) (with `keep_border_objects`, added by R1) fills a setting not given; a `defaults.toml` default reaches a run only when it is in the settings file passed | [RE5](#decisions), [closed list](#spec-defaults-closed-list), [R2](#r2-one-settings-file-the-choices-of-this-adr-are-the-settings-of-adr-0011) ("How RE5 coexists") | amended by R1 and R2 |
+| RE6 Asked once | One `ENTRY_SETTING_MISSING` lists every missing setting with its allowed values; given again from a settings file or an earlier output | [RE6](#decisions), [R2](#r2-one-settings-file-the-choices-of-this-adr-are-the-settings-of-adr-0011) | amended by R2 |
+| RE7 Execution settings | A setting proven to leave every output byte unchanged may keep its brick default and is recorded outside the identity; the thread count is recorded, not identity; the device is identity | [RE7](#decisions), [ADR 0004 interactions](#adr-0004-execution-windows) | amended by #66 decision 3 |
+| RE8 One run record | `morphobricks_entry.json`, written last; `settings` part with each source, `settings_used.toml` in `outputs`; `execution.failed_images`; a user-fitted model in `brick.weights` | [RE8](#decisions), [the run record](#the-run-record), [R2](#r2-one-settings-file-the-choices-of-this-adr-are-the-settings-of-adr-0011), [A2](#a2-the-sources-fitted-and-off), [A5](#a5-a-left-out-key-means-off), [A6](#a6-exit-status-3), [A8](#a8-a-user-fitted-model-in-brickweights) | amended by R2, A2, A5, A6 and A8 |
+| RE9 Fixed output name | `<parent>/<run folder name>__<brick_id>` or `--output`, never inside the run, experiment, masks folder or another entry output | [RE9](#decisions) | in force |
+| RE10 Reuse or refuse | Equal, certain identity reused; any difference refused; uncertain identity refused; never overwritten; the thread count is not identity | [RE10](#decisions), [reuse or refuse](#reuse-or-refuse-re10), [the run record](#the-run-record) | in force; thread identity amended by #66 decision 3 |
+| RE11 Every brick its own entry | CellPatcher, MorphoObjects, MorphoEmbed, MorphoRelate and fiberfeatures each have an entry; MorphoFeature orchestrates with `morphofeature run <run_folder> --settings FILE` (TOML) as its only command-line route; no `--brick` | [RE11](#decisions), [R1](#r1-every-analysis-brick-has-its-own-entry-d1), [MorphoFeature](#morphofeature-the-orchestrator), [A7](#a7-morphofeature) | revised by R1 (D1); amended by A7 |
+| RE12 Conformance tests | Rows E1-E8 on the Spec fixtures in every brick | [RE12](#decisions), [conformance tests](#conformance-tests) | in force |
+| RE13 Release wave | One wave, v0.10.0, in R4's order, opened by a normalization release for histogram schema 6; it shipped resolver contract version 3; AR12 ships with ADR 0010 in version 5, and version 4 is never released; ADR 0011's migration table is the PR order inside the wave | [RE13](#decisions), [R4](#r4-migration-order-replaces-re13-and-order), [ADR 0010 VZ37](0010-experiment-v1-volumes.md#owner-answers-of-2-december-2026-on-the-draft-implementation-vz30-vz35-recorded-accepted) | revised by R4 (D3); amended by #66 decisions 5 and 9; its version 4 note (#66 decision 2) superseded by ADR 0010 VZ37 |
+| Q1 `--brick` for provider-only bricks | MorphoObjects and MorphoEmbed have their own entries | [Q1](#owner-decisions-of-17-november-2026), [R1](#r1-every-analysis-brick-has-its-own-entry-d1) | superseded by D1 |
+| Q2 No brick default | No brick default in the entry; named recipes are settings files shipped as package data | [Q2](#owner-decisions-of-17-november-2026), [R2](#r2-one-settings-file-the-choices-of-this-adr-are-the-settings-of-adr-0011) | in force; recipes as settings files by R2 |
+| Q3 One output | One output per brick and run folder, under the fixed name, published exclusively | [Q3](#owner-decisions-of-17-november-2026), [publication](#publication) | in force |
+| Q4 MorphoCoverage dependency | Replaced: no new MorphoBricks dependency | [MorphoCoverage](#morphocoverage) | superseded by the decision of 19 November 2026 |
+| Q5 MorphoCoverage input | Replaced: a feature brick's output | [MorphoCoverage](#morphocoverage) | superseded by the decision of 19 November 2026 |
+| Q6 One card renderer | In preprocessing, from the static declaration; MorphoCoverage renders its own | [Q6](#owner-decisions-of-17-november-2026) | in force |
+| Q7 In-memory brick defaults | Left to each brick's AR10 sweep; the entry never inherits them | [Q7](#owner-decisions-of-17-november-2026) | in force |
+| The declaration | `defaults.toml` plus a static `entry_settings.json` keyed `<section>.<key>` in every brick with an entry, read by preprocessing's `read_declaration`, which refuses unequal key sets; complete field by field | [the choice declaration](#the-choice-declaration), [R2](#r2-one-settings-file-the-choices-of-this-adr-are-the-settings-of-adr-0011), [A1](#a1-where-the-entrys-declaration-lives) | original superseded by R2, amended by A1; one `[entry]` section is [ADR 0013](0013-one-entry-settings-section.md), proposed, not in force |
+| Sources of a value (A2, A5) | `given`, `record`, `spec_default`, `notebook_default`, `fixed`, `fitted`, `off`; `fitted` and `off` are in the identity | [the choice declaration](#the-choice-declaration), [A2](#a2-the-sources-fitted-and-off), [A5](#a5-a-left-out-key-means-off) | amended by A2 and A5 |
+| A3 Integer or `"auto"` | Declared `integer`; the brick widens it for `"auto"` alone | [A3](#a3-integer-or-auto) | in force |
+| A4 One allowed value | Fixes only a setting that would be asked | [A4](#a4-one-allowed-value-fixes-only-a-setting-that-would-be-asked) | in force; amends the declaration's `fixed` rule |
+| A6 Exit status | `0` done or reused, `1` refused, `3` written with some image failed (`execution.failed_images`) | [command line](#command-line), [A6](#a6-exit-status-3) | amended by A6 |
+| A7 MorphoFeature | Settings file TOML; `settings_used.json` always; one provider-manifest digest per provider; one border rule per run; passes a provider only `common` and the request's section | [A7](#a7-morphofeature) | in force |
+| D2 Run-level fits and patch sets | Owned by the bricks that own the data | [revision of 30 November 2026](#revision-of-30-november-2026), [ADR 0012](0012-run-level-fits-and-patch-sets.md) | in force (ADR 0012) |
+| R1 A provider brick's own output | One table per request kind; border objects removed by default (`keep_border_objects = false`) through preprocessing's `border_labels` | [R1](#r1-every-analysis-brick-has-its-own-entry-d1) | in force |
+| R5 State of 30 November 2026 | Dated evidence, not a rule | [R5](#r5-current-state-corrected-since-the-inventory-of-19-november-2026) | record only |
+| MorphoCoverage (decision of 19 November 2026) | Takes a feature output, validates its tables' structure, no new MorphoBricks dependency; record as A9; export verified against MorphoFeature's `run_manifest.json` digests | [MorphoCoverage](#morphocoverage), [A9](#a9-morphocoverage-on-a-feature-output-e8) | amended by A9 |
+| E1 Same folder in | As written | [E1](#conformance-tests) | in force |
+| E2 Refusals | Adds `RUN_FOLDER_CONTENT_NOT_RECORDED`, stale `reason` and the read-time refusal | [E2](#conformance-tests) | amended by #84 |
+| E3 Same outputs | MorphoObjects' and MorphoEmbed's tables compared with a MorphoFeature run with the same settings | [E3](#conformance-tests), [R1](#r1-every-analysis-brick-has-its-own-entry-d1) | amended by R1 |
+| E4 Asked once | `settings -o --run-folder`, filled, then `--settings` | [E4](#conformance-tests), [R2](#r2-one-settings-file-the-choices-of-this-adr-are-the-settings-of-adr-0011) | amended by R2 |
+| E5 No hidden default | A run with no settings file is `ENTRY_SETTING_MISSING` for every required setting without a Spec default | [E5](#conformance-tests), [R2](#r2-one-settings-file-the-choices-of-this-adr-are-the-settings-of-adr-0011) | amended by R2 |
+| E6 Rerun | Another thread setting is not another identity | [E6](#conformance-tests) | amended by #66 decision 3 |
+| E7 Orchestrator | MorphoObjects' and MorphoEmbed's own entries meet E1-E6 | [E7](#conformance-tests), [R1](#r1-every-analysis-brick-has-its-own-entry-d1) | revised by R1 |
+| E8 Coverage | Record with `run_folder.plane_histograms` `{}`; a mismatched export is `coverage_export_malformed` | [E8](#conformance-tests), [A9](#a9-morphocoverage-on-a-feature-output-e8) | amended by A9 |
+| T1-T13 MorphoCoverage on any feature table | Not in force | [amendment of 5 December 2026](#amendment-of-5-december-2026-proposed-morphocoverage-on-any-feature-table) | proposed, not in force |
+
 ## Context
 
 A **validated run folder** is a published morphobricks-preprocessing output folder: the experiment

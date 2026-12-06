@@ -29,6 +29,24 @@
   next. Like ADR 0003, it adds no fixture under `fixtures/`, which holds test data for
   `experiment-v1.md` only.
 
+## Rules in force (consolidated 6 December 2026)
+
+A reading aid, added on 6 December 2026 (owner decision on the external audit's §2.2). It says
+which text rules each decision today; it decides nothing. The decision text below is unchanged and
+remains the record; where this table and that text seem to differ, the text the table points to
+rules, and the difference is a defect to report.
+
+| Rule | In force as | Where | Status |
+|---|---|---|---|
+| EW1-EW2 | Four typed coordinates and their conversions; the frame record (series, level and transform still to come) | [Decisions](#decisions); [coordinate types](#coordinate-types-ew1) | in force |
+| EW3 | Patches planned once per plane, versioned catalogue; CellPatcher writes the catalogue into its export folder and MorphoFeature reads it | [Decisions](#decisions); [open point 1](#open-points-decided-in-the-implementing-prs); [ADR 0012 FP4](0012-run-level-fits-and-patch-sets.md#decisions) | amended by owner decisions 7 and 12 of 1 December 2026 (ADR 0012 FP4) |
+| EW4-EW6 | Window record with global patch bounds; `context_bounds` in CellPatcher; provider-declared margin | [Decisions](#decisions); [window record](#window-record-ew4-ew5) | in force |
+| EW7 | Scopes `whole_plane` and `patch_window` as written; the `run` scope's fits belong to the bricks that own their data | [Decisions](#decisions); [ADR 0012 FP2, FP3, FP5](0012-run-level-fits-and-patch-sets.md#decisions) | amended by ADR 0012 |
+| EW8 | Windowed columns carry `scaling_scope` and, when defined, `feature_group` | [Decisions](#decisions) | in force |
+| EW9 | Execution settings fixed per run and recorded; the device is part of a result's identity, the thread count is recorded but is not identity | [EW9](#decisions); [ADR 0007 RE7](0007-run-folder-entry.md#decisions); [ADR 0007, ADR 0004 interactions](0007-run-folder-entry.md#adr-0004-execution-windows) | amended by owner decision 3 of 1 December 2026 |
+| EW10 | Windowed execution only for a provider declaring `windowed_execution` (provider API v3); otherwise refused at planning | [Decisions](#decisions) | in force |
+| EW11 | Window histograms of the patch interior; the plane table is version 6 and `reference_sha256` is its `content_sha256`; `window_histograms.csv` sits beside the catalogue in CellPatcher's export folder. No brick implements it | [EW11 section](#window-histograms-ew11); [ADR 0008 EW11 clause](0008-plane-histograms-v6.md#ew11s-reference-digest-normative-supersedes-adr-0004-ew11-on-this-point); [table, schema 1](#the-window_histogramscsv-table-schema-1-normalization) | amended by ADR 0008 and owner decision 12; not implemented |
+
 ## Context
 
 Today a provider on the patch route receives the **whole plane** (every requested channel and mask)

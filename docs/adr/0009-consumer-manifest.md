@@ -65,6 +65,67 @@
   file format, refusal codes and a place in the preprocessing workflow. It changes no rule of
   ADR 0001 or ADR 0002.
 
+## Rules in force (consolidated 6 December 2026)
+
+A reading aid, added on 6 December 2026 (owner decision on the external audit's §2.2). It says which
+text rules each decision today; it decides nothing. The decision text below is unchanged and remains
+the record; where this table and that text seem to differ, the text the table points to rules, and
+the difference is a defect to report.
+
+The whole ADR was accepted on 3 December 2026 and is not implemented (Status above). "In force"
+below means accepted and binding on the implementation; nothing here is built yet.
+
+| Rule | In force as | Where | Status |
+|---|---|---|---|
+| CM1 | A consumer package ships the manifest, a LabConstrictor app may bundle one; both are found without running code | [CM1](#owner-decisions-of-24-november-2026-recorded-accepted-not-reopened-by-this-adr), [discovery](#discovery-cm1) | In force, not implemented |
+| CM2 | The user picks one consumer; that one is checked and recorded | [CM2](#owner-decisions-of-24-november-2026-recorded-accepted-not-reopened-by-this-adr), [the choice](#the-choice-cm2) | In force, not implemented; encoded with O1, O3, O7 |
+| CM3 | A mismatch blocks the run; preprocessing offers only the fixes it has | [CM3](#owner-decisions-of-24-november-2026-recorded-accepted-not-reopened-by-this-adr), [fixes offered](#fixes-offered-cm3) | In force, not implemented |
+| CM4 | v1 rules are image dimensions, plus calibration needs; pixel types, channel IDs and masks stay out | [CM4](#owner-decisions-of-24-november-2026-recorded-accepted-not-reopened-by-this-adr), [O10](#owner-answers-of-26-november-2026-o9-o10-recorded-accepted-not-reopened-by-this-adr) | **Amended by O10** (26 November 2026; ADR 0010 [VZ14](0010-experiment-v1-volumes.md#owner-answers-of-26-november-2026-to-the-second-round-vz13-vz20-recorded-accepted)): calibration is in v1 |
+| CM5 | Volumes get no histograms, normalization or QC at first; a Z run goes only to a `planes` or `volumes` consumer; a mixed run is warned in preprocessing, refused by MorphoFeature | [CM5](#owner-decisions-of-24-november-2026-recorded-accepted-not-reopened-by-this-adr), [O9](#owner-answers-of-26-november-2026-o9-o10-recorded-accepted-not-reopened-by-this-adr), [#438 and ADR 0005](#438-and-adr-0005-volumes) | **Routing amended by O9** (26 November 2026; ADR 0010 [VZ13](0010-experiment-v1-volumes.md#owner-answers-of-26-november-2026-to-the-second-round-vz13-vz20-recorded-accepted)); volume rules take effect only after P-1 and P-2 |
+| O1 | No pick: no check, the run records the available consumers | [O1-O8](#owner-answers-of-24-november-2026-o1-o8-recorded-accepted-not-reopened-by-this-adr), [the choice](#the-choice-cm2) | In force, not implemented |
+| O2 | Package and bundled copies of one consumer must be byte-identical, else conflict; the bundle never wins | [O1-O8](#owner-answers-of-24-november-2026-o1-o8-recorded-accepted-not-reopened-by-this-adr), [refusal codes](#refusal-codes) | In force, not implemented |
+| O3 | Nothing is preselected, even with one consumer | [O1-O8](#owner-answers-of-24-november-2026-o1-o8-recorded-accepted-not-reopened-by-this-adr), [the choice](#the-choice-cm2) | In force, not implemented |
+| O4 | MorphoFeature's `rgb_support` is `true` if any installed provider declares it | [O1-O8](#owner-answers-of-24-november-2026-o1-o8-recorded-accepted-not-reopened-by-this-adr), [MorphoFeature's manifest](#morphofeatures-manifest) | In force, not implemented; MorphoFeature ships no manifest before P-4 |
+| O5 | `consumer_check` is provenance only; no consumer reads it in v1 | [O1-O8](#owner-answers-of-24-november-2026-o1-o8-recorded-accepted-not-reopened-by-this-adr), [the record](#the-record-where-it-lives) | In force, not implemented |
+| O6 | Masks are paired before the run, as today | [O1-O8](#owner-answers-of-24-november-2026-o1-o8-recorded-accepted-not-reopened-by-this-adr) | In force (today's order kept) |
+| O7 | The check also blocks `describe --consumer`; *No consumer check* still publishes | [O1-O8](#owner-answers-of-24-november-2026-o1-o8-recorded-accepted-not-reopened-by-this-adr), [the record](#the-record-where-it-lives) | In force, not implemented |
+| O8 | Normative text goes to a new `docs/consumer-manifest-v1.md` and four rows of experiment-v1 §8 | [O1-O8](#owner-answers-of-24-november-2026-o1-o8-recorded-accepted-not-reopened-by-this-adr), [refusal codes](#refusal-codes) | In force; neither written yet (no such file; §8 has no `R_CONSUMER_*` row) |
+| O9 | `volume_support` is `none`, `planes` or `volumes` | [O9](#owner-answers-of-26-november-2026-o9-o10-recorded-accepted-not-reopened-by-this-adr), [the file](#the-file-morphobricks_consumertoml) | In force, not implemented; amends CM5 |
+| O10 | `requires_calibration` lists the space axes that must have a length step; checked at `describe` and at the run | [O10](#owner-answers-of-26-november-2026-o9-o10-recorded-accepted-not-reopened-by-this-adr), [the file](#the-file-morphobricks_consumertoml) | In force, not implemented; amends CM4; takes effect only after P-3 |
+| O11 | Discovery assumes a trusted interpreter, with the boundary documented | [O11](#owner-answers-of-30-november-2026-o11-o12-recorded-accepted-not-reopened-by-this-adr), [threat model](#threat-model-o11) | In force, not implemented |
+| O12 | Early MorphoFeature checking works first in locked environments | [O12](#owner-answers-of-30-november-2026-o11-o12-recorded-accepted-not-reopened-by-this-adr), [locked environments](#locked-environments-o12) | In force, not implemented |
+| Narrowing | A manifest only adds refusals; it never lifts one or replaces the consumer's runtime refusal | [the principle](#the-principle-a-manifest-narrows-it-never-widens) | In force, not implemented |
+| File format | `morphobricks_consumer.toml`: keys, strict parsing, validation order, `[dimensions]` rules, contradictions | [the file](#the-file-morphobricks_consumertoml) | In force, not implemented |
+| Snapshot | Derived rules carry a verified `[snapshot]`; a stale one makes the consumer unavailable | [the `[snapshot]` table](#derived-rules-the-snapshot-table) | In force, not implemented |
+| Discovery rules | Metadata reader without finders, safe file reading, `RECORD` inventory, duplicate declarations | [metadata reader](#the-metadata-reader-no-finder-runs), [safe reading](#safe-file-reading), [inventory](#the-installed-file-inventory-record), [duplicates](#duplicate-declarations) | In force, not implemented |
+| Flow | Phase 1 after axis roles, phase 2 after image type, both before tagging; pinned re-checks | [where the check sits](#where-the-check-sits-in-the-flow) | In force, not implemented |
+| Refusal codes | Four `R_*` codes, their `E_*` reasons and precedence | [refusal codes](#refusal-codes) | In force, not implemented; not yet in experiment-v1 §8 (O8) |
+| Record | `consumer_check` in the run manifest, two exact forms, in a new run-manifest version; full manifest SHA-256 stays in ADR 0007 reuse identity | [the record](#the-record-where-it-lives) | In force, not implemented; one combined version bump with ADR 0008 and ADR 0010 (ADR 0010 VZ27) |
+| Runtime guards | A consumer refuses every restriction it declares itself, on every route, for the whole run | [runtime guards](#the-consumers-own-runtime-guards-every-declared-restriction-every-route) | In force, not implemented |
+| Interactions | RC1/AR3 meanings, #438 and ADR 0005, ADR 0006, ADR 0007 | [interactions](#interactions) | In force, not implemented; no rule of ADR 0001, 0002 or 0007 amended |
+| MorphoFeature's manifest | Fixed `volume_support = "none"`, derived `rgb_support` with a snapshot, written by MorphoFeature's own command | [MorphoFeature's manifest](#morphofeatures-manifest) | In force, not implemented; shipped only after P-4 |
+| Modelling choices 1-29 | The encoding choices, accepted as written on 3 December 2026 | [modelling choices](#modelling-choices-for-the-owners-review) | In force, not implemented; 6, 11, 12, 18 and 28 encode O2, O3, O1, O11 and O12 |
+| Fixtures and conformance | `cv*`, `ci*` fixtures and scenarios P41-P58, P71-P72, P101-P130 | [fixtures and conformance](#proposed-fixtures-and-conformance), [conformance plan](../conformance-plan.md) | Proposed, not created (no `fixtures/consumer/`, no `tools/audit/refconsumer.py`) |
+
+**Implementation prerequisites** (from [prerequisites](#prerequisites-p-1-to-p-4) and the
+Status above):
+
+- **P-1**, #438's amendment of experiment-v1 §1 (volumes described): before the `volume` and
+  `mixed_volumes` rules, and the `z` entry of `requires_calibration`, take effect. It is ADR 0010
+  ([prerequisites and order](0010-experiment-v1-volumes.md#prerequisites-and-order)), accepted on
+  3 December 2026.
+- **P-2**, MorphoFeature's unconditional Z and mixed runtime guard on every route: before the same
+  rules take effect, and before preprocessing's #438 step lifts `z_stack_not_supported`; P49 is
+  valid only once it exists.
+- **P-3**, ADR 0010's validated calibration record (extended `pixel_sizes`), implemented in
+  preprocessing: before `requires_calibration` takes effect for any axis. Until then a non-empty
+  list makes the consumer unavailable (`E_CONSUMER_RULE_NOT_IN_EFFECT`).
+- **P-4**, MorphoFeature's runtime provider identity (one locator, runtime equivalence before
+  execution, duplicates refused): before MorphoFeature ships a consumer manifest with a `[snapshot]`.
+- **Delivery:** two preprocessing pull requests, the file, validator, choice, early checks and
+  `consumer_check` first, the discovery hardening second; the `consumer_check` field needs the new
+  run-manifest version.
+
 ## Context
 
 Today a run whose images the next app cannot take is refused late. Preprocessing refuses one thing

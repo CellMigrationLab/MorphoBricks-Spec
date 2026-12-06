@@ -30,6 +30,20 @@
   it. The Stage 3 obligations (conformance §4) are shown on image trees built from the existing
   fixtures `v04`, `v05`, `v06`, `v13` and `v17`, as the benchmark did.
 
+## Rules in force (consolidated 6 December 2026)
+
+A reading aid, added on 6 December 2026 (owner decision on the external audit's §2.2). It says
+which text rules each decision today; it decides nothing. The decision text below is unchanged and
+remains the record; where this table and that text seem to differ, the text the table points to
+rules, and the difference is a defect to report.
+
+| Rule | In force as | Where | Status |
+|---|---|---|---|
+| HV1 | One row per XYC plane, columns by canonical channel ID, the `channels` presence column, absent is not failed; stored in Parquet, where an absent channel's columns are null | [HV1](#decisions-owner-10-november-2026-all-accepted); [ADR 0008 PQ2, PQ3](0008-plane-histograms-v6.md#decisions-accepted-19-november-2026) | in force |
+| HV2 | N41 kept, N43 replaced, and the canonical channel ID as the per-channel token in all per-channel tables; the bins are two list columns per ID, with no bin index in any column name | [HV2](#decisions-owner-10-november-2026-all-accepted); [ADR 0008 PQ2](0008-plane-histograms-v6.md#decisions-accepted-19-november-2026) | superseded in part by ADR 0008 (PQ2) |
+| HV3 | A failed channel measurement writes no plane histogram table, and the run reports the plane and channel | [HV3](#decisions-owner-10-november-2026-all-accepted); [ADR 0008 PQ5, PQ9](0008-plane-histograms-v6.md#decisions-accepted-19-november-2026) | in force |
+| HV4 | Schema version 6, `plane_histograms.parquet`; a version 6 reader refuses versions 1-5, with no converter | [ADR 0008 PQ1, PQ7](0008-plane-histograms-v6.md#decisions-accepted-19-november-2026) | superseded by ADR 0008 (PQ7) |
+
 ## Context
 
 `plane_histograms.csv` schema version 4 addresses a channel by its C index in the image (N42:
