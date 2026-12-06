@@ -599,6 +599,13 @@ class ReviewRegressions(Toy):
         self.assertEqual([f.key for f in findings if f.gate == "G9"],
                          ["G9 notebooks/demo.ipynb::#Run title not unique"])
 
+    def test_a_shell_line_alone_in_a_block_is_read(self) -> None:
+        self.write("notebooks/demo.ipynb", notebook("# @title Setup\nimport sys\n\nif 'google.colab' in sys.modules:\n"
+                                                    "    !git clone -q https://example.org/toy\n"
+                                                    "    %pip install -q toy\n"))
+        findings, problems = self.findings()
+        self.assertEqual(problems, [])
+
     def test_g10_an_attribute_named_like_a_route_callable_reaches_nothing(self) -> None:
         self.write("tests/test_routes.py", "import subprocess\nfrom toy.cli import main\n\n\n"
                                            "def test_cli_equals_python():\n    subprocess.run(['toy'])\n    assert main\n")

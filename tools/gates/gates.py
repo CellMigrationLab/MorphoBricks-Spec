@@ -140,10 +140,20 @@ def _parse(brick: Brick, into: list[Unit], name: str, text: str, module: str | N
         brick.problems.append(f"G1: {name} does not parse ({error.msg}, line {error.lineno}); the gates cannot read it")
 
 
+def _magic_as_pass(line: str) -> str:
+    """Return a line magic or shell line (``%pip``, ``!git``) as ``pass`` at its indentation, else the line.
+
+    A ``pass`` keeps a block whose only statement is a magic (``if colab:`` then ``!git clone``)
+    Python, and keeps every line number.
+    """
+    body = line.lstrip()
+    return line[: len(line) - len(body)] + "pass" if body.startswith(("%", "!")) else line
+
+
 def _read_notebook(brick: Brick, path: Path) -> None:
     """Add every code cell, named ``<notebook>#<title>`` (else ``code cell <n>``).
 
-    IPython line magics and shell lines are blanked; a cell magic whose body is not Python
+    IPython line magics and shell lines are read as ``pass`` (:func:`_magic_as_pass`); a cell magic whose body is not Python
     (``%%bash``, ``%%writefile``) is not read. Two cells with one title get one key each (the
     second ``<title> (2)``) and a G9 finding: the title is the cell's name in the baseline.
     """
@@ -165,7 +175,7 @@ def _read_notebook(brick: Brick, path: Path) -> None:
         first = source.lstrip().split("\n", 1)[0]
         if first.startswith("%%") and first[2:].split(" ")[0].strip() not in CELL_MAGICS_IN_PYTHON:
             source = ""
-        code = "\n".join("" if line.lstrip().startswith(("%", "!")) else line for line in source.splitlines())
+        code = "\n".join(_magic_as_pass(line) for line in source.splitlines())
         _parse(brick, brick.cells, f"{name}#{title}", code + "\n")
 
 
