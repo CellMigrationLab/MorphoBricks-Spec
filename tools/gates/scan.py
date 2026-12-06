@@ -428,6 +428,21 @@ def _checked_literals(tree: ast.AST) -> Iterator[ast.AST]:
             yield node.value
 
 
+def _target_names(target: ast.AST) -> set[str]:
+    """Return the names a target binds: a name, or the names inside a tuple, list or starred target.
+
+    ``table.ALPHA = 1`` and ``table[ALPHA] = 1`` bind no name (audit F17): the receiver and the index
+    are read, not bound.
+    """
+    if isinstance(target, ast.Name):
+        return {target.id}
+    if isinstance(target, (ast.Tuple, ast.List)):
+        return set().union(*(_target_names(element) for element in target.elts))
+    if isinstance(target, ast.Starred):
+        return _target_names(target.value)
+    return set()
+
+
 def _bound_names(node: ast.AST) -> set[str]:
     """Return the names a statement or expression binds (assignments, unpacking, walrus, loop targets)."""
     if isinstance(node, ast.Assign):
@@ -438,7 +453,18 @@ def _bound_names(node: ast.AST) -> set[str]:
         targets = [item.optional_vars for item in node.items if item.optional_vars is not None]
     else:
         return set()
-    return {n.id for target in targets for n in ast.walk(target) if isinstance(n, ast.Name)}
+    return {name for target in targets for name in _target_names(target)}
+
+
+def _imported_names(unit: Unit, aliases: Mapping[str, str]) -> set[str]:
+    """Return the dotted names the unit imports or reads through an imported module.
+
+    ``from home import ALPHA as A`` and ``from pkg import home`` then ``home.ALPHA`` both import
+    ``home.ALPHA`` (audit F15). A constant is imported by its name, never by its value (audit F16).
+    """
+    names = set(aliases.values())
+    names |= {dotted(node, aliases) for node in ast.walk(unit.tree) if isinstance(node, ast.Attribute)}
+    return names
 
 
 def constant_uses(unit: Unit, constants: Sequence[Mapping[str, object]]) -> list[Finding]:
@@ -449,17 +475,16 @@ def constant_uses(unit: Unit, constants: Sequence[Mapping[str, object]]) -> list
     """
     aliases, spans = import_aliases(unit), function_spans(unit.tree)
     findings: Counter[tuple[str, str]] = Counter()
-    imported = {float(c["value"]) for c in constants  # type: ignore[arg-type]
-                if aliases.get(str(c["name"])) == f"{c['home']}.{c['name']}"}
+    imported = _imported_names(unit, aliases)
     for constant in constants:
         name, home, value = str(constant["name"]), str(constant["home"]), float(constant["value"])  # type: ignore[arg-type]
+        bindings = sorted((node.target.lineno if isinstance(node, ast.comprehension) else node.lineno)
+                          for node in ast.walk(unit.tree) if name in _bound_names(node))
         if unit.module == home:
-            continue
-        for node in ast.walk(unit.tree):
-            if name in _bound_names(node):
-                line = node.target.lineno if isinstance(node, ast.comprehension) else node.lineno
-                findings[(_location(unit, spans, line), f"assigns {name}")] += 1
-        if value in imported or not constant.get("scan_value", True):
+            bindings = bindings[1:]  # its one assignment; any other is a second one (audit F14)
+        for line in bindings:
+            findings[(_location(unit, spans, line), f"assigns {name}")] += 1
+        if unit.module == home or f"{home}.{name}" in imported or not constant.get("scan_value", True):
             continue
         for node in _checked_literals(unit.tree):
             if literal_value(node) == value:
@@ -489,10 +514,12 @@ def imported_modules(unit: Unit, package: str) -> Iterator[tuple[str, str, int]]
     """Yield ``(module, name, line)`` for every name the unit imports from ``package``.
 
     Lazy imports inside functions count, and so does ``importlib.import_module("pkg.x")`` with a
-    literal name.
+    literal name, under any alias (audit F22); a function of another module that is also named
+    ``import_module`` is not an import (audit F23).
     """
+    aliases = import_aliases(unit)
     for node in ast.walk(unit.tree):
-        if (isinstance(node, ast.Call) and dotted(node.func, {}).rsplit(".", 1)[-1] == "import_module"
+        if (isinstance(node, ast.Call) and dotted(node.func, aliases) == "importlib.import_module"
                 and node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str)):
             name = node.args[0].value
             if name == package or name.startswith(package + "."):
@@ -535,6 +562,9 @@ def layer_imports(unit: Unit, layers: Mapping[str, str], package: str) -> list[F
     """G8: return the imports that go the wrong way between the core, orchestration and wrappers."""
     layer = layers.get(unit.module or "", "")
     findings = set()
+    if unit.module and not layer:  # unclassified: no rule can be checked on it (audit F21)
+        findings.add(Finding("G8", unit.name, "<imports>", "no layer", 1,
+                             f"{unit.name}: {unit.module} has no layer in [tool.morphobricks.code-rules.layers]"))
     for target_module, name, line in imported_modules(unit, package):
         module = f"{target_module}.{name}" if f"{target_module}.{name}" in layers else target_module
         target = layers.get(module)
