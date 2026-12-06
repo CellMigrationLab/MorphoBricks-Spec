@@ -920,7 +920,7 @@ bricks, and the owner settled the details below that day. This section records t
 Each row it changes carries an italic note that points here; no earlier clause is removed. Where this section and an
 earlier paragraph differ, this section rules. The settings sections each entry uses are recorded in
 [ADR 0011](0011-brick-settings.md#amendment-of-2-december-2026-as-built-in-v0100); a proposal to give them one name in
-the next minor is [ADR 0013](0013-one-entry-settings-section.md) (**proposed**).
+the next minor is [ADR 0013](0013-one-entry-settings-section.md) (**accepted** 6 December 2026, effective at each brick's next minor).
 
 ### A1. Where the entry's declaration lives
 
