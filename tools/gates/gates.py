@@ -46,6 +46,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # ``python -I`` does not add the script's folder
 
 import notebooks  # noqa: E402
+import proposed  # noqa: E402
 import scan  # noqa: E402
 from scan import Finding, Limits, Unit  # noqa: E402
 
@@ -396,8 +397,8 @@ def _module_tables(unit: Unit, names: set[str]) -> list[ast.AST]:
             if isinstance(node, (ast.Assign, ast.AnnAssign)) and scan._bound_names(node) & names]
 
 
-def _reach(test: ast.AST, unit: Unit, package: str) -> tuple[set[str], set[str]]:
-    """Return ``(callables called, strings written)`` by a test and the helpers of its file it calls, at any depth.
+def _reach(test: ast.AST, unit: Unit, package: str) -> tuple[set[str], set[str], list[ast.AST]]:
+    """Return ``(callables called, strings written, nodes run)`` by a test and the helpers of its file it calls, at any depth.
 
     Helpers are the file's module-level functions; one calling another is followed (audit F30).
     """
@@ -406,14 +407,16 @@ def _reach(test: ast.AST, unit: Unit, package: str) -> tuple[set[str], set[str]]
                and not node.name.startswith("test")}
     fixtures = {arg.arg for arg in test.args.args} if isinstance(test, (ast.FunctionDef, ast.AsyncFunctionDef)) else set()
     seen = fixtures & set(helpers)  # a fixture of the same file is part of the test
-    todo, called, strings = [test, *(helpers[name] for name in seen)], set(), set()
+    todo, called, strings, nodes = [test, *(helpers[name] for name in seen)], set(), set(), []
     while todo:
         node = todo.pop()
+        nodes.append(node)
         found = _called_names(node, aliases, package)
         called |= found
         names = {n.id for n in ast.walk(node) if isinstance(n, ast.Name)}
         strings |= {n.value for n in ast.walk(node) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
         for table in _module_tables(unit, names):  # ``ROUTES = {"cli": _cli}`` then ``route(root)``
+            nodes.append(table)
             strings |= {n.value for n in ast.walk(table) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
             listed = {_package_name(n, aliases, package) for n in ast.walk(table) if isinstance(n, (ast.Name, ast.Attribute))}
             found |= listed - {None}
@@ -421,7 +424,7 @@ def _reach(test: ast.AST, unit: Unit, package: str) -> tuple[set[str], set[str]]
         for name in found & set(helpers) - seen:
             seen.add(name)
             todo.append(helpers[name])
-    return called, strings
+    return called, strings, nodes
 
 
 def _names_code(strings: Iterable[str], code: str) -> bool:
@@ -456,7 +459,7 @@ def route_findings(brick: Brick) -> list[Finding]:
         drivers = set(callables.values()) | set(route.get("callables", []))
 
         def runs(test: str) -> bool:
-            called, strings = reached[test]
+            called, strings, _ = reached[test]
             return bool(called & drivers) or bool(
                 notebook and any(text.endswith(notebook) for text in strings))
 
@@ -469,7 +472,7 @@ def route_findings(brick: Brick) -> list[Finding]:
             if test not in functions:
                 brick.problems.append(f"G10 register: refusal {refusal['code']} names a test that does not exist: {test}")
                 continue
-            called, strings = reached[test]
+            called, strings, _ = reached[test]
             if _names_code(strings, refusal["code"]):
                 routes |= {route for route, name in callables.items() if name in called}
         missing = sorted(set(refusal["applies_to"]) - routes)
@@ -485,6 +488,20 @@ def route_findings(brick: Brick) -> list[Finding]:
         if name not in defined:
             brick.problems.append(f"G10 register: the route callable {route} = {name!r} is defined nowhere in the package")
     return findings
+
+
+def proposed_findings(brick: Brick) -> list[Finding]:
+    """Return the findings of the proposed gates G11-G14 (S10, not accepted): reported, never enforced."""
+    declarations = proposed.entry_declarations(brick.root, brick.units, brick.register.get("brick", {}).get("source", "src"))
+    functions, units = _test_functions(brick.tests), _test_units(brick.tests)
+    reached = {}
+    for key, node in functions.items():
+        unit = units[key.split("::")[0]]
+        reached[key] = (_reach(node, unit, brick.package)[2], scan.import_aliases(unit))
+    return merged([*proposed.default_findings(declarations), *proposed.shared_key_findings(declarations),
+                   *proposed.refusal_code_findings(brick.units, brick.register, brick.register_name),
+                   *proposed.comparison_findings(brick.register.get("routes", []), brick.register, brick.register_name,
+                                                 reached)])
 
 
 def gate_tests(brick: Brick) -> set[str]:
@@ -732,6 +749,8 @@ def register_loosenings(old: Mapping, new: Mapping) -> list[str]:
     row_callables = lambda register: [f"{r['name']}: {c}" for r in register.get("routes", [])  # noqa: E731
                                       for c in r.get("callables", [])]
     gained("[[routes]] callables", row_callables(old), row_callables(new))
+    gained("[[excluded_outputs]]", [e["pattern"] for e in old.get("excluded_outputs", [])],  # proposed G14
+           [e["pattern"] for e in new.get("excluded_outputs", [])])
     refusals = lambda register: [f"{r['code']} on {route}" for r in register.get("refusals", [])  # noqa: E731
                                  for route in r.get("applies_to", [])]
     gained("[[refusals]] removed", refusals(new), refusals(old))
@@ -884,6 +903,8 @@ def run(argv: Sequence[str]) -> int:
     parser.add_argument("--write-baseline", action="store_true", help="regenerate the baseline (needs --reason)")
     parser.add_argument("--reason", help="the reason recorded for new entries of --write-baseline")
     parser.add_argument("--list", action="store_true", help="print every finding, baselined or not")
+    parser.add_argument("--proposed", action="store_true",
+                        help="also report the proposed gates G11-G14 (ADR 0014 S10, not accepted); never changes the exit code")
     parser.add_argument("--rename", action="append", default=[], metavar="OLD=NEW",
                         help="move baseline entries from file::function OLD to NEW (code moved or renamed)")
     args = parser.parse_args(argv)
@@ -906,6 +927,11 @@ def run(argv: Sequence[str]) -> int:
             for line in problems:  # never baselined (G1, G3, register errors): still a failure (audit F01)
                 print(line)
             return 1 if problems else 0
+        if args.proposed:
+            extra = proposed_findings(brick)
+            for finding in extra:
+                print(f"proposed (S10, not accepted): {finding.detail}")
+            print(f"Proposed gates G11-G14: {len(extra)} findings (reported only)")
         problems += compare(findings, read_baseline(brick.baseline))
         notes: list[str] = []
         if args.check_against:

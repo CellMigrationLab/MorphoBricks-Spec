@@ -12,6 +12,8 @@ S9). A defect or a new need is fixed in the Spec, then every brick re-pins.
 | `equivalence.py` | For the brick's route tests (S6, G10): what "identical" means between two routes |
 | `fast_variants.py` | For the brick's fast-variant tests (S2, G7): the edge-case inputs and the comparison |
 | `notebooks.py` | G9's notebook execution: every notebook, top to bottom, in a fresh kernel |
+| `proposed.py` | The **proposed** gates G11-G14 (ADR 0014 S10, not accepted): reported by `--proposed`, never enforced |
+| `spec_defaults.toml`, `shared_keys.toml`, `refusal_codes.toml` | The Spec data the proposed gates read: ADR 0007's closed list of defaults, the shared settings' constraints, the `ENTRY_*`/`RUN_FOLDER_*` codes; each entry cites its ADR row |
 | `code_rules.py` | The MorphoBricks code standards Ruff does not check (file and function size, layers, ownership) |
 
 `gates.py`, `scan.py` and `code_rules.py` are standard library only; `equivalence.py` and `fast_variants.py`
@@ -50,6 +52,7 @@ python tools/gates/gates.py --check-against origin/main --test-report report.xml
   a commit of `REF..HEAD` admits them, printed with the decision. A `REF` that is not available fails;
 - `--test-report XML`: G1, every test the gates rely on (route rows, refusals, fast-variant tests) passed in a
   JUnit report (`pytest --junitxml=report.xml`); skipped, failed or absent fails;
+- `--proposed`: also report the proposed gates G11-G14 (S10); the exit code does not change;
 - `--lower-baseline`: lower entries to the code and drop fixed ones; it never adds or raises an entry. Like
   `--write-baseline`, it exits 1 while a problem that is never baselined (G1, G3, the register) remains;
 - `--rename OLD=NEW` (repeatable): move the entries of `file::function` `OLD` (and its methods) to `NEW` when
@@ -151,6 +154,7 @@ it with `--lower-baseline`), so the baseline always equals the code.
 | `[route_callables]` | G10 | route name = the function a test calls to run it |
 | `[[routes]]` | G10 | `name`, `ships` (`script:<name>`, `entry-point:<group>:<name>`, `notebook:<path>`), `tests`, `callables` (optional: the functions or classes a test runs this route through, such as a notebook's steps class) |
 | `[[refusals]]` | G10 | `code`, `rule`, `applies_to` (route names), `tests` |
+| `[[excluded_outputs]]` | G14 (proposed) | `pattern` (a `Volatile(files=...)` glob), `why` |
 | `[notebooks]` | G9 | `timeout`, `kernel`; `[[notebooks.run]]` `path`, `replace`, `inject`, `env`, `cwd`, `timeout`, `allow_tags`; `[[notebooks.excluded]]` `path`, `why` |
 
 ## What each gate checks
