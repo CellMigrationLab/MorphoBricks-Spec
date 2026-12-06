@@ -142,6 +142,7 @@ CLEAN = {
     "src/toy/sub/inner.py": "def thing():\n    return 1\n",
     "tests/test_routes.py": '''\
         import pytest
+        from equivalence import assert_routes_identical
 
         from toy import run
         from toy.cli import main
@@ -150,7 +151,7 @@ CLEAN = {
         def test_cli_equals_python(tmp_path):
             path = tmp_path / "x.txt"
             path.write_text("x")
-            assert main(["toy", str(path)]) == run(str(path))
+            assert_routes_identical({"cli": main(["toy", str(path)]), "python": run(str(path))})
             path.write_text("")
             for route in (lambda: run(str(path)), lambda: main(["toy", str(path)])):
                 with pytest.raises(ValueError, match="E_EMPTY"):
@@ -1016,6 +1017,130 @@ class ExternalAuditRegressions(Toy):
             """))
         self.assertEqual(self.keys("G10"), [])
 
+
+class EntryGates(Toy):
+    """G11-G14 (ADR 0014 amendment S10, accepted 6 December 2026)."""
+
+    def entry(self) -> list[str]:
+        return [f.key for f in gates.entry_findings(gates.load(self.root))]
+
+    def settings(self, settings: dict) -> None:
+        self.write("src/toy/entry_settings.json", json.dumps(settings))
+
+    def test_g11_a_default_must_be_a_closed_list_row_with_its_citation(self) -> None:
+        self.settings({
+            "run.keep_border_objects": {"type": "boolean", "default": False, "spec": "ADR 0007 R1"},
+            "run.fov_subset": {"type": "fov_subset", "default": "all", "spec": "ADR 0002 AR12"},
+            "run.threshold": {"type": "number", "default": 0.5, "spec": "lab practice"},
+            "run.execution_route": {"type": "string", "default": "patch_window", "spec": "ADR 0004"},
+            "run.device": {"type": "string", "default": "cpu", "spec": "ADR 0002 AR9"},
+            "run.scoring_unit": {"type": "string", "default": "repeat_group"},
+            "run.mode": {"type": "string", "allowed": ["a", "b"]},
+        })
+        self.assertEqual([k for k in self.entry() if k.startswith("G11")], [
+            "G11 src/toy/entry_settings.json::run.device default",
+            "G11 src/toy/entry_settings.json::run.execution_route default",
+            "G11 src/toy/entry_settings.json::run.scoring_unit default",
+            "G11 src/toy/entry_settings.json::run.threshold default"])
+
+    def test_g11_a_boolean_default_is_not_the_number_zero(self) -> None:
+        self.settings({"run.keep_border_objects": {"type": "boolean", "default": 0, "spec": "ADR 0007 R1"}})
+        self.assertEqual([k for k in self.entry() if k.startswith("G11")],
+                         ["G11 src/toy/entry_settings.json::run.keep_border_objects default"])
+
+    def test_g12_a_shared_key_keeps_its_type_and_the_device_is_identity(self) -> None:
+        self.settings({"common.device": {"type": "string", "affects_values": False},
+                       "common.keep_border_objects": {"type": "string"},
+                       "run.workers": {"type": "integer", "affects_values": False}})
+        self.assertEqual([k for k in self.entry() if k.startswith("G12")], [
+            "G12 src/toy/entry_settings.json::common.device affects_values",
+            "G12 src/toy/entry_settings.json::common.keep_border_objects type"])
+        self.settings({"common.device": {"type": "string"}, "common.keep_border_objects": {"type": "boolean"}})
+        self.assertEqual([k for k in self.entry() if k.startswith("G12")], [])
+
+    def test_g12_a_shared_key_goes_in_common(self) -> None:
+        # ADR 0013, accepted 6 December 2026: shared keys in [common].
+        self.settings({"objects.keep_border_objects": {"type": "boolean"}, "run.device": {"type": "string"}})
+        self.assertEqual([k for k in self.entry() if k.startswith("G12")], [
+            "G12 src/toy/entry_settings.json::objects.keep_border_objects section",
+            "G12 src/toy/entry_settings.json::run.device section"])
+
+    def test_g12_channel_ids_are_a_required_list_with_no_default(self) -> None:
+        # Owner decision of 6 December 2026: list[string], required always, never defaulted, identity.
+        self.settings({"common.channel_ids": {"type": "string", "default": ["c1"], "affects_values": False}})
+        self.assertEqual([k for k in self.entry() if k.startswith("G12")], [
+            "G12 src/toy/entry_settings.json::common.channel_ids affects_values",
+            "G12 src/toy/entry_settings.json::common.channel_ids default",
+            "G12 src/toy/entry_settings.json::common.channel_ids required",
+            "G12 src/toy/entry_settings.json::common.channel_ids type"])
+        self.settings({"common.channel_ids": {"type": "list[string]", "required": "always",
+                                              "allowed": {"from_folder": "channel_ids"}}})
+        self.assertEqual([k for k in self.entry() if k.startswith("G12")], [])
+
+    def test_g13_codes_must_be_in_the_catalogue_and_a_superseded_one_is_named(self) -> None:
+        self.append("src/toy/flow.py", textwrap.dedent('''
+            CODES = ("ENTRY_SETTING_INVALID", "ENTRY_CHOICE_MISSING", "ENTRY_MADE_UP", "ENTRY_MADE_UP")
+
+
+            def explain():
+                """Refuse with ENTRY_OTHER_THING, as a docstring may say."""
+                return "the code is ENTRY_SETTING_MISSING"
+            '''))
+        self.write("tools/gates_register.toml", REGISTER.replace('code = "E_EMPTY"', 'code = "RUN_FOLDER_GONE"'))
+        found = {f.key: f.size for f in gates.entry_findings(gates.load(self.root)) if f.gate == "G13"}
+        self.assertEqual(found, {
+            "G13 src/toy/flow.py::<codes> superseded code ENTRY_CHOICE_MISSING (now ENTRY_SETTING_MISSING)": 1,
+            "G13 src/toy/flow.py::<codes> unknown code ENTRY_MADE_UP": 2,
+            "G13 tools/gates_register.toml::<refusals> unknown code RUN_FOLDER_GONE": 1})
+
+    def test_g13_a_module_s_own_name_in_all_is_not_a_code(self) -> None:
+        self.append("src/toy/flow.py", '\nENTRY_SETTINGS_PATH = "x.json"\n__all__ = ["ENTRY_SETTINGS_PATH", "run"]\n')
+        self.assertEqual([k for k in self.entry() if k.startswith("G13")], [])
+
+    def test_g13_an_imported_name_in_all_is_not_a_code(self) -> None:
+        # preprocessing re-exports ENTRY_CODES and RUN_FOLDER_CODES from its root.
+        self.append("src/toy/flow.py", '\nfrom toy.stats import ENTRY_CODES as RUN_FOLDER_CODES\nimport toy.stats as ENTRY_X\n'
+                                       '__all__ = ["RUN_FOLDER_CODES", "ENTRY_X"]\n')
+        self.assertEqual([k for k in self.entry() if k.startswith("G13")], [])
+
+    def test_g14_a_route_test_must_compare_through_the_shared_helpers(self) -> None:
+        self.assertEqual([k for k in self.entry() if k.startswith("G14")], [])  # the toy compares
+        self.write("tests/test_routes.py", "from toy import run\nfrom toy.cli import main\n\n\n"
+                                           "def test_cli_equals_python():\n    assert main(['toy', 'x']) == run('x')\n")
+        self.assertEqual([k for k in self.entry() if k.startswith("G14")], [
+            "G14 tools/gates_register.toml::<routes> route cli not compared",
+            "G14 tools/gates_register.toml::<routes> route notebook not compared"])
+        self.write("tests/test_routes.py", textwrap.dedent("""\
+            from equivalence import Volatile, read_output, route_differences
+            from toy import run
+            from toy.cli import main
+
+
+            def test_cli_equals_python(tmp_path):
+                volatile = Volatile(files=["*.log"])
+                outputs = {name: (route(str(tmp_path)), read_output(tmp_path, volatile)) for name, route in
+                           {"python": run, "cli": main}.items()}
+                route_differences(outputs)  # discarded: compares nothing
+                assert "E_EMPTY"
+            """))
+        self.assertEqual([k for k in self.entry() if k.startswith("G14")], [
+            "G14 tools/gates_register.toml::<routes> route cli excludes *.log",
+            "G14 tools/gates_register.toml::<routes> route cli not compared",
+            "G14 tools/gates_register.toml::<routes> route notebook excludes *.log",
+            "G14 tools/gates_register.toml::<routes> route notebook not compared"])
+        self.write("tests/test_routes.py", self.root.joinpath("tests/test_routes.py").read_text().replace(
+            "    route_differences(outputs)  # discarded: compares nothing", "    assert not route_differences(outputs)"))
+        self.write("tools/gates_register.toml", REGISTER + '\n[[excluded_outputs]]\npattern = "*.log"\n'
+                                                          'why = "the log holds timings"\n')
+        self.assertEqual([k for k in self.entry() if k.startswith("G14")], [])
+
+    def test_entry_gates_are_enforced_and_baselined(self) -> None:
+        self.settings({"run.threshold": {"type": "number", "default": 0.5, "spec": "lab practice"}})
+        code, out = self.run_gates()
+        self.assertEqual(code, 1, out)
+        self.assertIn("src/toy/entry_settings.json: run.threshold: threshold is not in", out)
+        self.assertEqual(self.run_gates("--write-baseline", "--reason", "debt before S10")[0], 0)
+        self.assertEqual(self.run_gates()[0], 0)
 
 if __name__ == "__main__":
     unittest.main()
