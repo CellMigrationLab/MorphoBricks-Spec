@@ -1,4 +1,9 @@
 # Requirements of the Spec's reference tools and their tests only (no brick reads this file).
-# Everything else under tools/ is standard library only.
+# Everything else under tools/ is standard library only. tools/gates/ (ADR 0014 S9): gates.py, scan.py and
+# code_rules.py are standard library only; equivalence.py, fast_variants.py and notebooks.py import these lazily.
 pyarrow>=18  # plane_histograms_v6.py and its tests (ADR 0008, accepted 19 November 2026)
-numpy  # tools/plane_histograms_v6/probe_full_range.py only (a probe, not a check)
+numpy  # tools/plane_histograms_v6/probe_full_range.py; tools/test_gates_shared.py
+pandas  # tools/test_gates_shared.py: the shared ADR 0014 helpers (equivalence, fast variants)
+nbclient
+nbformat
+ipykernel  # tools/test_gates_shared.py: the shared notebook runner (ADR 0014 G9)

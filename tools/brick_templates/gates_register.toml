@@ -1,0 +1,86 @@
+# The register of <brick>'s canonical math and the configuration of the shared ADR 0014 gates (G3).
+# Copy to tools/gates_register.toml and fill in. The format is in the Spec's tools/gates/README.md.
+# A new formula, edge rule or constant is added here, with its home, before it is used anywhere else.
+
+[brick]
+package = "CHANGE_ME"                         # the package under src/
+# source = "src"                              # default
+# notebooks = ["notebooks/**/*.ipynb"]        # default: every .ipynb git tracks
+# exclude = ["tests/data/*"]                  # fixtures the gates must not read
+# tests = ["tests/**/test_*.py"]              # default
+# baseline = "tools/gates_baseline.json"      # default
+other_baselines = ["tools/code_rules_baseline.json"]  # G2: --check-against also refuses their growth
+
+# [limits]                                    # optional; only stricter than ADR 0014 (lower numbers)
+# max_cell_lines = 15
+
+# G3: canonical math. "home" is the module that defines "name"; a home outside the package (scipy,
+# another brick) is a reference the brick calls or tests against. "fast_variants" are faster
+# equivalents (G7: a test calls both, on random data and on constant, missing and tied values).
+[[math]]
+name = "CHANGE_ME"
+home = "CHANGE_ME.statistics"
+what = "one line: the quantity computed"
+edge_rules = "zero spread, ties, undefined values"
+# fast_variants = [{ name = "CHANGE_ME_fast", home = "CHANGE_ME.fast" }]
+
+# G6: scientific constants, each assigned once in its home module.
+[[constants]]
+name = "ALPHA"
+home = "CHANGE_ME.statistics"
+value = 0.05
+# scan_value = false   # only for a value too common to tell apart; needs:
+# why = "owner decision of ..."
+
+# G4: ADR 0014's default primitives are built in; "extra" adds this brick's. "homes" names, per
+# module, the primitives it may call ("*" for every one); anywhere else a call is refused.
+[primitives]
+extra = []
+
+[primitives.homes]
+"CHANGE_ME.statistics" = ["*"]
+
+# G8, G9: wrappers. "modules" and "layers" (code-rules layers whose modules are all wrappers) name
+# them; "commands" are fnmatch patterns over module.function for the CLI commands.
+[wrappers]
+modules = ["CHANGE_ME.cli"]
+layers = []
+commands = ["CHANGE_ME.cli.main"]
+forbidden_imports = ["numpy", "pandas", "scipy"]
+display_imports = ["IPython", "matplotlib"]
+display_calls = []
+
+# G10: routes. Every console script, entry point and notebook the brick ships needs a row ("ships":
+# script:<name>, entry-point:<group>:<name>, notebook:<path>), each row a test that calls a route callable
+# (or one of the row's own "callables", such as a notebook's steps class) or names its notebook.
+[route_callables]
+python = "CHANGE_ME_run"
+cli = "main"
+
+[[routes]]
+name = "cli"
+ships = "script:CHANGE_ME"
+tests = ["tests/test_route_equivalence.py::test_the_cli_equals_python"]
+# callables = ["CHANGE_ME_Steps"]  # optional: what else a test may call to run this route
+
+# Each declared refusal, on the routes that apply it, with the tests that make each route refuse it and
+# name its code.
+[[refusals]]
+code = "CHANGE_ME_CODE"
+rule = "one line"
+applies_to = ["python", "cli"]
+tests = ["tests/test_route_equivalence.py::test_the_cli_refuses_as_python"]
+
+# G9: notebook execution (tools/gates/notebooks.py). Every notebook the [brick] globs find runs, unless
+# excluded with a why. "replace" speeds a notebook up in CI; each replacement must still match.
+[notebooks]
+timeout = 600
+
+# [[notebooks.run]]
+# path = "notebooks/CHANGE_ME.ipynb"
+# replace = { "N_ITERATIONS = 1000" = "N_ITERATIONS = 10" }
+# inject = [{ after = "Settings", source = "DATA = 'tests/data'" }]
+
+# [[notebooks.excluded]]
+# path = "notebooks/CHANGE_ME_gpu.ipynb"
+# why = "needs a GPU; owner decision of ..."
