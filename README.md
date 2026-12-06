@@ -202,7 +202,14 @@ writer or a brick that consumes the description.
   identity rules, the error catalogue (`E_*` for the file, `R_*` for preprocessing, `A_*` for
   the analysis layer), canonical serialization, reconciliation and the derived CSV.
 - [ADR 0001](docs/adr/0001-experiment-description-v1.md): the owner's decisions, recorded
-  verbatim, with the alternatives that were rejected and why.
+  verbatim, with the alternatives that were rejected and why. Amended by ADRs 0005, 0006, 0008 and 0010.
+- [ADR 0002](docs/adr/0002-shared-request-resolver.md) (**accepted** 10 November 2026): one shared request resolver in
+  preprocessing, both routes (direct and through MorphoFeature) kept; resolver contract versions 2, 3 and 5 (version 4
+  was never released, ADR 0010 VZ37).
+- [ADR 0003](docs/adr/0003-plane-histograms-v5.md) (**accepted** 10 November 2026; **superseded in part** by ADR 0008):
+  `plane_histograms.csv` schema version 5, by canonical channel ID.
+- **Rule IDs** (RE, BM, VZ, G, T, I, ...) are local to their ADR, and some letters are reused (ADR 0014's gates G1-G14 are
+  not the stage gates G1-G3). Cite a rule with its ADR: "ADR 0007 A7", "ADR 0014 G4".
 - [Conformance plan](docs/conformance-plan.md): how preprocessing turns the fixtures into
   executable tests, the physical scenarios P01 to P35, and the exit criteria of gate G1.
 - [Roadmap](docs/roadmap.md).
@@ -216,7 +223,7 @@ writer or a brick that consumes the description.
 - [ADR 0004](docs/adr/0004-execution-windows.md) (**accepted**, 14 November 2026): execution windows,
   typed coordinates and the patch catalogue, the first slice of the one-route design; reference
   conversions in `tools/execution_frames.py`.
-- [ADR 0005](docs/adr/0005-binary-masks.md) (**proposed**, owner decisions of 15 November 2026):
+- [ADR 0005](docs/adr/0005-binary-masks.md) (**accepted** 15 November 2026, implemented for resolver v3):
   one policy for binary masks: 8-connected and fixed, one labeller in preprocessing with one
   recorded conversion, one region checker, `empty_region` for an empty region, and the PR order per brick;
   amends experiment-v1 §4.5, §4.5b and §8 (a `binary` file holds values in {0, v} for one positive v).
@@ -229,7 +236,10 @@ writer or a brick that consumes the description.
   one entry per brick on a validated run folder (`<brick>.run_folder`, `<brick> run <run_folder>`, a
   notebook card), the `RUN_FOLDER_*` and `ENTRY_*` refusals, defaults only where the Spec defines
   one, fixed output names and reuse by identity; the per-brick inventory is
-  [`docs/design/run-folder-entry-inventory.md`](docs/design/run-folder-entry-inventory.md).
+  [`docs/design/run-folder-entry-inventory.md`](docs/design/run-folder-entry-inventory.md). Amended on
+  [4 December 2026](docs/adr/0007-run-folder-entry.md#amendment-of-4-december-2026-the-code-identity-in-v0101)
+  (preprocessing v0.10.1): the installers `pip`, `setuptools` and `wheel` are not libraries of the code identity,
+  so an output written in a conda environment is reused; an uncertain first run warns; the fix names the library.
 - [ADR 0008](docs/adr/0008-plane-histograms-v6.md) (**accepted**, owner decision of 19 November 2026):
   plane histograms schema version 6 as a Parquet table, `plane_histograms.parquet`: exact bins
   kept, one row per plane, the per-bin columns replaced by two list columns per channel (non-zero
@@ -251,8 +261,8 @@ writer or a brick that consumes the description.
   [revision of ADR 0007 of 30 November 2026](docs/adr/0007-run-folder-entry.md#revision-of-30-november-2026)
   (**accepted**): every analysis brick gets its own entry, ADR 0007's choices become ADR 0011's settings, one
   release wave.
-- [ADR 0013](docs/adr/0013-one-entry-settings-section.md) (**proposed** 2 December 2026, not accepted; for the next
-  minor after v0.10.0): each brick's entry-only settings in one section with a fixed name, `[entry]`, in every brick,
+- [ADR 0013](docs/adr/0013-one-entry-settings-section.md) (**accepted**, owner decision of 6 December 2026; effective
+  at each brick's next minor after v0.10.0): each brick's entry-only settings in one section with a fixed name, `[entry]`, in every brick,
   replacing the per-brick sections v0.10.0 ships with (recorded, with the rest of what the wave built, in the
   amendments of 2 December 2026 to [ADR 0007](docs/adr/0007-run-folder-entry.md#amendment-of-2-december-2026-as-built-in-v0100)
   and [ADR 0011](docs/adr/0011-brick-settings.md#amendment-of-2-december-2026-as-built-in-v0100)). The owner answered
@@ -268,14 +278,16 @@ writer or a brick that consumes the description.
   vendored into every brick with its own pin by [`tools/vendor_gates.py`](tools/vendor_gates.py); each brick keeps
   only its register, its baseline and its route tests. The same folder holds the shared route-equivalence
   comparison, fast-variant check, notebook runner and `code_rules.py`.
-- [ADR 0015](docs/adr/0015-inspection-outputs-and-generated-masks.md) (**proposed** 4 December 2026, revised
-  6 December 2026 after the external audit; not accepted): the shared orchestration writes inspection thumbnails of
-  what the run read, transformed and measured (`<output>/inspection/`, compared across routes, against a declared
-  inventory, with one rendering owner), one `[common] inspection` setting (`thumbnails`, `none`, `full`), a
-  segmentation used for measurement is a registered, compressed, full-resolution mask with a `purpose`, read only after
-  declaration (BM15 unchanged), and one order for choosing it (proposed `ENTRY_MASK_OTHER_RULE`); its seven
-  questions answered by the owner on 6 December 2026 (inspection is auxiliary, outside identity; preprocessing owns the
-  rendering; 8-bit PNG ≤ 1024 px); acceptance pending.
+  Amendment S10 (**accepted**, owner decision of 6 December 2026): four more gates, G11 entry defaults from ADR 0007's
+  closed list, G12 shared settings (`device`, `keep_border_objects`, `channel_ids`) in `[common]` with their
+  constraints, G13 refusal codes from the catalogue, G14 route tests that compare through `equivalence`.
+- [ADR 0015](docs/adr/0015-inspection-outputs-and-generated-masks.md) (**accepted**, owner decision of 6 December
+  2026): the shared orchestration writes inspection thumbnails of what the run read, transformed and measured
+  (`<output>/inspection/`, compared across routes, against a declared inventory, with one rendering owner), one
+  `[common] inspection` setting (`thumbnails`, the Spec default, `none`, `full`), a segmentation used for measurement is
+  a registered, compressed, full-resolution mask with a `purpose`, read only after declaration (BM15 unchanged), and one
+  order for choosing it (`ENTRY_MASK_OTHER_RULE`); inspection files are auxiliary and outside identity (ADR 0007 RE7
+  amended), preprocessing owns the rendering, 8-bit PNG ≤ 1024 px.
 
 ### Fixtures and goldens
 

@@ -141,12 +141,21 @@ CLEAN = {
     "src/toy/sub/__init__.py": "from .inner import thing\n",
     "src/toy/sub/inner.py": "def thing():\n    return 1\n",
     "tests/test_routes.py": '''\
+        import pytest
+        from equivalence import assert_routes_identical
+
         from toy import run
         from toy.cli import main
 
 
-        def test_cli_equals_python():
-            assert main and run
+        def test_cli_equals_python(tmp_path):
+            path = tmp_path / "x.txt"
+            path.write_text("x")
+            assert_routes_identical({"cli": main(["toy", str(path)]), "python": run(str(path))})
+            path.write_text("")
+            for route in (lambda: run(str(path)), lambda: main(["toy", str(path)])):
+                with pytest.raises(ValueError, match="E_EMPTY"):
+                    route()
         ''',
 }
 
@@ -363,13 +372,10 @@ class RegisterGate(Toy):
         self.write("tools/gates_register.toml", register)
         self.append("src/toy/stats.py", "\n\ndef fast_d(a, b):\n    return cohens_d(a, b)\n")
         self.assertEqual([f.size for f in self.findings()[0] if f.gate == "G7"], [4])
-        self.write("tests/test_fast.py", "def test_fast_d_equals_cohens_d_on_random_constant_nan_and_tied():\n"
-                                         "    assert fast_d and cohens_d\n")
-        self.assertEqual(self.keys("G7"), [])
-        self.write("tests/test_fast.py", "import numpy as np\n\n\ndef test_fast():\n    properties = constants = 1\n"
+        self.write("tests/test_fast.py", "import numpy as np\n\n\ndef test_fast():\n"
                                          "    np.testing.assert_allclose(fast_d(np.ones(3)), cohens_d(np.ones(3)),"
                                          " equal_nan=True)\n")
-        self.assertEqual(len(self.keys("G7")), 1)  # equal_nan, properties: no NaN, no tie, no random data
+        self.assertEqual(len(self.keys("G7")), 1)  # one input of its own: not the S2 cases
 
     def test_the_shared_check_covers_the_edge_cases_unless_narrowed(self) -> None:
         register = REGISTER.replace('what = "Cohen\'s d with the pooled SD"',
@@ -400,8 +406,10 @@ class RouteGate(Toy):
                       self.keys("G10"))
 
     def test_a_refusal_untested_on_a_route_is_refused(self) -> None:
-        self.write("tests/test_routes.py", "from toy import run\n\n\ndef test_cli_equals_python():\n    assert run\n")
+        self.write("tests/test_routes.py", "from toy import run\n\n\ndef test_cli_equals_python():\n"
+                                           "    assert run('x') == 'E_EMPTY'\n")
         self.assertEqual(self.keys("G10"), ["G10 tools/gates_register.toml::<refusals> refusal E_EMPTY empty table"])
+        self.assertEqual(self.findings()[0][-1].size, 1)  # tested on python, not on cli
 
     def test_naming_a_test_that_does_not_exist_is_a_problem(self) -> None:
         self.write("tests/test_routes.py", "def test_other():\n    pass\n")
@@ -599,10 +607,20 @@ class ReviewRegressions(Toy):
         self.assertEqual([f.key for f in findings if f.gate == "G9"],
                          ["G9 notebooks/demo.ipynb::#Run title not unique"])
 
+    def test_a_shell_line_alone_in_a_block_is_read(self) -> None:
+        self.write("notebooks/demo.ipynb", notebook("# @title Setup\nimport sys\n\nif 'google.colab' in sys.modules:\n"
+                                                    "    !git clone -q https://example.org/toy\n"
+                                                    "    %pip install -q toy\n"))
+        findings, problems = self.findings()
+        self.assertEqual(problems, [])
+
     def test_g10_an_attribute_named_like_a_route_callable_reaches_nothing(self) -> None:
         self.write("tests/test_routes.py", "import subprocess\nfrom toy.cli import main\n\n\n"
-                                           "def test_cli_equals_python():\n    subprocess.run(['toy'])\n    assert main\n")
-        self.assertEqual(self.keys("G10"), ["G10 tools/gates_register.toml::<refusals> refusal E_EMPTY empty table"])
+                                           "def test_cli_equals_python():\n    subprocess.run(['toy'])\n"
+                                           "    assert main(['toy']) != 'E_EMPTY'\n")
+        found = [f for f in self.findings()[0] if f.gate == "G10"]
+        self.assertEqual([(f.key, f.size) for f in found],
+                         [("G10 tools/gates_register.toml::<refusals> refusal E_EMPTY empty table", 1)])
 
     def test_a_non_finite_limit_fails(self) -> None:
         self.write("tools/gates_register.toml", REGISTER + "\n[limits]\nsimilarity = nan\n")
@@ -668,6 +686,461 @@ class ReviewRegressions(Toy):
         self.assertEqual(entries["G6 src/toy/reader.py::verify literal ALPHA"]["renamed_from"],
                          "G6 src/toy/reader.py::check literal ALPHA")
 
+
+class ExternalAuditRegressions(Toy):
+    """The defects of the external audit of 6 December 2026 (docs/audits/spec-and-gates-review-2026-12-06.md),
+    by its finding IDs: each reproduced by a test that failed before its fix, with the case the gate must accept."""
+
+    FAST_REGISTER = REGISTER.replace('what = "Cohen\'s d with the pooled SD"',
+                                     'what = "d"\nfast_variants = [{ name = "fast_d", home = "toy.stats" }]')
+
+    def git(self, *argv: str) -> None:
+        subprocess.run(["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@t", *argv],
+                       check=True, capture_output=True)
+
+    def commit_base(self) -> None:
+        self.git("init", "-q")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "base")
+
+    # --- G2 ---------------------------------------------------------------------------------
+
+    def test_f04_two_renamed_entries_cannot_both_claim_one_old_entry(self) -> None:
+        self.append("src/toy/reader.py", "\n\ndef check(p):\n    return p < 0.05\n")
+        self.run_gates("--write-baseline", "--reason", "audit")
+        self.commit_base()
+        source = self.root / "src/toy/reader.py"
+        source.write_text(source.read_text().replace("def check(p):\n    return p < 0.05\n",
+                                                     "def one(p):\n    return p < 0.05\n\n\n"
+                                                     "def two(p):\n    return p > 0.05\n"))
+        path = self.root / "tools/gates_baseline.json"
+        old_key = "G6 src/toy/reader.py::check literal ALPHA"
+        entry = json.loads(path.read_text())["entries"][old_key]
+        entries = {f"G6 src/toy/reader.py::{name} literal ALPHA": {**entry, "function": name, "renamed_from": old_key}
+                   for name in ("one", "two")}
+        gates._write(path, entries)
+        code, out = self.run_gates("--check-against", "HEAD")
+        self.assertEqual(code, 1, out)
+        self.assertIn("G6 src/toy/reader.py::two literal ALPHA is new or grew (0 -> 1)", out)
+        gates._write(path, {k: v for k, v in entries.items() if "::one" in k})  # one real rename passes
+        source.write_text(source.read_text().replace("def two(p):\n    return p > 0.05\n", ""))
+        self.assertEqual(self.run_gates("--check-against", "HEAD")[0], 0)
+
+    # --- G6 ---------------------------------------------------------------------------------
+
+    def test_f14_a_second_assignment_in_the_home_module_is_refused(self) -> None:
+        self.append("src/toy/stats.py", "\nALPHA = 0.10\n")
+        self.assertEqual(self.keys("G6"), ["G6 src/toy/stats.py::<module> assigns ALPHA"])
+
+    def test_f16_importing_one_constant_does_not_hide_another_of_the_same_value(self) -> None:
+        self.write("tools/gates_register.toml", REGISTER + '\n[[constants]]\nname = "Q_MAX"\nhome = "toy.stats"\n'
+                                                          'value = 0.05\n')
+        self.append("src/toy/stats.py", "\nQ_MAX = 0.05\n")
+        self.append("src/toy/reader.py", "\nfrom toy.stats import ALPHA\n\n\ndef check(p):\n    return p < 0.05\n")
+        self.assertEqual(self.keys("G6"), ["G6 src/toy/reader.py::check literal Q_MAX"])
+
+    def test_f15_an_aliased_or_module_import_of_the_constant_counts_as_importing_it(self) -> None:
+        self.append("src/toy/reader.py", "\nfrom toy.stats import ALPHA as A\n\n\ndef check(p):\n    return p < 0.05\n")
+        self.assertEqual(self.keys("G6"), [])
+        self.write("src/toy/reader.py", "from toy import stats\n\n\ndef check(p, a=stats.ALPHA):\n"
+                                        "    return p < 0.05\n")
+        self.assertEqual(self.keys("G6"), [])
+
+    def test_f17_an_attribute_or_item_target_does_not_bind_the_constant_s_name(self) -> None:
+        self.append("src/toy/reader.py", "\n\ndef store(table, ALPHA_ROW):\n    table.ALPHA = 1\n"
+                                         "    table[ALPHA_ROW] = 2\n")
+        self.write("tools/gates_register.toml", REGISTER.replace('name = "ALPHA"', 'name = "ALPHA"')
+                   + '\n[[constants]]\nname = "ALPHA_ROW"\nhome = "toy.stats"\nvalue = 3\n')
+        self.append("src/toy/stats.py", "\nALPHA_ROW = 3\n")
+        self.assertEqual(self.keys("G6"), [])
+        self.append("src/toy/reader.py", "\nALPHA_ROW = 3\n")
+        self.assertEqual(self.keys("G6"), ["G6 src/toy/reader.py::<module> assigns ALPHA_ROW"])
+
+    # --- G7 ---------------------------------------------------------------------------------
+
+    def fast_brick(self, test: str) -> list[scan.Finding]:
+        self.write("tools/gates_register.toml", self.FAST_REGISTER)
+        self.append("src/toy/stats.py", "\n\ndef fast_d(a, b):\n    return cohens_d(a, b)\n")
+        self.write("tests/test_fast.py", textwrap.dedent(test))
+        return [f for f in self.findings()[0] if f.gate == "G7"]
+
+    def test_f18_f19_naming_both_functions_and_the_cases_is_not_a_test_of_them(self) -> None:
+        found = self.fast_brick("""\
+            def test_fast_d_equals_cohens_d_on_random_constant_nan_and_tied():
+                assert fast_d and cohens_d
+            """)
+        self.assertEqual([f.size for f in found], [4])
+
+    def test_f20_a_local_check_fast_variant_or_the_wrong_functions_is_not_the_shared_check(self) -> None:
+        found = self.fast_brick("""\
+            def check_fast_variant(*args):
+                pass
+
+
+            def test_fast():
+                check_fast_variant(cohens_d, fast_d)
+            """)
+        self.assertEqual([f.size for f in found], [4])
+        found = self.fast_brick("""\
+            from fast_variants import check_fast_variant
+
+
+            def test_fast():
+                check_fast_variant(cohens_d, cohens_d)
+                fast_d
+            """)
+        self.assertEqual([f.size for f in found], [4])
+
+    def test_f20_the_shared_check_on_both_functions_covers_the_cases_it_runs(self) -> None:
+        self.assertEqual(self.fast_brick("""\
+            import fast_variants as fv
+            from toy.stats import cohens_d, fast_d
+
+
+            def test_fast():
+                fv.check_fast_variant(cohens_d, fast=fast_d)
+            """), [])
+        self.assertEqual(self.fast_brick("""\
+            from fast_variants import check_fast_variant
+
+
+            def test_some():
+                check_fast_variant(cohens_d, fast_d, cases=["random", "constant"])
+
+
+            def test_others():
+                check_fast_variant(cohens_d, fast_d, cases=("missing", "tied"))
+            """), [])
+        found = self.fast_brick("""\
+            from fast_variants import check_fast_variant
+
+
+            def test_fast():
+                check_fast_variant(cohens_d, fast_d, cases=["random"])
+            """)
+        self.assertEqual([f.size for f in found], [3])
+
+    # --- G8 ---------------------------------------------------------------------------------
+
+    def test_f21_a_module_without_a_layer_is_a_finding(self) -> None:
+        self.write("src/toy/extra.py", "from toy.flow import run\n")
+        self.assertEqual(self.keys("G8"), ["G8 src/toy/extra.py::<imports> no layer"])
+
+    def test_f22_f23_import_module_is_read_through_its_alias_and_only_from_importlib(self) -> None:
+        self.append("src/toy/stats.py", "\nfrom importlib import import_module as load\nflow = load('toy.flow')\n")
+        self.assertEqual(self.keys("G8"), ["G8 src/toy/stats.py::<imports> imports toy.flow"])
+        self.write("src/toy/stats.py", textwrap.dedent(CLEAN["src/toy/stats.py"])
+                   + "\n\ndef import_module(name):\n    return name\n\n\nFLOW = import_module('toy.flow')\n")
+        self.assertEqual(self.keys("G8"), [])
+
+    # --- G9 ---------------------------------------------------------------------------------
+
+    def test_f25_a_console_script_the_register_omits_is_still_scanned(self) -> None:
+        self.write("pyproject.toml", PYPROJECT.replace('toy = "toy.cli:main"', 'toy = "toy.cli:main"\n'
+                                                                               'toy-extra = "toy.cli:extra"'))
+        self.append("src/toy/cli.py", "\n\ndef extra():\n    for item in range(3):\n        print(item)\n")
+        self.assertEqual(self.keys("G9"), ["G9 src/toy/cli.py::extra loop"])
+
+    # --- G10 --------------------------------------------------------------------------------
+
+    def test_f27_f29_a_route_test_that_calls_no_route_is_untested(self) -> None:
+        self.write("tests/test_routes.py", "from toy import run\nfrom toy.cli import main\n\n\n"
+                                           "def test_cli_equals_python():\n    assert main and run\n"
+                                           "    assert 'E_EMPTY'\n")
+        self.assertEqual(self.keys("G10"), [
+            "G10 tools/gates_register.toml::<refusals> refusal E_EMPTY empty table",
+            "G10 tools/gates_register.toml::<routes> route cli untested",
+            "G10 tools/gates_register.toml::<routes> route notebook untested"])
+
+    def test_f28_a_refusal_test_must_name_the_registered_code(self) -> None:
+        self.write("tests/test_routes.py", textwrap.dedent(CLEAN["tests/test_routes.py"]).replace("E_EMPTY", "E_OTHER"))
+        self.assertEqual(self.keys("G10"), ["G10 tools/gates_register.toml::<refusals> refusal E_EMPTY empty table"])
+
+    def test_f27_a_notebook_route_may_name_its_steps_class_or_the_notebook(self) -> None:
+        self.append("src/toy/flow.py", "\n\nclass DemoSteps:\n    pass\n")
+        self.write("tests/test_notebook.py", "from toy.flow import DemoSteps\n\n\ndef test_the_steps():\n"
+                                             "    assert DemoSteps()\n")
+        register = REGISTER.replace('ships = "notebook:notebooks/demo.ipynb"\ntests = ["tests/test_routes.py::test_cli_equals_python"]',
+                                    'ships = "notebook:notebooks/demo.ipynb"\ntests = ["tests/test_notebook.py::test_the_steps"]')
+        self.write("tools/gates_register.toml", register)
+        self.assertIn("G10 tools/gates_register.toml::<routes> route notebook untested", self.keys("G10"))
+        self.write("tools/gates_register.toml", register.replace('tests = ["tests/test_notebook.py::test_the_steps"]',
+                                                                 'tests = ["tests/test_notebook.py::test_the_steps"]\n'
+                                                                 'callables = ["DemoSteps"]'))
+        self.assertEqual(self.keys("G10"), [])
+        self.write("tools/gates_register.toml", register)
+        self.write("tests/test_notebook.py", "import pytest\n\n\n@pytest.fixture\ndef book():\n"
+                                             "    return 'notebooks/demo.ipynb'\n\n\ndef test_the_steps(book):\n"
+                                             "    assert book\n")
+        self.assertEqual(self.keys("G10"), [])
+
+    def test_f27_a_dispatch_table_of_route_helpers_is_followed(self) -> None:
+        self.write("tests/test_routes.py", textwrap.dedent("""\
+            from toy import run
+            from toy.cli import main
+
+
+            def _python(path):
+                return run(path)
+
+
+            def _cli(path):
+                return main(["toy", path])
+
+
+            ROUTES = {"python": _python, "cli": _cli}
+
+
+            def test_cli_equals_python(tmp_path):
+                results = [route(str(tmp_path)) for route in ROUTES.values()]
+                assert results[0] == results[1] != "E_EMPTY"
+            """))
+        self.assertEqual(self.keys("G10"), [])
+        self.write("tests/test_routes.py", "from toy import run\nfrom toy.cli import main\n\n\nROUTES = [run, main]\n\n\n"
+                                           "def test_cli_equals_python():\n    assert 'E_EMPTY'\n")
+        self.assertEqual(len(self.keys("G10")), 3)  # the table is never read by the test
+
+    def test_f06_a_changed_route_callable_or_a_row_callable_is_a_loosening(self) -> None:
+        self.commit_base()
+        self.write("tools/gates_register.toml", REGISTER.replace('cli = "main"', 'cli = "run"').replace(
+            'ships = "script:toy"\n', 'ships = "script:toy"\ncallables = ["run"]\n'))
+        code, out = self.run_gates("--check-against", "HEAD")
+        self.assertEqual(code, 1, out)
+        self.assertIn("[route_callables] cli: 'main' -> 'run'", out)
+        self.assertIn("[[routes]] callables: ['cli: run']", out)
+
+    # --- P1 and P2 ---------------------------------------------------------------------------
+
+    def test_f01_a_baseline_command_fails_while_a_problem_that_is_never_baselined_remains(self) -> None:
+        self.write("tools/gates_register.toml", REGISTER.replace("value = 0.05", "value = 0.01"))
+        code, out = self.run_gates("--write-baseline", "--reason", "audit")
+        self.assertEqual(code, 1, out)
+        self.assertIn("G3 register: toy.stats does not assign ALPHA = 0.01", out)
+        self.assertEqual(self.run_gates("--lower-baseline")[0], 1)
+        self.write("tools/gates_register.toml", REGISTER)
+        self.assertEqual(self.run_gates("--lower-baseline")[0], 0)
+
+    def test_f03_a_baseline_entry_must_name_its_file_and_function(self) -> None:
+        self.append("src/toy/reader.py", "\n\ndef check(p):\n    return p < 0.05\n")
+        self.run_gates("--write-baseline", "--reason", "audit")
+        path = self.root / "tools/gates_baseline.json"
+        path.write_text(path.read_text().replace('"function": "check"', '"function": ""'))
+        code, out = self.run_gates()
+        self.assertEqual(code, 1, out)
+        self.assertIn("the baseline entry names no function", out)
+
+    def test_f05_a_constant_s_value_changed_or_a_math_entry_removed_is_a_loosening(self) -> None:
+        self.commit_base()
+        self.write("src/toy/stats.py", textwrap.dedent(CLEAN["src/toy/stats.py"]).replace("ALPHA = 0.05", "ALPHA = 0.1"))
+        self.write("tools/gates_register.toml", REGISTER.replace("value = 0.05", "value = 0.1"))
+        code, out = self.run_gates("--check-against", "HEAD")
+        self.assertEqual(code, 1, out)
+        self.assertIn("[[constants]] ALPHA value 0.05 -> 0.1", out)
+        self.write("tools/gates_register.toml", REGISTER.replace("[[math]]\nname = \"cohens_d\"\nhome = \"toy.stats\"\n"
+                                                                 "what = \"Cohen's d with the pooled SD\"\n", ""))
+        self.write("src/toy/stats.py", textwrap.dedent(CLEAN["src/toy/stats.py"]))
+        code, out = self.run_gates("--check-against", "HEAD")
+        self.assertEqual(code, 1, out)
+        self.assertIn("[[math]] removed: ['toy.stats.cohens_d']", out)
+
+    def test_f07_a_math_entry_needs_a_function_not_a_value(self) -> None:
+        self.write("src/toy/stats.py", textwrap.dedent(CLEAN["src/toy/stats.py"]).replace(
+            "def cohens_d(a, b):", "cohens_d = None\n\n\ndef _d(a, b):"))
+        self.assertIn("G3 register: toy.stats defines no cohens_d", self.findings()[1])
+        self.write("src/toy/stats.py", textwrap.dedent(CLEAN["src/toy/stats.py"]).replace(
+            "def cohens_d(a, b):", "def _d(a, b):") + "\n\ncohens_d = _d\n")
+        self.assertEqual(self.findings()[1], [])
+
+    def test_f09_a_positional_ddof_is_a_primitive(self) -> None:
+        self.append("src/toy/flow.py", "\nimport numpy as np\n\n\ndef spread(x):\n    return np.std(x, None, None, None, 1)\n")
+        self.assertEqual(self.keys("G4"), ["G4 src/toy/flow.py::spread calls std with ddof"])
+
+    def test_f10_a_generator_is_known_by_what_made_it_not_only_by_its_name(self) -> None:
+        self.append("src/toy/flow.py", "\nimport numpy as np\n\n\ndef draw(x):\n    g = np.random.default_rng(0)\n"
+                                       "    return g.permutation(x)\n\n\ndef pick(menu):\n    return menu.choice('a')\n")
+        self.assertEqual(self.keys("G4"), ["G4 src/toy/flow.py::draw calls permutation draw"])
+
+    def test_f12_a_hash_collision_is_not_a_clone(self) -> None:
+        units = [scan.Unit("a.py", " + ".join(f"a{i}" for i in range(60)) + "\n", "toy.a"),
+                 scan.Unit("b.py", " + ".join(f"b{i}" for i in range(60)) + "\n", "toy.b")]
+        scan.hash = lambda value: 1  # every window collides; ``scan`` reads ``hash`` before the builtin
+        try:
+            self.assertEqual(scan.token_clones(units), [])
+        finally:
+            del scan.hash
+        same = [scan.Unit(name, units[0].text, f"toy.{name[0]}") for name in ("a.py", "b.py")]
+        self.assertEqual(len(scan.token_clones(same)), 1)
+
+    def test_f26_a_command_s_own_refusal_is_refused_but_exits_and_re_raises_pass(self) -> None:
+        self.append("src/toy/cli.py", textwrap.dedent("""
+            def main(argv=None):
+                try:
+                    return run(argv[1])
+                except ValueError as error:
+                    raise SystemExit(str(error)) from error
+                except KeyError:
+                    raise
+            """))
+        self.assertEqual(self.keys("G9"), [])
+        self.append("src/toy/cli.py", textwrap.dedent("""
+            def main(argv=None):
+                if not argv:
+                    raise ValueError("E_NO_ARGUMENTS")
+                return run(argv[1])
+            """))
+        self.assertEqual(self.keys("G9"), ["G9 src/toy/cli.py::main own refusal (raise)"])
+
+    def test_f24_a_notebook_cell_imports_orchestration_not_the_core(self) -> None:
+        # Owner decision of 6 December 2026: S5's cell calls one orchestration function (G8's rule).
+        self.write("notebooks/demo.ipynb", notebook("# @title Run\nfrom toy.stats import mean\n"
+                                                    "import toy.sub.inner\nfrom toy.flow import run\n"))
+        self.assertEqual(self.keys("G9"), ["G9 notebooks/demo.ipynb::#Run imports the core module toy.stats",
+                                           "G9 notebooks/demo.ipynb::#Run imports the core module toy.sub.inner"])
+
+    def test_f30_helpers_are_followed_to_any_depth_in_the_test_file(self) -> None:
+        self.write("tests/test_routes.py", textwrap.dedent("""\
+            from toy import run
+            from toy.cli import main
+
+
+            def _inner(path):
+                return main(["toy", path]), run(path)
+
+
+            def _outer(path):
+                return _inner(path)
+
+
+            def test_cli_equals_python():
+                assert _outer("notebooks/demo.ipynb")
+                assert "E_EMPTY"
+            """))
+        self.assertEqual(self.keys("G10"), [])
+
+
+class EntryGates(Toy):
+    """G11-G14 (ADR 0014 amendment S10, accepted 6 December 2026)."""
+
+    def entry(self) -> list[str]:
+        return [f.key for f in gates.entry_findings(gates.load(self.root))]
+
+    def settings(self, settings: dict) -> None:
+        self.write("src/toy/entry_settings.json", json.dumps(settings))
+
+    def test_g11_a_default_must_be_a_closed_list_row_with_its_citation(self) -> None:
+        self.settings({
+            "run.keep_border_objects": {"type": "boolean", "default": False, "spec": "ADR 0007 R1"},
+            "run.fov_subset": {"type": "fov_subset", "default": "all", "spec": "ADR 0002 AR12"},
+            "run.threshold": {"type": "number", "default": 0.5, "spec": "lab practice"},
+            "run.execution_route": {"type": "string", "default": "patch_window", "spec": "ADR 0004"},
+            "run.device": {"type": "string", "default": "cpu", "spec": "ADR 0002 AR9"},
+            "run.scoring_unit": {"type": "string", "default": "repeat_group"},
+            "run.mode": {"type": "string", "allowed": ["a", "b"]},
+        })
+        self.assertEqual([k for k in self.entry() if k.startswith("G11")], [
+            "G11 src/toy/entry_settings.json::run.device default",
+            "G11 src/toy/entry_settings.json::run.execution_route default",
+            "G11 src/toy/entry_settings.json::run.scoring_unit default",
+            "G11 src/toy/entry_settings.json::run.threshold default"])
+
+    def test_g11_a_boolean_default_is_not_the_number_zero(self) -> None:
+        self.settings({"run.keep_border_objects": {"type": "boolean", "default": 0, "spec": "ADR 0007 R1"}})
+        self.assertEqual([k for k in self.entry() if k.startswith("G11")],
+                         ["G11 src/toy/entry_settings.json::run.keep_border_objects default"])
+
+    def test_g12_a_shared_key_keeps_its_type_and_the_device_is_identity(self) -> None:
+        self.settings({"common.device": {"type": "string", "affects_values": False},
+                       "common.keep_border_objects": {"type": "string"},
+                       "run.workers": {"type": "integer", "affects_values": False}})
+        self.assertEqual([k for k in self.entry() if k.startswith("G12")], [
+            "G12 src/toy/entry_settings.json::common.device affects_values",
+            "G12 src/toy/entry_settings.json::common.keep_border_objects type"])
+        self.settings({"common.device": {"type": "string"}, "common.keep_border_objects": {"type": "boolean"}})
+        self.assertEqual([k for k in self.entry() if k.startswith("G12")], [])
+
+    def test_g12_a_shared_key_goes_in_common(self) -> None:
+        # ADR 0013, accepted 6 December 2026: shared keys in [common].
+        self.settings({"objects.keep_border_objects": {"type": "boolean"}, "run.device": {"type": "string"}})
+        self.assertEqual([k for k in self.entry() if k.startswith("G12")], [
+            "G12 src/toy/entry_settings.json::objects.keep_border_objects section",
+            "G12 src/toy/entry_settings.json::run.device section"])
+
+    def test_g12_channel_ids_are_a_required_list_with_no_default(self) -> None:
+        # Owner decision of 6 December 2026: list[string], required always, never defaulted, identity.
+        self.settings({"common.channel_ids": {"type": "string", "default": ["c1"], "affects_values": False}})
+        self.assertEqual([k for k in self.entry() if k.startswith("G12")], [
+            "G12 src/toy/entry_settings.json::common.channel_ids affects_values",
+            "G12 src/toy/entry_settings.json::common.channel_ids default",
+            "G12 src/toy/entry_settings.json::common.channel_ids required",
+            "G12 src/toy/entry_settings.json::common.channel_ids type"])
+        self.settings({"common.channel_ids": {"type": "list[string]", "required": "always",
+                                              "allowed": {"from_folder": "channel_ids"}}})
+        self.assertEqual([k for k in self.entry() if k.startswith("G12")], [])
+
+    def test_g13_codes_must_be_in_the_catalogue_and_a_superseded_one_is_named(self) -> None:
+        self.append("src/toy/flow.py", textwrap.dedent('''
+            CODES = ("ENTRY_SETTING_INVALID", "ENTRY_CHOICE_MISSING", "ENTRY_MADE_UP", "ENTRY_MADE_UP")
+
+
+            def explain():
+                """Refuse with ENTRY_OTHER_THING, as a docstring may say."""
+                return "the code is ENTRY_SETTING_MISSING"
+            '''))
+        self.write("tools/gates_register.toml", REGISTER.replace('code = "E_EMPTY"', 'code = "RUN_FOLDER_GONE"'))
+        found = {f.key: f.size for f in gates.entry_findings(gates.load(self.root)) if f.gate == "G13"}
+        self.assertEqual(found, {
+            "G13 src/toy/flow.py::<codes> superseded code ENTRY_CHOICE_MISSING (now ENTRY_SETTING_MISSING)": 1,
+            "G13 src/toy/flow.py::<codes> unknown code ENTRY_MADE_UP": 2,
+            "G13 tools/gates_register.toml::<refusals> unknown code RUN_FOLDER_GONE": 1})
+
+    def test_g13_a_module_s_own_name_in_all_is_not_a_code(self) -> None:
+        self.append("src/toy/flow.py", '\nENTRY_SETTINGS_PATH = "x.json"\n__all__ = ["ENTRY_SETTINGS_PATH", "run"]\n')
+        self.assertEqual([k for k in self.entry() if k.startswith("G13")], [])
+
+    def test_g13_an_imported_name_in_all_is_not_a_code(self) -> None:
+        # preprocessing re-exports ENTRY_CODES and RUN_FOLDER_CODES from its root.
+        self.append("src/toy/flow.py", '\nfrom toy.stats import ENTRY_CODES as RUN_FOLDER_CODES\nimport toy.stats as ENTRY_X\n'
+                                       '__all__ = ["RUN_FOLDER_CODES", "ENTRY_X"]\n')
+        self.assertEqual([k for k in self.entry() if k.startswith("G13")], [])
+
+    def test_g14_a_route_test_must_compare_through_the_shared_helpers(self) -> None:
+        self.assertEqual([k for k in self.entry() if k.startswith("G14")], [])  # the toy compares
+        self.write("tests/test_routes.py", "from toy import run\nfrom toy.cli import main\n\n\n"
+                                           "def test_cli_equals_python():\n    assert main(['toy', 'x']) == run('x')\n")
+        self.assertEqual([k for k in self.entry() if k.startswith("G14")], [
+            "G14 tools/gates_register.toml::<routes> route cli not compared",
+            "G14 tools/gates_register.toml::<routes> route notebook not compared"])
+        self.write("tests/test_routes.py", textwrap.dedent("""\
+            from equivalence import Volatile, read_output, route_differences
+            from toy import run
+            from toy.cli import main
+
+
+            def test_cli_equals_python(tmp_path):
+                volatile = Volatile(files=["*.log"])
+                outputs = {name: (route(str(tmp_path)), read_output(tmp_path, volatile)) for name, route in
+                           {"python": run, "cli": main}.items()}
+                route_differences(outputs)  # discarded: compares nothing
+                assert "E_EMPTY"
+            """))
+        self.assertEqual([k for k in self.entry() if k.startswith("G14")], [
+            "G14 tools/gates_register.toml::<routes> route cli excludes *.log",
+            "G14 tools/gates_register.toml::<routes> route cli not compared",
+            "G14 tools/gates_register.toml::<routes> route notebook excludes *.log",
+            "G14 tools/gates_register.toml::<routes> route notebook not compared"])
+        self.write("tests/test_routes.py", self.root.joinpath("tests/test_routes.py").read_text().replace(
+            "    route_differences(outputs)  # discarded: compares nothing", "    assert not route_differences(outputs)"))
+        self.write("tools/gates_register.toml", REGISTER + '\n[[excluded_outputs]]\npattern = "*.log"\n'
+                                                          'why = "the log holds timings"\n')
+        self.assertEqual([k for k in self.entry() if k.startswith("G14")], [])
+
+    def test_entry_gates_are_enforced_and_baselined(self) -> None:
+        self.settings({"run.threshold": {"type": "number", "default": 0.5, "spec": "lab practice"}})
+        code, out = self.run_gates()
+        self.assertEqual(code, 1, out)
+        self.assertIn("src/toy/entry_settings.json: run.threshold: threshold is not in", out)
+        self.assertEqual(self.run_gates("--write-baseline", "--reason", "debt before S10")[0], 0)
+        self.assertEqual(self.run_gates()[0], 0)
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,9 +2,10 @@
 
 - **Status:** **Accepted** by the owner on **19 November 2026** (decisions of 17 and 19 November
   2026, after the external review of 18 November 2026; [questions decided](#questions-decided-by-the-owner-recommendation-first)).
-  **Not implemented:** version 5 ([ADR 0003](0003-plane-histograms-v5.md)) stays what the bricks
-  write and read until the normalization release that implements version 6; no brick reads both
-  (PQ7). Amends ADR 0003 and ADR 0004 EW11 (below) and ADR 0001's recorded histogram
+  **Implemented in morphobricks-normalization v0.10.0:** version 6 replaces version 5
+  ([ADR 0003](0003-plane-histograms-v5.md)); no brick reads both (PQ7). See the normalization
+  [tagged contract](https://github.com/CellMigrationLab/morphobricks-normalization/blob/v0.10.0/docs/contract.md).
+  This status records the normalization release, not completion of every consumer's conformance tests. Amends ADR 0003 and ADR 0004 EW11 (below) and ADR 0001's recorded histogram
   representation (schema version 6).
   Confirmed on 1 December 2026 (owner decision 6, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858)): PQ7 stands, as an explicit exception to owner
   decision 4 (readers for old data stay); [ADR 0012](0012-run-level-fits-and-patch-sets.md)'s "schema 5 or 6" is amended.

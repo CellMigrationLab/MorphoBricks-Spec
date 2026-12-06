@@ -3,8 +3,9 @@
 - **Status:** **Accepted** (15 November 2026); **implemented for resolver v3, confirmed by audit, 1 December 2026** (owner decision 8, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858); every BM1-BM15
   decision has code and a named test on the owning bricks' `main`), through the per-brick PRs in the
   [order below](#implementation-order). The [ADR 0002](0002-shared-request-resolver.md) AR12 amendment (BM10/F13: accept
-  only version 4, with the FOV subset and `scope_digest`) is not implemented yet; it ships with AR12's wave (owner
-  decisions 1 and 2 of 1 December 2026). Amended the same day by owner decision 13 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7302883526)): BM10's `{4}` applies to requests and
+  with the FOV subset and `scope_digest`) ships with ADR 0010 in resolver contract version 5;
+  version 4 is never released (ADR 0010 VZ37 supersedes the earlier release decision).
+  Amended on 1 December 2026 by owner decision 13 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7302883526)): BM10's supported version set applies to requests and
   reuse, not to reading old records. The owner decisions it encodes (BM1-BM5, BM11-BM15 below)
   are final; what this ADR adds is their encoding: where the one helper and the one region checker
   live, the record, the vocabulary, the messages and the PR order (choices listed under
@@ -39,6 +40,31 @@
   run artefact, ADR 0004 on windowed execution. This decision rules across all of them on one
   question, *when does a binary mask become objects, who labels it, and what is a region*, and changes
   the code of eight repositories. By ADR 0002's convention it gets its own file, numbered next.
+
+## Rules in force (consolidated 6 December 2026)
+
+A reading aid, added on 6 December 2026 (owner decision on the external audit's §2.2). It says which
+text rules each decision today; it decides nothing. The decision text below is unchanged and remains
+the record; where this table and that text seem to differ, the text the table points to rules, and
+the difference is a defect to report.
+
+| Rule | In force as | Where | Status |
+| --- | --- | --- | --- |
+| BM1 | Connectivity is 8, fixed, never a parameter; the record states it. | [BM1](#decisions) | in force |
+| BM2 | One labeller (`RunInputs.read_objects`) and one conversion record, decided by the resolver and copied as is. | [BM2](#decisions), [the conversion record](#the-conversion-record-bm2-bm10), [uses of one mask](#uses-of-one-mask-in-one-run-bm2-bm5) | in force |
+| BM3 | A region is `mask != 0`, never labelled; an empty region gives undefined values, the plane still runs. | [BM3](#decisions), [region checker](#region-checker-contract-bm3-bm7) | in force |
+| BM4 | In memory an object set is an integer instance array of exactly `numpy.ndarray`; anything else is `A_MASK_NOT_INSTANCES`. | [BM4](#decisions), [refusal table](#refusal-codes-and-messages) | amended by the owner's clarification of 16 November 2026 (status list above; no behaviour change) |
+| BM5 | Windowed route: converted objects refused, region and fraction reads allowed; uses routed by use; conversion of a Z-stack refused, also for an explicit plane request. | [BM5](#decisions), [uses of one mask](#uses-of-one-mask-in-one-run-bm2-bm5); kept by [ADR 0010 VZ16](0010-experiment-v1-volumes.md#owner-answers-of-26-november-2026-to-the-second-round-vz13-vz20-recorded-accepted) and [what stays refused](0010-experiment-v1-volumes.md#what-stays-refused) | in force |
+| BM6 | The helper is `RunInputs.read_objects` in preprocessing. | [BM6](#decisions), [the helper](#the-helper-runinputsread_objects-bm2-bm5-bm6) | in force |
+| BM7 | The region checker is normalization's `check_region`; any `ndarray` subclass except a masked array, returning a plain boolean array. | [BM7](#decisions), [region checker](#region-checker-contract-bm3-bm7) | amended by the owner's clarification of 16 November 2026 (status list above; no behaviour change) |
+| BM8 | One undefined reason, `empty_region`; a `RegionEstimate` in normalization, never NaN. | [BM8](#decisions), [vocabulary](#undefined-reason-vocabulary-bm8), [region estimates](#region-estimates-in-normalization-bm3-bm8) | in force |
+| BM9 | Fixed codes and messages, one constructor each, propagated unchanged. | [BM9](#decisions), [refusal table](#refusal-codes-and-messages), [construction and propagation](#construction-and-propagation) | in force |
+| BM10 | Each consumer accepts an exact set of resolver versions, checked before any read, output or reuse: `{3}` as implemented today; `{5}` from the wave that ships ADR 0002 AR12 with ADR 0010 (version 4 is never released); contract-3 records stay readable but are not reused. | [BM10](#decisions), [resolver version check](#resolver-version-check-bm10), F13 in [fixtures](#conformance-fixtures); [ADR 0002 version 5](0002-shared-request-resolver.md#resolver-contract-version-5-volumes-adr-0010); [ADR 0010 VZ37](0010-experiment-v1-volumes.md#owner-answers-of-2-december-2026-on-the-draft-implementation-vz30-vz35-recorded-accepted) | amended by ADR 0002 AR12 (17 November 2026), owner decision 13 (1 December 2026) and ADR 0010 (VZ37: version 4 never released) |
+| BM11 | A `binary` file is integer or boolean and holds {0, v} for one v > 0 over the whole file; refused at the mask step otherwise. | [BM11](#decisions), [`experiment-v1.md`](../experiment-v1.md) §4.5, §4.5b, §8 | in force |
+| BM12 | Explicit, recorded conversion helpers write new mask files with a lineage line. | [BM12](#decisions), [the conversion helpers](#the-conversion-helpers-bm12) | in force |
+| BM13 | CellPatcher's notebook shows the recorded conversion read-only. | [BM13](#decisions) | in force |
+| BM14 | Grouping inside `parent_labels` is a measurement, not a labeller. | [BM14](#decisions) | in force |
+| BM15 | Derived region masks: opt-in, named versioned rule, new file; read only after the user declares it and the mask step checks it. | [BM15](#decisions), [derived region masks](#derived-region-masks-bm15) | in force |
 
 ## Context
 

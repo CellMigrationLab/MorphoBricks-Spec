@@ -19,7 +19,7 @@
   (`python -I tools/audit/refval.py fixtures .` unchanged); AR12 adds the reference rules
   `tools/fov_scope_spec.py` and their golden cases (`python -I -m pytest tools`).
   Amended on 1 December 2026 by owner decisions 1, 2 and 4 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858)): AR12's `scope_digest` is part of
-  the fit cache key (decision 1); the v0.10.0 wave ships contract version 4 (decision 2); AR10 keeps
+  the fit cache key (decision 1); the v0.10.0 wave ships contract version 4 (decision 2; **superseded** by [ADR 0010](0010-experiment-v1-volumes.md) VZ37: v0.10.0 shipped version 3, and AR12 ships in version 5, so version 4 is never released); AR10 keeps
   readers for old data and removes old setting names and aliases before 1.0 (decision 4).
   Amended the same day by owner decision 10 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)): older run-manifest versions stay readable (AR11 (7)).
   Amended the same day by owner decision 13 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7302883526)): resolver-contract-3 run records stay readable but are not reused (AR12).
@@ -38,6 +38,34 @@
   conformance suite. It therefore gets its own file, numbered next, and ADR 0001 keeps a one-line
   pointer so its decision index stays complete. The decision tables keep ADR 0001's format
   (accepted decision, rejected alternative, Spec section, fixtures or scenarios).
+
+## Rules in force (consolidated 6 December 2026)
+
+A reading aid, added on 6 December 2026 (owner decision on the external audit's §2.2). It says which
+text rules each decision today; it decides nothing. The decision text below is unchanged and remains
+the record; where this table and that text seem to differ, the text the table points to rules, and
+the difference is a defect to report.
+
+| Rule | In force as | Where | Status |
+| --- | --- | --- | --- |
+| AR1 | `RunInputs.resolve_request` in preprocessing is the only interpreter of a description for a run; it reads no pixel, labels nothing, writes nothing. | [AR1](#decisions-owner-10-november-2026-all-accepted) | in force |
+| AR2 | Direct routes and the MorphoFeature route are both kept; no brick depends on MorphoFeature. | [AR2](#decisions-owner-10-november-2026-all-accepted); [ADR 0007](0007-run-folder-entry.md) (the entry is not a third route); [ADR 0014](0014-single-route.md#alternatives-rejected) | in force |
+| AR3 | A selection is one plane or one Z-volume; a `volume` request needs `volume_support`; a `plane` request on a volume is served only for explicit `z_indices`, never by expanding Z; `A_Z_INDEX_NOT_IN_IMAGE` for an index an image lacks. MorphoFeature stays 2-D. | [AR3](#decisions-owner-10-november-2026-all-accepted), [contract version 5](#resolver-contract-version-5-volumes-adr-0010); [ADR 0010 plane requests](0010-experiment-v1-volumes.md#plane-requests-on-a-volume-vz11), [interactions](0010-experiment-v1-volumes.md#interactions) | amended by ADR 0010 (contract version 5; not implemented) |
+| AR4 | Cross-route conformance on the shared 2-D capabilities, as defined in conformance §4. | [AR4](#decisions-owner-10-november-2026-all-accepted) | in force |
+| AR5 | A `binary` mask as objects needs the recorded `binary_mask_policy`; preprocessing's `RunInputs.read_objects` applies it, 8-connected, and the resolver records the conversion. | [AR5](#decisions-owner-10-november-2026-all-accepted), [contract version 3](#resolver-contract-version-3-the-conversion-record-adr-0005); [ADR 0005](0005-binary-masks.md#decisions) (BM1, BM2, BM6) | amended by ADR 0005 |
+| AR6-AR7 | Inferential outputs name the biological unit (`repeat_group`); the resolver classifies, MorphoFeature decides provider capability and records scope and device. | [AR6, AR7](#decisions-owner-10-november-2026-all-accepted) | in force |
+| AR8 | The resolver contract carries a version number (`RESOLVER_VERSION`) and its own conformance suite. | [AR8](#decisions-owner-10-november-2026-all-accepted) | in force (versions in the rows below) |
+| AR9 | The device (`cpu` or `cuda`) is explicit and recorded; `cuda` without a GPU is refused. | [AR9](#decisions-owner-10-november-2026-all-accepted) | in force |
+| AR10 | No backward compatibility before the first pipeline release; every run needs a published description (`A_DESCRIPTION_REQUIRED`); old versions are refused, never converted; but readers for old data stay, and old setting names and aliases are removed before 1.0; plane histogram schema 5 is the exception. | [AR10](#decisions-owner-10-november-2026-all-accepted) (its amendment); [ADR 0008](0008-plane-histograms-v6.md) PQ7; [ADR 0011](0011-brick-settings.md) | amended by owner decision 4 of 1 December 2026 (#66) |
+| AR11 | Rulings (1)-(8) stand; (7): older run-manifest versions stay readable, but runs with version 5 histogram tables need them recomputed. ADR 0010's versioning section still cites (7) as a one-version rule (a difference to report). | [AR11](#decisions-owner-10-november-2026-all-accepted) (its amendment); [ADR 0010 versioning](0010-experiment-v1-volumes.md#versioning-and-compatibility) | amended by owner decision 10 of 1 December 2026 (#66) |
+| AR12 | `Request.fov_subset` is explicit and recorded as `fov_scope`; `scope_digest` (with `z_indices` from version 5) is part of every output and cache identity, the fit cache key included; contract-3 run records stay readable but are not reused. | [AR12](#decisions-owner-10-november-2026-all-accepted), [contract version 4](#resolver-contract-version-4-the-recorded-fov-subset-17-november-2026), [contract version 5](#resolver-contract-version-5-volumes-adr-0010); [ADR 0010 VZ37](0010-experiment-v1-volumes.md#owner-answers-of-2-december-2026-on-the-draft-implementation-vz30-vz35-recorded-accepted) | amended by owner decisions 1 and 13 of 1 December 2026 (#66) and by ADR 0010 (ships in version 5); not implemented |
+| Contract version 1 | Base request, output and rules; "a mask ID twice" replaced by version 3's rule; a channel ID twice stays malformed. | [version 1](#the-resolver-contract-version-1-normative-for-the-consumers) | amended by versions 2 and 3 |
+| Contract version 2 | `parent_labels_support`; `parent_labels_as_area` in `region`; `A_MASK_NOT_INSTANCES` as objects. | [version 2](#resolver-contract-version-2-parent-label-masks-11-november-2026) | in force |
+| Contract version 3 | `mask_conversions` record, conversion on Z > 1 refused, one entry per mask use; consumers accept exactly `{3}`, refusing any other version with `RESOLVER_VERSION_UNSUPPORTED`. The version implemented today. | [version 3](#resolver-contract-version-3-the-conversion-record-adr-0005); [ADR 0005 BM10](0005-binary-masks.md#resolver-version-check-bm10) | in force |
+| Contract version 4 | Its rules (the FOV subset) ship in version 5; the v0.10.0 wave shipped version 3. | [version 4](#resolver-contract-version-4-the-recorded-fov-subset-17-november-2026); [ADR 0010 VZ37](0010-experiment-v1-volumes.md#owner-answers-of-2-december-2026-on-the-draft-implementation-vz30-vz35-recorded-accepted) | never released (VZ37 supersedes owner decision 2 of 1 December 2026) |
+| Contract version 5 | AR12's FOV subset plus `z_indices`, rule (b) of `A_VOLUME_NOT_SUPPORTED`, `A_Z_INDEX_NOT_IN_IMAGE`; `scope_digest` covers `z_indices`; consumers move from `{3}` to exactly `{5}` in one wave. | [version 5](#resolver-contract-version-5-volumes-adr-0010); [ADR 0010 versioning](0010-experiment-v1-volumes.md#versioning-and-compatibility), [VZ37](0010-experiment-v1-volumes.md#owner-answers-of-2-december-2026-on-the-draft-implementation-vz30-vz35-recorded-accepted) | not implemented (accepted 3 December 2026; preprocessing#617 is a draft, not merged) |
+| Consequences | Stand, except the 3-D bullet: ADR 0010 adds the `z_indices` field and the `A_Z_INDEX_NOT_IN_IMAGE` code. | [consequences](#consequences); [ADR 0010](0010-experiment-v1-volumes.md) | superseded in part by ADR 0010 (the 3-D bullet) |
+| Owner answers 1-3 | Resolver-contract codes live in this ADR, not experiment-v1 §8; mask roles `objects` and `region`; `device` in the request, spelling checked by the resolver. | [owner answers](#owner-answers-10-november-2026) | in force |
 
 ## Context
 
@@ -178,6 +206,8 @@ request rule, so the contract is version 3 (`RESOLVER_VERSION = 3`); everything 
   ([ADR 0005](0005-binary-masks.md#resolver-version-check-bm10)); never `>= 3`.
 
 ### Resolver contract version 4: the recorded FOV subset (17 November 2026)
+
+*Never released ([ADR 0010](0010-experiment-v1-volumes.md) VZ37): these rules ship as part of resolver contract version 5.*
 
 AR12 (owner decision of 17 November 2026, G4 scenario A04: a unit lacks an optional channel and
 the user processes only the images that have it). experiment-v1 §8 has said since 6 November 2026
