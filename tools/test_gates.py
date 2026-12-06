@@ -313,6 +313,12 @@ class LayerGate(Toy):
         self.assertEqual(self.keys("G8"), ["G8 src/toy/cli.py::<imports> imports toy.flow._hidden",
                                            "G8 src/toy/cli.py::<imports> imports toy.stats"])
 
+    def test_a_wrapper_may_import_a_private_part_of_another_wrapper(self) -> None:
+        self.write("pyproject.toml", PYPROJECT + '"toy.cli_parts" = "ui"\n')
+        self.write("src/toy/cli_parts.py", "class _Card:\n    pass\n")
+        self.append("src/toy/cli.py", "\nfrom toy.cli_parts import _Card\n")
+        self.assertEqual(self.keys("G8"), [])
+
     def test_the_core_may_use_io_and_relative_imports_resolve_in_a_subpackage(self) -> None:
         self.append("src/toy/stats.py", "\nfrom toy.reader import read\n")
         self.append("src/toy/sub/__init__.py", "from ..cli import main\n")

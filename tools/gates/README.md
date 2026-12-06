@@ -167,8 +167,9 @@ it with `--lower-baseline`), so the baseline always equals the code.
   constant, missing (NaN) and tied values, named as whole words (`equal_nan` or `properties` do not count); or
   that calls `check_fast_variant` without `cases=`, the recommended form.
 - **G8:** core (`pure`, `io`) importing orchestration (`orchestration`, `ui`), the package root or a wrapper;
-  orchestration importing a wrapper (it may import the package root); a wrapper importing a core module or a
-  private name. `importlib.import_module("pkg.x")` counts as an import. What a layer does
+  orchestration importing a wrapper (it may import the package root); a wrapper importing a core module, a
+  private module, or a private name of a module that is not itself a wrapper (a wrapper split into modules
+  shares its own parts). `importlib.import_module("pkg.x")` counts as an import. What a layer does
   inside itself (a pure module doing I/O) is `code_rules.py`'s.
 - **G9:** notebook cells with `def`, `class`, `lambda`, loops, comprehensions, `raise`, imports outside the
   public API (a private module or name of the package included), the standard library and the display

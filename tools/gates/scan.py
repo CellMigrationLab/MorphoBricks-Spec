@@ -519,8 +519,10 @@ def _layer_rule(layer: str, target: str, target_module: str, name: str) -> str |
     if layer == "wrapper":
         if target in CORE:
             return f"a wrapper imports the core module {target_module}"
-        if _private(target_module, name):
-            return f"a wrapper imports the private name {target_module}{'.' + name if name else ''}"
+        if _private(target_module, ""):
+            return f"a wrapper imports the private module {target_module}"
+        if _private("", name) and target != "wrapper":  # a wrapper split in modules shares its own parts
+            return f"a wrapper imports the private name {target_module}.{name}"
         return None
     if target == "wrapper":
         return f"{layer} imports the wrapper {target_module}"
