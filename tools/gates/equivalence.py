@@ -276,8 +276,9 @@ def table_differences(first: Any, second: Any, name: str) -> list[str]:
 
 def _plain(value: Any) -> Any:
     """Return a numpy scalar as the Python value of its kind (``np.float64(1.0)`` -> ``1.0``), else ``value``."""
-    item = getattr(value, "item", None)
-    return item() if callable(item) and type(value).__module__ == "numpy" else value
+    if type(value).__module__ == "numpy" and getattr(value, "ndim", None) == 0:
+        return value.item()
+    return value
 
 
 def _is_table(value: Any) -> bool:
@@ -304,6 +305,8 @@ def _equal(first: Any, second: Any) -> bool:
     """Return whether two JSON-like values are equal, NaN equal to NaN, types compared."""
     if type(first) is not type(second):
         return False
+    if type(first).__module__ == "numpy" and hasattr(first, "dtype"):  # an array in a cell: bit for bit
+        return first.dtype == second.dtype and first.shape == second.shape and first.tobytes() == second.tobytes()
     if isinstance(first, float):
         return (math.isnan(first) and math.isnan(second)) or (first == second and
                                                               math.copysign(1, first) == math.copysign(1, second))
