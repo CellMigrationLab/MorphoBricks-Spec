@@ -12,7 +12,8 @@
   implements histogram schema 6, so fits are version 6 only within this wave; CellPatcher writes the patch catalogue into its export folder, with `window_histograms.csv` beside it.
   Amended on 2 December 2026 by the owner decision of that day ([ADR 0007 A7](0007-run-folder-entry.md#a7-morphofeature)): one
   border rule per run through MorphoFeature (FP9).
-- **Amends:** nothing normative of experiment-v1 or ADRs 0001–0006 or 0008; it adds one item to ADR 0011's migration
+- **Amends:** [ADR 0004](0004-execution-windows.md) EW7 (the `run` scope's fits belong to the bricks that own their
+  data, FP2, FP3, FP5); nothing else normative of experiment-v1 or ADRs 0001–0006 or 0008; it adds one item to ADR 0011's migration
   row 2 (CellPatcher's `exclude_border` → `keep_border_objects`, FP9). It is the companion of the
   [revision of ADR 0007 of 30 November 2026](0007-run-folder-entry.md#revision-of-30-november-2026), which gives
   MorphoObjects and MorphoEmbed their own entry (D1): MorphoEmbed alone needs exactly the fits this ADR moves. It adds one
