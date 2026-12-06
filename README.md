@@ -281,6 +281,13 @@ writer or a brick that consumes the description.
   Amendment S10 (**accepted**, owner decision of 6 December 2026): four more gates, G11 entry defaults from ADR 0007's
   closed list, G12 shared settings (`device`, `keep_border_objects`, `channel_ids`) in `[common]` with their
   constraints, G13 refusal codes from the catalogue, G14 route tests that compare through `equivalence`.
+- [ADR 0015](docs/adr/0015-inspection-outputs-and-generated-masks.md) (**accepted**, owner decision of 6 December
+  2026): the shared orchestration writes inspection thumbnails of what the run read, transformed and measured
+  (`<output>/inspection/`, compared across routes, against a declared inventory, with one rendering owner), one
+  `[common] inspection` setting (`thumbnails`, the Spec default, `none`, `full`), a segmentation used for measurement is
+  a registered, compressed, full-resolution mask with a `purpose`, read only after declaration (BM15 unchanged), and one
+  order for choosing it (`ENTRY_MASK_OTHER_RULE`); inspection files are auxiliary and outside identity (ADR 0007 RE7
+  amended), preprocessing owns the rendering, 8-bit PNG ≤ 1024 px.
 
 ### Fixtures and goldens
 
