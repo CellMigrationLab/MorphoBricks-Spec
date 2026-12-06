@@ -390,13 +390,10 @@ def _called_names(node: ast.AST, aliases: Mapping[str, str], package: str) -> se
     return names
 
 
-def _module_strings(unit: Unit, names: set[str]) -> set[str]:
-    """Return the strings of the module-level assignments a test reads (a parametrize table)."""
-    found = set()
-    for node in unit.tree.body:
-        if isinstance(node, (ast.Assign, ast.AnnAssign)) and scan._bound_names(node) & names:
-            found |= {n.value for n in ast.walk(node) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
-    return found
+def _module_tables(unit: Unit, names: set[str]) -> list[ast.AST]:
+    """Return the module-level assignments a test reads: a parametrize table, a dispatch table of routes."""
+    return [node for node in unit.tree.body
+            if isinstance(node, (ast.Assign, ast.AnnAssign)) and scan._bound_names(node) & names]
 
 
 def _reach(test: ast.AST, unit: Unit, package: str) -> tuple[set[str], set[str]]:
@@ -416,7 +413,11 @@ def _reach(test: ast.AST, unit: Unit, package: str) -> tuple[set[str], set[str]]
         called |= found
         names = {n.id for n in ast.walk(node) if isinstance(n, ast.Name)}
         strings |= {n.value for n in ast.walk(node) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
-        strings |= _module_strings(unit, names)
+        for table in _module_tables(unit, names):  # ``ROUTES = {"cli": _cli}`` then ``route(root)``
+            strings |= {n.value for n in ast.walk(table) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+            listed = {_package_name(n, aliases, package) for n in ast.walk(table) if isinstance(n, (ast.Name, ast.Attribute))}
+            found |= listed - {None}
+            called |= listed - {None}
         for name in found & set(helpers) - seen:
             seen.add(name)
             todo.append(helpers[name])

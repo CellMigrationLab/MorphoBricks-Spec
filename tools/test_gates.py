@@ -873,6 +873,32 @@ class ExternalAuditRegressions(Toy):
                                              "    assert book\n")
         self.assertEqual(self.keys("G10"), [])
 
+    def test_f27_a_dispatch_table_of_route_helpers_is_followed(self) -> None:
+        self.write("tests/test_routes.py", textwrap.dedent("""\
+            from toy import run
+            from toy.cli import main
+
+
+            def _python(path):
+                return run(path)
+
+
+            def _cli(path):
+                return main(["toy", path])
+
+
+            ROUTES = {"python": _python, "cli": _cli}
+
+
+            def test_cli_equals_python(tmp_path):
+                results = [route(str(tmp_path)) for route in ROUTES.values()]
+                assert results[0] == results[1] != "E_EMPTY"
+            """))
+        self.assertEqual(self.keys("G10"), [])
+        self.write("tests/test_routes.py", "from toy import run\nfrom toy.cli import main\n\n\nROUTES = [run, main]\n\n\n"
+                                           "def test_cli_equals_python():\n    assert 'E_EMPTY'\n")
+        self.assertEqual(len(self.keys("G10")), 3)  # the table is never read by the test
+
     def test_f06_a_changed_route_callable_or_a_row_callable_is_a_loosening(self) -> None:
         self.commit_base()
         self.write("tools/gates_register.toml", REGISTER.replace('cli = "main"', 'cli = "run"').replace(
