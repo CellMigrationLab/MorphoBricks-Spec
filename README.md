@@ -258,7 +258,17 @@ writer or a brick that consumes the description.
   and [ADR 0011](docs/adr/0011-brick-settings.md#amendment-of-2-december-2026-as-built-in-v0100)). The owner answered
   its two questions on 2 December 2026: the section is `[entry]`, and shared keys (`channel_ids`, `device`,
   `keep_border_objects`) go in `[common]`.
-- [ADR 0014](docs/adr/0014-inspection-outputs-and-generated-masks.md) (**proposed** 4 December 2026, not accepted; owner
+- [ADR 0014](docs/adr/0014-single-route.md) (**accepted**, owner decision of 5 December 2026): one core per brick, one
+  orchestration per task, thin routes. Math (formulas, edge rules, constants) implemented once, faster variants tested
+  against it; the Python API, CLI and notebooks run the same steps with the same defaults; a route-equivalence test,
+  ten mechanical gates G1-G10 in CI
+  (shrink-only baselines, a register of canonical math, primitive-call, duplicate, constants, fast-variant, layer,
+  thin-wrapper and route-equivalence gates); shared math exported by its owning brick instead of copied.
+  Amendment S9 (**accepted**, owner decision of 5 December 2026): the gates are one tool, [`tools/gates/`](tools/gates/README.md),
+  vendored into every brick with its own pin by [`tools/vendor_gates.py`](tools/vendor_gates.py); each brick keeps
+  only its register, its baseline and its route tests. The same folder holds the shared route-equivalence
+  comparison, fast-variant check, notebook runner and `code_rules.py`.
+- [ADR 0015](docs/adr/0015-inspection-outputs-and-generated-masks.md) (**proposed** 4 December 2026, not accepted; owner
   proposal and audit of that day): every entry writes inspection thumbnails of what it read, transformed and measured
   (`<output>/inspection/`, never identity), one `[common] inspection` setting (`thumbnails`, `none`, `full`), a
   segmentation used for measurement is a registered, compressed, full-resolution mask with a `purpose`, and one order

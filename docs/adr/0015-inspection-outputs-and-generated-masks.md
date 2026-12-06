@@ -1,4 +1,4 @@
-# ADR 0014: inspection outputs and generated masks
+# ADR 0015: inspection outputs and generated masks
 
 - **Status:** **Proposed** (4 December 2026), not accepted. It follows the owner's proposal and audit of 4 December
   2026: bricks save what they transform or generate so that users can inspect it and catch issues, and a segmentation
