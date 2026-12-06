@@ -82,8 +82,12 @@ explicit, recorded option, never through a different default.
 
 ### S5. Thin notebooks
 
-A notebook cell sets parameters, calls one orchestration or core function, or shows a result. Logic needed by a notebook
-moves into the package first. A notebook is tested by executing it (or by a test that calls the same functions with the
+A notebook cell sets parameters, calls one orchestration function, or shows a result. Logic needed by a notebook
+moves into the package first. *Amended 6 December 2026 (owner decision, audit F24): the text first read "one
+orchestration or core function", which contradicted G8 ("a wrapper uses only the public orchestration API"). A cell
+imports the package root, orchestration and display modules, never a core (`pure` or `io`) module; G9 refuses such an
+import. The package root is the brick's public API and is not resolved further: what it re-exports is the brick's
+decision.* A notebook is tested by executing it (or by a test that calls the same functions with the
 same parameters).
 
 ### S6. Route-equivalence test
