@@ -34,8 +34,9 @@
   ([amendment of 4 December 2026](#amendment-of-4-december-2026-the-code-identity-in-v0101), A10-A12): the
   installers `pip`, `setuptools` and `wheel` are not libraries of the code identity; a first run under an uncertain
   identity warns that its output will never be reused; the `ENTRY_IDENTITY_UNCERTAIN` fix names an uncertain library.
-  An amendment of 5 December 2026 is **proposed, not accepted** (its three questions answered by the owner the same day):
-  MorphoCoverage's entry also reads any feature table with the right keys ([T1-T13](#amendment-of-5-december-2026-proposed-morphocoverage-on-any-feature-table)).
+  An amendment of 5 December 2026 is **accepted** (owner decision of 6 December 2026; its three questions answered by the
+  owner on 5 December): MorphoCoverage's entry also reads any feature table with the right keys ([T1-T13](#amendment-of-5-december-2026-proposed-morphocoverage-on-any-feature-table)).
+  It is not implemented yet.
 - **Amends:** nothing normative of experiment-v1, ADR 0001, ADR 0002, ADR 0004 or ADR 0005. It adds
   one row to the [conformance plan](../conformance-plan.md) §4 ("Run-folder entry"). No fixture,
   golden or validator changes (`python -I tools/audit/refval.py fixtures .` unchanged): the entry
@@ -94,7 +95,7 @@ MorphoBricks-Spec issues that hold the owner decisions cited in the status and i
 | Q5 MorphoCoverage input | Replaced: a feature brick's output | [MorphoCoverage](#morphocoverage) | superseded by the decision of 19 November 2026 |
 | Q6 One card renderer | In preprocessing, from the static declaration; MorphoCoverage renders its own | [Q6](#owner-decisions-of-17-november-2026) | in force |
 | Q7 In-memory brick defaults | Left to each brick's AR10 sweep; the entry never inherits them | [Q7](#owner-decisions-of-17-november-2026) | in force |
-| The declaration | `defaults.toml` plus a static `entry_settings.json` keyed `<section>.<key>` in every brick with an entry, read by preprocessing's `read_declaration`, which refuses unequal key sets; complete field by field | [the choice declaration](#the-choice-declaration), [R2](#r2-one-settings-file-the-choices-of-this-adr-are-the-settings-of-adr-0011), [A1](#a1-where-the-entrys-declaration-lives) | original superseded by R2, amended by A1; one `[entry]` section is [ADR 0013](0013-one-entry-settings-section.md), proposed, not in force |
+| The declaration | `defaults.toml` plus a static `entry_settings.json` keyed `<section>.<key>` in every brick with an entry, read by preprocessing's `read_declaration`, which refuses unequal key sets; complete field by field | [the choice declaration](#the-choice-declaration), [R2](#r2-one-settings-file-the-choices-of-this-adr-are-the-settings-of-adr-0011), [A1](#a1-where-the-entrys-declaration-lives) | original superseded by R2, amended by A1; one `[entry]` section is [ADR 0013](0013-one-entry-settings-section.md), accepted 6 December 2026 |
 | Sources of a value (A2, A5) | `given`, `record`, `spec_default`, `notebook_default`, `fixed`, `fitted`, `off`; `fitted` and `off` are in the identity | [the choice declaration](#the-choice-declaration), [A2](#a2-the-sources-fitted-and-off), [A5](#a5-a-left-out-key-means-off) | amended by A2 and A5 |
 | A3 Integer or `"auto"` | Declared `integer`; the brick widens it for `"auto"` alone | [A3](#a3-integer-or-auto) | in force |
 | A4 One allowed value | Fixes only a setting that would be asked | [A4](#a4-one-allowed-value-fixes-only-a-setting-that-would-be-asked) | in force; amends the declaration's `fixed` rule |
@@ -112,7 +113,7 @@ MorphoBricks-Spec issues that hold the owner decisions cited in the status and i
 | E6 Rerun | Another thread setting is not another identity | [E6](#conformance-tests) | amended by #66 decision 3 |
 | E7 Orchestrator | MorphoObjects' and MorphoEmbed's own entries meet E1-E6 | [E7](#conformance-tests), [R1](#r1-every-analysis-brick-has-its-own-entry-d1) | revised by R1 |
 | E8 Coverage | Record with `run_folder.plane_histograms` `{}`; a mismatched export is `coverage_export_malformed` | [E8](#conformance-tests), [A9](#a9-morphocoverage-on-a-feature-output-e8) | amended by A9 |
-| T1-T13 MorphoCoverage on any feature table | Not in force | [amendment of 5 December 2026](#amendment-of-5-december-2026-proposed-morphocoverage-on-any-feature-table) | proposed, not in force |
+| T1-T13 MorphoCoverage on any feature table | In force (not yet implemented) | [amendment of 5 December 2026](#amendment-of-5-december-2026-proposed-morphocoverage-on-any-feature-table) | accepted 6 December 2026 (owner decision) |
 
 ## Context
 
@@ -1052,8 +1053,9 @@ another --output.`
 
 ## Amendment of 5 December 2026 (proposed): MorphoCoverage on any feature table
 
-*Proposed for the owner's review; **not accepted**, not implemented. Where it is accepted, it amends
-[MorphoCoverage](#morphocoverage) and [A9](#a9-morphocoverage-on-a-feature-output-e8); every other part of this ADR is unchanged.*
+*Proposed 5 December 2026. **Accepted** by the owner on 6 December 2026 ("Accept and implement"); not implemented yet.
+It amends [MorphoCoverage](#morphocoverage) and [A9](#a9-morphocoverage-on-a-feature-output-e8); every other part of this ADR is
+unchanged. The heading keeps the word "proposed" so that existing links to it stay valid.*
 
 **Owner request (5 December 2026):** "morphocoverage should work on any table that has the right keys"; "We need to
 relax morphocoverage. It needs to be compatible with a broad range of format. One small function to check the table and
