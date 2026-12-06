@@ -362,6 +362,10 @@ class CodeRules(unittest.TestCase):
                           "contextlib.suppress hides exceptions; handle them explicitly"])
         method = "class C:\n    def m(self, a, b, c, d, e, f, g, h):\n        return a\n"
         self.assertEqual(code_rules.check_source(method, "m.py"), [])
+        self.assertEqual(code_rules.check_source("x = 1\n" * 601, "m.py"), ["m.py: 601 lines (max 600)"])
+        self.assertTrue(code_rules.check_source("from contextlib import suppress\n", "m.py"))
+        documented = 'def f() -> None:\n    """Doc.\n\n    More.\n    """\n' + "    x = 1\n" * 60
+        self.assertEqual(code_rules.check_source(documented, "m.py"), [])  # a docstring is not executable
 
     def test_identical_bodies_import_cycles_and_private_docstrings(self) -> None:
         body = "def {}(x):\n    y = x + 1\n    z = y * 2\n    return z\n"
