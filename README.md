@@ -273,8 +273,9 @@ writer or a brick that consumes the description.
   what the run read, transformed and measured (`<output>/inspection/`, compared across routes, against a declared
   inventory, with one rendering owner), one `[common] inspection` setting (`thumbnails`, `none`, `full`), a
   segmentation used for measurement is a registered, compressed, full-resolution mask with a `purpose`, read only after
-  declaration (BM15 unchanged), and one order for choosing it (proposed `ENTRY_MASK_OTHER_RULE`); seven open
-  questions, including whether inspection is identity (RE7).
+  declaration (BM15 unchanged), and one order for choosing it (proposed `ENTRY_MASK_OTHER_RULE`); its seven
+  questions answered by the owner on 6 December 2026 (inspection is auxiliary, outside identity; preprocessing owns the
+  rendering; 8-bit PNG ≤ 1024 px); acceptance pending.
 
 ### Fixtures and goldens
 

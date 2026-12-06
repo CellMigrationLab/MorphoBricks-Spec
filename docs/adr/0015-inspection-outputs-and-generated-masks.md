@@ -1,26 +1,27 @@
 # ADR 0015: inspection outputs and generated masks
 
-- **Status:** **Proposed** (4 December 2026), not accepted; **revised 6 December 2026** after the external audit
+- **Status:** **Proposed** (4 December 2026), not accepted; its seven questions were **answered by the owner on
+  6 December 2026** ([owner answers](#owner-answers-of-6-december-2026)); acceptance is the owner's next step.
+  **Revised 6 December 2026** after the external audit
   (`docs/audits/spec-and-gates-review-2026-12-06.md` §2.4, Spec PR #97). It follows the owner's proposal and audit of
   4 December 2026: bricks save what they transform or generate so that users can inspect it and catch issues, and a
   segmentation used for measurement is saved at full resolution and registered. The owner chose the order: this Spec
   rule first, then fiberfeatures and preprocessing's `tissue-mask` implement it. **Effective, if accepted,** as
   [Migration](#migration) says; nothing changes in v0.10.0.
 - **Amends, if accepted:** [ADR 0007](0007-run-folder-entry.md) (what an output holds; the record's `outputs` list; the
-  closed list of Spec defaults gains `inspection` only on acceptance; RE7/RE10 only as the owner decides,
-  [question 3](#open-questions-for-the-owner)), [ADR 0011](0011-brick-settings.md) (one more `[common]` key in every
+  closed list of Spec defaults gains `inspection` only on acceptance; RE7 gains auxiliary inspection outputs,
+  [answer 3](#owner-answers-of-6-december-2026)), [ADR 0011](0011-brick-settings.md) (one more `[common]` key in every
   brick), [ADR 0014](0014-single-route.md) S6/G10 (the route comparison includes `inspection/`),
   [ADR 0005](0005-binary-masks.md) BM12 (a registered mask records a `purpose`; the tissue mask is written compressed).
   **BM15 is not amended:** a generated mask is still read only after the user declares it and the mask step checks it.
-  No fixture, golden or validator changes (`python -I tools/audit/refval.py fixtures .` unchanged), unless open
-  question 1 puts `purpose` in the description.
+  No fixture, golden or validator changes (`python -I tools/audit/refval.py fixtures .` unchanged): `purpose` lives in the producer record only (answer 1).
 - **Base:** MorphoBricks-Spec `main` `28db7a0` (first written on `5aad8d3`; the rebase changes no rule this ADR cites).
 - **Revision of 6 December 2026.** The audit found that the first text put inspection in the entry rather than in the
   shared orchestration, excluded it from the route comparison, left rendering undefined, named no owner for the
   rendering code, called `inspection` an execution setting although it changes written bytes (RE7), added a default
   ADR 0007's closed list does not hold, let an entry generate and read a mask before declaration (BM15), and let IC1
   check completeness against only the files written. I1–I4 and IC1–IC6 below answer each point; what needs the owner
-  is in [Open questions](#open-questions-for-the-owner).
+  was answered on 6 December 2026 ([owner answers](#owner-answers-of-6-december-2026)).
 
 ## Context
 
@@ -54,11 +55,11 @@ inspection writer renders those; the orchestration publishes both with one compl
 | # | Decision | Rejected alternative |
 |---|---|---|
 | I1 | **The shared orchestration writes inspection outputs**, from the arrays the run measured (never re-read or recomputed). `<output>/inspection/<image key>/`, one folder per image key (the FOV key of the run, plus `t`/`z` when the brick measures planes), holds thumbnails of: the input as read; each transformed image the brick measured (stain map, normalised channel, fibre map); each mask and derived region it used, as an overlay on the input; and the patch grid. Beside them, `inspection.json` (canonical JSON) names, for each file, its `source` (the image or mask ID and plane), its `transform` (the brick's name for it, with the settings it depends on) and its `colour_scale`: `"measured"` with its limits, or `"display_only"` with the limits used for display. The files are in the record's `outputs` with their SHA-256 (ADR 0007's completeness check unchanged). **Large images:** a thumbnail is built from execution windows or the image's own pyramid level, never by reading a plane whole ([ADR 0004](0004-execution-windows.md)) | Inspection written by each route's entry (a notebook or the Python API would show something else, or nothing; ADR 0014 S3/S4); a separate `inspect` command (a second pass, and what it shows may not be what was measured) |
-| I1a | **Expected inventory.** Each brick **declares**, in a static file read without running it ([question 4](#open-questions-for-the-owner)), the transforms and regions it reports and the settings under which each is written. IC1 checks the written `inspection/` against that declaration, not against `inspection.json`, so a missing thumbnail is a failure, not a smaller list | Checking only the files written (a brick that writes none would pass) |
-| I1b | **Deterministic rendering.** Two runs with the same input and settings write byte-identical inspection files. The rendering is fixed in one place, by its owner (I1c): output geometry (the longest-side limit and how the size is rounded), downsampling and its interpolation, colour mapping and limits for each `colour_scale`, overlay colours, opacity and drawing order, bit depth, and the file metadata (no time, host or path; a fixed encoder setting). **The values are not chosen here** ([question 2](#open-questions-for-the-owner)): until the owner fixes them, nothing is implemented | Leaving them to each brick (two bricks would show the same mask differently; byte comparison impossible) |
-| I1c | **One owner of the rendering code** (thumbnails, overlays, window or pyramid assembly), which every brick calls; bricks own only their scientific transforms (ADR 0014 S8). Preprocessing is a **candidate**, as the brick that reads images and windows ([question 6](#open-questions-for-the-owner)); not decided here | A copy in each brick (ADR 0014 S8, G5) |
-| I2 | **One setting, the same in every brick:** `[common] inspection = "thumbnails" \| "none" \| "full"` ([ADR 0011](0011-brick-settings.md)). `"full"` also writes the transformed images and derived regions at full resolution: compressed OME-TIFF (deflate), or OME-Zarr for an OME-Zarr run, under `inspection/<image key>/full/`. **Default** `"thumbnails"`, entered into ADR 0007's closed list of Spec defaults **only when this ADR is accepted** (until then no brick may apply it: proposed gate G11). **Identity:** RE7 allows `affects_values: false` only for a setting that leaves *every* output byte unchanged, which `inspection` does not; whether inspection files are auxiliary outputs outside the scientific identity, or `inspection` is a choice in the identity, is [question 3](#open-questions-for-the-owner) | A per-brick key or name; full resolution by default (storage, [Costs](#costs-and-limits)); declaring `affects_values: false` without amending RE7 |
-| I3 | **A segmentation used as a measurement input is a registered mask:** full resolution, compressed (TIFF deflate; OME-Zarr labels for an OME-Zarr run), with lineage and a recorded **`purpose`** from a closed list (proposed: `tissue_region`, `cells`, `nuclei`, `fibres`; question 1), produced by preprocessing or by a producer preprocessing runs (Cellpose, `tissue-mask`). A brick's entry never writes into the preprocessing run folder or the masks folder (ADR 0007). Regions derived from a registered mask (zones, rings, class images, patch grids, crops) are **not** segmentations: they are inspection outputs (I1, I2) | Each brick saving its own segmentation in its output (a later brick cannot find or reuse it; ADR 0005 BM15 already rejected a mask built inside each consuming brick) |
+| I1a | **Expected inventory.** Each brick **declares**, in its `entry_settings.json` (an `inspection` block, read statically; [answer 4](#owner-answers-of-6-december-2026)), the transforms and regions it reports and the settings under which each is written. IC1 checks the written `inspection/` against that declaration, not against `inspection.json`, so a missing thumbnail is a failure, not a smaller list | Checking only the files written (a brick that writes none would pass) |
+| I1b | **Deterministic rendering.** Two runs with the same input and settings write byte-identical inspection files. The rendering is fixed in one place, by its owner (I1c): output geometry (the longest-side limit and how the size is rounded), downsampling and its interpolation, colour mapping and limits for each `colour_scale`, overlay colours, opacity and drawing order, bit depth, and the file metadata (no time, host or path; a fixed encoder setting). The owner fixed the values ([answer 2](#owner-answers-of-6-december-2026)): longest side ≤ 1024 px, area-average downsampling, 8-bit PNG, one image per channel, a fixed overlay palette, no metadata chunks; the rendering owner writes the remaining exact constants (size rounding, palette, opacity, drawing order, encoder level) once, in its code and its contract, and every brick uses them | Leaving them to each brick (two bricks would show the same mask differently; byte comparison impossible) |
+| I1c | **One owner of the rendering code** (thumbnails, overlays, window or pyramid assembly), which every brick calls; bricks own only their scientific transforms (ADR 0014 S8). **Preprocessing** owns it ([answer 6](#owner-answers-of-6-december-2026)), as the brick that reads images, windows and pyramids for every brick | A copy in each brick (ADR 0014 S8, G5) |
+| I2 | **One setting, the same in every brick:** `[common] inspection = "thumbnails" \| "none" \| "full"` ([ADR 0011](0011-brick-settings.md)). `"full"` also writes the stain map, the derived regions and the class images at full resolution (not the fibre maps, which stay `export_fibre_maps`'s; [answer 5](#owner-answers-of-6-december-2026)): compressed OME-TIFF (deflate), or OME-Zarr for an OME-Zarr run, under `inspection/<image key>/full/`. **Default** `"thumbnails"`, entered into ADR 0007's closed list of Spec defaults **only when this ADR is accepted** (until then no brick may apply it: proposed gate G11). **Identity** ([answer 3](#owner-answers-of-6-december-2026)): inspection files are **auxiliary outputs**, outside the scientific identity; on acceptance RE7 is amended to say so (its "every output byte unchanged" applies to the files outside `inspection/`), and `inspection` is declared `affects_values: false` | A per-brick key or name; full resolution by default (storage, [Costs](#costs-and-limits)); `inspection` as a choice in the identity (a new thumbnail setting would refuse reuse of every measurement) |
+| I3 | **A segmentation used as a measurement input is a registered mask:** full resolution, compressed (TIFF deflate; OME-Zarr labels for an OME-Zarr run), with lineage and a recorded **`purpose`** from a closed list (`tissue_region`, `cells`, `nuclei`, `fibres`), recorded in the producer record only (`mask_lineage.jsonl`, `segmentation_record.json`; [answer 1](#owner-answers-of-6-december-2026)); a user-supplied mask has none, produced by preprocessing or by a producer preprocessing runs (Cellpose, `tissue-mask`). A brick's entry never writes into the preprocessing run folder or the masks folder (ADR 0007). Regions derived from a registered mask (zones, rings, class images, patch grids, crops) are **not** segmentations: they are inspection outputs (I1, I2) | Each brick saving its own segmentation in its output (a later brick cannot find or reuse it; ADR 0005 BM15 already rejected a mask built inside each consuming brick) |
 | I4 | **Which mask is used**, in this order: (a) the mask named in the settings (for example fiberfeatures' `run.region_mask`); else (b) an existing **declared** registered mask of the needed purpose, and the run says which (record and log); else (c) the entry refuses before any pixel is read, naming preprocessing's producer and the declare-and-rerun step. **BM15 holds:** the producer writes, the user declares, the mask step checks, and only then does a brick read the mask; a brick never generates and reads a mask in one run. A registered mask of the same purpose made by **another rule** is never substituted silently: the entry refuses before any pixel is read, with the proposed code `ENTRY_MASK_OTHER_RULE`. Reuse of a generated mask is by identity: the same rule record and the same source digest (F1's comparator) | Using the newest mask of the purpose (a v1 and a v2 tissue mask give different features with no trace); generating and reading in one run (bypasses BM15's declaration) |
 
 **Proposed code, not in ADR 0007's catalogue until acceptance** (the proposed gate G13 refuses it until then):
@@ -78,20 +79,20 @@ inspection writer renders those; the orchestration publishes both with one compl
   (G10) compares it byte for byte with the other outputs. No blanket exception: an inspection file may be listed as
   volatile only with a reason, like any other (proposed G14 `[[excluded_outputs]]`).
 - **Reuse is a separate question from route equivalence.** A thumbnail is for looking, not measuring: `colour_scale`
-  says which. Whether an output written with one `inspection` may be reused for a request with another (keeping the
-  inspection it was written with, and saying so) depends on question 3; it never makes two routes with equal settings
-  write different files.
+  says which. Because inspection is auxiliary (answer 3), an output written with one `inspection` is reused for a
+  request with another: it keeps the inspection it was written with, and the run says so (give another `--output` for
+  a new one). This never makes two routes with equal settings write different files.
 
 ## Migration
 
 1. **fiberfeatures** (next patch or minor) and **preprocessing `tissue-mask`** (v0.10.1 or the next minor) first,
-   once questions 2, 3 and 6 are answered: fiberfeatures writes I1/I2 for the input, the stain map, the analysis region,
+   after preprocessing ships the rendering code (I1c): fiberfeatures writes I1/I2 for the input, the stain map, the analysis region,
    class images and zones, and its `"full"` reuses `map_export`'s writer; `tissue-mask` writes deflate-compressed TIFF
    (F3), records `purpose = "tissue_region"` and follows I4's comparator.
 2. **CellPatcher, MorphoRelate, MorphoEmbed** and **MorphoObjects** (not in the audit) at their next minor.
 3. **MorphoCoverage** reads no image (ADR 0007) and writes no `inspection/`. **MorphoFeature** renders nothing itself:
-   its providers' orchestrations write their own inspection; whether a MorphoFeature run asks for it and where the
-   files go in its run folder is [question 7](#open-questions-for-the-owner).
+   it passes `[common] inspection` to each provider, whose orchestration writes its files under
+   `<run>/inspection/<provider>/`, listed in the run's `outputs` ([answer 7](#owner-answers-of-6-december-2026)).
 4. Preprocessing's Cellpose writer records `purpose` (`cells` or `nuclei`) in `segmentation_record.json`.
 
 ## Conformance rows to add
@@ -105,19 +106,14 @@ inspection writer renders those; the orchestration publishes both with one compl
 | IC5 | A generated mask: full resolution, compressed, with lineage and a `purpose` from the list; the entry's output and the run folder are unchanged by it; no brick reads it before declaration and the mask step (BM15) |
 | IC6 | I4 order: a named mask wins; else an existing declared mask of the purpose is used and named in the record; else a refusal before any pixel read; a mask of the same purpose by another rule is `ENTRY_MASK_OTHER_RULE` before any pixel read; an equal rule record and source digest reuses |
 
-## Open questions for the owner
+## Owner answers of 6 December 2026
 
-1. **The purpose list** and where it lives: the lineage or producer record only, or also the description (a mask's
-   `purpose` in `morphobricks.toml`, an experiment-v1 change with fixtures)? A user-supplied mask (QuPath, a manual one)
-   has no producer record.
-2. **Rendering values (I1b):** longest-side limit (1024 px was proposed), size rounding, downsampling and
-   interpolation, PNG 8-bit or 16-bit for single channels, colour maps and limits, overlay colours, opacity and order,
-   one image per channel or a composite, encoder settings.
-3. **Inspection and identity (I2):** amend RE7/RE10 to separate auxiliary inspection outputs from the scientific
-   identity (so `inspection` may be `affects_values: false` and an output may be reused across it), or treat
-   `inspection` as a choice in the identity (no amendment; a change of it refuses reuse)?
-4. **Where a brick declares its inventory (I1a):** its `entry_settings.json`, its provider manifest, or a new file?
-5. **Does `"full"` include fibre maps** (every map, as `export_fibre_maps` writes them), or only the stain map, regions
-   and class images?
-6. **Owner of the rendering code (I1c):** preprocessing, normalization or another brick?
-7. **MorphoFeature runs:** do they request providers' inspection, and where in a MorphoFeature run folder does it go?
+| # | Question | Answer |
+|---|---|---|
+| 1 | Where a mask's `purpose` lives | **The producer record only** (`mask_lineage.jsonl`, `segmentation_record.json`): no experiment-v1 or fixture change; a user-supplied mask has no `purpose` |
+| 2 | Rendering values (I1b) | **8-bit PNG, longest side ≤ 1024 px, area-average downsampling**, one image per channel, a fixed overlay palette, no metadata chunks |
+| 3 | Inspection and identity (I2) | **Auxiliary outputs:** RE7 is amended on acceptance so that `inspection` is `affects_values: false`; reuse across `inspection` keeps the original inspection and says so |
+| 4 | Where a brick declares its inventory (I1a) | **`entry_settings.json`**, an `inspection` block beside the settings it depends on |
+| 5 | Does `"full"` include fibre maps | **No:** the stain map, regions and class images; fibre maps stay in `export_fibre_maps` |
+| 6 | Owner of the rendering code (I1c) | **Preprocessing** |
+| 7 | MorphoFeature runs | **Pass through per provider:** MorphoFeature forwards `inspection`; each provider's files go under `<run>/inspection/<provider>/`, listed in the run's `outputs` |
