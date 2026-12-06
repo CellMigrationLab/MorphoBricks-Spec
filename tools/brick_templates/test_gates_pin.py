@@ -32,7 +32,8 @@ def _tree_id(folder: Path) -> str | None:
         if path.is_dir():
             inner = _tree_id(path)
             if inner is not None:
-                entries.append((path.name.encode() + b"/", b"40000 " + path.name.encode(), bytes.fromhex(inner)))
+                name = path.name.encode()
+                entries.append((name + b"/", b"40000 " + name, bytes.fromhex(inner)))
         else:
             data = path.read_bytes().replace(b"\r\n", b"\n")
             blob = hashlib.sha1(b"blob %d\0" % len(data) + data).digest()
@@ -47,4 +48,5 @@ def test_the_vendored_gates_are_the_pinned_copy() -> None:
     """Any changed, added or missing byte fails."""
     pin = _pin()
     assert len(pin["commit"]) == 40, "the PIN must record the full Spec commit SHA"
-    assert _tree_id(ROOT / "gates") == pin["tree"], "tools/gates/ differs from its pin: re-vendor, never edit"
+    tree = _tree_id(ROOT / "gates")
+    assert tree == pin["tree"], "tools/gates/ differs from its pin: re-vendor, never edit"

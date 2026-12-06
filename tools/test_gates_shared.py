@@ -131,6 +131,10 @@ class Equivalence(Temporary):
         table = pd.DataFrame({"x": [1.0, 2.0]})
         self.assertEqual(len(problems(table, table.set_axis([0.0, 1.0]))), 1)
         self.assertEqual(len(problems(table, table.rename_axis("fov"))), 1)
+        arrays = pd.DataFrame({"counts": [np.array([1, 2]), np.array([3])]})
+        self.assertEqual(problems(arrays, arrays.copy()), [])
+        self.assertEqual(len(problems(arrays, pd.DataFrame({"counts": [np.array([1, 2]), np.array([4])]}))), 1)
+        self.assertEqual(len(problems(arrays, pd.DataFrame({"counts": [np.array([1, 2]), np.array([3.0])]}))), 1)
         twice = pd.DataFrame([[1, 2]], columns=["x", "x"])
         self.assertEqual(problems(twice, twice.copy()), [])
         self.assertEqual(len(problems(twice, pd.DataFrame([[1, 3]], columns=["x", "x"]))), 1)
@@ -316,6 +320,10 @@ class Notebooks(Temporary):
                                  "assert pathlib.Path.cwd().name == 'notebooks'\n"
                                  f"assert ROOT == {str(self.root.resolve())!r}\n")
         notebooks.run_notebook(isolated, root=self.root, inject=[{"after": "first", "source": "ROOT = '{root}'"}])
+        in_work = self.notebook("notebooks/in_work.ipynb", "import os, pathlib\n"
+                                "assert pathlib.Path.cwd() == pathlib.Path(os.environ['MORPHOBRICKS_NOTEBOOK_WORK']).resolve()\n"
+                                "open('out.txt', 'w').write('x')\n")
+        notebooks.run_notebook(in_work, root=self.root, cwd="{work}")
 
     def test_nbclient_skip_tags_are_refused_unless_allowed(self) -> None:
         document = nbformat.v4.new_notebook(cells=[nbformat.v4.new_code_cell("raise ValueError('x')")])
