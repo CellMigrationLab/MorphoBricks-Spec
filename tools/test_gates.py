@@ -989,6 +989,13 @@ class ExternalAuditRegressions(Toy):
             """))
         self.assertEqual(self.keys("G9"), ["G9 src/toy/cli.py::main own refusal (raise)"])
 
+    def test_f24_a_notebook_cell_imports_orchestration_not_the_core(self) -> None:
+        # Owner decision of 6 December 2026: S5's cell calls one orchestration function (G8's rule).
+        self.write("notebooks/demo.ipynb", notebook("# @title Run\nfrom toy.stats import mean\n"
+                                                    "import toy.sub.inner\nfrom toy.flow import run\n"))
+        self.assertEqual(self.keys("G9"), ["G9 notebooks/demo.ipynb::#Run imports the core module toy.stats",
+                                           "G9 notebooks/demo.ipynb::#Run imports the core module toy.sub.inner"])
+
     def test_f30_helpers_are_followed_to_any_depth_in_the_test_file(self) -> None:
         self.write("tests/test_routes.py", textwrap.dedent("""\
             from toy import run

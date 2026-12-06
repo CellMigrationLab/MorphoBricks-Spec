@@ -567,7 +567,8 @@ def all_findings(brick: Brick) -> tuple[list[Finding], list[str]]:
     findings += scan.token_clones([*brick.units, *brick.cells], limits)
     allowed_imports = [brick.package, *wrappers.get("display_imports", [])]
     for cell in brick.cells:
-        findings += scan.thin_cell(cell, allowed_imports, wrappers.get("display_calls", []), brick.package, limits)
+        findings += scan.thin_cell(cell, allowed_imports, wrappers.get("display_calls", []), brick.package, limits,
+                                   layer_of)
     commands = _commands(brick)
     for unit, command in commands:
         findings += scan.thin_command(unit, command, wrappers.get("forbidden_imports", []), limits,
