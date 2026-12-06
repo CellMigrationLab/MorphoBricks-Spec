@@ -14,6 +14,10 @@
   available as the strict mode. D9 and AQ7 apply unchanged to fast mode's header check. Its histogram decision
   (ADR 0003) is amended by [ADR 0008](0008-plane-histograms-v6.md) (19 November 2026): the plane histogram table is schema
   version 6 ([below](#histogram-representation-candidates-and-criteria-only-decided-in-adr-0003)).
+  Amended by [ADR 0010](0010-experiment-v1-volumes.md) (accepted 3 December 2026): decision 8's "2-D planes only in
+  v1" is superseded; Z-stacks are described and handed off without projection. [ADR 0002](0002-shared-request-resolver.md)
+  AR10 sets the compatibility policy for what this ADR describes. [ADR 0009](0009-consumer-manifest.md) adds the
+  consumer manifest checked against it.
 - **Tracking:** [RFC #1](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/1);
   [roadmap §2 and §5 Stage 0](../roadmap.md);
   [feasibility audit](../audits/rfc1-feasibility-2026-11-05.md);

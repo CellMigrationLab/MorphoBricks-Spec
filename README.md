@@ -202,7 +202,14 @@ writer or a brick that consumes the description.
   identity rules, the error catalogue (`E_*` for the file, `R_*` for preprocessing, `A_*` for
   the analysis layer), canonical serialization, reconciliation and the derived CSV.
 - [ADR 0001](docs/adr/0001-experiment-description-v1.md): the owner's decisions, recorded
-  verbatim, with the alternatives that were rejected and why.
+  verbatim, with the alternatives that were rejected and why. Amended by ADRs 0005, 0006, 0008 and 0010.
+- [ADR 0002](docs/adr/0002-shared-request-resolver.md) (**accepted** 10 November 2026): one shared request resolver in
+  preprocessing, both routes (direct and through MorphoFeature) kept; resolver contract versions 2, 3 and 5 (version 4
+  was never released, ADR 0010 VZ37).
+- [ADR 0003](docs/adr/0003-plane-histograms-v5.md) (**accepted** 10 November 2026; **superseded in part** by ADR 0008):
+  `plane_histograms.csv` schema version 5, by canonical channel ID.
+- **Rule IDs** (RE, BM, VZ, G, T, I, ...) are local to their ADR, and some letters are reused (ADR 0014's gates G1-G14 are
+  not the stage gates G1-G3). Cite a rule with its ADR: "ADR 0007 A7", "ADR 0014 G4".
 - [Conformance plan](docs/conformance-plan.md): how preprocessing turns the fixtures into
   executable tests, the physical scenarios P01 to P35, and the exit criteria of gate G1.
 - [Roadmap](docs/roadmap.md).
@@ -216,7 +223,7 @@ writer or a brick that consumes the description.
 - [ADR 0004](docs/adr/0004-execution-windows.md) (**accepted**, 14 November 2026): execution windows,
   typed coordinates and the patch catalogue, the first slice of the one-route design; reference
   conversions in `tools/execution_frames.py`.
-- [ADR 0005](docs/adr/0005-binary-masks.md) (**proposed**, owner decisions of 15 November 2026):
+- [ADR 0005](docs/adr/0005-binary-masks.md) (**accepted** 15 November 2026, implemented for resolver v3):
   one policy for binary masks: 8-connected and fixed, one labeller in preprocessing with one
   recorded conversion, one region checker, `empty_region` for an empty region, and the PR order per brick;
   amends experiment-v1 §4.5, §4.5b and §8 (a `binary` file holds values in {0, v} for one positive v).

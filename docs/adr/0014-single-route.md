@@ -46,7 +46,7 @@ An audit of MorphoCoverage (`0bf1588`, 5 December 2026) found the core mostly si
 fiberfeatures had copied MorphoCoverage's statistics (removed on 5 December 2026, −2035 source lines). Neither brick's
 review gates caught these, because no rule said where math and orchestration may live.
 
-## Decision proposed
+## Decision
 
 ### S1. Three layers in every brick
 

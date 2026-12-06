@@ -10,7 +10,8 @@
   [owner decisions of 17 November 2026](#owner-decisions-of-17-november-2026); revised after the
   [external review of 18 November 2026](#revision-after-the-external-review-of-18-november-2026); owner decision of
   19 November 2026 on [MorphoCoverage](#morphocoverage). Aligned with ADR 0002 AR12 (released in resolver contract version 5
-  with ADR 0010; Spec #52). Not implemented ([current state](#r4-migration-order-replaces-re13-and-order)).
+  with ADR 0010; Spec #52). The historical migration plan is recorded in
+  [R4](#r4-migration-order-replaces-re13-and-order); A1-A9 below record the v0.10.0 implementation.
   Amended on 1 December 2026 by owner decisions 2, 3 and 5 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858)): the v0.10.0 wave ships resolver contract
   version 4 (RE13); the device is identity and the thread count is not (RE7, E6; ADR 0004 EW9); ADR 0011's
   migration table is the order of PRs inside the wave (RE13).
@@ -285,7 +286,7 @@ library (owner decision of 19 November 2026), copies the texts of the codes it r
 
 | Code | When | Message |
 |---|---|---|
-| `ENTRY_CHOICE_MISSING` | a declared choice without a Spec default is not given, or a choices file holds a placeholder | `ENTRY_CHOICE_MISSING: {brick} needs {n} choice(s) that have no default: {name} ({allowed}); ... Give each once (Python keyword, --{flag}, or a --choices file; --write-choices writes one to fill). Nothing was read or written.` |
+| `ENTRY_CHOICE_MISSING` (*renamed `ENTRY_SETTING_MISSING` before anything shipped; [revision](#revision-of-30-november-2026)*) | a declared choice without a Spec default is not given, or a choices file holds a placeholder | `ENTRY_CHOICE_MISSING: {brick} needs {n} choice(s) that have no default: {name} ({allowed}); ... Give each once (Python keyword, --{flag}, or a --choices file; --write-choices writes one to fill). Nothing was read or written.` |
 | `ENTRY_CHOICE_INVALID` | an unknown name; a value outside the allowed set; a value of the wrong type; a fact the run records given as a choice (a channel index, a calibration, an axis, a connectivity); a choice not applicable to this folder | one line per problem, joined: `ENTRY_CHOICE_INVALID: {name}: {reason}. {fix}` (for a recorded fact: `{name} is read from the run folder ({where}); it is not a choice. Change it in preprocessing and run it again.`) |
 | `ENTRY_OUTPUT_PLACE` | the output is inside the run, experiment or masks folder, inside another entry output, or is a file | `ENTRY_OUTPUT_PLACE: {output} is inside {what} ({path}); an output is written next to the run folder. Give another --output.` |
 | `ENTRY_OUTPUT_EXISTS` | the output holds a complete entry output whose identity differs | `ENTRY_OUTPUT_EXISTS: {output} already holds a {brick} output computed with other inputs: {differences}. Give another --output, or remove that folder yourself; an output is never overwritten.` |

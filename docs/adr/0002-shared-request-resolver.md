@@ -19,7 +19,7 @@
   (`python -I tools/audit/refval.py fixtures .` unchanged); AR12 adds the reference rules
   `tools/fov_scope_spec.py` and their golden cases (`python -I -m pytest tools`).
   Amended on 1 December 2026 by owner decisions 1, 2 and 4 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858)): AR12's `scope_digest` is part of
-  the fit cache key (decision 1); the v0.10.0 wave ships contract version 4 (decision 2); AR10 keeps
+  the fit cache key (decision 1); the v0.10.0 wave ships contract version 4 (decision 2; **superseded** by [ADR 0010](0010-experiment-v1-volumes.md) VZ37: v0.10.0 shipped version 3, and AR12 ships in version 5, so version 4 is never released); AR10 keeps
   readers for old data and removes old setting names and aliases before 1.0 (decision 4).
   Amended the same day by owner decision 10 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)): older run-manifest versions stay readable (AR11 (7)).
   Amended the same day by owner decision 13 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7302883526)): resolver-contract-3 run records stay readable but are not reused (AR12).
@@ -178,6 +178,8 @@ request rule, so the contract is version 3 (`RESOLVER_VERSION = 3`); everything 
   ([ADR 0005](0005-binary-masks.md#resolver-version-check-bm10)); never `>= 3`.
 
 ### Resolver contract version 4: the recorded FOV subset (17 November 2026)
+
+*Never released ([ADR 0010](0010-experiment-v1-volumes.md) VZ37): these rules ship as part of resolver contract version 5.*
 
 AR12 (owner decision of 17 November 2026, G4 scenario A04: a unit lacks an optional channel and
 the user processes only the images that have it). experiment-v1 §8 has said since 6 November 2026
