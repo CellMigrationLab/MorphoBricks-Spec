@@ -882,6 +882,87 @@ class ExternalAuditRegressions(Toy):
         self.assertIn("[route_callables] cli: 'main' -> 'run'", out)
         self.assertIn("[[routes]] callables: ['cli: run']", out)
 
+    # --- P1 and P2 ---------------------------------------------------------------------------
+
+    def test_f01_a_baseline_command_fails_while_a_problem_that_is_never_baselined_remains(self) -> None:
+        self.write("tools/gates_register.toml", REGISTER.replace("value = 0.05", "value = 0.01"))
+        code, out = self.run_gates("--write-baseline", "--reason", "audit")
+        self.assertEqual(code, 1, out)
+        self.assertIn("G3 register: toy.stats does not assign ALPHA = 0.01", out)
+        self.assertEqual(self.run_gates("--lower-baseline")[0], 1)
+        self.write("tools/gates_register.toml", REGISTER)
+        self.assertEqual(self.run_gates("--lower-baseline")[0], 0)
+
+    def test_f03_a_baseline_entry_must_name_its_file_and_function(self) -> None:
+        self.append("src/toy/reader.py", "\n\ndef check(p):\n    return p < 0.05\n")
+        self.run_gates("--write-baseline", "--reason", "audit")
+        path = self.root / "tools/gates_baseline.json"
+        path.write_text(path.read_text().replace('"function": "check"', '"function": ""'))
+        code, out = self.run_gates()
+        self.assertEqual(code, 1, out)
+        self.assertIn("the baseline entry names no function", out)
+
+    def test_f05_a_constant_s_value_changed_or_a_math_entry_removed_is_a_loosening(self) -> None:
+        self.commit_base()
+        self.write("src/toy/stats.py", textwrap.dedent(CLEAN["src/toy/stats.py"]).replace("ALPHA = 0.05", "ALPHA = 0.1"))
+        self.write("tools/gates_register.toml", REGISTER.replace("value = 0.05", "value = 0.1"))
+        code, out = self.run_gates("--check-against", "HEAD")
+        self.assertEqual(code, 1, out)
+        self.assertIn("[[constants]] ALPHA value 0.05 -> 0.1", out)
+        self.write("tools/gates_register.toml", REGISTER.replace("[[math]]\nname = \"cohens_d\"\nhome = \"toy.stats\"\n"
+                                                                 "what = \"Cohen's d with the pooled SD\"\n", ""))
+        self.write("src/toy/stats.py", textwrap.dedent(CLEAN["src/toy/stats.py"]))
+        code, out = self.run_gates("--check-against", "HEAD")
+        self.assertEqual(code, 1, out)
+        self.assertIn("[[math]] removed: ['toy.stats.cohens_d']", out)
+
+    def test_f07_a_math_entry_needs_a_function_not_a_value(self) -> None:
+        self.write("src/toy/stats.py", textwrap.dedent(CLEAN["src/toy/stats.py"]).replace(
+            "def cohens_d(a, b):", "cohens_d = None\n\n\ndef _d(a, b):"))
+        self.assertIn("G3 register: toy.stats defines no cohens_d", self.findings()[1])
+        self.write("src/toy/stats.py", textwrap.dedent(CLEAN["src/toy/stats.py"]).replace(
+            "def cohens_d(a, b):", "def _d(a, b):") + "\n\ncohens_d = _d\n")
+        self.assertEqual(self.findings()[1], [])
+
+    def test_f09_a_positional_ddof_is_a_primitive(self) -> None:
+        self.append("src/toy/flow.py", "\nimport numpy as np\n\n\ndef spread(x):\n    return np.std(x, None, None, None, 1)\n")
+        self.assertEqual(self.keys("G4"), ["G4 src/toy/flow.py::spread calls std with ddof"])
+
+    def test_f10_a_generator_is_known_by_what_made_it_not_only_by_its_name(self) -> None:
+        self.append("src/toy/flow.py", "\nimport numpy as np\n\n\ndef draw(x):\n    g = np.random.default_rng(0)\n"
+                                       "    return g.permutation(x)\n\n\ndef pick(menu):\n    return menu.choice('a')\n")
+        self.assertEqual(self.keys("G4"), ["G4 src/toy/flow.py::draw calls permutation draw"])
+
+    def test_f12_a_hash_collision_is_not_a_clone(self) -> None:
+        units = [scan.Unit("a.py", " + ".join(f"a{i}" for i in range(60)) + "\n", "toy.a"),
+                 scan.Unit("b.py", " + ".join(f"b{i}" for i in range(60)) + "\n", "toy.b")]
+        scan.hash = lambda value: 1  # every window collides; ``scan`` reads ``hash`` before the builtin
+        try:
+            self.assertEqual(scan.token_clones(units), [])
+        finally:
+            del scan.hash
+        same = [scan.Unit(name, units[0].text, f"toy.{name[0]}") for name in ("a.py", "b.py")]
+        self.assertEqual(len(scan.token_clones(same)), 1)
+
+    def test_f26_a_command_s_own_refusal_is_refused_but_exits_and_re_raises_pass(self) -> None:
+        self.append("src/toy/cli.py", textwrap.dedent("""
+            def main(argv=None):
+                try:
+                    return run(argv[1])
+                except ValueError as error:
+                    raise SystemExit(str(error)) from error
+                except KeyError:
+                    raise
+            """))
+        self.assertEqual(self.keys("G9"), [])
+        self.append("src/toy/cli.py", textwrap.dedent("""
+            def main(argv=None):
+                if not argv:
+                    raise ValueError("E_NO_ARGUMENTS")
+                return run(argv[1])
+            """))
+        self.assertEqual(self.keys("G9"), ["G9 src/toy/cli.py::main own refusal (raise)"])
+
     def test_f30_helpers_are_followed_to_any_depth_in_the_test_file(self) -> None:
         self.write("tests/test_routes.py", textwrap.dedent("""\
             from toy import run

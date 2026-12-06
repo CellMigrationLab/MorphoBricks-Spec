@@ -205,8 +205,12 @@ def layers(brick: Brick) -> dict[str, str]:
 # --- G3: the register --------------------------------------------------------------------
 
 
-def _defined(units: Sequence[Unit], module: str, name: str) -> ast.AST | None:
-    """Return the top-level definition or assignment of ``name`` in ``module``, else None."""
+def _defined(units: Sequence[Unit], module: str, name: str, callable_only: bool = False) -> ast.AST | None:
+    """Return the top-level definition or assignment of ``name`` in ``module``, else None.
+
+    With ``callable_only`` (a math entry), an assignment counts only when it can be a function (a
+    name, an attribute or a call: ``cohens_d = _d``), never a literal or a display (audit F07).
+    """
     for unit in units:
         if unit.module != module:
             continue
@@ -216,6 +220,8 @@ def _defined(units: Sequence[Unit], module: str, name: str) -> ast.AST | None:
             targets = node.targets if isinstance(node, ast.Assign) else [getattr(node, "target", None)]
             if isinstance(node, (ast.Assign, ast.AnnAssign)) and any(
                     isinstance(t, ast.Name) and t.id == name for t in targets):
+                if callable_only and not isinstance(node.value, (ast.Name, ast.Attribute, ast.Call)):
+                    continue
                 return node
     return None
 
@@ -232,7 +238,7 @@ def register_problems(brick: Brick) -> list[str]:
         for item in [entry, *entry.get("fast_variants", [])]:
             if item["home"].split(".")[0] != brick.package:
                 continue
-            if _defined(brick.units, item["home"], item["name"]) is None:
+            if _defined(brick.units, item["home"], item["name"], callable_only=True) is None:
                 problems.append(f"G3 register: {item['home']} defines no {item['name']}")
     for constant in brick.register.get("constants", []):
         node = _defined(brick.units, constant["home"], constant["name"])
@@ -600,13 +606,19 @@ def compare(findings: Iterable[Finding], baseline: Mapping[str, Mapping]) -> lis
     current = {finding.key: finding for finding in findings}
     problems = [f"G2 {key}: the baseline entry has no one-line reason" for key, entry in sorted(baseline.items())
                 if not str(entry.get("reason", "")).strip()]
+    for key, entry in sorted(baseline.items()):  # ADR 0014 G2: each entry names its file and function (audit F03)
+        problems += [f"G2 {key}: the baseline entry names no {part}" for part in ("file", "function")
+                     if not str(entry.get(part, "")).strip()]
+        size = entry.get("size")
+        if isinstance(size, bool) or not isinstance(size, int) or size < 0:
+            problems.append(f"G2 {key}: the baseline entry's size {size!r} is not a whole number")
     for key, finding in current.items():
         allowed = int(baseline.get(key, {}).get("size", 0))
         if finding.size > allowed:
             problems.append(f"{finding.detail}" + (f" (baseline {allowed})" if allowed else " (new)"))
     for key, entry in sorted(baseline.items()):
         size = current[key].size if key in current else 0
-        if size < int(entry["size"]):
+        if isinstance(entry.get("size"), int) and size < entry["size"]:
             problems.append(f"G2 {key}: fixed or smaller ({size} < {entry['size']}); lower it with --lower-baseline")
     return problems
 
@@ -697,6 +709,11 @@ def register_loosenings(old: Mapping, new: Mapping) -> list[str]:
     old_constants = {c["name"]: c for c in old.get("constants", [])}
     new_constants = {c["name"]: c for c in new.get("constants", [])}
     gained("[[constants]] removed", new_constants, old_constants)
+    found += [f"[[constants]] {name} value {old_constants[name]['value']} -> {constant['value']}"  # audit F05
+              for name, constant in sorted(new_constants.items())
+              if name in old_constants and float(constant["value"]) != float(old_constants[name]["value"])]
+    canonical = lambda register: [f"{e['home']}.{e['name']}" for e in register.get("math", [])]  # noqa: E731
+    gained("[[math]] removed", canonical(new), canonical(old))
     gained("[[constants]] literal scan turned off", [n for n, c in old_constants.items() if not c.get("scan_value", True)],
            [n for n, c in new_constants.items() if not c.get("scan_value", True)])
     variants = lambda register: [f"{e['name']}~{v['name']}" for e in register.get("math", [])  # noqa: E731
@@ -879,13 +896,15 @@ def run(argv: Sequence[str]) -> int:
         if args.list:
             for finding in findings:
                 print(f"{finding.key} [{finding.size}]")
-        if args.write_baseline:
-            print(f"Baseline written: {brick.relative(brick.baseline)} "
-                  f"({write_baseline(brick, findings, args.reason)} entries)")
-            return 0
-        if args.lower_baseline:
-            print(f"Baseline lowered by {lower_baseline(brick, findings)}: {brick.relative(brick.baseline)}")
-            return 0
+        if args.write_baseline or args.lower_baseline:
+            if args.write_baseline:
+                print(f"Baseline written: {brick.relative(brick.baseline)} "
+                      f"({write_baseline(brick, findings, args.reason)} entries)")
+            else:
+                print(f"Baseline lowered by {lower_baseline(brick, findings)}: {brick.relative(brick.baseline)}")
+            for line in problems:  # never baselined (G1, G3, register errors): still a failure (audit F01)
+                print(line)
+            return 1 if problems else 0
         problems += compare(findings, read_baseline(brick.baseline))
         notes: list[str] = []
         if args.check_against:
