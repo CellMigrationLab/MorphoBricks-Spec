@@ -268,11 +268,13 @@ writer or a brick that consumes the description.
   vendored into every brick with its own pin by [`tools/vendor_gates.py`](tools/vendor_gates.py); each brick keeps
   only its register, its baseline and its route tests. The same folder holds the shared route-equivalence
   comparison, fast-variant check, notebook runner and `code_rules.py`.
-- [ADR 0015](docs/adr/0015-inspection-outputs-and-generated-masks.md) (**proposed** 4 December 2026, not accepted; owner
-  proposal and audit of that day): every entry writes inspection thumbnails of what it read, transformed and measured
-  (`<output>/inspection/`, never identity), one `[common] inspection` setting (`thumbnails`, `none`, `full`), a
-  segmentation used for measurement is a registered, compressed, full-resolution mask with a `purpose`, and one order
-  for choosing it (`ENTRY_MASK_OTHER_RULE`); five open questions.
+- [ADR 0015](docs/adr/0015-inspection-outputs-and-generated-masks.md) (**proposed** 4 December 2026, revised
+  6 December 2026 after the external audit; not accepted): the shared orchestration writes inspection thumbnails of
+  what the run read, transformed and measured (`<output>/inspection/`, compared across routes, against a declared
+  inventory, with one rendering owner), one `[common] inspection` setting (`thumbnails`, `none`, `full`), a
+  segmentation used for measurement is a registered, compressed, full-resolution mask with a `purpose`, read only after
+  declaration (BM15 unchanged), and one order for choosing it (proposed `ENTRY_MASK_OTHER_RULE`); seven open
+  questions, including whether inspection is identity (RE7).
 
 ### Fixtures and goldens
 
