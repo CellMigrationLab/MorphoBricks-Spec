@@ -1,14 +1,13 @@
-"""Proposed gates G11-G14 (ADR 0014 amendment S10, proposed 6 December 2026, NOT accepted).
+"""Gates G11-G14 (ADR 0014 amendment S10, accepted by the owner on 6 December 2026).
 
-Shared by every brick (ADR 0014 S9) and vendored with the accepted gates. Until the owner accepts
-S10 these gates are **reported, never enforced**: ``gates.py --proposed`` prints their findings and
-the exit code does not change. On acceptance, ``gates.all_findings`` adds them and the brick
-baselines what it holds (G2).
+Shared by every brick (ADR 0014 S9) and vendored with the other gates; ``gates.all_findings`` adds
+their findings, which a brick baselines like any other (G2).
 
 - G11 :func:`default_findings`: an ``entry_settings.json`` ``default`` only from the Spec's closed
   list (ADR 0007 RE5/E5), with its ``spec`` citation, name, type and value (``spec_defaults.toml``).
-- G12 :func:`shared_key_findings`: a shared setting a brick declares has the type (and identity
-  flag) the accepted ADRs give it (``shared_keys.toml``); where it is declared is not checked.
+- G12 :func:`shared_key_findings`: a shared setting a brick declares has the type, identity flag,
+  ``required`` and (no) default the Spec gives it (``shared_keys.toml``), and is declared in
+  ``[common]`` (ADR 0013, accepted 6 December 2026).
 - G13 :func:`refusal_code_findings`: every ``ENTRY_*`` / ``RUN_FOLDER_*`` code written in the package
   or the register is one the accepted ADRs define (``refusal_codes.toml``); a superseded code is named.
 - G14 :func:`comparison_findings`: each route row has a test that compares through the shared
@@ -86,20 +85,30 @@ def default_findings(declarations: Mapping[str, Mapping[str, Mapping]]) -> list[
 
 
 def shared_key_findings(declarations: Mapping[str, Mapping[str, Mapping]]) -> list[Finding]:
-    """G12: return each shared setting declared with another type, or with another identity flag."""
+    """G12: return each shared setting declared outside ``[common]``, or against the Spec's constraints."""
     keys = _data("shared_keys.toml")["keys"]
     findings = []
     for file, settings in sorted(declarations.items()):
         for key, field in sorted(settings.items()):
-            rule = keys.get(key.rsplit(".", 1)[-1])
+            name = key.rsplit(".", 1)[-1]
+            rule = keys.get(name)
             if rule is None or not isinstance(field, Mapping):
                 continue
+            if key != f"common.{name}":
+                findings.append(Finding("G12", file, key, "section", 1,
+                                        f"{file}: {key}: a shared setting goes in [common], as common.{name} (ADR 0013)"))
             if field.get("type") != rule["type"]:
                 findings.append(Finding("G12", file, key, "type", 1,
                                         f"{file}: {key}: type {field.get('type')!r}, the Spec's is {rule['type']!r}"))
             if "affects_values" in rule and field.get("affects_values", True) != rule["affects_values"]:
                 findings.append(Finding("G12", file, key, "affects_values", 1,
                                         f"{file}: {key}: affects_values must be {rule['affects_values']} ({rule['source']})"))
+            if "required" in rule and field.get("required") != rule["required"]:
+                findings.append(Finding("G12", file, key, "required", 1,
+                                        f"{file}: {key}: required must be {rule['required']!r} ({rule['source']})"))
+            if rule.get("default") is False and "default" in field:
+                findings.append(Finding("G12", file, key, "default", 1,
+                                        f"{file}: {key}: has no default ({rule['source']})"))
     return findings
 
 
@@ -110,7 +119,7 @@ def refusal_code_findings(units: Iterable[Unit], register: Mapping, register_nam
     """G13: return the codes the package or the register writes that no accepted ADR defines.
 
     A code is a string constant that is, as a whole, ``ENTRY_...`` or ``RUN_FOLDER_...``; a
-    docstring or a message that mentions one is not, nor a name the module binds (``__all__``). A
+    docstring or a message that mentions one is not, nor a name the module binds or imports (``__all__``). A
     code built at run time is not seen.
     """
     catalogue = _data("refusal_codes.toml")
@@ -127,6 +136,8 @@ def refusal_code_findings(units: Iterable[Unit], register: Mapping, register_nam
     for unit in units:
         names = {name for node in ast.walk(unit.tree) for name in scan._bound_names(node)}
         names |= {node.name for node in ast.walk(unit.tree) if isinstance(node, (ast.FunctionDef, ast.ClassDef))}
+        names |= {(alias.asname or alias.name).split(".")[0] for node in ast.walk(unit.tree)
+                  if isinstance(node, (ast.Import, ast.ImportFrom)) for alias in node.names}
         for node in ast.walk(unit.tree):  # a module's own name in ``__all__`` is a name, not a code
             if (isinstance(node, ast.Constant) and isinstance(node.value, str) and CODE.match(node.value)
                     and node.value not in names):

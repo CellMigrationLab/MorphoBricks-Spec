@@ -251,8 +251,8 @@ writer or a brick that consumes the description.
   [revision of ADR 0007 of 30 November 2026](docs/adr/0007-run-folder-entry.md#revision-of-30-november-2026)
   (**accepted**): every analysis brick gets its own entry, ADR 0007's choices become ADR 0011's settings, one
   release wave.
-- [ADR 0013](docs/adr/0013-one-entry-settings-section.md) (**proposed** 2 December 2026, not accepted; for the next
-  minor after v0.10.0): each brick's entry-only settings in one section with a fixed name, `[entry]`, in every brick,
+- [ADR 0013](docs/adr/0013-one-entry-settings-section.md) (**accepted**, owner decision of 6 December 2026; effective
+  at each brick's next minor after v0.10.0): each brick's entry-only settings in one section with a fixed name, `[entry]`, in every brick,
   replacing the per-brick sections v0.10.0 ships with (recorded, with the rest of what the wave built, in the
   amendments of 2 December 2026 to [ADR 0007](docs/adr/0007-run-folder-entry.md#amendment-of-2-december-2026-as-built-in-v0100)
   and [ADR 0011](docs/adr/0011-brick-settings.md#amendment-of-2-december-2026-as-built-in-v0100)). The owner answered
@@ -268,6 +268,9 @@ writer or a brick that consumes the description.
   vendored into every brick with its own pin by [`tools/vendor_gates.py`](tools/vendor_gates.py); each brick keeps
   only its register, its baseline and its route tests. The same folder holds the shared route-equivalence
   comparison, fast-variant check, notebook runner and `code_rules.py`.
+  Amendment S10 (**accepted**, owner decision of 6 December 2026): four more gates, G11 entry defaults from ADR 0007's
+  closed list, G12 shared settings (`device`, `keep_border_objects`, `channel_ids`) in `[common]` with their
+  constraints, G13 refusal codes from the catalogue, G14 route tests that compare through `equivalence`.
 
 ### Fixtures and goldens
 

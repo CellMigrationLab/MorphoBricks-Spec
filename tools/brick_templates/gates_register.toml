@@ -62,9 +62,15 @@ name = "cli"
 ships = "script:CHANGE_ME"
 tests = ["tests/test_route_equivalence.py::test_the_cli_equals_python"]
 # callables = ["CHANGE_ME_Steps"]  # optional: what else a test may call to run this route
+# G14: one of the row's tests compares through equivalence.assert_routes_identical (or asserts
+# equivalence.route_differences(...) empty). Every Volatile(files=...) pattern it uses needs a row here;
+# adding one is a loosening (G2).
+# [[excluded_outputs]]
+# pattern = "*.log"
+# why = "CHANGE_ME: why this output cannot be compared"
 
 # Each declared refusal, on the routes that apply it, with the tests that make each route refuse it and
-# name its code.
+# name its code. G13: a code is one ADR 0007's catalogue defines (tools/gates/refusal_codes.toml).
 [[refusals]]
 code = "CHANGE_ME_CODE"
 rule = "one line"

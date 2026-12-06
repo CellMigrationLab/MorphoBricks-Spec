@@ -8,12 +8,12 @@ S9). A defect or a new need is fixed in the Spec, then every brick re-pins.
 | File | What |
 |---|---|
 | `scan.py` | The source scanners: G4 primitives, G5 duplicates, G6 constants, G8 layers, G9 thin wrappers |
-| `gates.py` | The runner: reads the brick, checks G3, G7 and G10, applies the baseline rules (G2) and G1 |
+| `gates.py` | The runner: reads the brick, checks G3, G7, G10 and (through `entry_gates.py`) G11-G14, applies the baseline rules (G2) and G1 |
 | `equivalence.py` | For the brick's route tests (S6, G10): what "identical" means between two routes |
 | `fast_variants.py` | For the brick's fast-variant tests (S2, G7): the edge-case inputs and the comparison |
 | `notebooks.py` | G9's notebook execution: every notebook, top to bottom, in a fresh kernel |
-| `proposed.py` | The **proposed** gates G11-G14 (ADR 0014 S10, not accepted): reported by `--proposed`, never enforced |
-| `spec_defaults.toml`, `shared_keys.toml`, `refusal_codes.toml` | The Spec data the proposed gates read: ADR 0007's closed list of defaults, the shared settings' constraints, the `ENTRY_*`/`RUN_FOLDER_*` codes; each entry cites its ADR row |
+| `entry_gates.py` | G11-G14 (ADR 0014 S10): entry defaults, shared settings, refusal codes, route comparison |
+| `spec_defaults.toml`, `shared_keys.toml`, `refusal_codes.toml` | The Spec data G11-G13 read: ADR 0007's closed list of defaults, the shared settings' constraints, the `ENTRY_*`/`RUN_FOLDER_*` codes; each entry cites its ADR row |
 | `code_rules.py` | The MorphoBricks code standards Ruff does not check (file and function size, layers, ownership) |
 
 `gates.py`, `scan.py` and `code_rules.py` are standard library only; `equivalence.py` and `fast_variants.py`
@@ -52,7 +52,6 @@ python tools/gates/gates.py --check-against origin/main --test-report report.xml
   a commit of `REF..HEAD` admits them, printed with the decision. A `REF` that is not available fails;
 - `--test-report XML`: G1, every test the gates rely on (route rows, refusals, fast-variant tests) passed in a
   JUnit report (`pytest --junitxml=report.xml`); skipped, failed or absent fails;
-- `--proposed`: also report the proposed gates G11-G14 (S10); the exit code does not change;
 - `--lower-baseline`: lower entries to the code and drop fixed ones; it never adds or raises an entry. Like
   `--write-baseline`, it exits 1 while a problem that is never baselined (G1, G3, the register) remains;
 - `--rename OLD=NEW` (repeatable): move the entries of `file::function` `OLD` (and its methods) to `NEW` when
@@ -154,7 +153,7 @@ it with `--lower-baseline`), so the baseline always equals the code.
 | `[route_callables]` | G10 | route name = the function a test calls to run it |
 | `[[routes]]` | G10 | `name`, `ships` (`script:<name>`, `entry-point:<group>:<name>`, `notebook:<path>`), `tests`, `callables` (optional: the functions or classes a test runs this route through, such as a notebook's steps class) |
 | `[[refusals]]` | G10 | `code`, `rule`, `applies_to` (route names), `tests` |
-| `[[excluded_outputs]]` | G14 (proposed) | `pattern` (a `Volatile(files=...)` glob), `why` |
+| `[[excluded_outputs]]` | G14 | `pattern` (a `Volatile(files=...)` glob), `why` |
 | `[notebooks]` | G9 | `timeout`, `kernel`; `[[notebooks.run]]` `path`, `replace`, `inject`, `env`, `cwd`, `timeout`, `allow_tags`; `[[notebooks.excluded]]` `path`, `why` |
 
 ## What each gate checks
@@ -202,7 +201,7 @@ it with `--lower-baseline`), so the baseline always equals the code.
   refusal is reached on every route that applies it by a test that calls the route's callable **and** names
   the code. Every route callable is defined in the package; a test the register names exists. With
   `--test-report`, each passed. G10 checks that the routes are run, not that their outputs are compared (the
-  shared comparison is `equivalence.py`'s; proposed S10 G14 would check that it is used).
+  shared comparison is `equivalence.py`'s; S10 G14 checks that it is used).
 
 What the gates do not catch is in ADR 0014 S7: two formulas that compute one quantity with different
 primitives. Review still checks new math against the register.

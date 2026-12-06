@@ -11,9 +11,9 @@
   G6, G8 and on the register and baseline formats. Extended the same day at the owner's request with four shared
   helpers in the same folder: the route-equivalence comparison, the fast-variant check, `code_rules.py` and the
   notebook runner.
-  **Amendment S10 of 6 December 2026: proposed, not accepted: [S10](#s10-four-more-gates-proposed).** Four more gates
-  (G11-G14), revised after the external audit of 6 December 2026 (PR #97, §4). Implemented in `tools/gates/proposed.py`
-  and **reported only** (`gates.py --proposed`) until the owner accepts them.
+  **Amendment S10 of 6 December 2026: accepted (owner decision of 6 December 2026): [S10](#s10-four-more-gates).** Four
+  more gates (G11-G14), revised after the external audit of 6 December 2026 (PR #97, §4), implemented in
+  `tools/gates/entry_gates.py` and enforced like G1-G10; each brick baselines what it holds at its next re-pin.
 - **Applies to:** every brick (CellPatcher, MorphoObjects, MorphoEmbed, MorphoRelate, fiberfeatures, MorphoCoverage,
   MorphoFeature, preprocessing, normalization).
 - **Complements:** [ADR 0002](0002-shared-request-resolver.md) AR2 and AR4 (two routes kept; cross-route conformance between
@@ -250,21 +250,20 @@ written for itself; they are vendored with the gates, in the same folder and und
    replacements (each must still match, so one that stops applying fails), injected cells, and the notebooks CI
    cannot run, each with a `why`; a notebook neither run nor excluded with a reason fails the gates.
 
-### S10. Four more gates (proposed)
+### S10. Four more gates
 
-**Proposed, not accepted (6 December 2026).** First drafted in Spec PR #96, then revised after the external audit of
+**Accepted (owner decision of 6 December 2026).** First drafted in Spec PR #96, then revised after the external audit of
 6 December 2026 (`docs/audits/spec-and-gates-review-2026-12-06.md` §4), which found that the draft mixed defaults the
-entry applies with documentation defaults, enforced a section rule ADR 0013 has not made, and would have counted any
+entry applies with documentation defaults, enforced a section rule ADR 0013 had not yet made, and would have counted any
 call named like a shared helper. Each gate below enforces only a rule an **accepted** ADR states, reads static files
 only (standard library, offline, never importing the brick), and reads its rule from a Spec data file in
-`tools/gates/` that cites the ADR row of each entry. Until the owner accepts S10, `gates.py --proposed` reports their
-findings and never changes the exit code; once accepted, they join the other gates and each brick baselines what it
-holds (G2).
+`tools/gates/` that cites the ADR row of each entry. They are enforced like G1-G10: each brick baselines what it holds
+at its next re-pin (G2) and the baseline only shrinks.
 
 | Gate | Rule (accepted) | What it reads | What it refuses |
 |---|---|---|---|
 | **G11. Entry defaults from the closed list** | [ADR 0007](0007-run-folder-entry.md) RE5, the declaration's `default` field and row E5 | Each `entry_settings.json` of the package, against `spec_defaults.toml` (ADR 0007's closed list) | A `default` whose setting is not a closed-list row, has another type or value (a boolean `false`, not `0`), has no `spec` citation, or is the device (its default belongs to the notebook card only, AR9). A default in the brick's defaults TOML (ADR 0011: documentation and form hints) is not read: only what the entry applies |
-| **G12. Shared settings keep their constraints** | [ADR 0002](0002-shared-request-resolver.md) AR9, [ADR 0004](0004-execution-windows.md) EW9 as amended by owner decision 3 of 1 December 2026, ADR 0007 R1 | The same declarations, against `shared_keys.toml` | A `device` declared with another type or with `affects_values: false` (the device is identity); a `keep_border_objects` that is not a boolean. A brick that does not use a key need not declare it. **Where** a key is declared is not checked: [ADR 0013](0013-one-entry-settings-section.md) (shared keys in `[common]`) is proposed |
+| **G12. Shared settings keep their constraints** | [ADR 0002](0002-shared-request-resolver.md) AR9, [ADR 0004](0004-execution-windows.md) EW9 as amended by owner decision 3 of 1 December 2026, ADR 0007 R1, [ADR 0013](0013-one-entry-settings-section.md) (accepted 6 December 2026), owner decision 2 below | The same declarations, against `shared_keys.toml` | A shared key (`device`, `keep_border_objects`, `channel_ids`) declared outside `[common]` (ADR 0013); a `device` with another type or with `affects_values: false` (the device is identity); a `keep_border_objects` that is not a boolean; a `channel_ids` that is not `list[string]`, not `required: "always"`, not identity, or has a `default`. A brick that does not use a key need not declare it |
 | **G13. Refusal codes from the catalogue** | ADR 0007's `RUN_FOLDER_*` and `ENTRY_*` tables and R2 | Every string constant of the package that is, as a whole, an `ENTRY_...` or `RUN_FOLDER_...` code (not a docstring, not a name the module binds, as in `__all__`), and the register's `[[refusals]]`, against `refusal_codes.toml` | A code no accepted ADR defines, and a superseded one (`ENTRY_CHOICE_*`, named with its replacement). It does not require every code in every brick: `[[refusals]]` lists the codes that apply to the brick's routes (G10) |
 | **G14. Route tests compare** | S6, G10; S9 helper 1 | The tests of each `[[routes]]` row, with the helpers, fixtures and tables of their file G10 follows | A row none of whose tests calls `equivalence.assert_routes_identical` or asserts `equivalence.route_differences(...)` empty (a discarded result compares nothing); an output a `Volatile(files=...)` leaves out without an `[[excluded_outputs]]` row (`pattern`, `why`); a pattern computed at run time. Adding an `[[excluded_outputs]]` row is a loosening (G2) |
 
@@ -272,10 +271,11 @@ holds (G2).
 should; that the entry applies only the declared defaults at run time (row E5 stays a functional test); a code built
 at run time (`f"ENTRY_{x}"`). Each gate recognises the forms written here; anything else is review's.
 
-**Owner questions.** (1) Accept S10 as written? (2) The type, allowed values and default of `channel_ids`, which no
-accepted ADR states (G12 leaves it out until they are). (3) G14 recognises the shared comparison only: does a brick's
-own byte comparison (CellPatcher's route test of bit-identical patches) count, or must it move to `equivalence`?
-(4) Once ADR 0013 is accepted, G12 can also check that a shared key sits in `[common]`.
+**Owner decisions of 6 December 2026.** (1) S10 is accepted as written above. (2) `channel_ids` is a list of canonical
+channel IDs (`list[string]`), required (`required: "always"`), never defaulted (no guessed channels) and part of the
+identity (`affects_values: true`). (3) G14 recognises the shared comparison only: a brick's own comparison (CellPatcher's
+byte comparison of patches among them) moves to `equivalence` (S8). (4) ADR 0013 is accepted, so G12 checks that a shared
+key is declared in `[common]`.
 
 ## Rule owners
 

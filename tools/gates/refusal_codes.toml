@@ -1,4 +1,4 @@
-# Proposed gate G13 (ADR 0014 amendment S10, proposed 6 December 2026, NOT accepted).
+# Gate G13 (ADR 0014 amendment S10, accepted by the owner on 6 December 2026).
 #
 # The ENTRY_* and RUN_FOLDER_* refusal codes the accepted ADRs define (Spec main 28db7a0), each
 # with its source row. Other namespaces (A_*, E_*, R_*, W_*: experiment-v1 §8) are not covered.

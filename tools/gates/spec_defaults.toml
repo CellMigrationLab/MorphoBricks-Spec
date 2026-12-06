@@ -1,4 +1,4 @@
-# Proposed gate G11 (ADR 0014 amendment S10, proposed 6 December 2026, NOT accepted).
+# Gate G11 (ADR 0014 amendment S10, accepted by the owner on 6 December 2026).
 #
 # The closed list of Spec defaults (ADR 0007 "Spec defaults (closed list)", the only defaults an
 # entry may apply to a setting the user did not give). An `entry_settings.json` "default" is valid
