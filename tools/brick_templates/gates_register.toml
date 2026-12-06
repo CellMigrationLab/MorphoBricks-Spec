@@ -51,7 +51,8 @@ display_imports = ["IPython", "matplotlib"]
 display_calls = []
 
 # G10: routes. Every console script, entry point and notebook the brick ships needs a row ("ships":
-# script:<name>, entry-point:<group>:<name>, notebook:<path>), each row a route-equivalence test.
+# script:<name>, entry-point:<group>:<name>, notebook:<path>), each row a test that calls a route callable
+# (or one of the row's own "callables", such as a notebook's steps class) or names its notebook.
 [route_callables]
 python = "CHANGE_ME_run"
 cli = "main"
@@ -60,8 +61,10 @@ cli = "main"
 name = "cli"
 ships = "script:CHANGE_ME"
 tests = ["tests/test_route_equivalence.py::test_the_cli_equals_python"]
+# callables = ["CHANGE_ME_Steps"]  # optional: what else a test may call to run this route
 
-# Each declared refusal, on the routes that apply it, with the tests that make each route refuse it.
+# Each declared refusal, on the routes that apply it, with the tests that make each route refuse it and
+# name its code.
 [[refusals]]
 code = "CHANGE_ME_CODE"
 rule = "one line"
