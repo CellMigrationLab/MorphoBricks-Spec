@@ -17,7 +17,7 @@
   ([amendment of 2 December 2026](#amendment-of-2-december-2026-as-built-in-v0100)): the section each brick's entry
   keys landed in, what MorphoFeature passes to a provider, MorphoRelate's `[input]`/`[output]` as settings sections
   (row 5), and MorphoFeature's TOML settings file (row 8). A proposal to give the entry keys one section name in the
-  next minor is [ADR 0013](0013-one-entry-settings-section.md) (**proposed**).
+  next minor is [ADR 0013](0013-one-entry-settings-section.md) (**accepted** 6 December 2026, effective at each brick's next minor).
 - **Amends:** nothing normative of experiment-v1 or ADRs 0001–0008. It is **consistent with [ADR 0007](0007-run-folder-entry.md)
   RE5/E5**: the entry applies defaults only where the Spec defines one. A default declared under this ADR (manifest or defaults
   file) is documentation, a form hint and the brick's own fallback, and it is **never applied by MorphoFeature**: MorphoFeature
@@ -195,7 +195,7 @@ landed in a section of the brick's choosing:
   built for MorphoFeature (the removed run-file CLI, `settings_used.json` and `settings_used.toml`, one provider-manifest
   digest per provider, one border rule per run) is in [ADR 0007 A7](0007-run-folder-entry.md#a7-morphofeature).
 
-Five conventions for one idea is what [ADR 0013](0013-one-entry-settings-section.md) (**proposed**) would replace, in the
+Five conventions for one idea is what [ADR 0013](0013-one-entry-settings-section.md) (**accepted** 6 December 2026, effective at each brick's next minor) replaces, in the
 next minor, by one `[entry]` section.
 
 ## Conformance
