@@ -1177,10 +1177,11 @@ VZ27), so a run folder is re-run once, not once per ADR; an ADR that lands in a 
 the next integer then. The implementing PR states the number. One published version is one schema
 (ADR 0010 VC15): the release that introduces the combined version writes every field of ADRs 0008,
 0009 and 0010 at once, `consumer_check` included, also while the description-step Z gate is still
-closed; a field added by a later release takes a further version. Under preprocessing's
-one-version rule (`READ_VERSIONS`, ADR 0002 AR11 (7)) the new reader reads that version only and
-refuses every other one, so a version-5 reader never meets the field, and a version-5 manifest is
-refused by the new reader with today's message (run preprocessing again). In the new version
+closed; a field added by a later release takes a further version. A reader that
+does not know the new version refuses it (`READ_VERSIONS`), so a version-5 reader never meets the field.
+Older run-manifest versions stay readable (ADR 0002 AR11 (7) as amended by owner decision 10 of
+1 December 2026, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)):
+the new reader reads a version-5 manifest as written, without `consumer_check`, and never adds one. In the new version
 `consumer_check` is **required** and read strictly: a closed field set per form (the checked form
 above, or the `{"consumer": null, "available": [...]}` form), every field typed, an unknown or
 missing field refused (`ManifestFormatError`), never dropped. Today's `RunManifest.from_dict` ignores

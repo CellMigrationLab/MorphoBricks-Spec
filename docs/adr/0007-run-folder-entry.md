@@ -18,9 +18,9 @@
   Amended on 3 December 2026 by the owner's choice on ADR 0010 (VZ37): the v0.10.0 wave shipped resolver
   contract version 3, as built; AR12 ships with ADR 0010 in resolver contract version 5 (VZ27, VZ35), and
   version 4 is never released. Decision 2 of #66 ("the v0.10.0 wave ships the accepted v4") is superseded.
-  Amended the same day by owner decisions 9 and 10 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)): the wave opens with a normalization release that
+  Amended on 1 December 2026 by owner decisions 9 and 10 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)): the wave opens with a normalization release that
   implements histogram schema 6 (R4); older run-manifest versions stay readable (`RUN_FOLDER_VERSION`).
-  Amended the same day by the owner decisions recorded on [#84](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/84) and [its comment](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/84#issuecomment-7303418261):
+  Amended on 1 December 2026 by the owner decisions recorded on [#84](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/84) and [its comment](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/84#issuecomment-7303418261):
   `RUN_FOLDER_STALE` carries a `reason` from a closed list ([stale reasons](#stale-reasons)); a new code,
   `RUN_FOLDER_CONTENT_NOT_RECORDED`; a run-folder refusal raised after the open ends with its own closing
   sentence ([a refusal at read time](#a-refusal-at-read-time)).

@@ -820,9 +820,10 @@ added: a mask's Z comes from its file and is checked against its image.
   `plane_statistics`, `statistics_rows`, and `plane_count` redefined (VC2); each `pixel_sizes`
   entry gains the required key `reason` and writes `source = "unknown"` in place of `null`, with the
   matrix of VC4; new required top-level keys `checks` (VC5) and `statistics_artifacts` (VC1). Read
-  strictly (closed field set, unknown or missing refused) and checked field against field (VC3). Under the one-version rule (ADR 0002 AR11 (7)) every older manifest is refused
-  with today's message (run preprocessing again): no reader ever infers `z_count` from histogram rows
-  again. This is the guard that keeps any consumer pinned to an older preprocessing from meeting a
+  strictly (closed field set, unknown or missing refused) and checked field against field (VC3). Older run-manifest versions stay readable (ADR 0002 AR11 (7) as amended by owner
+  decision 10 of 1 December 2026, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)):
+  an older manifest is read as it was written, never upgraded, and no reader ever infers `z_count` from histogram rows;
+  a preprocessing that does not know the new version refuses it (`RUN_FOLDER_VERSION`). This is the guard that keeps any consumer pinned to an older preprocessing from meeting a
   volume run.
 - **Resolver contract: the next version, version 5, bumped together with AR12 when possible
   (VZ27).** If AR12 (version 4) and this ADR are implemented in the same wave, the code goes from

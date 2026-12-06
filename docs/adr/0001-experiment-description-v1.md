@@ -68,8 +68,8 @@ the difference is a defect to report.
 | FR1 | Folder labels are never restricted; conditions and technical repeats have canonical IDs with a required `source_folder`. | [FR1](#owner-decisions-of-6-november-2026-fourth-round-folder-labels-derived-csv-dates-all-accepted) | in force |
 | FR2 | Every published repeat has one `confirmed_on`, carried by every derived row; no migration. | [FR2](#owner-decisions-of-6-november-2026-fourth-round-folder-labels-derived-csv-dates-all-accepted); [ADR 0002 AR10](0002-shared-request-resolver.md#decisions-owner-10-november-2026-all-accepted) (9) | superseded by ADR 0002 AR10 (9) |
 | SQ2, SQ6-SQ8 | Re-confirmations in `morphobricks.records.jsonl`; the `single` rule for conditions and the repeat proposal rule; time-lapses allowed, no T field; `condition_id` and `technical_repeat_id`. | [SQ2, SQ6-SQ8](#owner-decisions-of-7-november-2026-fifth-round-stage-1-design-pr-0-all-recommendations-accepted) | in force |
-| C1-C3 | Bytes of the derived CSV and of a section digest; `image_count` alone reopens nothing; as written into the normative text. | [C1-C3](#clarifications-proposed-by-the-implementation-pending-owner-review) | in force as written; proposed clarifications, still pending owner review (no later decision found) |
-| C4 | Records file encoding; extended by the record types and byte rules below. | [C4](#clarifications-proposed-by-the-implementation-pending-owner-review), [RR1-RR2](#owner-decisions-of-7-november-2026-records-file-accepted), [RF1-RF6](#owner-decisions-of-9-november-2026-records-file-byte-and-refusal-rules-accepted) | amended by RR1, RR2 and RF1-RF6; still pending owner review as a clarification |
+| C1-C3 | Bytes of the derived CSV and of a section digest; `image_count` alone reopens nothing; as written into the normative text. | [C1-C3](#clarifications-proposed-by-the-implementation-accepted-by-the-owner-on-6-december-2026) | in force as written; accepted by the owner on 6 December 2026 |
+| C4 | Records file encoding; extended by the record types and byte rules below. | [C4](#clarifications-proposed-by-the-implementation-accepted-by-the-owner-on-6-december-2026), [RR1-RR2](#owner-decisions-of-7-november-2026-records-file-accepted), [RF1-RF6](#owner-decisions-of-9-november-2026-records-file-byte-and-refusal-rules-accepted) | amended by RR1, RR2 and RF1-RF6; accepted by the owner on 6 December 2026 |
 | RR1 | `image_count_changed` is written for every confirmed member whose count changed, also with other changes. | [RR1](#owner-decisions-of-7-november-2026-records-file-accepted), [RR3](#owner-decision-of-8-november-2026-image-count-records-accepted) | amended by RR3 |
 | RR2-RR3 | `removed` records for every removal; `image_count_changed` for every changed count. | [RR2](#owner-decisions-of-7-november-2026-records-file-accepted), [RR3](#owner-decision-of-8-november-2026-image-count-records-accepted) | in force |
 | UR1 | `used_ids.channels` follows the reserved list. | [UR1](#owner-decision-of-7-november-2026-reserved-names-in-used_ids-accepted) | in force |
@@ -253,12 +253,12 @@ Consequences recorded with this round:
 
 - The records file is provenance, like the manifest: it carries no identity and no cache key.
 
-### Clarifications proposed by the implementation (pending owner review)
+### Clarifications proposed by the implementation (accepted by the owner on 6 December 2026)
 
 The preprocessing implementation of the Stage 1 PRs (morphobricks-preprocessing PRs 187 and 188)
 found places where experiment-v1 is silent. Each row below is a **clarification proposed by the
-implementation**: a short sentence added to the text, **pending owner review**; it is not an owner
-decision, and the owner may amend or reject any of them (the text and fixtures then change with it).
+implementation**: a short sentence added to the text. *The owner accepted all four (C1–C4) on 6 December 2026;
+they are rules in force as written.*
 
 | # | Proposed clarification | Spec | Fixtures / refval |
 |---|---|---|---|
