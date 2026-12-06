@@ -461,15 +461,23 @@ There are 7 tests in class `ProposedGates`. Findings per brick:
 
 No brick has a G11 or G12 finding. Run-folder immutability is not made a gate, as this review recommends.
 
-### 8.5 Owner decisions outstanding
+### 8.5 Owner decisions of 6 December 2026 and what was done
 
-1. **F24:** S5 against G8. May a notebook call a core function?
-2. Accept S10 (#98)?
-3. The `channel_ids` constraints.
-4. Does a brick's own comparison satisfy G14?
-5. Accept ADR 0013?
-6. The seven ADR 0015 questions, including inspection and identity (RE7) and the rendering owner.
-7. Narrow G4's `ttest_*` (F11)?
-8. §2.2 consolidation.
-9. Rebase #90.
-10. Merge #95 with a merge commit.
+| # | Question | Decision | Done in |
+|---|---|---|---|
+| 1 | F24: S5 against G8 | **Orchestration only.** S5 amended; G9 refuses a cell's import of a core (`pure`/`io`) module. Regression test `test_f24_a_notebook_cell_imports_orchestration_not_the_core`. New G9 findings, baselined at re-pin: MorphoEmbed 6, MorphoRelate 8, fiberfeatures 28 | [#99](https://github.com/CellMigrationLab/MorphoBricks-Spec/pull/99) |
+| 2 | Accept S10 | **Accepted:** G11-G14 enforced (`entry_gates.py`) | [#98](https://github.com/CellMigrationLab/MorphoBricks-Spec/pull/98) `48978cd` |
+| 3 | `channel_ids` | **`list[string]`, `required: "always"`, no default, identity** (`shared_keys.toml`) | #98 |
+| 4 | A brick's own comparison under G14 | **Shared only:** CellPatcher's comparison moves to `equivalence` | #98 |
+| 5 | ADR 0013 | **Accepted:** G12 checks that shared keys are in `[common]` | #98 |
+| 6 | ADR 0015's seven questions | All answered (purpose in the producer record; 8-bit PNG ≤ 1024 px, area downsampling; inspection auxiliary, RE7 amended on acceptance; inventory in `entry_settings.json`; `"full"` without fibre maps; preprocessing owns the rendering; MorphoFeature passes `inspection` per provider). ADR 0015 stays proposed until accepted | #91 `81bfd6a` |
+| 7 | F11 (`ttest_*`) | **Kept as is** | none |
+| 8 | §2.2 consolidation | **Yes, in a separate PR** | see the consolidation PR |
+| 9 | Rebase #90 | **Main merged into it** (`ec55ca2`): both ADR 0007 amendments kept, A10-A12 of 4 December and the proposed T1-T13 of 5 December | #90 |
+| 10 | Merge #95 | **Merged** with a merge commit (`c6d5ed8`); `ad5430e` remains an ancestor of `main` | #95 |
+
+While making S10 enforced, preprocessing showed one more G13 false positive (names imported and re-exported in
+`__all__`, such as `ENTRY_CODES`): fixed in #98 with `test_g13_an_imported_name_in_all_is_not_a_code`.
+
+**Test results after the decisions:** #98 233 passed, 6 warnings, 356 subtests passed; #99 224 passed, 6 warnings,
+356 subtests passed; #90 223 passed, 6 warnings, 356 subtests passed. None failed or skipped.
