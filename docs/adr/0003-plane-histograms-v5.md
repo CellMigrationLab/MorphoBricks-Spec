@@ -4,8 +4,9 @@
   [ADR 0008](0008-plane-histograms-v6.md) (19 November 2026):** HV2's bin-index-from-header rule and
   per-bin columns, and HV4's version number and file, are replaced from the normalization release that implements version 6 (ADR 0008 PQ2, PQ7); HV1 and HV3
   stand, with a Parquet representation (PQ3), as does HV2's channel-ID token rule.
-  Implementation: version 5 stays what the bricks write and read until the normalization release
-  that implements version 6. This ADR changed no Spec fixture, golden or validator.
+  Implementation: the version 5 format is superseded from morphobricks-normalization v0.10.0
+  (ADR 0008; its tagged `docs/contract.md` §1.6); the surviving semantic rules identified above remain in force.
+  This ADR changed no Spec fixture, golden or validator.
 - **Tracking:** [roadmap §5 Stage 3, S3.1](../roadmap.md#stage-3--coordinated-heterogeneous-channel-enablement);
   [conformance plan §4](../conformance-plan.md#4-later-stages-obligations-recorded-not-planned-in-detail)
   (Stage 3); [ADR 0001](0001-experiment-description-v1.md) (owner decision 12 and the section

@@ -10,7 +10,8 @@
   [owner decisions of 17 November 2026](#owner-decisions-of-17-november-2026); revised after the
   [external review of 18 November 2026](#revision-after-the-external-review-of-18-november-2026); owner decision of
   19 November 2026 on [MorphoCoverage](#morphocoverage). Aligned with ADR 0002 AR12 (released in resolver contract version 5
-  with ADR 0010; Spec #52). Not implemented ([current state](#r4-migration-order-replaces-re13-and-order)).
+  with ADR 0010; Spec #52). The historical migration plan is recorded in
+  [R4](#r4-migration-order-replaces-re13-and-order); A1-A9 below record the v0.10.0 implementation.
   Amended on 1 December 2026 by owner decisions 2, 3 and 5 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858)): the v0.10.0 wave ships resolver contract
   version 4 (RE13); the device is identity and the thread count is not (RE7, E6; ADR 0004 EW9); ADR 0011's
   migration table is the order of PRs inside the wave (RE13).
