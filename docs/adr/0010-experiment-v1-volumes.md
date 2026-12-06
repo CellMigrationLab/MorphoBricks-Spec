@@ -14,7 +14,7 @@
   questions left for the owner are under [open questions](#open-questions-for-the-owner).
   **Revised** with the owner decisions of 26 November 2026 (VZ8-VZ12 below): the five open questions
   of the first draft are answered, VZ3 is narrowed and VZ5 is replaced (see
-  [decision history](#decision-history)). The status stays **Proposed**. **Revised again** with the
+  [decision history](#decision-history)). At that revision the status was **Proposed**. **Revised again** with the
   owner's answers of 26 November 2026 to the eight questions that revision raised (VZ13-VZ20 below):
   ADR 0009 was amended on its own branch (O9 three `volume_support` values, O10
   `requires_calibration`), the recorded calibration code is one `W_AXIS_UNCALIBRATED` naming the
@@ -29,7 +29,7 @@
   **Owner answers of 30 November 2026** (VZ21-VZ27 below) settle every choice that revision left
   open; no question is open.
   **Owner answers of 2 December 2026 (VZ30-VZ35)**, given on the draft implementation
-  (morphobricks-preprocessing PR 617), settle the questions it raised; the status stays
+  (morphobricks-preprocessing PR 617), settled the questions it raised; at that revision the status was
   **Proposed** and no earlier decision is reversed (VZ31 clarifies VZ4, VZ8 and VZ19).
 - **External review (VZ7, VZ22): held on 30 November 2026** on revision `93ba104`
   ([the review, verbatim on the PR](https://github.com/CellMigrationLab/MorphoBricks-Spec/pull/57#issuecomment-7270052638)). Verdict "accept after listed fixes", seven blockers
@@ -1046,7 +1046,7 @@ off by ADR 0010; a consumer takes them only by declaring `volume_support` (`plan
 ADR 0009) in its own reviewed change. fiberfeatures declares `volumes` in the resolver-version-5 wave, and the 3-D optical-flow brick once it consumes preprocessing runs (VZ36)."
 
 **Roadmap §9**, the sentence beginning "**3-D: fiberfeatures direct only, under a future ADR**" replaced
-by: "**3-D: volumes are described and handed off by [ADR 0010](adr/0010-experiment-v1-volumes.md)**
+by: "**3-D: volumes are described and handed off by [ADR 0010](0010-experiment-v1-volumes.md)**
 (owner decisions of 23-26 November 2026): the resolver refuses a whole volume unless a consumer
 declares `volume_support`, and serves planes of a volume only for explicitly requested Z indices;
 histograms, normalization and QC are not computed for volumes; fiberfeatures takes volumes
