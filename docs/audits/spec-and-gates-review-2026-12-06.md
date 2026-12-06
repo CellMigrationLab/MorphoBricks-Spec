@@ -295,3 +295,181 @@ The nine bricks: morphobricks-preprocessing, morphobricks-normalization, CellPat
 Merge #95 with ancestry preserved; reconcile #96 and #97 editorial changes; rebase #90 without losing later decisions; tighten existing gates via test-first fixes; revise/implement S10 in a separate proposed change; resolve #91 before accepting it. The highest-risk issue is not missing new gates but passing existing gates without the actual scientific/architectural evidence, especially G6/G7/G8/G10.
 
 This handover records evidence, not completed implementation. Do not turn proposals or historical observations into accepted contracts. Update the ledger with reproductions, exact test summaries and links to the resulting PRs.
+
+## 8. Resolution ledger (6 December 2026)
+
+Every finding was re-checked at the current heads, not taken from this review. **Fixed** means that a regression test
+was written first, failed on the old code, and passes on the fix. All tests are in `tools/test_gates.py`, class
+`ExternalAuditRegressions`, unless another class is named. PRs:
+
+- [#95](https://github.com/CellMigrationLab/MorphoBricks-Spec/pull/95): gate repairs, head `a201f11`. Commits:
+  - `869eb00`: P0 batch.
+  - `3d5e012`: P1/P2 batch.
+  - `b5312ce`: README and register template.
+  - `a201f11`: G10 dispatch tables.
+- [#96](https://github.com/CellMigrationLab/MorphoBricks-Spec/pull/96): editorial; it now contains #97.
+- [#98](https://github.com/CellMigrationLab/MorphoBricks-Spec/pull/98): proposed S10, stacked on #95.
+- [#91](https://github.com/CellMigrationLab/MorphoBricks-Spec/pull/91): ADR 0015, commit `0ce1aba`.
+
+**Test results, `python -m pytest -q tools`:**
+
+| Branch | Passed | Warnings | Subtests passed | Failed | Skipped |
+|---|---|---|---|---|---|
+| #95 | 223 | 6 | 356 | 0 | 0 |
+| #96 | 200 | 6 | 356 | 0 | 0 |
+| #98 | 230 | 6 | 356 | 0 | 0 |
+
+`python tools/gates/gates.py --help` exits 0. On #96, `python tools/check_doc_links.py` reports 806 links and 0 issues.
+
+### 8.1 Gate findings F01–F31
+
+| ID | Outcome | Evidence and regression test | PR / commit |
+|---|---|---|---|
+| F04 | Fixed | `grown_against` keeps a `claimed` set, so the rename mapping is one-to-one. `test_f04_two_renamed_entries_cannot_both_claim_one_old_entry` | #95 `869eb00` |
+| F14 | Fixed | A second binding in the home module is a finding, and the literal skip applies per constant. `test_f14_a_second_assignment_in_the_home_module_is_refused` | #95 `869eb00` |
+| F15 | Fixed | `_imported_names` reads alias values and `module.NAME`. `test_f15_an_aliased_or_module_import_of_the_constant_counts_as_importing_it` | #95 `869eb00` |
+| F16 | Fixed | The check matches by imported name, not by value. `test_f16_importing_one_constant_does_not_hide_another_of_the_same_value` | #95 `869eb00` |
+| F17 | Fixed | `_target_names` reads only Name, Tuple, List and Starred targets. `test_f17_an_attribute_or_item_target_does_not_bind_the_constant_s_name` | #95 `869eb00` |
+| F18, F19 | Fixed | The word heuristic is removed. G7 requires a resolved call to `fast_variants.check_fast_variant` on the canonical and fast functions with literal S2 `cases`. `test_f18_f19_naming_both_functions_and_the_cases_is_not_a_test_of_them` | #95 `869eb00` |
+| F20 | Fixed | The import origin and the arguments are resolved. Tests: `test_f20_a_local_check_fast_variant_or_the_wrong_functions_is_not_the_shared_check` (negative) and `test_f20_the_shared_check_on_both_functions_covers_the_cases_it_runs` (positive) | #95 `869eb00` |
+| F21 | Fixed | A module without a layer is a finding. The review's suggested case (an unclassified module importing a wrapper) was already caught, so the test imports orchestration instead. `test_f21_a_module_without_a_layer_is_a_finding` | #95 `869eb00` |
+| F22, F23 | Fixed | The call is matched as `dotted(...) == "importlib.import_module"` through aliases. `test_f22_f23_import_module_is_read_through_its_alias_and_only_from_importlib` | #95 `869eb00` |
+| F25 | Fixed | Every console script is scanned, whether or not the register lists it. `test_f25_a_console_script_the_register_omits_is_still_scanned` | #95 `869eb00` |
+| F27, F29 | Fixed | A route test must **call** a route callable, call a row `callables` entry, or name its notebook. A reference without a call no longer counts. The old toy `assert main and run` test is rewritten into a real comparison. Tests: `test_f27_f29_a_route_test_that_calls_no_route_is_untested`, `test_f27_a_notebook_route_may_name_its_steps_class_or_the_notebook` and `test_f27_a_dispatch_table_of_route_helpers_is_followed` (the dispatch-table test came from preprocessing's `ROUTES`) | #95 `869eb00`, `a201f11` |
+| F28 | Fixed | A refusal test must contain the registered code string and reach a route. `test_f28_a_refusal_test_must_name_the_registered_code` | #95 `869eb00` |
+| F30 | Fixed | Helpers, fixtures and module tables in the same file are followed transitively. `test_f30_helpers_are_followed_to_any_depth_in_the_test_file` | #95 `869eb00` |
+| F31 | Part fixed, part limitation | Fixed: every `route_callables` entry must be defined in the package. The test is in `test_f27_f29_…`. Limitation: the Python API is declared in `route_callables`, not enumerated; per this review, public APIs are not guessed. | #95 `869eb00` |
+| F01 | Fixed | `--write-baseline` and `--lower-baseline` return 1 while a problem that can never be baselined remains. `test_f01_a_baseline_command_fails_while_a_problem_that_is_never_baselined_remains` | #95 `3d5e012` |
+| F02 | Intended; verified | The option stays optional locally. All eight bricks' CI workflows pass `--test-report`. See the table below. | none |
+| F03 | Fixed | A baseline entry must have `file`, `function` and an integer `size`. `test_f03_a_baseline_entry_must_name_its_file_and_function` | #95 `3d5e012` |
+| F05 | Fixed | A changed constant value and a removed `[[math]]` entry are loosenings. Moving a constant's home is not. `test_f05_a_constant_s_value_changed_or_a_math_entry_removed_is_a_loosening` | #95 `3d5e012` |
+| F06 | Fixed | Changes to `route_callables` and to a row's `callables` are loosenings. `test_f06_a_changed_route_callable_or_a_row_callable_is_a_loosening` | #95 `3d5e012` |
+| F07 | Fixed | `_defined(callable_only=True)` accepts a def, a class or a callable alias, but not a value. `test_f07_a_math_entry_needs_a_function_not_a_value` | #95 `3d5e012` |
+| F08 | Intended limitation | G3 checks declared entries. Completeness stays a review obligation, as ADR 0014 "What the gates do not catch" says. | none |
+| F09 | Fixed | A positional `ddof` is read for the NumPy signatures `var`/`std(a, axis, dtype, out, ddof)`. `test_f09_a_positional_ddof_is_a_primitive` | #95 `3d5e012` |
+| F10 | Fixed | A generator is recognised by the factory that made it (`GENERATOR_FACTORIES`). `test_f10_a_generator_is_known_by_what_made_it_not_only_by_its_name` | #95 `3d5e012` |
+| F11 | Intended | ADR 0014 G4 lists `ttest_*` by name. Narrowing it would need an owner decision. Not changed. | none |
+| F12 | Fixed | Candidates are grouped by the actual token tuple. `test_f12_a_hash_collision_is_not_a_clone` | #95 `3d5e012` |
+| F13 | Intended | G5's AST comparison is over code, as ADR 0014 states. Notebooks are covered by text clones, and G9 refuses a `def` in a cell. | none |
+| F24 | **Owner decision** | The accepted text conflicts: S5 lets a notebook cell call "one orchestration or core function", while G8 limits wrappers to the public orchestration API. The gate is unchanged until the owner chooses one. | none |
+| F26 | Fixed | A CLI may raise `SystemExit`, re-raise bare, or raise inside an except handler. Any other raise is an own refusal. `test_f26_a_command_s_own_refusal_is_refused_but_exits_and_re_raises_pass` | #95 `3d5e012` |
+
+**F02 CI evidence**, the workflow in each brick that passes `--test-report`:
+
+| Brick | Workflow |
+|---|---|
+| CellPatcher | `cellpatcher_tests.yml` |
+| MorphoCoverage | `tests.yml` |
+| MorphoEmbed | `ci.yml` |
+| MorphoObjects | `ci.yml` |
+| MorphoRelate | `ci.yml` |
+| preprocessing | `ci.yml` |
+| MorphoFeature | `gates.yml` |
+| fiberfeatures | `validation.yml` |
+
+**Brick impact of #95** (the vendored gates at the #95 head, each brick's own register and baseline). Columns: findings, then problems.
+
+| Brick | Findings | Problems | Cause of the problems |
+|---|---|---|---|
+| CellPatcher | 32 | 0 | none |
+| MorphoCoverage | 175 | 0 | none |
+| MorphoObjects | 4 | 0 | none |
+| preprocessing | 514 | 0 | none |
+| MorphoEmbed | 46 | 3 | Rows `morphofeature_provider` and `verify_notebook` have no driver callable; `cli_entry._with_changes` raises its own refusal |
+| MorphoRelate | 161 | 6 | Notebook and provider rows have no driver callable; `_change` and `settings_given` raise their own refusals |
+| MorphoFeature | 116 | 2 | Row `end_to_end_notebook` has no driver; `write_settings` raises its own refusal |
+| fiberfeatures | 122 | 5 | Refusal tests do not assert `ENTRY_SETTING_INVALID` on `analyze_metadata`, `provider` and `windowed` |
+
+These are F27/F28/F26 defects that the old gates let through, not regressions. Each brick fixes them when it re-pins. A notebook or provider row can usually be fixed by naming its driver in the row's `callables`. Normalization has no gates yet.
+
+### 8.2 Specification items (§1, §2)
+
+**§1, PR state**
+
+| Item | Outcome |
+|---|---|
+| #95 | Its changes since `ad5430e` were re-verified, and the repairs above were added. It must be merged with a merge commit so `ad5430e` stays an ancestor. Merging is the owner's call. |
+| #96 / #97 | #97 is merged into #96 (`3b78dfc`), so #96 supersedes it. S10 was moved out of #96 into #98. The one conflict, in ADR 0003, was resolved into a single implementation sentence. It was checked against normalization v0.10.0 `docs/contract.md` §1.6 and `tests/test_plane_histograms_v6.py`. |
+| #90 | **Not touched.** It is another session's branch, and the owner should rebase it. The review's warning about not losing later additions stands. |
+
+**§2.1, ADR statuses**
+
+| ADR | Outcome |
+|---|---|
+| 0001 | Cross-reference to ADR 0010 (and to AR10 and ADR 0009) added. #96 |
+| 0002 | AR12 is marked as never released in v4 and shipping in v5 (VZ37). #96 |
+| 0003, 0005, 0007, 0008, 0010 | #97 changes verified, and kept in #96. |
+| 0013 | Remains proposed (owner decision 1). |
+| 0015 | Remains proposed. Its default and code are not activated, and proposed G11/G13 would refuse them. |
+
+**§2.1, conformance plan and roadmap**
+
+| Item | Outcome |
+|---|---|
+| Conformance plan, lines 3–4 and 154 | Corrected in #97, kept. |
+| Conformance plan, lines 147 and 150–151 | Rows name the resolver version they were first shown on; version 5 is current. #96 |
+| Roadmap line 262 | The stage gate G3 note says v6 is current and that the gate was declared on v5. #96 |
+
+**§2.1–§2.3, other items**
+
+| Item | Outcome |
+|---|---|
+| Release-by-release status audit, exhaustive README reconciliation | **Outstanding**, as the review says. Not certified here. |
+| §2.2 consolidation | **Not done.** "Rules in force" tables rewrite how accepted ADRs are presented, which needs owner agreement. Nothing accepted was rewritten. |
+| §2.3, letters reused across rule IDs | README note: cite a rule with its ADR ("ADR 0014 G4"). #96 |
+| §2.3, `ENTRY_CHOICE_*` | Recorded as superseded in `tools/gates/refusal_codes.toml`. #98 |
+| §2.3, ADR 0010 link at line 1049 | Fixed by #97. |
+| §2.3, link checker | The checker had two defects: links inside inline code were checked, and some documents were left out. Both were reproduced and fixed. `tools/test_check_doc_links.py` has 5 tests. #96 `009833d` |
+| §2.5, the toy test at `test_gates.py:143–150` | Rewritten into a real route comparison. #95 |
+
+### 8.3 ADR 0015 (§2.4)
+
+Revised on #91 (`0ce1aba`); still proposed. Each §2.4 row is addressed:
+
+- Inspection is written by the shared orchestration from the measured arrays (I1).
+- Inspection is compared across routes for identical settings, with no blanket exception.
+- I1a adds a declared inventory, and IC1 checks against it.
+- I1b requires deterministic rendering. The parameters are left to the owner, not guessed.
+- I1c names one owner of the rendering code; preprocessing is only a candidate.
+- I2: `affects_values` vs RE7/RE10 is owner question 3, and the default joins the closed list only on acceptance.
+- I4 and IC5 preserve BM15: there is no generate-and-read in one run.
+- `ENTRY_MASK_OTHER_RULE` is marked proposed.
+- MorphoCoverage and MorphoFeature runs are covered in Migration 3 and question 7.
+
+### 8.4 Proposed S10 (§4)
+
+Implemented as **report-only** in #98: `gates.py --proposed` never changes the exit code. The rules live in source-cited data files: `spec_defaults.toml`, `shared_keys.toml` and `refusal_codes.toml`.
+
+| Gate | What the gate does after revision |
+|---|---|
+| G11 | Reads only `entry_settings.json`, the defaults the entry applies, not the documentation TOML. The type must match exactly. A device default is refused. |
+| G12 | Does not check section placement, because ADR 0013 is proposed. `channel_ids` is left out. |
+| G13 | Matches whole code strings only, skipping docstrings and module-bound names. Superseded codes are named with their replacement. The register's `[[refusals]]` is checked too. |
+| G14 | Requires a resolved call to the shared comparison. Every `Volatile(files=...)` pattern needs an `[[excluded_outputs]]` row, and adding a row counts as a G2 loosening. |
+
+There are 7 tests in class `ProposedGates`. Findings per brick:
+
+| Brick | Findings |
+|---|---|
+| CellPatcher | 4 (it uses its own comparison) |
+| MorphoCoverage | 0 |
+| MorphoEmbed | 2 |
+| MorphoObjects | 1 |
+| MorphoRelate | 6 |
+| MorphoFeature | 1 |
+| fiberfeatures | 8 |
+
+No brick has a G11 or G12 finding. Run-folder immutability is not made a gate, as this review recommends.
+
+### 8.5 Owner decisions outstanding
+
+1. **F24:** S5 against G8. May a notebook call a core function?
+2. Accept S10 (#98)?
+3. The `channel_ids` constraints.
+4. Does a brick's own comparison satisfy G14?
+5. Accept ADR 0013?
+6. The seven ADR 0015 questions, including inspection and identity (RE7) and the rendering owner.
+7. Narrow G4's `ttest_*` (F11)?
+8. §2.2 consolidation.
+9. Rebase #90.
+10. Merge #95 with a merge commit.
