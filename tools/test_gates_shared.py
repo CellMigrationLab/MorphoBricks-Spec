@@ -320,6 +320,10 @@ class Notebooks(Temporary):
                                  "assert pathlib.Path.cwd().name == 'notebooks'\n"
                                  f"assert ROOT == {str(self.root.resolve())!r}\n")
         notebooks.run_notebook(isolated, root=self.root, inject=[{"after": "first", "source": "ROOT = '{root}'"}])
+        in_work = self.notebook("notebooks/in_work.ipynb", "import os, pathlib\n"
+                                "assert pathlib.Path.cwd() == pathlib.Path(os.environ['MORPHOBRICKS_NOTEBOOK_WORK']).resolve()\n"
+                                "open('out.txt', 'w').write('x')\n")
+        notebooks.run_notebook(in_work, root=self.root, cwd="{work}")
 
     def test_nbclient_skip_tags_are_refused_unless_allowed(self) -> None:
         document = nbformat.v4.new_notebook(cells=[nbformat.v4.new_code_cell("raise ValueError('x')")])
