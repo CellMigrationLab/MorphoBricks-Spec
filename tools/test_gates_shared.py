@@ -400,6 +400,30 @@ class CodeRules(unittest.TestCase):
         self.assertEqual(code_rules.compare_with_baseline(grown, noqa, baseline),
                          ["grew from 70 to 75: src/m.py f: # executable lines (max #)"])
         self.assertTrue(code_rules.compare_with_baseline([], noqa, baseline))
+        new = [*problems, "src/m.py:3 g: 9 parameters (max 8)"]
+        self.assertEqual(code_rules.compare_with_baseline(new, noqa, baseline),
+                         ["new violation: src/m.py g: # parameters (max #)"])
+        self.assertEqual(code_rules.shrunk_baseline(new, noqa, baseline)["problems"], baseline["problems"])
+        self.assertTrue(all("baseline can shrink" in p for p in code_rules.compare_with_baseline([], noqa, baseline)))
+
+    def test_noqa_is_counted_per_code_and_per_file(self) -> None:
+        mark = "# " + "noqa"  # built, so this file is not itself counted
+        line = [("a.py", f"x = 1  {mark}: ANN001, E501\ndef f():  {mark}:C901,PLR0915\n")]
+        self.assertEqual(code_rules.noqa_counts(line), {"C901": 1, "PLR0913": 0, "PLR0915": 1, "ANN": 1})
+        whole_file = [("a.py", "# ruff: " + "noqa: ANN001, PLR0913\n")]
+        self.assertEqual(code_rules.noqa_counts(whole_file), {"C901": 0, "PLR0913": 1, "PLR0915": 0, "ANN": 1})
+        grown = code_rules.compare_with_baseline([], {**code_rules.noqa_counts(line), "ANN": 2},
+                                                 {"problems": {}, "noqa": code_rules.noqa_counts(line)})
+        self.assertEqual(grown, [f"{mark}: ANN grew from 1 to 2"])
+
+    def test_line_numbers_are_never_a_baseline_size(self) -> None:
+        key = code_rules.baseline_key
+        duplicate = "identical bodies: tests/a.py:36 helper, tests/b.py:20 helper"
+        self.assertEqual(key(duplicate), key(duplicate.replace(":36", ":90")))
+        self.assertEqual(key(duplicate)[1], 0)
+        self.assertEqual(key("import cycle: p.v2 -> p.c -> p.v2")[1], 0)
+        self.assertEqual(key("p.py:3 f_v2: 70 executable lines (max 60)")[1], 70)
+        self.assertEqual(key("p.py:3 _h: private function of 13 lines without a docstring")[1], 13)
 
 
 if __name__ == "__main__":
