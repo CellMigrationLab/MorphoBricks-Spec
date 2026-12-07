@@ -653,12 +653,14 @@ class ReviewRegressions(Toy):
         code, out = self.run_gates("--check-against", "HEAD")
         self.assertEqual(code, 1, out)
         self.assertIn("G6 src/toy/reader.py::check literal ALPHA is new", out)
-        self.assertIn("[primitives.homes] toy.flow: ['*']", out)
+        self.assertIn("[primitives.homes] toy.flow: *", out)
         self.git("add", "-A")
-        self.git("commit", "-qm", "raise\n\nOwner-decision: the owner, 5 December 2026, issue 1")
+        self.git("commit", "-qm", "raise\n\nOwner-decision: `G6 src/toy/reader.py::check literal ALPHA` "
+                 "`[primitives.homes] toy.flow: *` the owner, 5 December 2026, issue 1")
         code, out = self.run_gates("--check-against", "HEAD~1")
         self.assertEqual(code, 0, out)
-        self.assertIn("admitted by the owner's decision: the owner, 5 December 2026, issue 1", out)
+        self.assertIn("admitted by the owner's decision: `G6 src/toy/reader.py::check literal ALPHA` "
+                      "`[primitives.homes] toy.flow: *` the owner, 5 December 2026, issue 1", out)
 
     def test_g2_reads_the_base_of_a_brick_in_a_subfolder(self) -> None:
         brick = self.root
@@ -907,7 +909,7 @@ class ExternalAuditRegressions(Toy):
         code, out = self.run_gates("--check-against", "HEAD")
         self.assertEqual(code, 1, out)
         self.assertIn("[route_callables] cli: 'main' -> 'run'", out)
-        self.assertIn("[[routes]] callables: ['cli: run']", out)
+        self.assertIn("[[routes]] callables: cli: run", out)
 
     # --- P1 and P2 ---------------------------------------------------------------------------
 
@@ -941,7 +943,7 @@ class ExternalAuditRegressions(Toy):
         self.write("src/toy/stats.py", textwrap.dedent(CLEAN["src/toy/stats.py"]))
         code, out = self.run_gates("--check-against", "HEAD")
         self.assertEqual(code, 1, out)
-        self.assertIn("[[math]] removed: ['toy.stats.cohens_d']", out)
+        self.assertIn("[[math]] removed: toy.stats.cohens_d", out)
 
     def test_f07_a_math_entry_needs_a_function_not_a_value(self) -> None:
         self.write("src/toy/stats.py", textwrap.dedent(CLEAN["src/toy/stats.py"]).replace(
@@ -1144,3 +1146,137 @@ class EntryGates(Toy):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Issue105LiteralTypes(Toy):
+    """Spec issue 105: G6 compares a literal's type as well as its value; a widget's ``step`` is not scanned."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("tools/gates_register.toml", REGISTER.replace(
+            "[primitives]\n", '[[constants]]\nname = "HIGH"\nhome = "toy.stats"\nvalue = 2.0\n\n'
+                              '[[constants]]\nname = "MIN_REPEATS"\nhome = "toy.stats"\nvalue = 3\n\n[primitives]\n'))
+        self.append("src/toy/stats.py", "\nHIGH = 2.0\nMIN_REPEATS = 3\n")
+
+    def test_an_int_literal_does_not_match_a_float_constant(self) -> None:
+        self.append("src/toy/reader.py", "\n\ndef groups(x):\n    return len(x) < 2 or x.count(2) == 2\n")
+        self.assertEqual(self.keys("G6"), [])
+
+    def test_a_float_literal_still_matches_a_float_constant_as_default_keyword_and_operand(self) -> None:
+        self.append("src/toy/reader.py", "\n\ndef high(x, threshold=2.0):\n    return x > 2.0\n\n\n"
+                                         "def call(f, x):\n    return f(x, threshold=2.0), f(x, high=-2.0)\n")
+        self.assertEqual(self.keys("G6"), ["G6 src/toy/reader.py::call literal HIGH",
+                                           "G6 src/toy/reader.py::high literal HIGH"])
+        self.assertEqual({f.key: f.size for f in self.findings()[0] if f.gate == "G6"},
+                         {"G6 src/toy/reader.py::call literal HIGH": 1, "G6 src/toy/reader.py::high literal HIGH": 2})
+
+    def test_an_int_constant_matches_an_int_literal_and_not_a_float_one(self) -> None:
+        self.append("src/toy/reader.py", "\n\ndef enough(x):\n    return len(x) >= 3\n\n\n"
+                                         "def ratio(x):\n    return x > 3.0\n")
+        self.assertEqual(self.keys("G6"), ["G6 src/toy/reader.py::enough literal MIN_REPEATS"])
+
+    def test_a_widget_step_is_not_scanned_but_its_value_min_and_max_are(self) -> None:
+        self.append("src/toy/flow.py", "\n\ndef slider(widgets):\n    return widgets.FloatSlider(step=0.05)\n")
+        self.assertEqual(self.keys("G6"), [])
+        self.append("src/toy/reader.py", "\n\ndef other(widgets):\n    return widgets.FloatSlider(max=0.05)\n")
+        self.assertEqual(self.keys("G6"), ["G6 src/toy/reader.py::other literal ALPHA"])
+
+    def test_the_register_states_the_type_its_home_assigns(self) -> None:
+        self.write("tools/gates_register.toml", gates.Path(self.root / "tools/gates_register.toml").read_text()
+                   .replace("value = 2.0", "value = 2"))
+        self.assertIn("G3 register: toy.stats does not assign HIGH = 2 (it assigns 2.0: an int and a float are "
+                      "different values)", self.findings()[1])
+
+    def test_literal_numbers_keep_their_type(self) -> None:
+        import ast
+        number = lambda text: scan.literal_number(ast.parse(text, mode="eval").body)  # noqa: E731
+        self.assertEqual([number("2"), number("-2.0"), number("True"), number("'2'")], [2, -2.0, None, None])
+        self.assertIs(type(number("2")), int)
+        self.assertTrue(scan.same_number(2.0, 2.0))
+        self.assertFalse(scan.same_number(2, 2.0))
+        self.assertFalse(scan.same_number(2.0, 2))
+        self.assertEqual(scan.literal_value(ast.parse("2", mode="eval").body), 2.0)  # the float form is kept
+
+
+class ScopedOwnerDecisions(ReviewRegressions):
+    """L36: an ``Owner-decision:`` trailer admits only the items it quotes in backticks."""
+
+    def loosen(self) -> None:
+        """Commit the base, then add two baseline entries and two register loosenings in the working tree."""
+        stricter = REGISTER.replace("[primitives]\nextra = []\n",
+                                    "[primitives]\nextra = []\n\n[limits]\nsimilarity = 0.8\n")
+        self.write("tools/gates_register.toml", stricter)
+        self.commit_base()
+        self.append("src/toy/reader.py", "\n\ndef check(p):\n    return p < 0.05\n\n\ndef other(p):\n"
+                                         "    return p > 0.05\n")
+        self.run_gates("--write-baseline", "--reason", "x")
+        self.write("tools/gates_register.toml", stricter.replace(
+            '"toy.stats" = ["*"]', '"toy.stats" = ["*"]\n"toy.flow" = ["*"]').replace("0.8", "0.85"))
+
+    def commit(self, *trailers: str) -> tuple[int, str]:
+        self.git("add", "-A")
+        self.git("commit", "-qm", "\n\n".join(["change", "\n".join(trailers)]) if trailers else "change")
+        return self.run_gates("--check-against", "HEAD~1")
+
+    def test_one_trailer_admits_only_its_named_entry(self) -> None:
+        self.write("tools/gates_register.toml", REGISTER)
+        self.commit_base()
+        self.append("src/toy/reader.py", "\n\ndef check(p):\n    return p < 0.05\n\n\ndef other(p):\n"
+                                         "    return p > 0.05\n")
+        self.run_gates("--write-baseline", "--reason", "x")
+        code, out = self.commit("Owner-decision: `G6 src/toy/reader.py::check literal ALPHA` decision 1")
+        self.assertEqual(code, 1, out)
+        self.assertIn("G6 src/toy/reader.py::check literal ALPHA is new or grew (0 -> 1) (admitted by the owner's "
+                      "decision: `G6 src/toy/reader.py::check literal ALPHA` decision 1)", out)
+        self.assertIn("G6 src/toy/reader.py::other literal ALPHA is new or grew (0 -> 1); this needs the owner's "
+                      "recorded decision: a commit since HEAD~1 with the trailer "
+                      "'Owner-decision: `G6 src/toy/reader.py::other literal ALPHA` <the decision>'", out)
+        self.assertIn("1 problems", out)
+
+    def test_an_unnamed_loosening_is_refused_and_free_text_admits_nothing(self) -> None:
+        self.loosen()
+        code, out = self.commit("Owner-decision: the owner accepts everything, 7 December 2026")
+        self.assertEqual(code, 1, out)
+        self.assertIn("G2 register: [limits] similarity 0.8 -> 0.85; this needs", out)
+        self.assertIn("G2 register: [primitives.homes] toy.flow: *; this needs", out)
+        self.assertIn("G2: the trailer 'Owner-decision: the owner accepts everything, 7 December 2026' admits "
+                      "nothing: it quotes no subject in backticks", out)
+        self.assertIn("4 problems", out)
+
+    def test_several_trailers_and_a_baseline_path_admit_what_they_name(self) -> None:
+        self.loosen()
+        code, out = self.commit("Owner-decision: `[limits] similarity` decision 2",
+                                "Owner-decision: `[primitives.homes]   toy.flow: *` "
+                                "`tools/gates_baseline.json` decision 3",
+                                "Owner-decision: `[[constants]] removed: BETA` decision 4")
+        self.assertEqual(code, 0, out)
+        self.assertIn("[limits] similarity 0.8 -> 0.85 (admitted by the owner's decision: `[limits] similarity` "
+                      "decision 2)", out)
+        self.assertIn("G6 src/toy/reader.py::other literal ALPHA is new or grew (0 -> 1) (admitted by the owner's "
+                      "decision: `[primitives.homes]   toy.flow: *` `tools/gates_baseline.json` "
+                      "decision 3)", out)
+        self.assertIn("G2: the trailer 'Owner-decision: `[[constants]] removed: BETA` decision 4' admits nothing: "
+                      "it names nothing raised here ([[constants]] removed: BETA)", out)
+
+    def test_trailers_in_every_commit_of_the_range_count(self) -> None:
+        self.loosen()
+        self.git("add", "-A")
+        self.git("commit", "-qm", "first\n\nOwner-decision: `[limits] similarity` decision 2")
+        self.assertEqual(self.run_gates("--check-against", "HEAD~1")[0], 1)  # the rest is not admitted yet
+        self.append("src/toy/flow.py", "\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "second\n\nOwner-decision: `[primitives.homes] toy.flow: *` "
+                 "`tools/gates_baseline.json` decision 3")
+        code, out = self.run_gates("--check-against", "HEAD~2")
+        self.assertEqual(code, 0, out)
+        self.assertIn("(admitted by the owner's decision: `[limits] similarity` decision 2)", out)
+
+    def test_each_register_item_has_its_own_subject(self) -> None:
+        old = {"constants": [{"name": "A", "value": 2}, {"name": "B", "value": 1}],
+               "math": [{"name": "f", "home": "m", "fast_variants": [{"name": "g"}]}]}
+        new = {"constants": [{"name": "A", "value": 2.0}], "math": [{"name": "f", "home": "m"}]}
+        self.assertEqual(gates.register_loosening_items(old, new), [
+            ("[[constants]] removed: B", "[[constants]] removed: B"),
+            ("[[constants]] value: A", "[[constants]] A value 2 -> 2.0"),
+            ("[[math]] fast variant removed: f~g", "[[math]] fast variant removed: f~g")])
+        self.assertEqual(gates.decision_subjects("`a  b` free `c` text ``"), {"a b", "c"})

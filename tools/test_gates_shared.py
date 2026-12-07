@@ -147,10 +147,16 @@ class Equivalence(Temporary):
         self.assertEqual(eq.route_differences({"a": eq.read_output(self.root / "a"),
                                                "b": eq.read_output(self.root / "b")}), [])
         for key in ("time_interval_s", "exposure_time", "frame_time", "track_duration", "pixel_dwell_seconds",
-                    "date_of_birth"):
+                    "date_of_birth", "acquired_at", "cut_at", "saturates_at", "spread_is_zero_at"):
             self.assertFalse(eq.Volatile().key(key), key)
-        for key in ("written_at", "duration_seconds", "elapsed", "timestamp", "run_duration_s"):
+        for key in ("written_at", "duration_seconds", "elapsed", "timestamp", "run_duration_s", "started_at",
+                    "created_at", "saved_at", "checked_at", "finished_at"):
             self.assertTrue(eq.Volatile().key(key), key)
+
+    def test_a_date_alone_is_compared_and_a_date_with_a_time_is_masked(self) -> None:
+        volatile = eq.Volatile()
+        self.assertEqual(volatile.record({"audit_date": "2026-12-07", "note": "at 2026-12-07T10:01:02Z"}),
+                         {"audit_date": "2026-12-07", "note": "at <time>"})
 
     def test_a_file_on_one_route_only_and_a_listed_volatile_file(self) -> None:
         self.write("a/out.txt", "same")
