@@ -113,7 +113,7 @@ MorphoBricks-Spec issues that hold the owner decisions cited in the status and i
 | E6 Rerun | Another thread setting is not another identity | [E6](#conformance-tests) | amended by #66 decision 3 |
 | E7 Orchestrator | MorphoObjects' and MorphoEmbed's own entries meet E1-E6 | [E7](#conformance-tests), [R1](#r1-every-analysis-brick-has-its-own-entry-d1) | revised by R1 |
 | E8 Coverage | Record with `run_folder.plane_histograms` `{}`; a mismatched export is `coverage_export_malformed` | [E8](#conformance-tests), [A9](#a9-morphocoverage-on-a-feature-output-e8) | amended by A9 |
-| T1-T13 MorphoCoverage on any feature table | In force (not yet implemented) | [amendment of 5 December 2026](#amendment-of-5-december-2026-proposed-morphocoverage-on-any-feature-table) | accepted 6 December 2026 (owner decision) |
+| T1-T13 MorphoCoverage on any feature table | In force; T1-T12 implemented in MorphoCoverage v0.3.0; **T13 partial** until fiberfeatures writes `fovs.csv` and its `features.csv` → `morphocoverage run` round trip runs end to end | [amendment of 5 December 2026](#amendment-of-5-december-2026-proposed-morphocoverage-on-any-feature-table), [T13](#t13-conformance-and-migration) | accepted 6 December 2026 (owner decision); T13 partial: owner decision 37 of 7 December 2026 |
 
 ## Context
 
@@ -1053,7 +1053,11 @@ another --output.`
 
 ## Amendment of 5 December 2026 (proposed): MorphoCoverage on any feature table
 
-*Proposed 5 December 2026. **Accepted** by the owner on 6 December 2026 ("Accept and implement"); not implemented yet.
+*Proposed 5 December 2026. **Accepted** by the owner on 6 December 2026 ("Accept and implement"). **State (owner
+decision 37 of 7 December 2026):** T1-T12 are implemented in MorphoCoverage v0.3.0; **T13 is partial** until
+fiberfeatures writes the FOV table `fovs.csv` (Q-T3) and T13's conformance round trip (`fiberfeatures run`'s
+`features.csv` through `morphocoverage run`, with `table.fovs = "fovs.csv"`) runs end to end; until then
+MorphoCoverage's own tests and comparison artifacts stand in for it, and its CHANGELOG says so.
 It amends [MorphoCoverage](#morphocoverage) and [A9](#a9-morphocoverage-on-a-feature-output-e8); every other part of this ADR is
 unchanged. The heading keeps the word "proposed" so that existing links to it stay valid.*
 
