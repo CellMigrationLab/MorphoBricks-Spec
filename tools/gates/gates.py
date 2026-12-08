@@ -865,8 +865,8 @@ def grown_against(brick: Brick, ref: str) -> tuple[list[str], list[str]]:
                     known = None
                 else:
                     claimed.add(known)
-            if known not in old or size > old[known]:
-                raised.append(((key, path),
+            if known not in old or size > old[known]:  # named by its key only: the path admits a first baseline
+                raised.append(((key,),
                                f"G2 {path}: {key} is new or grew ({old.get(known, 0) if known else 0} -> {size})"))
     decisions = [(text, decision_subjects(text)) for text in owner_decisions(brick.root, ref)] if raised else []
     for subjects, line in raised:

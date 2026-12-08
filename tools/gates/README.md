@@ -140,7 +140,7 @@ items, and a change may carry several trailers. Each refused line prints the tra
 | Item | Subject | Example |
 |---|---|---|
 | a baseline entry | its key | `` `G6 src/pkg/reader.py::check literal ALPHA` `` |
-| every new or grown entry of one baseline (a first baseline) | the baseline's path | `` `tools/gates_baseline.json` `` |
+| every entry of a baseline the change introduces (a first baseline only; an existing baseline's new or grown entries are named by their keys) | the baseline's path | `` `tools/gates_baseline.json` `` |
 | a raised limit | `[limits] NAME` | `` `[limits] similarity` `` |
 | a constant removed, its scan turned off, its value changed | `[[constants]] removed: NAME`, `[[constants]] literal scan turned off: NAME`, `[[constants]] value: NAME` | `` `[[constants]] literal scan turned off: HIGH` `` |
 | any other register item | the printed line without its values: `TABLE CHANGE: ITEM` | `` `[primitives.homes] pkg.flow: *` ``, `` `[[routes]] removed: cli` ``, `` `[route_callables] cli` `` |

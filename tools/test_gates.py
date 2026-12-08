@@ -1144,8 +1144,6 @@ class EntryGates(Toy):
         self.assertEqual(self.run_gates("--write-baseline", "--reason", "debt before S10")[0], 0)
         self.assertEqual(self.run_gates()[0], 0)
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class Issue105LiteralTypes(Toy):
@@ -1247,16 +1245,28 @@ class ScopedOwnerDecisions(ReviewRegressions):
         self.loosen()
         code, out = self.commit("Owner-decision: `[limits] similarity` decision 2",
                                 "Owner-decision: `[primitives.homes]   toy.flow: *` "
-                                "`tools/gates_baseline.json` decision 3",
+                                "`G6 src/toy/reader.py::check literal ALPHA` `G6 src/toy/reader.py::other literal ALPHA` decision 3",
                                 "Owner-decision: `[[constants]] removed: BETA` decision 4")
         self.assertEqual(code, 0, out)
         self.assertIn("[limits] similarity 0.8 -> 0.85 (admitted by the owner's decision: `[limits] similarity` "
                       "decision 2)", out)
         self.assertIn("G6 src/toy/reader.py::other literal ALPHA is new or grew (0 -> 1) (admitted by the owner's "
-                      "decision: `[primitives.homes]   toy.flow: *` `tools/gates_baseline.json` "
+                      "decision: `[primitives.homes]   toy.flow: *` `G6 src/toy/reader.py::check literal ALPHA` `G6 src/toy/reader.py::other literal ALPHA` "
                       "decision 3)", out)
         self.assertIn("G2: the trailer 'Owner-decision: `[[constants]] removed: BETA` decision 4' admits nothing: "
                       "it names nothing raised here ([[constants]] removed: BETA)", out)
+
+    def test_a_baseline_path_does_not_admit_growth_of_an_existing_baseline(self) -> None:
+        self.write("tools/gates_register.toml", REGISTER)
+        self.append("src/toy/reader.py", "\n\ndef check(p):\n    return p < 0.05\n")
+        self.run_gates("--write-baseline", "--reason", "x")
+        self.commit_base()
+        self.append("src/toy/reader.py", "\n\ndef other(p):\n    return p > 0.05\n")
+        self.run_gates("--write-baseline", "--reason", "x")
+        code, out = self.commit("Owner-decision: `tools/gates_baseline.json` decision 5")
+        self.assertEqual(code, 1, out)
+        self.assertIn("G6 src/toy/reader.py::other literal ALPHA is new or grew (0 -> 1); this needs", out)
+        self.assertIn("admits nothing", out)
 
     def test_trailers_in_every_commit_of_the_range_count(self) -> None:
         self.loosen()
@@ -1266,7 +1276,7 @@ class ScopedOwnerDecisions(ReviewRegressions):
         self.append("src/toy/flow.py", "\n")
         self.git("add", "-A")
         self.git("commit", "-qm", "second\n\nOwner-decision: `[primitives.homes] toy.flow: *` "
-                 "`tools/gates_baseline.json` decision 3")
+                 "`G6 src/toy/reader.py::check literal ALPHA` `G6 src/toy/reader.py::other literal ALPHA` decision 3")
         code, out = self.run_gates("--check-against", "HEAD~2")
         self.assertEqual(code, 0, out)
         self.assertIn("(admitted by the owner's decision: `[limits] similarity` decision 2)", out)
@@ -1280,3 +1290,7 @@ class ScopedOwnerDecisions(ReviewRegressions):
             ("[[constants]] value: A", "[[constants]] A value 2 -> 2.0"),
             ("[[math]] fast variant removed: f~g", "[[math]] fast variant removed: f~g")])
         self.assertEqual(gates.decision_subjects("`a  b` free `c` text ``"), {"a b", "c"})
+
+
+if __name__ == "__main__":
+    unittest.main()
