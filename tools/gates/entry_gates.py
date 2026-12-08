@@ -28,7 +28,7 @@ import ast
 import json
 import re
 import tomllib
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
 import scan
@@ -166,86 +166,219 @@ def _is(node: ast.AST, aliases: Mapping[str, str], name: str) -> bool:
 
 
 NEUTRALISERS = frozenset({"raises", "assertRaises", "assertRaisesRegex", "suppress"})
-"""G14: a ``with`` whose context is one of these (``pytest.raises(AssertionError)``) turns a failed
-comparison into a pass; a comparison inside it requires a difference."""
+"""G14: a context (or a call, ``pytest.raises(E, f, x)``) that turns a failed assertion into a pass when
+it expects an ``AssertionError``; a comparison under it requires a difference."""
 CAUGHT = frozenset({"AssertionError", "Exception", "BaseException"})
+"""The exception names that catch an ``AssertionError``. A name the gate cannot resolve counts as one."""
+EMPTY_CHECKS = frozenset({"assertFalse"})
+EQUAL_CHECKS = frozenset({"assertEqual", "assertListEqual", "assertSequenceEqual"})
+FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
-def _catches(node: ast.AST | None) -> bool:
-    """Return whether an exception type (a name, a tuple, None for a bare ``except``) catches an ``AssertionError``."""
-    if node is None:
-        return True
-    names = node.elts if isinstance(node, ast.Tuple) else [node]
-    return any(scan.dotted(name, {}).rsplit(".", 1)[-1] in CAUGHT for name in names)
+class _Reader:
+    """What G14 reads of one route test: the functions, assignments and imports of the nodes G10 follows."""
+
+    def __init__(self, nodes: Sequence[ast.AST], aliases: Mapping[str, str]) -> None:
+        self.aliases = aliases
+        self.functions = {node.name: node for node in nodes if isinstance(node, FUNCTIONS)}
+        self.values: dict[str, list[ast.AST]] = {}
+        self.tables: dict[str, ast.AST] = {}
+        for node in nodes:
+            if isinstance(node, (ast.Assign, ast.AnnAssign)) and not isinstance(node, FUNCTIONS):
+                for name in scan._bound_names(node):
+                    self.tables[name] = node
+            for inner in ast.walk(node):
+                if isinstance(inner, ast.Assign) and len(inner.targets) == 1 and isinstance(inner.targets[0], ast.Name):
+                    self.values.setdefault(inner.targets[0].id, []).append(inner.value)
+
+    def _last(self, node: ast.AST) -> str:
+        return scan.dotted(node, self.aliases).rsplit(".", 1)[-1]
+
+    def exceptions(self, node: ast.AST | None, depth: int = 0) -> set[str]:
+        """Return the exception names an ``except`` clause or a ``raises`` argument stands for; ``?`` if unknown."""
+        if node is None:
+            return {"BaseException"}
+        if depth > 8:
+            return {"?"}
+        if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
+            return set().union(*(self.exceptions(e, depth + 1) for e in node.elts)) if node.elts else set()
+        if isinstance(node, ast.Starred):
+            return self.exceptions(node.value, depth + 1)
+        if isinstance(node, ast.Name) and node.id in self.values:
+            return set().union(*(self.exceptions(v, depth + 1) for v in self.values[node.id]))
+        if isinstance(node, (ast.Name, ast.Attribute)):
+            return {self._last(node)}
+        return {"?"}
+
+    def catches(self, nodes: Iterable[ast.AST | None]) -> bool:
+        """Return whether these exception expressions catch an ``AssertionError`` (an unknown one does)."""
+        return any(self.exceptions(node) & (CAUGHT | {"?"}) for node in nodes)
+
+    def expects_failure(self, call: ast.AST) -> bool:
+        """Return whether a call is ``pytest.raises`` / ``assertRaises`` / ``suppress`` of an ``AssertionError``."""
+        if not (isinstance(call, ast.Call) and self._last(call.func) in NEUTRALISERS):
+            return False
+        if self._last(call.func) == "suppress":
+            given = [*call.args]
+        else:
+            given = call.args[:1] + [k.value for k in call.keywords if k.arg in {"expected_exception", "exception"}]
+        return self.catches(given) if given else True
+
+    def live(self, root: ast.AST) -> tuple[list[ast.AST], dict[str, ast.AST]]:
+        """Return the nodes of a function that run with their failures reported, and its nested definitions.
+
+        Not followed: the body under an expected or swallowed ``AssertionError`` (``with pytest.raises``,
+        ``suppress``, an ``except`` that catches it, a ``finally`` that returns, breaks or continues), the
+        arguments of ``pytest.raises(E, f, ...)``, a branch whose condition is a constant that excludes it, a
+        lambda, and a nested function or class (followed only when the live code names it).
+        """
+        found: list[ast.AST] = []
+        nested: dict[str, ast.AST] = {}
+
+        def swallowing(statements: list[ast.stmt]) -> bool:
+            stack = list(statements)
+            while stack:
+                node = stack.pop()
+                if isinstance(node, (ast.Return, ast.Break, ast.Continue)):
+                    return True
+                if not isinstance(node, (*FUNCTIONS, ast.ClassDef, ast.Lambda)):
+                    stack.extend(ast.iter_child_nodes(node))
+            return False
+
+        def visit(node: ast.AST) -> None:
+            found.append(node)
+            if isinstance(node, ast.Lambda):
+                return
+            if node is not root and isinstance(node, (*FUNCTIONS, ast.ClassDef)):
+                nested[node.name] = node
+                return
+            if isinstance(node, (ast.With, ast.AsyncWith)):
+                for item in node.items:
+                    visit(item.context_expr)
+                if not any(self.expects_failure(item.context_expr) for item in node.items):
+                    for statement in node.body:
+                        visit(statement)
+                return
+            if isinstance(node, ast.Try) or type(node).__name__ == "TryStar":
+                if not (self.catches([h.type for h in node.handlers]) and node.handlers) and not swallowing(node.finalbody):
+                    for statement in node.body:
+                        visit(statement)
+                for part in [*node.handlers, *node.orelse, *node.finalbody]:
+                    visit(part)
+                return
+            if isinstance(node, (ast.If, ast.While, ast.IfExp)) and isinstance(node.test, ast.Constant):
+                taken = node.body if node.test.value else node.orelse
+                for part in taken if isinstance(taken, list) else [taken]:
+                    visit(part)
+                return
+            if isinstance(node, ast.Call) and self.expects_failure(node):
+                visit(node.func)
+                return
+            for child in ast.iter_child_nodes(node):
+                visit(child)
+
+        for statement in getattr(root, "body", [root]):
+            visit(statement)
+        return found, nested
+
+    def differences(self, node: ast.AST, named: set[str]) -> bool:
+        """Return whether a node is a ``route_differences(...)`` result: the call, or a name bound once to it."""
+        return ((isinstance(node, ast.Call) and _is(node.func, self.aliases, DIFFERENCES))
+                or (isinstance(node, ast.Name) and node.id in named))
+
+    def no_difference(self, test: ast.AST, named: set[str]) -> bool:
+        """Return whether an ``assert``'s test is true exactly when the differences are empty.
+
+        ``not D``, ``D == []`` (either side), ``len(D) == 0`` (either side); ``D`` the call or a name bound
+        once to it. ``assert D`` requires a difference; ``D is not None`` or ``... or True`` asserts nothing.
+        """
+        def counted(node: ast.AST) -> bool:
+            return (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "len"
+                    and len(node.args) == 1 and not node.keywords and self.differences(node.args[0], named))
+
+        if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+            return self.differences(test.operand, named)
+        if isinstance(test, ast.Compare) and len(test.ops) == 1 and isinstance(test.ops[0], ast.Eq):
+            for one, other in ((test.left, test.comparators[0]), (test.comparators[0], test.left)):
+                if self.differences(one, named) and isinstance(other, ast.List) and not other.elts:
+                    return True
+                if counted(one) and isinstance(other, ast.Constant) and type(other.value) is int and other.value == 0:
+                    return True
+        return False
+
+    def unittest_no_difference(self, call: ast.Call, named: set[str]) -> bool:
+        """Return whether a call is ``self.assertFalse(D)`` or ``self.assertEqual(D, [])`` (either order)."""
+        if not isinstance(call.func, ast.Attribute) or call.keywords:
+            return False
+        if call.func.attr in EMPTY_CHECKS and len(call.args) >= 1:
+            return self.differences(call.args[0], named)
+        if call.func.attr in EQUAL_CHECKS and len(call.args) >= 2:
+            first, second = call.args[:2]
+            return any(self.differences(one, named) and isinstance(other, ast.List) and not other.elts
+                       for one, other in ((first, second), (second, first)))
+        return False
+
+    def compares_in(self, function: ast.AST, nodes: list[ast.AST]) -> bool:
+        """Return whether a function's live nodes assert that the routes agree."""
+        stores: dict[str, list[ast.AST]] = {}
+        for node in ast.walk(function):
+            if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+                stores.setdefault(node.id, []).append(node)
+        named = {inner.targets[0].id for inner in ast.walk(function)
+                 if isinstance(inner, ast.Assign) and len(inner.targets) == 1 and isinstance(inner.targets[0], ast.Name)
+                 and len(stores.get(inner.targets[0].id, [])) == 1 and self.differences(inner.value, set())}
+        asserted = {id(n) for inner in nodes if isinstance(inner, ast.Assert) for n in ast.walk(inner.test)}
+        for inner in nodes:
+            if isinstance(inner, ast.Call) and _is(inner.func, self.aliases, COMPARE) and id(inner) not in asserted:
+                return True
+            if isinstance(inner, ast.Assert) and self.no_difference(inner.test, named):
+                return True
+            if isinstance(inner, ast.Call) and self.unittest_no_difference(inner, named):
+                return True
+        return False
 
 
-def _neutralised(node: ast.AST) -> set[int]:
-    """Return the ids of the nodes where a failed assertion is expected or swallowed.
+def compares(nodes: Sequence[ast.AST], aliases: Mapping[str, str]) -> bool:
+    """Return whether a route test asserts that the routes agree, through the shared helpers.
 
-    The body of ``with pytest.raises(AssertionError)`` / ``self.assertRaises(AssertionError)`` /
-    ``contextlib.suppress(AssertionError)`` (``Exception`` or ``BaseException`` too), and of a ``try``
-    with an ``except`` that catches one (a bare ``except`` too).
+    ``assert_routes_identical(...)`` asserts itself; ``route_differences(...)`` counts only when asserted
+    empty (``assert not D``, ``assert D == []``, ``assert len(D) == 0``, ``self.assertFalse(D)``,
+    ``self.assertEqual(D, [])``; ``D`` the call or a name bound once to it). Only code that runs with its
+    failure reported counts: from the test (and its fixtures of the file), the helpers and nested functions
+    its live code names, never code under an expected or swallowed ``AssertionError``, a constant-false
+    branch or a lambda (Spec issue 109). A static check: it does not prove the routes had the same input.
     """
-    inside: set[int] = set()
-    for outer in ast.walk(node):
-        body: list[ast.AST] = []
-        if isinstance(outer, (ast.With, ast.AsyncWith)) and any(
-                isinstance(item.context_expr, ast.Call)
-                and scan.dotted(item.context_expr.func, {}).rsplit(".", 1)[-1] in NEUTRALISERS
-                and any(_catches(arg) for arg in item.context_expr.args)
-                for item in outer.items):
-            body = outer.body
-        elif isinstance(outer, ast.Try) and any(_catches(handler.type) for handler in outer.handlers):
-            body = outer.body
-        inside |= {id(n) for statement in body for n in ast.walk(statement)}
-    return inside
-
-
-def _asserts_no_difference(test: ast.AST, aliases: Mapping[str, str]) -> bool:
-    """Return whether an ``assert``'s test is true exactly when ``route_differences(...)`` is empty.
-
-    ``not route_differences(...)``, ``route_differences(...) == []`` (either side) and
-    ``len(route_differences(...)) == 0`` (either side); nothing else (``assert route_differences(...)``
-    requires a difference, ``... is not None`` or ``... or True`` asserts nothing about it).
-    """
-    def differences(node: ast.AST) -> bool:
-        return isinstance(node, ast.Call) and _is(node.func, aliases, DIFFERENCES)
-
-    def counted(node: ast.AST) -> bool:
-        return (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "len"
-                and len(node.args) == 1 and not node.keywords and differences(node.args[0]))
-
-    if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
-        return differences(test.operand)
-    if isinstance(test, ast.Compare) and len(test.ops) == 1 and isinstance(test.ops[0], ast.Eq):
-        for one, other in ((test.left, test.comparators[0]), (test.comparators[0], test.left)):
-            if differences(one) and isinstance(other, ast.List) and not other.elts:
-                return True
-            if counted(one) and isinstance(other, ast.Constant) and type(other.value) is int and other.value == 0:
-                return True
-    return False
-
-
-def compares(nodes: Iterable[ast.AST], aliases: Mapping[str, str]) -> bool:
-    """Return whether these nodes assert that the routes agree, through the shared helpers.
-
-    ``assert_routes_identical(...)`` asserts itself; ``route_differences(...)`` counts only when an
-    ``assert`` requires it empty (``assert not route_differences(...)``, ``assert route_differences(...) == []``,
-    ``assert len(route_differences(...)) == 0``). An assertion that requires a difference, asserts
-    something else about the result, or sits where its failure is expected or swallowed
-    (``with pytest.raises(AssertionError)``, ``except AssertionError``) is not a comparison (Spec issue 109).
-    A static check: it does not prove the routes were given the same input.
-    """
-    for node in nodes:
-        expected = _neutralised(node)
-        asserted = {id(n) for inner in ast.walk(node) if isinstance(inner, ast.Assert) for n in ast.walk(inner.test)}
-        for inner in ast.walk(node):
-            if id(inner) in expected:
-                continue
-            if isinstance(inner, ast.Call) and _is(inner.func, aliases, COMPARE) and id(inner) not in asserted:
-                return True
-            if isinstance(inner, ast.Assert) and _asserts_no_difference(inner.test, aliases):
-                return True
+    reader = _Reader(nodes, aliases)
+    roots = [f for name, f in reader.functions.items() if name.startswith("test")] or list(reader.functions.values())
+    todo = list(roots)
+    for root in roots:
+        todo += [reader.functions[a.arg] for a in root.args.args if a.arg in reader.functions]  # fixtures
+    seen: set[int] = set()
+    while todo:
+        function = todo.pop()
+        if id(function) in seen:
+            continue
+        seen.add(id(function))
+        found, nested = reader.live(function)
+        named_here = set()
+        index = 0
+        while index < len(found):  # a nested function the live code names runs with it
+            node = found[index]
+            index += 1
+            if isinstance(node, ast.Name) and node.id in nested and node.id not in named_here:
+                named_here.add(node.id)
+                more, inner = reader.live(nested[node.id])
+                found += more
+                nested.update(inner)
+        if reader.compares_in(function, found):
+            return True
+        for node in found:
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+                if node.id in reader.functions:
+                    todo.append(reader.functions[node.id])
+                elif node.id in reader.tables:  # ``ROUTES = {"cli": _cli}``: the helpers a table lists
+                    todo += [reader.functions[n.id] for n in ast.walk(reader.tables[node.id])
+                             if isinstance(n, ast.Name) and n.id in reader.functions]
     return False
 
 

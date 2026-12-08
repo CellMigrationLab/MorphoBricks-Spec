@@ -230,13 +230,22 @@ it with `--lower-baseline`), so the baseline always equals the code.
 - **G10:** each shipped route has its register row and a test that runs it: the test, or a helper or fixture of
   its file at any depth, **calls** one of **that route's own** callables: its `[route_callables]` entry, its
   row's `callables` or the target of its `pyproject.toml` script or entry point (or hands it to a call,
-  `cli_refusal(main, argv)`), or, for a notebook, names the notebook's file. Another route's callable does not
-  count: a Python-only test does not run the CLI or a notebook row (Spec issue 109). A reference is not
+  `cli_refusal(main, argv)`), starts its script in a `subprocess` call with a literal argument list
+  (`["toy", ...]`, `[sys.executable, "-m", "toy.cli", ...]`), or, for a notebook, names the notebook's file.
+  Another route's callable does not count: a Python-only test does not run the CLI or a notebook row (Spec
+  issue 109). A reference is not
   a call (`assert main` runs nothing), and `subprocess.run` does not reach a route called `run`. Each declared
   refusal is reached on every route that applies it by a test that runs that route so **and** names
   the code. Every route callable is defined in the package; a test the register names exists. With
   `--test-report`, each passed. G10 checks that the routes are run, not that their outputs are compared (the
-  shared comparison is `equivalence.py`'s; S10 G14 checks that it is used).
+  shared comparison is `equivalence.py`'s; S10 G14 checks that it is used, and only where a failure would be
+  reported: not under `pytest.raises(AssertionError)`, a swallowing `except` or `finally`, dead code or a lambda).
+  **Limits (static reading, left to review):** a notebook named but not executed counts, and one found by
+  `glob("*.ipynb")` does not; a CLI test that only runs `--help` counts; a callable the test monkeypatches
+  still counts; a command line built outside the `subprocess` call, or run with `shell=True`, is not read;
+  G14 does not prove the routes had the same input. For G1, the JUnit report is not bound to a commit (CI
+  must write it in the same job, on the same checkout), and a parametrized test some of whose cases were
+  deselected passes on the cases that ran.
 
 What the gates do not catch is in ADR 0014 S7: two formulas that compute one quantity with different
 primitives. Review still checks new math against the register.

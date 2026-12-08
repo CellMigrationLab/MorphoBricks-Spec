@@ -488,7 +488,8 @@ class RunRules(Toy):
 
     def test_a_skipped_route_test_fails_with_a_test_report(self) -> None:
         report = self.root / "report.xml"
-        case = '<testsuite><testcase classname="tests.test_routes" name="test_cli_equals_python">{}</testcase></testsuite>'
+        case = ('<testsuite tests="1" failures="0" errors="0" skipped="0">'  # counts, as pytest writes (issue 109)
+                '<testcase classname="tests.test_routes" name="test_cli_equals_python">{}</testcase></testsuite>')
         report.write_text(case.format(""))
         self.assertEqual(self.run_gates("--test-report", str(report))[0], 0)
         report.write_text(case.format('<skipped message="no data"/>'))
