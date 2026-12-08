@@ -16,6 +16,8 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote
 
+import documentation_usage
+
 README = "README.md"
 GUIDE = "docs/usage.md"
 APPLICATIONS = "What can you use it for?"
@@ -81,6 +83,7 @@ class Page:
     titles: list[tuple[str, int]] = field(default_factory=list)
     sections: list[Section] = field(default_factory=list)
     unclosed: list[tuple[str, int]] = field(default_factory=list)
+    blocks: list[documentation_usage.Block] = field(default_factory=list)
 
 
 def heading_text(line: str) -> tuple[int, str] | None:
@@ -145,6 +148,7 @@ def parse_page(text: str) -> Page:
     page = Page()
     current: Section | None = None
     fence: tuple[str, int, int] | None = None
+    block: documentation_usage.Block | None = None
     comment = False
     comment_line = 0
     raw: tuple[str, int, int] | None = None
@@ -153,8 +157,14 @@ def parse_page(text: str) -> Page:
             char, length, _ = fence
             if re.fullmatch(rf"[ \t]*{re.escape(char)}{{{length},}}[ \t]*", line):
                 fence = None
-            elif current is not None and substantive(line):
-                current.has_content = True
+                if block is not None:
+                    page.blocks.append(block)
+                block = None
+            else:
+                if block is not None:
+                    block[2].append(line)
+                if current is not None and substantive(line):
+                    current.has_content = True
             continue
         if raw is not None:
             tag, start, depth = raw
@@ -173,6 +183,8 @@ def parse_page(text: str) -> Page:
             token, info = match.groups()
             if token[0] == "~" or "`" not in info:
                 fence = token[0], len(token), number
+                language = info.strip().split(maxsplit=1)
+                block = (current.title if current else "<page>", language[0].lower() if language else "", [])
                 continue
         match = RAW_BLOCK.match(clean)
         if match:
@@ -275,6 +287,9 @@ def check_page(file: str, page: Page, root: Path) -> list[Issue]:
         started = [section for section in page.sections if section.title == "Get started"]
         if started and not any(GUIDE_LINK.search(line) for s in started for line in s.prose):
             add("Get started", "guide-link", "Link directly to docs/usage.md with [link text](docs/usage.md).")
+    first = [line for section in page.sections if section.title == "Your first analysis" for line in section.prose]
+    for section, rule, detail, size in documentation_usage.content_findings(root, file, page.blocks, first):
+        add(section, rule, detail, size)
     return issues
 
 

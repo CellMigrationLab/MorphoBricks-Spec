@@ -45,7 +45,7 @@ Shared glossary definitions must agree with the applicable Spec and current rele
 
 ### D-B. Essential reading path and advanced material
 
-The target navigation is the same in every brick: **What it does; How to use it; How it works; Results and interpretation; Reference**. The first round standardises only the root README and a single practical entry guide. It does not impose a complete directory migration.
+The target navigation is the same in every brick: **What it does; How to use it; How it works; Results and interpretation; Reference**. The first round standardises the root README and a single practical entry guide. It also classifies existing detailed user material as advanced and establishes its migration destination, without imposing an unsafe bulk physical move.
 
 | Source path | Purpose | Phase |
 | --- | --- | --- |
@@ -59,9 +59,9 @@ The target navigation is the same in every brick: **What it does; How to use it;
 | docs/developer/README.md | Development, implementation and maintenance | Later |
 | llms.txt | Discovery index for analysis agents | Later |
 
-The last seven entries are target destinations, not first-wave gates. Small bricks may combine later destinations when justified. Larger bricks may keep their detailed workflows, generated catalogues, methods, validation and examples as a second, advanced layer. An advanced index can link to existing paths instead of moving them. Advanced material is current and maintained; historical decisions and superseded designs are not advanced user guidance.
+Only D1 and D2 are first-wave mechanical gates. Small bricks may combine later destinations when justified. Existing detailed user guides, specialist workflows, CLI instructions, full catalogues, mathematical methods, validation and examples belong in the advanced layer. Establish `docs/advanced/README.md` as its index during a brick's migration when such material exists. Move existing detailed pages to `docs/advanced/` by default, preserving content and recording old-to-new paths and anchors. If a move would break generated references, executable examples, scientific definition hashes, incoming links or other contracts, keep the canonical file at its existing path temporarily and list it in the advanced index with the reason. Do not copy the same detailed page into both locations. Historical decisions, superseded designs and maintainer material remain separate. Advanced documentation is current and maintained.
 
-Do not rewrite all documentation in this phase. Inventory existing material, preserve it, establish the compact primary route and let the owner edit the scientific prose afterwards. Preserve executable code blocks and markers, generated references, stable links and anchors, exact API/settings/feature names, units, tolerances and provenance. Record discrepancies for review. Never edit generated files by hand or alter scientific definitions to make an editorial change pass.
+Do not rewrite all documentation in this phase. Inventory existing material, preserve it, establish the compact primary route and let the owner edit the scientific prose afterwards. Preserve executable code blocks and markers, generated references, stable links and anchors, exact API/settings/feature names, units, tolerances and provenance. Record discrepancies for review. Never edit generated files by hand or alter scientific definitions to make an editorial change pass. The newly required tagged installation and Python-first example may need deliberate changes to existing examples: make those changes explicitly, verify them against the documented release, and retain the original valid CLI examples in advanced documentation.
 
 ### D-C. Shared user documentation
 
@@ -83,11 +83,11 @@ Later add a concise root `llms.txt` per brick and an ecosystem index in MorphoFe
 
 ### D-E. Initial mechanical gates, D1 and D2
 
-Only the two rules in the [documentation standard](../documentation-standard.md) are implemented in this proposal. D1 requires the literal README structure, a representative scientific application figure with accompanying text and a direct local link to the entry guide. D2 requires the literal entry-guide structure, ending with result checks and troubleshooting. Both require non-empty sections, one title and predictable ordering. Optional level-2 sections follow required ones; subsections are allowed. The application figure is a repository-local asset with alt text, not a CI badge or logo.
+Only D1 and D2 are implemented in this proposal. D1 requires the literal README structure, a representative scientific application figure with accompanying text and a direct local link to the entry guide. D2 requires the literal entry-guide structure, including an explicit tagged GitHub pip installation of the brick, a Python example, a link to a user-facing notebook where available, result checks and troubleshooting. Both require non-empty sections, one title and predictable ordering. Optional level-2 sections follow required ones; subsections are allowed. The application figure is a repository-local asset with alt text, not a CI badge or logo. Shell examples in the two essential pages are restricted to the canonical tagged MorphoBricks pip installs. CLI workflows, development installation, special environment setup and CLI reference are advanced material, not removed functionality. See the [documentation standard](../documentation-standard.md) for precise check conventions and limitations.
 
-The draft [checker](../../tools/gates/documentation.py) uses the standard library, reads source Markdown offline, and produces stable findings. [Unit tests](../../tools/test_documentation.py) cover accept/refuse fixtures. It does not determine scientific accuracy, completeness or figure relevance; those are reviewed. It recognises a restricted portable Markdown convention, not all rendered Markdown. Do not conflate source checks with website validation.
+The draft [checker](../../tools/gates/documentation.py) uses the standard library, reads source Markdown offline, and produces stable findings. [Unit tests](../../tools/test_documentation.py) cover accept/refuse fixtures. It does not determine scientific accuracy, completeness or figure relevance; those are reviewed. It checks release-tag syntax and static package identity, not remote tag existence or compatibility; it checks Python syntax and presence of a call, not execution; it checks notebook link targets and existing notebook route declarations, not notebook correctness. It recognises a restricted portable Markdown convention, not all rendered Markdown. Do not conflate source checks with website validation.
 
-The central implementation will follow ADR 0014 S9. On approval, integrate D1/D2 with the existing runner, register and G1/G2 baseline protections; migrate one brick at a time, require checks locally and in CI after adoption, with no silent skip or permanent opt-out. Any baselined exceptions require the same explicit owner approval and shrink-only behaviour. The draft is callable independently and is not wired into the existing gates or CI by this PR. No new checks for advanced guides, prose length, vocabulary, arbitrary links, settings/features, route discovery or executable examples are imposed now.
+The central implementation will follow ADR 0014 S9. On approval, integrate D1/D2 with the existing runner, register and G1/G2 baseline protections; migrate one brick at a time, require checks locally and in CI after adoption, with no silent skip or permanent opt-out. Any baselined exceptions require the same explicit owner approval and shrink-only behaviour. The draft is callable independently and is not wired into the existing gates or CI by this PR. No new checks for advanced guides, prose length, vocabulary, arbitrary links, settings/features, full route discovery, notebook synchronisation or executable-example execution are imposed now.
 
 ### D-F. Future website
 
@@ -101,21 +101,70 @@ When the shared and per-brick essential documents are reviewed, build a unified 
 
 Publication is not a prerequisite for standalone package documentation. Each repository stays the source of truth; edit at the source, not in generated site pages.
 
+### D-G. Consistent notebooks and owner-maintained shared cells (proposed next implementation)
+
+The same operation must be presented consistently wherever it appears. Extend ADR 0014's one-core, one-orchestration and thin-wrapper principles to notebook composition. Do not make a new scientific pipeline in a notebook or duplicate a shared workflow in different bricks.
+
+#### User-facing notebook structure
+
+Use the same sequence, names, descriptions and visual conventions where the steps apply:
+
+1. Install or check the pinned compatible release set in the active environment.
+2. Connect storage (optional; e.g. Google Drive in Colab).
+3. Prepare the experiment or select an existing validated preprocessing run (when the analysis consumes an experiment).
+4. Select the brick's settings and preview/check the inputs where supported.
+5. Run the brick's public orchestration.
+6. Inspect results, refusals, exclusions and quality-control outputs.
+7. Generate a MorphoCoverage report when the output is eligible and the user requests it.
+
+A direct-array notebook or a library-only workflow need not acquire folder handling, preprocessing or reporting merely to conform. Document supported steps; distinguish a step that is not applicable from one not yet implemented. Every user-facing notebook is linked from the relevant documentation and follows the supported Python route. Avoid shell/CLI calls in analysis cells; installation/bootstrap is a separately reviewed shared environment operation, not a second analysis route.
+
+#### Ownership and composition
+
+| Shared operation | Source owner | Consumer responsibility |
+| --- | --- | --- |
+| Run the experiment-preparation workflow | morphobricks-preprocessing | Include the same maintained preprocessing cell(s) and accompanying instructions when preparing a raw experiment; call the owner's public API. |
+| Select and validate an existing preprocessing run | morphobricks-preprocessing | Include the same maintained selection/check component when consuming an existing run. Do not rerun preprocessing merely to satisfy the layout. |
+| Report on extracted feature data | MorphoCoverage | Include the same maintained report-configuration, execution and display/export cells. A brick provides its own explicitly validated handoff, not a private implementation of the report. |
+| Package-specific analysis and preview | the analysing brick | Bind inputs, settings and results to the common interfaces; implement analysis in the owning package, not the shared cell. |
+| Common notebook conventions and synchronisation/check tooling | MorphoBricks-Spec | Adopt the shared tooling; environment/bootstrap and storage cell ownership to be assigned after inventory. |
+
+Use the same source cell for the same operation, not a manually edited look-alike. A reusable cell is a thin presentation/parameter-binding layer calling the owner's public orchestration or approved display API. If a current owner cell embeds substantial logic, migrate that logic into its package before sharing it widely. The source owner maintains the cell code and the matching instructions. A consumer passes its paths, dataset or report configuration in separate explicitly defined inputs; it must not patch the shared cell to change its defaults. If genuinely different operations require different components, give them different stable roles rather than pretending they are identical.
+
+For report handoff, preserve the declared observation unit, feature columns, identities, confirmed repeat grouping, and the complete acquired-FOV table (including fields without measured objects) as required by the applicable MorphoCoverage contract. Do not infer the biological replicate, silently choose a readout/control, fabricate fields or impute missing measurements. The owner defines the supported handoff and configuration; report construction, checks and export belong to MorphoCoverage. A notebook that has no eligible report output does not pretend to support one.
+
+#### Synchronise at build/release time, not by executing moving remote code
+
+MorphoFeature already provides a concrete precedent: [tests/test_e2e_notebook_file.py at cc72e383](https://github.com/CellMigrationLab/MorphoFeature/blob/cc72e383059687820fba35f736185d361f4acffb/tests/test_e2e_notebook_file.py) checks copied MorphoCoverage cells against pinned vendored source notebooks and source hashes. It also checks a mirrored preprocessing start cell; a mirrored or adapted cell is a migration target, not proof of byte-identical sharing. The [coverage report test](https://github.com/CellMigrationLab/MorphoFeature/blob/cc72e383059687820fba35f736185d361f4acffb/tests/test_notebook_coverage_report.py) illustrates why the pinned coverage release and confirmed repeat grouping matter.
+
+Generalise this approach:
+
+- Give shared cell roles stable IDs in their owning source, independent of notebook cell index or displayed ordinal. Include the relevant Markdown instructions in the same versioned component.
+- Keep a source lock for each reused component: owner repository, release tag, resolved commit, source path, stable cell ID and source digest. Agree the small lock/register format and reuse the existing notebook metadata and vendoring mechanisms where possible.
+- A single shared synchronisation command assembles or updates notebook cells from those pinned owner sources. The consumer keeps generated cells and source records, plus only its own binding/analysis cells. Local checking is read-only and offline against verified source copies; CI additionally checks source identity against the locked revision and detects mismatches. Compare the shared cell sources and their instructions, not just titles.
+- A release must update to the approved compatible owner versions and regenerate the shared cells in one reviewable change. Refuse a missing required role, duplicate role, modified shared source, mismatched source pin or incompatible declared release set. An older released notebook remains reproducible; an upgrade to a new owner release is explicit. Never fetch and execute an unpinned `main` notebook or silently upgrade an installed notebook's analysis code during use.
+- Execute representative notebook routes on the existing fixtures and check parity with the public Python workflow, including failures, records, result tables and coverage report handoff. Reuse ADR 0014's route-equivalence and notebook execution requirements. A digest match alone does not establish a correct report.
+
+#### Rollout and proposed gate
+
+Inventory all notebooks, distinguish real user workflows from verification/benchmark notebooks, and identify copied, adapted or missing preprocessing and coverage cells. Start with the existing MorphoFeature end-to-end notebook as evidence and FiberFeatures as the documentation pilot. Establish the canonical source components with preprocessing and MorphoCoverage maintainers, define their stable binding contracts, then add a shared notebook-composition gate in Spec (working label N1, not yet implemented). Pilot it before vendoring across the bricks. It must not be possible to evade the gate by dropping a required role from a consumer register without an approved decision. Reuse the existing G1/G2 protections and vendoring approach after the rule and inventory are approved. Do not change notebooks, add speculative public APIs or activate N1 in the D1/D2 documentation PR.
+
 ## Migration and acceptance
 
-1. Review this ADR and its companion standard. Confirm exact headings/path/figure requirements and the rollout mechanism; do not activate gates by implication.
-2. Pilot D1/D2 on FiberFeatures using its existing illustrative figures, guides, generated references and example tests. Keep advanced content in its current paths. Record findings and the migration/anchor map. Review the actual text with the owner.
+1. Review this ADR and its companion standard. Confirm exact headings/path/figure, tagged installation, Python-first and notebook-link requirements, and the rollout mechanism; do not activate gates by implication.
+2. Pilot D1/D2 on FiberFeatures using its existing illustrative figures, guides, generated references and example tests. Move existing detailed material into the advanced layer by default, keeping protected paths indexed until a safe physical migration is possible. Move CLI guides to advanced. Record findings and the migration/anchor map. Review the actual text with the owner.
 3. In a separate MorphoFeature change, establish the five common pages and cross-links. Do not create links to unpublished targets. Review shared terminology and version policy before removing repeated explanations.
 4. After the pilot is accepted, integrate and vendor the gate using the existing machinery and migrate the remaining bricks individually. Preserve unrelated work and verify the full local and CI checks. Owner review precedes merging each migration.
-5. Extend the standard to the later navigation destinations and LLM discovery only when the initial reading path works. Consider more mechanical checks from existing declarations and tests rather than introducing a new independent documentation model.
-6. Plan and implement the combined website separately.
+5. In a separate notebook change, inventory and canonicalise preprocessing and MorphoCoverage shared cells, define bindings and release pins, and implement/pilot the shared composition check described in D-G.
+6. Extend the standard to the later navigation destinations and LLM discovery only when the initial reading path works. Consider more mechanical checks from existing declarations and tests rather than introducing a new independent documentation model.
+7. Plan and implement the combined website separately.
 
 ## Consequences and alternatives
 
-A consistent two-page entry path is immediately useful and cheap to verify. Keeping the rest of the documentation in place limits disruption. Shared ownership prevents divergent definitions while retaining critical local warnings. The cost is a short local summary and a cross-reference where concepts recur. A versioned site needs a source registry, link rewriting and publication checks, but can be implemented without rewriting the scientific docs.
+A consistent two-page entry path is immediately useful and cheap to verify. Moving detailed material into an indexed advanced layer while retaining protected source paths limits disruption. Shared ownership prevents divergent definitions while retaining critical local warnings. The cost is a short local summary and a cross-reference where concepts recur. A versioned site needs a source registry, link rewriting and publication checks, but can be implemented without rewriting the scientific docs.
 
 Rejected for now: a new shared-docs repository; a central copy of every manual; requiring every brick to implement the same interfaces; migrating all advanced pages at once; a full D1-D12 linter in the first phase; subjective LLM grading as a blocking gate; and immediately building a website.
 
 ## Verification of this proposal
 
-The two draft source files were run locally on 8 December 2026 with `python -I -m unittest discover -s tools -v`: 39 synthetic tests passed. Their uploaded Git blobs are checked against the tested bytes. No full Spec suite, complete-brick conformance run, gate runner integration, website build or rollout is claimed. Gate findings are structural only; the scanner's limitations are documented in the companion standard.
+The updated draft checker and its tests were run locally on 8 December 2026 with `python -I -m unittest discover -s tools -v`: 50 synthetic tests passed, including tagged installations, Python examples and notebook links. Their uploaded Git blobs are checked against the tested bytes. No full Spec suite, complete-brick conformance run, gate runner integration, notebook synchronisation implementation, website build or rollout is claimed. The scanner's limitations are documented in the companion standard.

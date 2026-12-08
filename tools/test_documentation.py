@@ -20,6 +20,10 @@ def page(name: str) -> str:
             body = "Measure cell morphology.\n\n![Cell segmentation and measurements](docs/images/application.svg)"
         if name == docs.README and heading == "Get started":
             body = "[Read the entry guide](docs/usage.md)."
+        if name == docs.GUIDE and heading == "Installation":
+            body = '```bash\npython -m pip install "fiberfeatures @ git+https://github.com/CellMigrationLab/fiberfeatures.git@v0.9.0"\n```'
+        if name == docs.GUIDE and heading == "Your first analysis":
+            body = "```python\nimport fiberfeatures\nfiberfeatures.run_folder(\"RUN\")\n```\n\nNo user-facing notebook is available."
         chunks.append(f"## {heading}\n\n{body}")
     return "\n\n".join(chunks) + "\n"
 
@@ -29,6 +33,7 @@ class DocumentationTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
+        self.write("pyproject.toml", '[project]\nname = "fiberfeatures"\n')
         for name in docs.REQUIRED:
             self.write(name, page(name))
         self.write("docs/images/application.svg", '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><circle cx="5" cy="5" r="3"/></svg>')
@@ -224,6 +229,76 @@ class DocumentationTests(unittest.TestCase):
             (self.root / docs.GUIDE).unlink()
             self.assertEqual(docs.main([str(self.root)]), 1)
 
+
+    def test_release_install_extras_and_case(self):
+        text = page(docs.GUIDE).replace('fiberfeatures @', 'fiberfeatures[notebook,zarr] @')
+        self.write(docs.GUIDE, text)
+        self.assertEqual(self.keys(), set())
+
+    def test_unpinned_or_noncanonical_install_fails(self):
+        original = 'python -m pip install "fiberfeatures @ git+https://github.com/CellMigrationLab/fiberfeatures.git@v0.9.0"'
+        for bad in (original.replace('@v0.9.0', ''), original.replace('@v0.9.0', '@main'),
+                    original.replace('@v0.9.0', '@' + 'a' * 40),
+                    original.replace('/CellMigrationLab/', '/other/'),
+                    original.replace('/fiberfeatures.git', '/MorphoObjects.git'),
+                    'pip install fiberfeatures', 'python -m pip install fiberfeatures==0.9.0',
+                    'python -m pip install -e .'):
+            with self.subTest(bad=bad):
+                self.write(docs.GUIDE, page(docs.GUIDE).replace(original, bad))
+                self.assertIn('D2 docs/usage.md::Installation tagged-install', self.keys())
+                self.assertIn('D2 docs/usage.md::Installation shell-example', self.keys())
+
+    def test_other_brick_install_does_not_replace_own(self):
+        self.write(docs.GUIDE, page(docs.GUIDE).replace('fiberfeatures @ git+', 'morphoobjects @ git+').replace('/fiberfeatures.git', '/MorphoObjects.git'))
+        self.assertIn('D2 docs/usage.md::Installation tagged-install', self.keys())
+        self.assertNotIn('D2 docs/usage.md::Installation shell-example', self.keys())
+
+    def test_legacy_setup_py_name(self):
+        self.write('pyproject.toml', '[tool.ruff]\nline-length = 120\n')
+        self.write('setup.py', 'from setuptools import setup\nsetup(name="fiberfeatures")\n')
+        self.assertEqual(self.keys(), set())
+
+    def test_cli_shell_example_belongs_in_advanced(self):
+        for file in docs.REQUIRED:
+            with self.subTest(file=file):
+                self.write(file, page(file) + '\n```bash\nfiberfeatures run RUN --settings settings.toml\n```\n')
+                self.assertTrue(any(key.startswith(f'{docs.GATES[file]} {file}::') and key.endswith('shell-example') for key in self.keys()))
+                self.write(file, page(file))
+
+    def test_python_example_is_required(self):
+        for bad in ('```text\nimport fiberfeatures\n```', '```python\n# example\n```',
+                    '```python\nimport fiberfeatures\n```', '```python\ncall(\n```'):
+            with self.subTest(bad=bad):
+                original = '```python\nimport fiberfeatures\nfiberfeatures.run_folder("RUN")\n```'
+                self.write(docs.GUIDE, page(docs.GUIDE).replace(original, bad))
+                self.assertIn('D2 docs/usage.md::Your first analysis python-example', self.keys())
+
+    def test_local_notebook_link(self):
+        self.write('notebooks/example.ipynb', '{"cells": [{"cell_type": "code", "source": ["pass"]}]}')
+        self.write('tools/gates_register.toml', '[[routes]]\nships = "notebook:notebooks/example.ipynb"\n')
+        self.write(docs.GUIDE, page(docs.GUIDE).replace('No user-facing notebook is available.', '[Open notebook](../notebooks/example.ipynb)'))
+        self.assertEqual(self.keys(), set())
+
+    def test_declared_notebook_cannot_be_omitted(self):
+        self.write('tools/gates_register.toml', '[[routes]]\nships = "notebook:notebooks/example.ipynb"\n')
+        self.assertIn('D2 docs/usage.md::Your first analysis notebook-link', self.keys())
+
+    def test_invalid_notebook_links_fail(self):
+        for link in ('[Open notebook](../notebooks/missing.ipynb)', '[Open notebook](https://example.com/abc.ipynb)',
+                     '[Open notebook](../notebooks/../../outside.ipynb)', '[Open notebook](../notebooks/bad.ipynb)'):
+            with self.subTest(link=link):
+                self.write('notebooks/bad.ipynb', '{"cells": []}')
+                self.write(docs.GUIDE, page(docs.GUIDE).replace('No user-facing notebook is available.', link))
+                self.assertIn('D2 docs/usage.md::Your first analysis notebook-link', self.keys())
+
+    def test_notebook_link_and_absence_conflict(self):
+        self.write('notebooks/example.ipynb', '{"cells": [{"cell_type": "code"}]}')
+        self.write(docs.GUIDE, page(docs.GUIDE).replace('No user-facing notebook is available.', 'No user-facing notebook is available.\n\n[Open notebook](../notebooks/example.ipynb)'))
+        self.assertIn('D2 docs/usage.md::Your first analysis notebook-link', self.keys())
+
+    def test_invalid_route_register_fails(self):
+        self.write('tools/gates_register.toml', 'routes = "invalid"\n')
+        self.assertIn('D2 docs/usage.md::Your first analysis notebook-register', self.keys())
 
 if __name__ == "__main__":
     unittest.main()
