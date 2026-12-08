@@ -1,13 +1,21 @@
-"""Draft D1/D2 entry content checks, offline and limited to explicit Markdown conventions."""
+"""Draft D1/D2 entry content checks, offline and limited to explicit Markdown conventions.
+
+ADR 0016 S1-S7, S9 and S10 (owner decision of 8 December 2026): the release-tag install, the Python
+example, the notebook register, the PyTorch CPU index, protected anchors and the ``[documentation]``
+table of the brick's register. Standard library and the local ``git`` only; no network.
+"""
 
 from __future__ import annotations
 
 import ast
 import json
 import re
+import subprocess
 import tomllib
 from pathlib import Path
 from urllib.parse import unquote
+
+import doc_links
 
 BRICKS = frozenset({
     "morphobricks-preprocessing", "morphobricks-normalization", "cellpatcher",
@@ -15,14 +23,26 @@ BRICKS = frozenset({
     "morphofeature", "morphocoverage",
 })
 SHELL = frozenset({"bash", "sh", "shell", "console", "zsh", "shell-session", "powershell", "cmd"})
+# S7: the one allowed index flag is the PyTorch CPU wheel index, before the requirement, on the same line.
+TORCH_CPU = "https://download.pytorch.org/whl/cpu"
 INSTALL = re.compile(
-    r"python -m pip install ([\"'])([A-Za-z0-9_.-]+)(?:\[[A-Za-z0-9_,.-]+\])?"
-    r" @ git\+https://github\.com/CellMigrationLab/([A-Za-z0-9_.-]+)\.git"
-    r"@v[0-9]+\.[0-9]+\.[0-9]+\1"
+    r"python -m pip install (?:--extra-index-url " + re.escape(TORCH_CPU) + r" )?([\"'])([A-Za-z0-9_.-]+)"
+    r"(?:\[[A-Za-z0-9_,.-]+\])? @ git\+https://github\.com/CellMigrationLab/([A-Za-z0-9_.-]+)\.git"
+    r"@v([0-9]+\.[0-9]+\.[0-9]+)\1"
 )
+# S1: the exact visible line, in Installation, for a version that is not tagged yet.
+UPCOMING = re.compile(r"Upcoming release: v([0-9]+\.[0-9]+\.[0-9]+) is not tagged yet\.")
+TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
+# S2: the marker on the line directly above the checked example, as fiberfeatures' tests/doc_blocks.py reads it.
+EXAMPLE_MARKER = "<!-- usage: first-analysis -->"
+SHELL_OUTS = frozenset({"os.system", "os.popen", "get_ipython"})
 NOTEBOOK = re.compile(r"(?<![!\\])\[[^\]\n]+\]\((\.\./notebooks/[^\s()<>]+\.ipynb)\)")
 NO_NOTEBOOK = "No user-facing notebook is available."
-Block = tuple[str, str, list[str]]
+REGISTER = "tools/gates_register.toml"
+TABLE = "documentation"
+LISTS = ("user_notebooks", "other_notebooks", "protected_anchors")
+KEYS = frozenset({"adopted", *LISTS})
+Block = tuple[str, str, list[str], bool]  # section, language, lines, preceded by EXAMPLE_MARKER
 Problem = tuple[str, str, str, int]
 
 
@@ -31,52 +51,151 @@ def name(value: str) -> str:
     return re.sub(r"[-_.]+", "-", value).lower()
 
 
-def project_name(root: Path) -> str | None:
-    """Read the static project name; support CellPatcher's legacy literal setup.py name."""
+def _setup_keyword(root: Path, keyword: str) -> str | None:
+    tree = ast.parse((root / "setup.py").read_text(encoding="utf-8"))
+    values = {kw.value.value for node in ast.walk(tree) if isinstance(node, ast.Call)
+              and ((isinstance(node.func, ast.Name) and node.func.id == "setup")
+                   or (isinstance(node.func, ast.Attribute) and node.func.attr == "setup"))
+              for kw in node.keywords if kw.arg == keyword and isinstance(kw.value, ast.Constant)
+              and isinstance(kw.value.value, str)}
+    return next(iter(values)) if len(values) == 1 else None
+
+
+def project_metadata(root: Path) -> tuple[str | None, str | None]:
+    """Return the static ``(name, version)``; support CellPatcher's legacy literal ``setup.py``."""
     try:
         pyproject = root / "pyproject.toml"
         data = tomllib.loads(pyproject.read_text(encoding="utf-8")) if pyproject.is_file() else {}
-        value = data.get("project", {}).get("name")
-        if isinstance(value, str):
-            return name(value)
-        tree = ast.parse((root / "setup.py").read_text(encoding="utf-8"))
-        values = {name(kw.value.value) for node in ast.walk(tree) if isinstance(node, ast.Call)
-                  and ((isinstance(node.func, ast.Name) and node.func.id == "setup")
-                       or (isinstance(node.func, ast.Attribute) and node.func.attr == "setup"))
-                  for kw in node.keywords if kw.arg == "name" and isinstance(kw.value, ast.Constant)
-                  and isinstance(kw.value.value, str)}
-        return next(iter(values)) if len(values) == 1 else None
+        project = data.get("project", {})
+        if isinstance(project.get("name"), str):
+            version = project.get("version")
+            return name(project["name"]), version if isinstance(version, str) else None
+        found = _setup_keyword(root, "name")
+        return (name(found) if found else None), _setup_keyword(root, "version")
     except (OSError, ValueError, SyntaxError):
-        return None
+        return None, None
 
 
-def installed_brick(line: str) -> str | None:
-    """Accept only the canonical single-line release-tag install for a known brick."""
+def installed_brick(line: str) -> tuple[str, str] | None:
+    """Return ``(distribution, version)`` of a canonical single-line release-tag install of a known brick."""
     match = INSTALL.fullmatch(line.strip())
     if match is None:
         return None
     package, repo = name(match[2]), name(match[3])
-    return package if package == repo and package in BRICKS else None
+    return (package, match[4]) if package == repo and package in BRICKS else None
 
 
-def python_example(block: Block) -> bool:
-    """Check syntax and presence of an actual statement, not execution or scientific validity."""
-    if block[0] != "Your first analysis" or block[1] != "python":
-        return False
+def git_tags(root: Path) -> list[str] | None:
+    """The brick's ``vX.Y.Z`` tags, read with ``git tag`` in the checkout; None when git cannot list them."""
+    try:
+        result = subprocess.run(["git", "-C", str(root), "tag", "--list"], capture_output=True, text=True,
+                                timeout=60, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0:
+        return None
+    return [tag for tag in result.stdout.split() if TAG.fullmatch(tag)]
+
+
+def _version(text: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in text.split("."))
+
+
+def read_register(root: Path) -> tuple[dict | None, list[str]]:
+    """Return the brick's register (None when absent) and the problems of its ``[documentation]`` table."""
+    path = root / REGISTER
+    if not path.is_file():
+        return None, []
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ValueError) as exc:
+        return {}, [f"{REGISTER} cannot be read: {exc}"]
+    table = data.get(TABLE, {})
+    if not isinstance(table, dict):
+        return data, [f"[{TABLE}] must be a table"]
+    problems = [f"[{TABLE}] unknown key {key!r}" for key in sorted(set(table) - KEYS)]
+    if "adopted" in table and table["adopted"] is not True:
+        problems.append(f"[{TABLE}] adopted must be true (opted in) or absent (inactive), not {table['adopted']!r}")
+    for key in LISTS:
+        value = table.get(key, [])
+        if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+            problems.append(f"[{TABLE}] {key} must be a list of strings")
+    return data, problems
+
+
+def adopted(register: dict | None) -> bool:
+    """S10: D1/D2 are active in a brick only when its register says ``[documentation] adopted = true``."""
+    table = (register or {}).get(TABLE, {})
+    return isinstance(table, dict) and table.get("adopted") is True
+
+
+def _strings(register: dict | None, key: str) -> list[str]:
+    table = (register or {}).get(TABLE, {})
+    value = table.get(key, []) if isinstance(table, dict) else []
+    return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
+
+
+def public_names(root: Path, register: dict | None, project: str | None) -> tuple[str | None, set[str] | None]:
+    """Return the brick's import package and the literal ``__all__`` of its ``__init__.py``, read statically."""
+    brick = (register or {}).get("brick", {})
+    brick = brick if isinstance(brick, dict) else {}
+    package = brick.get("package")
+    if not isinstance(package, str):
+        package = project.replace("-", "_") if project else None
+    if package is None:
+        return None, None
+    try:
+        init = root / str(brick.get("source", "src")) / package / "__init__.py"
+        for node in ast.parse(init.read_text(encoding="utf-8")).body:
+            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "__all__" for t in node.targets):
+                names = ast.literal_eval(node.value)
+                if isinstance(names, (list, tuple)) and all(isinstance(n, str) for n in names):
+                    return package, set(names)
+    except (OSError, ValueError, SyntaxError):
+        pass
+    return package, None
+
+
+def _dotted(node: ast.AST) -> str:
+    if isinstance(node, ast.Attribute):
+        return f"{_dotted(node.value)}.{node.attr}"
+    return node.id if isinstance(node, ast.Name) else ""
+
+
+def example_problem(block: Block, package: str | None, public: set[str] | None) -> str | None:
+    """S2: the example is marked, parses, imports the brick and calls one of its public names; no shell-outs."""
+    if not block[3]:
+        return f"Put {EXAMPLE_MARKER} on the line directly above the example; the brick's tests run that block."
     try:
         tree = ast.parse("\n".join(block[2]))
     except (SyntaxError, ValueError):
-        return False
-    return any(isinstance(node, ast.Call) for node in ast.walk(tree))
+        return "The python example does not parse."
+    if package is None or public is None:
+        return "Cannot read the literal __all__ of the brick's package (<source>/<package>/__init__.py)."
+    modules, functions = set(), set()
+    for node in ast.walk(tree):
+        imported = [alias.name for alias in node.names] if isinstance(node, ast.Import) else (
+            [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
+        if any(module.split(".")[0] == "subprocess" for module in imported):
+            return "The example must not use subprocess."
+        if isinstance(node, ast.Import):
+            modules.update(alias.asname or package for alias in node.names if alias.name == package)
+        elif isinstance(node, ast.ImportFrom) and node.module == package and not node.level:
+            functions.update(alias.asname or alias.name for alias in node.names if alias.name in public)
+    calls = [node.func for node in ast.walk(tree) if isinstance(node, ast.Call)]
+    if any(_dotted(func) in SHELL_OUTS for func in calls):
+        return "The example must not shell out (os.system, os.popen, get_ipython)."
+    if any((isinstance(f, ast.Name) and f.id in functions)
+           or (isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id in modules
+               and f.attr in public) for f in calls):
+        return None
+    return f"The example must import {package} and call a name of its __all__."
 
 
-def notebook_exists(root: Path, link: str) -> bool:
-    """A guide link must resolve to a non-empty local notebook containing a code cell."""
+def notebook_exists(root: Path, relative: str) -> bool:
+    """A notebook path (relative to the root) names a local notebook under ``notebooks/`` with a code cell."""
     try:
-        target = unquote(link, errors="strict")
-        if any(c in target for c in (":", "?", "#", "\\", "\x00")):
-            return False
-        path = (root / "docs" / target).resolve()
+        path = (root / relative).resolve()
         if not path.is_relative_to((root / "notebooks").resolve()) or not path.is_relative_to(root):
             return False
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -86,54 +205,109 @@ def notebook_exists(root: Path, link: str) -> bool:
         return False
 
 
-def declared_notebooks(root: Path) -> set[str]:
-    """Return the declared notebook routes; do not infer a user route from arbitrary test notebooks."""
-    register = root / "tools/gates_register.toml"
-    if not register.exists():
-        return set()
-    data = tomllib.loads(register.read_text(encoding="utf-8"))
-    routes = data.get("routes", [])
-    if not isinstance(routes, list) or not all(isinstance(row, dict) for row in routes):
-        raise ValueError("routes must be a list of tables")
-    return {str(row["ships"]).removeprefix("notebook:") for row in routes
-            if str(row.get("ships", "")).startswith("notebook:")}
+def notebook_register(root: Path, register: dict | None) -> list[str]:
+    """S6: every notebook under ``notebooks/`` is classified once, as a user notebook or another notebook."""
+    if register is None:
+        return [f"No {REGISTER}: the brick cannot show which notebooks are user-facing."]
+    table = register.get(TABLE, {})
+    if not isinstance(table, dict) or "user_notebooks" not in table or "other_notebooks" not in table:
+        return [f"[{TABLE}] must list user_notebooks and other_notebooks (either may be empty)."]
+    user, other = _strings(register, "user_notebooks"), _strings(register, "other_notebooks")
+    problems = [f"{path} is listed twice" for path in sorted(set(user) & set(other))]
+    problems += [f"{path} is not a notebook with a code cell under notebooks/" for path in user
+                 if not notebook_exists(root, path)]
+    problems += [f"{path} does not exist" for path in other if not (root / path).is_file()]
+    folder = root / "notebooks"
+    found = {path.relative_to(root).as_posix() for path in folder.rglob("*.ipynb")
+             if ".ipynb_checkpoints" not in path.parts} if folder.is_dir() else set()
+    problems += [f"{path} is in neither user_notebooks nor other_notebooks"
+                 for path in sorted(found - set(user) - set(other))]
+    return problems
 
 
-def content_findings(root: Path, file: str, blocks: list[Block], prose: list[str]) -> list[Problem]:
+def install_problems(version: str | None, versions: list[str], prose: list[str], tags: list[str] | None) -> list[str]:
+    """S1: the brick's install tag equals its package version and exists, or is marked as the upcoming release."""
+    if version is None:
+        return ["Cannot read the static package version ([project].version or setup.py version=)."]
+    problems = [f"Install tag v{found} differs from the package version {version}."
+                for found in sorted(set(versions)) if found != version]
+    marked = {match[1] for line in prose if (match := UPCOMING.fullmatch(line.strip()))}
+    if tags is None:
+        return problems + ["Cannot list the brick's git tags (git tag); D2 never skips this check."]
+    if not tags:
+        return problems + ["The checkout holds no vX.Y.Z tag: fetch the tags (git fetch --tags) before D2."]
+    if f"v{version}" in tags:
+        if marked:
+            problems.append(f"v{version} exists: remove the 'Upcoming release' line.")
+    elif marked != {version}:
+        problems.append(f"v{version} is not a tag of the brick: tag it, or write exactly "
+                        f"'Upcoming release: v{version} is not tagged yet.'")
+    elif _version(version) <= max(_version(tag[1:]) for tag in tags):
+        problems.append(f"v{version} is not newer than every existing tag, so it is not the upcoming release.")
+    return problems
+
+
+def notebook_problems(root: Path, register: dict | None, prose: list[str]) -> list[tuple[str, str]]:
+    """S6: the register classifies the notebooks; the guide links a user notebook or states there is none."""
+    problems = [("notebook-register", detail) for detail in notebook_register(root, register)]
+    if problems:
+        return problems
+    links = [unquote(match[1]).removeprefix("../") for line in prose for match in NOTEBOOK.finditer(line)]
+    absent = any(line.strip() == NO_NOTEBOOK for line in prose)
+    user = set(_strings(register, "user_notebooks"))
+    if user and not (links and all(link in user for link in links) and not absent):
+        return [("notebook-link", "Link a notebook of [documentation] user_notebooks, and only those; state no absence.")]
+    if not user and (links or not absent):
+        return [("notebook-link", f"No user notebook is listed: write exactly '{NO_NOTEBOOK}' and link no notebook.")]
+    return []
+
+
+def content_findings(root: Path, file: str, blocks: list[Block], prose: dict[str, list[str]],
+                     register: dict | None) -> list[Problem]:
     """Check canonical installs, Python-first examples and notebook discovery."""
     problems: list[Problem] = []
-    installs: set[str] = set()
+    versions: list[str] = []
     bad_shell: dict[str, int] = {}
-    for section, language, lines in blocks:
+    project, version = project_metadata(root)
+    for section, language, lines, _ in blocks:
         if language not in SHELL:
             continue
         for line in lines:
             if not line.strip() or line.lstrip().startswith("#"):
                 continue
-            package = installed_brick(line)
-            if package is None:
+            found = installed_brick(line)
+            if found is None:
                 bad_shell[section] = bad_shell.get(section, 0) + 1
-            elif section == "Installation":
-                installs.add(package)
+            elif section == "Installation" and found[0] == project:
+                versions.append(found[1])
     for section, count in sorted(bad_shell.items()):
         problems.append((section, "shell-example", f"{count} noncanonical shell line(s): keep only tagged brick pip installs; move CLI and development commands to advanced documentation.", count))
     if file != "docs/usage.md":
         return problems
-    project = project_name(root)
-    if project not in BRICKS or project not in installs:
+    if project not in BRICKS or not versions:
         problems.append(("Installation", "tagged-install", "Include the current brick's tagged GitHub pip install in a shell fence; package identity must match static packaging metadata.", 1))
-    if not any(python_example(block) for block in blocks):
-        problems.append(("Your first analysis", "python-example", "Include a non-empty, syntactically valid python fenced example; CLI examples belong in advanced documentation.", 1))
-    links = [match[1] for line in prose for match in NOTEBOOK.finditer(line)]
-    absent = any(line.strip() == NO_NOTEBOOK for line in prose)
-    try:
-        declared = declared_notebooks(root)
-    except (OSError, ValueError, TypeError) as exc:
-        problems.append(("Your first analysis", "notebook-register", f"Cannot inspect existing notebook routes: {exc}", 1))
-        declared = {"<unreadable register>"}
-    # When routes are declared, the link must name one of them, not any notebook with a code cell.
-    linked = any(notebook_exists(root, link) and (not declared or unquote(link).removeprefix("../") in declared)
-                 for link in links)
-    if (not linked and (not absent or declared)) or (linked and absent):
-        problems.append(("Your first analysis", "notebook-link", "Link directly to a local user notebook, or state 'No user-facing notebook is available.' only when no notebook route is declared.", 1))
+    else:
+        for detail in install_problems(version, versions, prose.get("Installation", []), git_tags(root)):
+            problems.append(("Installation", "install-tag", detail, 1))
+    examples = [block for block in blocks if block[0] == "Your first analysis" and block[1] == "python"]
+    detail = example_problem(examples[0], *public_names(root, register, project)) if examples else (
+        "Include a python fenced example; CLI examples belong in advanced documentation.")
+    if detail is not None:
+        problems.append(("Your first analysis", "python-example", detail, 1))
+    for rule, detail in notebook_problems(root, register, prose.get("Your first analysis", [])):
+        problems.append(("Your first analysis", rule, detail, 1))
+    return problems
+
+
+def protected_anchors(root: Path, register: dict | None) -> list[str]:
+    """S9: each ``path#anchor`` the register protects (anchors generated references use) still resolves."""
+    problems: list[str] = []
+    cache: dict = {}
+    for entry in _strings(register, "protected_anchors"):
+        if "#" not in entry or entry.startswith("#"):
+            problems.append(f"{entry}: name an anchor as path#anchor")
+            continue
+        problem = doc_links.resolve(root, root / "README.md", entry, cache)
+        if problem is not None:
+            problems.append(problem)
     return problems

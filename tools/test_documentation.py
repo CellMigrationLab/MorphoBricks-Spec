@@ -3,12 +3,27 @@
 import contextlib
 import io
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "gates"))
 import documentation as docs
+
+INSTALL = 'python -m pip install "fiberfeatures @ git+https://github.com/CellMigrationLab/fiberfeatures.git@v0.9.0"'
+EXAMPLE = '<!-- usage: first-analysis -->\n```python\nimport fiberfeatures\nfiberfeatures.run_folder("RUN")\n```'
+REGISTER = '[brick]\npackage = "fiberfeatures"\n\n[documentation]\nadopted = true\n'
+
+
+def register(user=(), other=(), extra=""):
+    """A brick register whose [documentation] table lists these notebooks."""
+    return REGISTER + f"user_notebooks = {list(user)!r}\nother_notebooks = {list(other)!r}\n".replace("'", '"') + extra
+
+
+def git(root, *args):
+    subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.org", *args],
+                   check=True, capture_output=True)
 
 
 def page(name: str) -> str:
@@ -21,9 +36,9 @@ def page(name: str) -> str:
         if name == docs.README and heading == "Get started":
             body = "[Read the entry guide](docs/usage.md)."
         if name == docs.GUIDE and heading == "Installation":
-            body = '```bash\npython -m pip install "fiberfeatures @ git+https://github.com/CellMigrationLab/fiberfeatures.git@v0.9.0"\n```'
+            body = f"Install the released brick with pip:\n\n```bash\n{INSTALL}\n```"
         if name == docs.GUIDE and heading == "Your first analysis":
-            body = "```python\nimport fiberfeatures\nfiberfeatures.run_folder(\"RUN\")\n```\n\nNo user-facing notebook is available."
+            body = f"Run the folder workflow on your data:\n\n{EXAMPLE}\n\nNo user-facing notebook is available."
         chunks.append(f"## {heading}\n\n{body}")
     return "\n\n".join(chunks) + "\n"
 
@@ -33,7 +48,13 @@ class DocumentationTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        self.write("pyproject.toml", '[project]\nname = "fiberfeatures"\n')
+        self.write("pyproject.toml", '[project]\nname = "fiberfeatures"\nversion = "0.9.0"\n')
+        self.write("src/fiberfeatures/__init__.py", '__all__ = ["run_folder"]\n')
+        self.write("tools/gates_register.toml", register())
+        git(self.root, "init", "-q")
+        git(self.root, "commit", "-q", "--allow-empty", "-m", "fixture")
+        git(self.root, "tag", "v0.8.0")
+        git(self.root, "tag", "v0.9.0")
         for name in docs.REQUIRED:
             self.write(name, page(name))
         self.write("docs/images/application.svg", '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><circle cx="5" cy="5" r="3"/></svg>')
@@ -255,7 +276,7 @@ class DocumentationTests(unittest.TestCase):
 
     def test_legacy_setup_py_name(self):
         self.write('pyproject.toml', '[tool.ruff]\nline-length = 120\n')
-        self.write('setup.py', 'from setuptools import setup\nsetup(name="fiberfeatures")\n')
+        self.write('setup.py', 'from setuptools import setup\nsetup(name="fiberfeatures", version="0.9.0")\n')
         self.assertEqual(self.keys(), set())
 
     def test_cli_shell_example_belongs_in_advanced(self):
@@ -269,18 +290,18 @@ class DocumentationTests(unittest.TestCase):
         for bad in ('```text\nimport fiberfeatures\n```', '```python\n# example\n```',
                     '```python\nimport fiberfeatures\n```', '```python\ncall(\n```'):
             with self.subTest(bad=bad):
-                original = '```python\nimport fiberfeatures\nfiberfeatures.run_folder("RUN")\n```'
-                self.write(docs.GUIDE, page(docs.GUIDE).replace(original, bad))
+                self.write(docs.GUIDE, page(docs.GUIDE).replace(EXAMPLE, bad))
                 self.assertIn('D2 docs/usage.md::Your first analysis python-example', self.keys())
 
     def test_local_notebook_link(self):
         self.write('notebooks/example.ipynb', '{"cells": [{"cell_type": "code", "source": ["pass"]}]}')
-        self.write('tools/gates_register.toml', '[[routes]]\nships = "notebook:notebooks/example.ipynb"\n')
+        self.write('tools/gates_register.toml', register(user=['notebooks/example.ipynb']))
         self.write(docs.GUIDE, page(docs.GUIDE).replace('No user-facing notebook is available.', '[Open notebook](../notebooks/example.ipynb)'))
         self.assertEqual(self.keys(), set())
 
     def test_declared_notebook_cannot_be_omitted(self):
-        self.write('tools/gates_register.toml', '[[routes]]\nships = "notebook:notebooks/example.ipynb"\n')
+        self.write('notebooks/example.ipynb', '{"cells": [{"cell_type": "code", "source": ["pass"]}]}')
+        self.write('tools/gates_register.toml', register(user=['notebooks/example.ipynb']))
         self.assertIn('D2 docs/usage.md::Your first analysis notebook-link', self.keys())
 
     def test_invalid_notebook_links_fail(self):
@@ -288,21 +309,25 @@ class DocumentationTests(unittest.TestCase):
                      '[Open notebook](../notebooks/../../outside.ipynb)', '[Open notebook](../notebooks/bad.ipynb)'):
             with self.subTest(link=link):
                 self.write('notebooks/bad.ipynb', '{"cells": []}')
+                self.write('tools/gates_register.toml', register(other=['notebooks/bad.ipynb']))
                 self.write(docs.GUIDE, page(docs.GUIDE).replace('No user-facing notebook is available.', link))
                 self.assertIn('D2 docs/usage.md::Your first analysis notebook-link', self.keys())
 
     def test_notebook_link_and_absence_conflict(self):
         self.write('notebooks/example.ipynb', '{"cells": [{"cell_type": "code"}]}')
+        self.write('tools/gates_register.toml', register(user=['notebooks/example.ipynb']))
         self.write(docs.GUIDE, page(docs.GUIDE).replace('No user-facing notebook is available.', 'No user-facing notebook is available.\n\n[Open notebook](../notebooks/example.ipynb)'))
         self.assertIn('D2 docs/usage.md::Your first analysis notebook-link', self.keys())
 
-    def test_invalid_route_register_fails(self):
-        self.write('tools/gates_register.toml', 'routes = "invalid"\n')
-        self.assertIn('D2 docs/usage.md::Your first analysis notebook-register', self.keys())
+    def test_invalid_register_fails(self):
+        for text in ('routes = [\n', '[documentation]\nadopted = "yes"\n', REGISTER + 'user_notebooks = "x"\n',
+                     REGISTER + 'baseline = true\n', 'documentation = 1\n'):
+            with self.subTest(text=text):
+                self.write('tools/gates_register.toml', text)
+                self.assertIn('D2 tools/gates_register.toml::[documentation] register', self.keys())
 
     # Regression tests from the review of PR #107 (8 December 2026).
     def test_isolated_mode_runs(self):
-        import subprocess
         script = Path(__file__).resolve().parent / "gates" / "documentation.py"
         result = subprocess.run([sys.executable, "-I", str(script), str(self.root)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -313,9 +338,8 @@ class DocumentationTests(unittest.TestCase):
         self.assertEqual(self.keys(), set())
 
     def test_python_example_in_list_item_passes(self):
-        original = '```python\nimport fiberfeatures\nfiberfeatures.run_folder("RUN")\n```'
-        nested = '1. Run it:\n\n   ```python\n   import fiberfeatures\n   fiberfeatures.run_folder("RUN")\n   ```'
-        self.write(docs.GUIDE, page(docs.GUIDE).replace(original, nested))
+        nested = '1. Run it:\n\n   <!-- usage: first-analysis -->\n   ```python\n   import fiberfeatures\n   fiberfeatures.run_folder("RUN")\n   ```'
+        self.write(docs.GUIDE, page(docs.GUIDE).replace(EXAMPLE, nested))
         self.assertEqual(self.keys(), set())
 
     def test_html_block_cannot_supply_heading(self):
@@ -333,13 +357,13 @@ class DocumentationTests(unittest.TestCase):
     def test_link_must_name_a_declared_notebook(self):
         self.write('notebooks/example.ipynb', '{"cells": [{"cell_type": "code", "source": ["pass"]}]}')
         self.write('notebooks/scratch.ipynb', '{"cells": [{"cell_type": "code", "source": ["pass"]}]}')
-        self.write('tools/gates_register.toml', '[[routes]]\nships = "notebook:notebooks/example.ipynb"\n')
+        self.write('tools/gates_register.toml', register(user=['notebooks/example.ipynb'], other=['notebooks/scratch.ipynb']))
         self.write(docs.GUIDE, page(docs.GUIDE).replace('No user-facing notebook is available.', '[Open notebook](../notebooks/scratch.ipynb)'))
         self.assertIn('D2 docs/usage.md::Your first analysis notebook-link', self.keys())
 
     def test_setup_py_without_pyproject(self):
         (self.root / 'pyproject.toml').unlink()
-        self.write('setup.py', 'from setuptools import setup\nsetup(name="fiberfeatures")\n')
+        self.write('setup.py', 'from setuptools import setup\nsetup(name="fiberfeatures", version="0.9.0")\n')
         self.assertEqual(self.keys(), set())
 
     def test_install_outside_installation_does_not_count(self):
@@ -348,6 +372,168 @@ class DocumentationTests(unittest.TestCase):
         text = text.replace(install, "See below.").replace("## Before you start\n\nA real explanation.", "## Before you start\n\n" + install)
         self.write(docs.GUIDE, text)
         self.assertIn('D2 docs/usage.md::Installation tagged-install', self.keys())
+
+    # ADR 0016 S1-S7, S9, S10 (owner decision of 8 December 2026).
+    def test_s1_install_tag_must_equal_version_and_exist(self):
+        for bad in (INSTALL.replace("@v0.9.0", "@v9.9.9"), INSTALL.replace("@v0.9.0", "@v0.8.0")):
+            with self.subTest(bad=bad):
+                self.write(docs.GUIDE, page(docs.GUIDE).replace(INSTALL, bad))
+                self.assertIn("D2 docs/usage.md::Installation install-tag", self.keys())
+
+    def test_s1_untagged_version_needs_upcoming_marker(self):
+        self.write("pyproject.toml", '[project]\nname = "fiberfeatures"\nversion = "0.10.0"\n')
+        text = page(docs.GUIDE).replace("@v0.9.0", "@v0.10.0")
+        self.write(docs.GUIDE, text)
+        self.assertIn("D2 docs/usage.md::Installation install-tag", self.keys())
+        marked = text.replace("Install the released brick with pip:", "Upcoming release: v0.10.0 is not tagged yet.\n\nInstall the brick with pip:")
+        self.write(docs.GUIDE, marked)
+        self.assertEqual(self.keys(), set())
+        for bad in ("Upcoming release: v0.11.0 is not tagged yet.", "upcoming release: v0.10.0 is not tagged yet.",
+                    "<!-- Upcoming release: v0.10.0 is not tagged yet. -->"):
+            with self.subTest(bad=bad):
+                self.write(docs.GUIDE, marked.replace("Upcoming release: v0.10.0 is not tagged yet.", bad))
+                self.assertIn("D2 docs/usage.md::Installation install-tag", self.keys())
+
+    def test_s1_marker_refused_when_tag_exists_or_version_is_old(self):
+        marker = "Upcoming release: v0.9.0 is not tagged yet.\n\n"
+        self.write(docs.GUIDE, page(docs.GUIDE).replace("Install the released", marker + "Install the released"))
+        self.assertIn("D2 docs/usage.md::Installation install-tag", self.keys())
+        git(self.root, "tag", "-d", "v0.9.0")
+        git(self.root, "tag", "v1.0.0")
+        self.assertIn("D2 docs/usage.md::Installation install-tag", self.keys())
+
+    def test_s1_tags_must_be_readable(self):
+        git(self.root, "tag", "-d", "v0.8.0", "v0.9.0")
+        self.assertIn("D2 docs/usage.md::Installation install-tag", self.keys())
+        import shutil
+        shutil.rmtree(self.root / ".git")
+        self.assertIn("D2 docs/usage.md::Installation install-tag", self.keys())
+
+    def test_s2_public_call_forms_pass(self):
+        for code in ("from fiberfeatures import run_folder\nrun_folder('RUN')",
+                     "import fiberfeatures as ff\nresult = ff.run_folder('RUN')\nprint(result)"):
+            with self.subTest(code=code):
+                example = f"<!-- usage: first-analysis -->\n```python\n{code}\n```"
+                self.write(docs.GUIDE, page(docs.GUIDE).replace(EXAMPLE, example))
+                self.assertEqual(self.keys(), set())
+
+    def test_s2_example_must_call_the_brick(self):
+        for code in ('print("hello")', "import fiberfeatures\nfiberfeatures._private('RUN')",
+                     "import subprocess\nimport fiberfeatures\nsubprocess.run(['fiberfeatures', 'run'])\nfiberfeatures.run_folder('R')",
+                     "import os\nimport fiberfeatures\nos.system('fiberfeatures run')\nfiberfeatures.run_folder('R')",
+                     "from fiberfeatures.cli import main\nmain()", "import numpy\nnumpy.zeros(3)"):
+            with self.subTest(code=code):
+                example = f"<!-- usage: first-analysis -->\n```python\n{code}\n```"
+                self.write(docs.GUIDE, page(docs.GUIDE).replace(EXAMPLE, example))
+                self.assertIn("D2 docs/usage.md::Your first analysis python-example", self.keys())
+
+    def test_s2_marker_and_all_required(self):
+        self.write(docs.GUIDE, page(docs.GUIDE).replace("<!-- usage: first-analysis -->\n", ""))
+        self.assertIn("D2 docs/usage.md::Your first analysis python-example", self.keys())
+        self.write(docs.GUIDE, page(docs.GUIDE))
+        self.write("src/fiberfeatures/__init__.py", "from .api import run_folder\n")
+        self.assertIn("D2 docs/usage.md::Your first analysis python-example", self.keys())
+
+    def test_s3_every_fence_is_labelled(self):
+        for file in docs.REQUIRED:
+            with self.subTest(file=file):
+                self.write(file, page(file) + "\n## Notes\n\nThe command below runs the brick.\n\n```\nfiberfeatures run RUN\n```\n")
+                self.assertIn(f"{docs.GATES[file]} {file}::Notes unlabelled-fence", self.keys())
+                self.write(file, page(file) + "\n## Notes\n\nThe output looks like this.\n\n```text\nOK\n```\n")
+                self.assertEqual(self.keys(), set())
+                self.write(file, page(file))
+
+    def test_s4_placeholders_and_marks_are_empty(self):
+        for body in ("TODO: write this section.", ".", "<br>", "- TBD, see later notes", "Coming soon: more text here.",
+                     "See below.", "```python\nprint('only code here')\n```"):
+            with self.subTest(body=body):
+                self.write(docs.README, page(docs.README).replace("## Limitations\n\nA real explanation.", f"## Limitations\n\n{body}"))
+                self.assertIn("D1 README.md::Limitations empty-section", self.keys())
+
+    def test_s5_local_links_and_images_resolve(self):
+        self.write("docs/advanced/guide.md", "# Guide\n\n## Folder input\n\nText.\n")
+        good = "## Documentation\n\nSee [the guide](docs/advanced/guide.md#folder-input) and ![A real cell](docs/images/application.svg)."
+        base = page(docs.README).replace("## Documentation\n\nA real explanation.", good)
+        self.write(docs.README, base)
+        self.assertEqual(self.keys(), set())
+        for bad in ("docs/advanced/missing.md", "docs/advanced/guide.md#no-such-anchor", "../outside.md"):
+            with self.subTest(bad=bad):
+                self.write(docs.README, base.replace("docs/advanced/guide.md#folder-input", bad))
+                self.assertIn("D1 README.md::Documentation broken-link", self.keys())
+        self.write(docs.README, base.replace("](docs/images/application.svg).", "](docs/images/missing.png)."))
+        self.assertIn("D1 README.md::Documentation broken-link", self.keys())
+        self.write(docs.README, page(docs.README))
+        self.write(docs.GUIDE, page(docs.GUIDE).replace("## Change the settings\n\nA real explanation.", "## Change the settings\n\nSee [the settings](advanced/settings.md) for details."))
+        self.assertIn("D2 docs/usage.md::Change the settings broken-link", self.keys())
+
+    def test_s6_register_is_required(self):
+        (self.root / "tools/gates_register.toml").unlink()
+        self.assertIn("D2 docs/usage.md::Your first analysis notebook-register", self.keys())
+        self.write("tools/gates_register.toml", REGISTER)
+        self.assertIn("D2 docs/usage.md::Your first analysis notebook-register", self.keys())
+
+    def test_s6_unclassified_notebook_blocks_absence_statement(self):
+        self.write("notebooks/Workflow.ipynb", '{"cells": [{"cell_type": "code", "source": ["pass"]}]}')
+        self.assertIn("D2 docs/usage.md::Your first analysis notebook-register", self.keys())
+        self.write("tools/gates_register.toml", register(other=["notebooks/Workflow.ipynb"]))
+        self.assertEqual(self.keys(), set())
+        self.write("tools/gates_register.toml", register(user=["notebooks/Workflow.ipynb"]))
+        self.assertIn("D2 docs/usage.md::Your first analysis notebook-link", self.keys())
+
+    def test_s6_only_user_notebooks_are_linked(self):
+        self.write("notebooks/verify.ipynb", '{"cells": [{"cell_type": "code", "source": ["pass"]}]}')
+        self.write("tools/gates_register.toml", register(other=["notebooks/verify.ipynb"]))
+        self.write(docs.GUIDE, page(docs.GUIDE).replace("No user-facing notebook is available.", "[Open notebook](../notebooks/verify.ipynb)"))
+        self.assertIn("D2 docs/usage.md::Your first analysis notebook-link", self.keys())
+        self.write("tools/gates_register.toml", register(user=["notebooks/verify.ipynb"], other=["notebooks/verify.ipynb"]))
+        self.assertIn("D2 docs/usage.md::Your first analysis notebook-register", self.keys())
+        self.write("tools/gates_register.toml", register(other=["notebooks/gone.ipynb"]))
+        self.assertIn("D2 docs/usage.md::Your first analysis notebook-register", self.keys())
+
+    def test_s7_pytorch_cpu_index_only(self):
+        cpu = INSTALL.replace("install ", "install --extra-index-url https://download.pytorch.org/whl/cpu ")
+        self.write(docs.GUIDE, page(docs.GUIDE).replace(INSTALL, cpu))
+        self.assertEqual(self.keys(), set())
+        for bad in (cpu.replace("/whl/cpu", "/whl/cu121"), cpu.replace("download.pytorch.org", "example.org"),
+                    INSTALL + " --extra-index-url https://download.pytorch.org/whl/cpu",
+                    cpu.replace("/whl/cpu ", "/whl/cpu \\\n    "),
+                    INSTALL.replace("install ", "install --index-url https://download.pytorch.org/whl/cpu ")):
+            with self.subTest(bad=bad):
+                self.write(docs.GUIDE, page(docs.GUIDE).replace(INSTALL, bad))
+                self.assertIn("D2 docs/usage.md::Installation shell-example", self.keys())
+
+    def test_s9_advanced_index_is_linked_when_present(self):
+        self.write("docs/advanced/README.md", "# Advanced\n\nIndex.\n")
+        self.assertIn("D1 README.md::Documentation advanced-index", self.keys())
+        for link in ("docs/advanced/README.md", "./docs/advanced/README.md", "docs/advanced/"):
+            with self.subTest(link=link):
+                self.write(docs.README, page(docs.README).replace("## Documentation\n\nA real explanation.", f"## Documentation\n\nRead [the advanced documentation]({link}) next."))
+                self.assertEqual(self.keys(), set())
+
+    def test_s9_protected_anchors_resolve(self):
+        self.write("docs/README.md", "# Docs\n\n## Analysis guides\n\nList.\n")
+        self.write("tools/gates_register.toml", register(extra='protected_anchors = ["docs/README.md#analysis-guides"]\n'))
+        self.assertEqual(self.keys(), set())
+        for bad in ("docs/README.md#index", "docs/README.md", "docs/gone.md#analysis-guides"):
+            with self.subTest(bad=bad):
+                self.write("tools/gates_register.toml", register(extra=f'protected_anchors = ["{bad}"]\n'))
+                self.assertIn("D2 tools/gates_register.toml::[documentation] protected-anchor", self.keys())
+
+    def test_s10_inactive_until_the_register_opts_in(self):
+        self.write(docs.README, "# Old README\n")
+        for text in (register().replace("adopted = true\n", ""), "[brick]\npackage = \"fiberfeatures\"\n"):
+            with self.subTest(text=text):
+                self.write("tools/gates_register.toml", text)
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    self.assertEqual(docs.main([str(self.root)]), 0)
+                    self.assertEqual(docs.main([str(self.root), "--audit"]), 1)
+                self.assertIn("inactive", out.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.write("tools/gates_register.toml", register())
+            self.assertEqual(docs.main([str(self.root)]), 1)
+            self.write("tools/gates_register.toml", register().replace("adopted = true", "adopted = false"))
+            self.assertEqual(docs.main([str(self.root)]), 1)
 
 
 if __name__ == "__main__":
