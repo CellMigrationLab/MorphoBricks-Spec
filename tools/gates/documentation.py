@@ -12,11 +12,14 @@ from __future__ import annotations
 
 import argparse
 import re
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote
 
-import documentation_usage
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # ``python -I`` does not add the script's folder
+
+import documentation_usage  # noqa: E402
 
 README = "README.md"
 GUIDE = "docs/usage.md"
@@ -45,6 +48,10 @@ GATES = {README: "D1", GUIDE: "D2"}
 ATX = re.compile(r"^(#{1,6})[ \t]+(.+?)\s*$")
 FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})(.*)$")
 RAW_BLOCK = re.compile(r"^\s*<(details|div|pre|script|style|textarea|table|section|article|figure)\b[^>]*>", re.I)
+# Any other CommonMark type-6 HTML block start: raw HTML up to the next blank line, never Markdown.
+HTML_BLOCK = re.compile(
+    r"^[ ]{0,3}</?(address|aside|blockquote|center|dd|dir|dl|dt|fieldset|footer|form|h[1-6]|header|hr|li|main|"
+    r"nav|ol|p|summary|ul)(?:\s|/?>|$)", re.I)
 # The required link uses this deliberately simple, portable Markdown form.
 GUIDE_LINK = re.compile(r"(?<![!\\])\[[^\]\n]+\]\((?:\./)?docs/usage\.md\)")
 # One portable, standalone inline Markdown image; not a linked badge or HTML.
@@ -152,7 +159,12 @@ def parse_page(text: str) -> Page:
     comment = False
     comment_line = 0
     raw: tuple[str, int, int] | None = None
+    html = False
+    indent = 0
     for number, line in enumerate(text.splitlines(), 1):
+        if html:
+            html = bool(line.strip())
+            continue
         if fence is not None:
             char, length, _ = fence
             if re.fullmatch(rf"[ \t]*{re.escape(char)}{{{length},}}[ \t]*", line):
@@ -162,7 +174,8 @@ def parse_page(text: str) -> Page:
                 block = None
             else:
                 if block is not None:
-                    block[2].append(line)
+                    # CommonMark: remove up to the opening fence's indentation from each content line.
+                    block[2].append(line[min(indent, len(line) - len(line.lstrip(" "))):])
                 if current is not None and substantive(line):
                     current.has_content = True
             continue
@@ -183,6 +196,7 @@ def parse_page(text: str) -> Page:
             token, info = match.groups()
             if token[0] == "~" or "`" not in info:
                 fence = token[0], len(token), number
+                indent = len(clean) - len(clean.lstrip(" "))
                 language = info.strip().split(maxsplit=1)
                 block = (current.title if current else "<page>", language[0].lower() if language else "", [])
                 continue
@@ -193,6 +207,9 @@ def parse_page(text: str) -> Page:
             depth -= len(re.findall(rf"</{tag}\s*>", clean, re.I))
             if depth > 0:
                 raw = tag, number, depth
+            continue
+        if not comment and HTML_BLOCK.match(clean):
+            html = True
             continue
         # A required heading must start at column zero in the original source,
         # not become a heading after stripping a preceding comment.
@@ -302,7 +319,7 @@ def findings(root: Path) -> list[Issue]:
         try:
             if not path.resolve().is_relative_to(root):
                 raise OSError("path escapes the brick root")
-            text = path.read_text(encoding="utf-8")
+            text = path.read_text(encoding="utf-8-sig")  # a BOM is valid UTF-8
         except (OSError, UnicodeError, RuntimeError) as exc:
             issues.append(Issue(GATES[name], name, "<page>", "unreadable", 1, str(exc)))
             continue

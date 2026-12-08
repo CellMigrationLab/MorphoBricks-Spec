@@ -300,5 +300,55 @@ class DocumentationTests(unittest.TestCase):
         self.write('tools/gates_register.toml', 'routes = "invalid"\n')
         self.assertIn('D2 docs/usage.md::Your first analysis notebook-register', self.keys())
 
+    # Regression tests from the review of PR #107 (8 December 2026).
+    def test_isolated_mode_runs(self):
+        import subprocess
+        script = Path(__file__).resolve().parent / "gates" / "documentation.py"
+        result = subprocess.run([sys.executable, "-I", str(script), str(self.root)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_utf8_bom_passes(self):
+        path = self.root / docs.README
+        path.write_bytes(b"\xef\xbb\xbf" + path.read_bytes())
+        self.assertEqual(self.keys(), set())
+
+    def test_python_example_in_list_item_passes(self):
+        original = '```python\nimport fiberfeatures\nfiberfeatures.run_folder("RUN")\n```'
+        nested = '1. Run it:\n\n   ```python\n   import fiberfeatures\n   fiberfeatures.run_folder("RUN")\n   ```'
+        self.write(docs.GUIDE, page(docs.GUIDE).replace(original, nested))
+        self.assertEqual(self.keys(), set())
+
+    def test_html_block_cannot_supply_heading(self):
+        for tag in ("p", "center", "blockquote"):
+            with self.subTest(tag=tag):
+                text = page(docs.README).replace("## Limitations\n\nA real explanation.", f"<{tag}>\n## Limitations\nRaw HTML.\n</{tag}>")
+                self.write(docs.README, text)
+                self.assertIn("D1 README.md::Limitations missing-section", self.keys())
+
+    def test_html_block_ends_at_blank_line(self):
+        text = page(docs.README).replace("## Limitations", '<p align="center">Intro</p>\n\n## Limitations')
+        self.write(docs.README, text)
+        self.assertEqual(self.keys(), set())
+
+    def test_link_must_name_a_declared_notebook(self):
+        self.write('notebooks/example.ipynb', '{"cells": [{"cell_type": "code", "source": ["pass"]}]}')
+        self.write('notebooks/scratch.ipynb', '{"cells": [{"cell_type": "code", "source": ["pass"]}]}')
+        self.write('tools/gates_register.toml', '[[routes]]\nships = "notebook:notebooks/example.ipynb"\n')
+        self.write(docs.GUIDE, page(docs.GUIDE).replace('No user-facing notebook is available.', '[Open notebook](../notebooks/scratch.ipynb)'))
+        self.assertIn('D2 docs/usage.md::Your first analysis notebook-link', self.keys())
+
+    def test_setup_py_without_pyproject(self):
+        (self.root / 'pyproject.toml').unlink()
+        self.write('setup.py', 'from setuptools import setup\nsetup(name="fiberfeatures")\n')
+        self.assertEqual(self.keys(), set())
+
+    def test_install_outside_installation_does_not_count(self):
+        text = page(docs.GUIDE)
+        install = text[text.index("```bash"):text.index("```\n", text.index("```bash") + 3) + 3]
+        text = text.replace(install, "See below.").replace("## Before you start\n\nA real explanation.", "## Before you start\n\n" + install)
+        self.write(docs.GUIDE, text)
+        self.assertIn('D2 docs/usage.md::Installation tagged-install', self.keys())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -34,7 +34,8 @@ def name(value: str) -> str:
 def project_name(root: Path) -> str | None:
     """Read the static project name; support CellPatcher's legacy literal setup.py name."""
     try:
-        data = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+        pyproject = root / "pyproject.toml"
+        data = tomllib.loads(pyproject.read_text(encoding="utf-8")) if pyproject.is_file() else {}
         value = data.get("project", {}).get("name")
         if isinstance(value, str):
             return name(value)
@@ -85,16 +86,17 @@ def notebook_exists(root: Path, link: str) -> bool:
         return False
 
 
-def declared_notebooks(root: Path) -> bool:
-    """Use existing route declarations; do not infer a user route from arbitrary test notebooks."""
+def declared_notebooks(root: Path) -> set[str]:
+    """Return the declared notebook routes; do not infer a user route from arbitrary test notebooks."""
     register = root / "tools/gates_register.toml"
     if not register.exists():
-        return False
+        return set()
     data = tomllib.loads(register.read_text(encoding="utf-8"))
     routes = data.get("routes", [])
     if not isinstance(routes, list) or not all(isinstance(row, dict) for row in routes):
         raise ValueError("routes must be a list of tables")
-    return any(str(row.get("ships", "")).startswith("notebook:") for row in routes)
+    return {str(row["ships"]).removeprefix("notebook:") for row in routes
+            if str(row.get("ships", "")).startswith("notebook:")}
 
 
 def content_findings(root: Path, file: str, blocks: list[Block], prose: list[str]) -> list[Problem]:
@@ -122,13 +124,16 @@ def content_findings(root: Path, file: str, blocks: list[Block], prose: list[str
         problems.append(("Installation", "tagged-install", "Include the current brick's tagged GitHub pip install in a shell fence; package identity must match static packaging metadata.", 1))
     if not any(python_example(block) for block in blocks):
         problems.append(("Your first analysis", "python-example", "Include a non-empty, syntactically valid python fenced example; CLI examples belong in advanced documentation.", 1))
-    linked = any(notebook_exists(root, match[1]) for line in prose for match in NOTEBOOK.finditer(line))
+    links = [match[1] for line in prose for match in NOTEBOOK.finditer(line)]
     absent = any(line.strip() == NO_NOTEBOOK for line in prose)
     try:
         declared = declared_notebooks(root)
     except (OSError, ValueError, TypeError) as exc:
         problems.append(("Your first analysis", "notebook-register", f"Cannot inspect existing notebook routes: {exc}", 1))
-        declared = True
+        declared = {"<unreadable register>"}
+    # When routes are declared, the link must name one of them, not any notebook with a code cell.
+    linked = any(notebook_exists(root, link) and (not declared or unquote(link).removeprefix("../") in declared)
+                 for link in links)
     if (not linked and (not absent or declared)) or (linked and absent):
         problems.append(("Your first analysis", "notebook-link", "Link directly to a local user notebook, or state 'No user-facing notebook is available.' only when no notebook route is declared.", 1))
     return problems

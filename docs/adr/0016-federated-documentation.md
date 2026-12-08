@@ -101,7 +101,9 @@ When the shared and per-brick essential documents are reviewed, build a unified 
 
 Publication is not a prerequisite for standalone package documentation. Each repository stays the source of truth; edit at the source, not in generated site pages.
 
-### D-G. Consistent notebooks and owner-maintained shared cells (proposed next implementation)
+### D-G. Consistent notebooks and owner-maintained shared cells (deferred until after the coordinated release)
+
+**Deferred.** Owner decision of 8 December 2026 (release brief, Phase 3): nothing in this section is implemented before the coordinated release. It records the planned design; it is not a requirement on any brick or notebook today.
 
 The same operation must be presented consistently wherever it appears. Extend ADR 0014's one-core, one-orchestration and thin-wrapper principles to notebook composition. Do not make a new scientific pipeline in a notebook or duplicate a shared workflow in different bricks.
 
@@ -155,7 +157,7 @@ Inventory all notebooks, distinguish real user workflows from verification/bench
 2. Pilot D1/D2 on FiberFeatures using its existing illustrative figures, guides, generated references and example tests. Move existing detailed material into the advanced layer by default, keeping protected paths indexed until a safe physical migration is possible. Move CLI guides to advanced. Record findings and the migration/anchor map. Review the actual text with the owner.
 3. In a separate MorphoFeature change, establish the five common pages and cross-links. Do not create links to unpublished targets. Review shared terminology and version policy before removing repeated explanations.
 4. After the pilot is accepted, integrate and vendor the gate using the existing machinery and migrate the remaining bricks individually. Preserve unrelated work and verify the full local and CI checks. Owner review precedes merging each migration.
-5. In a separate notebook change, inventory and canonicalise preprocessing and MorphoCoverage shared cells, define bindings and release pins, and implement/pilot the shared composition check described in D-G.
+5. Deferred until after the coordinated release (see D-G): in a separate notebook change, inventory and canonicalise preprocessing and MorphoCoverage shared cells, define bindings and release pins, and implement/pilot the shared composition check described in D-G.
 6. Extend the standard to the later navigation destinations and LLM discovery only when the initial reading path works. Consider more mechanical checks from existing declarations and tests rather than introducing a new independent documentation model.
 7. Plan and implement the combined website separately.
 
@@ -167,4 +169,4 @@ Rejected for now: a new shared-docs repository; a central copy of every manual; 
 
 ## Verification of this proposal
 
-The updated draft checker and its tests were run locally on 8 December 2026 with `python -I -m unittest discover -s tools -v`: 50 synthetic tests passed, including tagged installations, Python examples and notebook links. Their uploaded Git blobs are checked against the tested bytes. No full Spec suite, complete-brick conformance run, gate runner integration, notebook synchronisation implementation, website build or rollout is claimed. The scanner's limitations are documented in the companion standard.
+The updated draft checker and its tests were run locally on 8 December 2026 with `python -I -m unittest discover -s tools -p test_documentation.py -v`: 50 synthetic tests passed, including tagged installations, Python examples and notebook links. Their uploaded Git blobs are checked against the tested bytes. No full Spec suite, complete-brick conformance run, gate runner integration, notebook synchronisation implementation, website build or rollout is claimed. The scanner's limitations are documented in the companion standard.
