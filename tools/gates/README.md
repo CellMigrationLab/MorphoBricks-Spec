@@ -20,6 +20,14 @@ S9). A defect or a new need is fixed in the Spec, then every brick re-pins.
 import `numpy`/`pandas` when they compare arrays or tables, and `notebooks.py` needs `nbclient`, `nbformat` and
 `ipykernel`. Python 3.11 or newer.
 
+**Run the gates on Python 3.11** whenever the verdict counts: brick CI, the owner's local gate,
+release evidence and every baseline written or lowered. The scripts run on 3.11 or newer, but G5's
+clone sizes are not the same on every version: 3.12 tokenizes f-strings differently (PEP 701). G2
+compares those sizes exactly, so a baseline written on one version can fail on another
+([#103](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/103)). The brick baselines
+are in 3.11 sizes. Never grow or regenerate a baseline to absorb a version difference; until G5's
+sizes are made version-independent, a run on another version is not evidence.
+
 ## In a brick
 
 What the brick keeps, beside this folder:
