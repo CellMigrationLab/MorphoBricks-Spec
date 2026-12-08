@@ -45,6 +45,13 @@ The vendored runtime module `src/<pkg>/_brick_settings.py` has its own pin, `src
 | MorphoEmbed | `ce7c0c7` (blob `e191968`) | on `main` |
 | MorphoCoverage | `a86653b` (blob `e191968`, the same bytes) | on `main` |
 
+**Not re-vendored in the coordinated release** (owner decision of 8 December 2026). The Spec's
+`tools/brick_settings.py` changed after blob `e191968`: `save_settings` now keeps a file's mode
+instead of leaving it at 0600 (Spec issue #61). Vendored into preprocessing, the new helpers
+duplicate its `_io.py` writer, so G5 reports 4 new problems there. The release keeps blob
+`e191968` in every brick, and `vendor_settings.py` is not run for it: its default is `HEAD`. The
+re-vendor follows the release, together with the removal of preprocessing's duplicate.
+
 ## The gates (ADR 0014 S9)
 
 The shared gates `tools/gates/` have their own pin, `tools/gates.PIN`, written by
