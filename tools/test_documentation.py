@@ -708,6 +708,77 @@ class DocumentationTests(unittest.TestCase):
         self.write(docs.GUIDE, page(docs.GUIDE).replace(settings, f"{settings}\n\n> ```text\n> OK\n> ```\n\nMore text after the quote."))
         self.assertEqual(self.keys(), set())
 
+    # Spec issue 111: low residuals after #107.
+    def test_s3_unprompted_command_in_a_prompted_session_is_not_output(self):
+        self.write("pyproject.toml", '[project]\nname = "fiberfeatures"\nversion = "0.9.0"\n\n'
+                                     '[project.scripts]\nfibers = "fiberfeatures.cli:main"\n')
+        for language in ("console", "shell-session"):
+            for line in ("fiberfeatures run RUN", "fibers run RUN", "python -m fiberfeatures RUN",
+                         "pip install -e .", "./fibers run RUN", "morphoobjects run RUN"):
+                with self.subTest(language=language, line=line):
+                    self.write(docs.GUIDE, page(docs.GUIDE).replace(
+                        f"```bash\n{INSTALL}", f"```{language}\n$ {INSTALL}\nSuccessfully installed fiberfeatures-0.9.0\n{line}"))
+                    self.assertIn("D2 docs/usage.md::Installation shell-example", self.keys())
+        # Output, however long, still passes.
+        output = "Collecting fiberfeatures\n  Cloning https://github.com/CellMigrationLab/fiberfeatures.git\n" \
+                 "  Running command git clone -q\nSuccessfully installed fiberfeatures-0.9.0"
+        self.write(docs.GUIDE, page(docs.GUIDE).replace(f"```bash\n{INSTALL}", f"```console\n$ {INSTALL}\n{output}"))
+        self.assertEqual(self.keys(), set())
+
+    def test_s3_fences_in_nested_blockquotes_are_checked(self):
+        settings = "## Change the settings\n\nA real explanation."
+        for fence, rule in ((">> ```bash\n>> fiberfeatures run RUN\n>> ```", "shell-example"),
+                            ("> > ```bash\n> > fiberfeatures run RUN\n> > ```", "shell-example"),
+                            (">>> ```\n>>> fiberfeatures run RUN\n>>> ```", "unlabelled-fence"),
+                            ("> Note:\n>\n>> ```sh\n>> fiberfeatures run RUN", "shell-example")):
+            with self.subTest(fence=fence):
+                self.write(docs.GUIDE, page(docs.GUIDE).replace(settings, f"{settings}\n\n{fence}"))
+                self.assertIn(f"D2 docs/usage.md::Change the settings {rule}", self.keys())
+        for fence in (">> ```text\n>> OK\n>> ```", ">> ```console\n>> $ " + INSTALL + "\n>> ```",
+                      ">> ```text\n>> OK\n> ```bash\n> fiberfeatures run RUN"):
+            with self.subTest(fence=fence):
+                # the last: the inner quote ends at a one-level line, which is quoted prose, not its fence
+                self.write(docs.GUIDE, page(docs.GUIDE).replace(settings, f"{settings}\n\n{fence}\n\nMore text."))
+                keys = self.keys()
+                if fence.endswith("RUN"):
+                    self.assertIn("D2 docs/usage.md::Change the settings shell-example", keys)
+                else:
+                    self.assertEqual(keys, set())
+
+    def test_s1_codeload_www_poetry_and_pixi_installs_hold_the_tag(self):
+        limitations = "## Limitations\n\nA real explanation."
+        for line in ("pip install https://codeload.github.com/CellMigrationLab/fiberfeatures/zip/refs/tags/v9.9.9",
+                     "pip install https://codeload.github.com/CellMigrationLab/fiberfeatures/tar.gz/v9.9.9",
+                     'pip install "git+https://www.github.com/CellMigrationLab/fiberfeatures@v9.9.9"',
+                     'pip install "fiberfeatures @ git+https://www.github.com/CellMigrationLab/fiberfeatures.git@v9.9.9"',
+                     "poetry add fiberfeatures==9.9.9", "poetry add fiberfeatures@^9.9.9",
+                     "pixi add --pypi fiberfeatures==9.9.9", "pdm add fiberfeatures==9.9.9"):
+            with self.subTest(line=line):
+                self.write(docs.README, page(docs.README).replace(limitations, f"{limitations} Or use `{line}` today."))
+                self.assertIn("D1 README.md::<page> install-tag", self.keys())
+        for line in ("pip install https://codeload.github.com/CellMigrationLab/fiberfeatures/zip/refs/tags/v0.9.0",
+                     'pip install "git+https://www.github.com/CellMigrationLab/fiberfeatures@v0.9.0"',
+                     "poetry add fiberfeatures@^0.9.0", "pixi add --pypi fiberfeatures==0.9.0",
+                     "poetry add morphoobjects==9.9.9"):
+            with self.subTest(line=line):
+                self.write(docs.README, page(docs.README).replace(limitations, f"{limitations} Or use `{line}` today."))
+                self.assertEqual(self.keys(), set())
+
+    # Independent review of PR 114.
+    def test_s3_output_lines_that_are_not_exact_commands_pass(self):
+        for output in ("Python 3.11.9 detected", "Set up complete.", "Source distribution built",
+                       "fiberfeatures 0.9.0 installed", "Make sure to restart the kernel."):
+            with self.subTest(output=output):
+                self.write(docs.GUIDE, page(docs.GUIDE).replace(f"```bash\n{INSTALL}", f"```console\n$ {INSTALL}\n{output}"))
+                self.assertEqual(self.keys(), set())
+
+    def test_s1_an_at_sign_in_prose_is_not_a_pin(self):
+        limitations = "## Limitations\n\nA real explanation."
+        for text in ("To install, write to fiberfeatures@2lab.org.", "We install via the fiberfeatures@1.0 API of napari.",
+                     "Use `poetry add fiberfeatures@0.9.0` today."):
+            with self.subTest(text=text):
+                self.write(docs.README, page(docs.README).replace(limitations, f"{limitations} {text}"))
+                self.assertEqual(self.keys(), set())
 
 if __name__ == "__main__":
     unittest.main()
