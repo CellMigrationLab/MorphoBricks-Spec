@@ -440,18 +440,66 @@ def _names_code(strings: Iterable[str], code: str) -> bool:
     return any(pattern.search(text) for text in strings)
 
 
+def _shipped_target(data: Mapping, ships: str) -> str | None:
+    """Return the callable a ``script:`` or ``entry-point:`` route's ``pyproject.toml`` line names, else None.
+
+    ``toy = "toy.cli:main"`` gives ``main``; ``"toy.flow:Provider.run"`` gives ``run``.
+    """
+    kind, _, rest = ships.partition(":")
+    if kind == "script":
+        target = data.get("scripts", {}).get(rest)
+    elif kind == "entry-point":
+        group, _, name = rest.rpartition(":")
+        target = data.get("entry-points", {}).get(group, {}).get(name)
+    else:
+        return None
+    attribute = str(target or "").partition(":")[2].split("[")[0].strip()
+    return attribute.rsplit(".", 1)[-1] or None
+
+
+def route_drivers(brick: Brick) -> dict[str, tuple[set[str], str | None]]:
+    """Return, for each route a row or a refusal names, ``(callables that run it, notebook file)``.
+
+    Only that route's own metadata (Spec issue 109): its ``[route_callables]`` entry, its row's
+    ``callables``, the callable its ``pyproject.toml`` script or entry point names, and for a notebook
+    its file. Another route's callable never runs it: a Python-only test does not run the CLI.
+    """
+    project = tomllib.loads((brick.root / "pyproject.toml").read_text(encoding="utf-8")).get("project", {})
+    callables = brick.register.get("route_callables", {})
+    rows = {route["name"]: route for route in brick.register.get("routes", [])}
+    names = set(callables) | set(rows) | {name for refusal in brick.register.get("refusals", [])
+                                          for name in refusal.get("applies_to", [])}
+    drivers = {}
+    for name in names:
+        row = rows.get(name, {})
+        ships = str(row.get("ships", ""))
+        found = set(row.get("callables", [])) | ({callables[name]} if name in callables else set())
+        target = _shipped_target(project, ships)
+        found |= {target} if target else set()
+        drivers[name] = (found, Path(ships.partition(":")[2]).name if ships.startswith("notebook:") else None)
+    return drivers
+
+
+def _runs(driver: tuple[set[str], str | None], called: set[str], strings: set[str]) -> bool:
+    """Return whether a test that calls ``called`` and writes ``strings`` runs the route of ``driver``."""
+    found, notebook = driver
+    return bool(called & found) or bool(notebook and any(text.endswith(notebook) for text in strings))
+
+
 def route_findings(brick: Brick) -> list[Finding]:
     """G10: return each shipped route without its row, each row without a test that runs it, each refusal untested.
 
-    A route's test runs it when it (or a helper or fixture of its file) calls a ``[route_callables]``
-    callable or one of the row's own ``callables`` (a notebook's steps class), or, for a notebook,
-    names the notebook's file (audit F27). A refusal is tested on a route when
-    a test both reaches the route's callable and names the registered code (audit F28).
+    A route's test runs it when it (or a helper or fixture of its file) calls one of that route's own
+    callables (:func:`route_drivers`: its ``[route_callables]`` entry, its row's ``callables``, the
+    target of its script or entry point) or, for a notebook, names the notebook's file (audit F27). A
+    callable of another route does not count (Spec issue 109). A refusal is tested on a route when a
+    test both runs the route so and names the registered code (audit F28).
     """
     functions, units = _test_functions(brick.tests), _test_units(brick.tests)
     rows = {route["name"]: route for route in brick.register.get("routes", [])}
     where = brick.register_name
     callables = brick.register.get("route_callables", {})
+    drivers = route_drivers(brick)
     reached = {key: _reach(node, units[key.split("::")[0]], brick.package) for key, node in functions.items()}
     findings = [Finding("G10", where, "<routes>", f"route {name} not registered", 1,
                         f"{name}: a shipped route the register omits (add its row and its test)")
@@ -460,17 +508,8 @@ def route_findings(brick: Brick) -> list[Finding]:
         unknown = [test for test in route.get("tests", []) if test not in functions]
         if unknown:
             brick.problems.append(f"G10 register: route {name} names tests that do not exist: {unknown}")
-        ships = str(route.get("ships", ""))
-        notebook = Path(ships.partition(":")[2]).name if ships.startswith("notebook:") else None
-
-        drivers = set(callables.values()) | set(route.get("callables", []))
-
-        def runs(test: str) -> bool:
-            called, strings, _ = reached[test]
-            return bool(called & drivers) or bool(
-                notebook and any(text.endswith(notebook) for text in strings))
-
-        if not [test for test in route.get("tests", []) if test in functions and runs(test)]:
+        if not [test for test in route.get("tests", []) if test in functions
+                and _runs(drivers[name], *reached[test][:2])]:
             findings.append(Finding("G10", where, "<routes>", f"route {name} untested", 1,
                                     f"{name}: no route-equivalence test that runs it"))
     for refusal in brick.register.get("refusals", []):
@@ -481,7 +520,7 @@ def route_findings(brick: Brick) -> list[Finding]:
                 continue
             called, strings, _ = reached[test]
             if _names_code(strings, refusal["code"]):
-                routes |= {route for route, name in callables.items() if name in called}
+                routes |= {route for route in refusal["applies_to"] if _runs(drivers[route], called, strings)}
         missing = sorted(set(refusal["applies_to"]) - routes)
         if missing:
             what = f"refusal {refusal['code']} {refusal.get('rule', '')}".rstrip()
@@ -519,31 +558,48 @@ def gate_tests(brick: Brick) -> set[str]:
     return named
 
 
+def _passes_counted(suite: ElementTree.Element) -> int | None:
+    """Return how many passes a ``<testsuite>``'s counts give (``tests`` less the others), None without counts."""
+    try:
+        return int(suite.get("tests", "")) - sum(int(suite.get(name, 0)) for name in ("failures", "errors", "skipped"))
+    except ValueError:
+        return None
+
+
 def test_report_problems(brick: Brick, report: Path) -> list[str]:
     """G1: return each test the register names that did not run and pass in a JUnit XML report.
 
-    ``pytest --junitxml=report.xml`` writes one; a skipped, failed or missing test fails the gate.
+    ``pytest --junitxml=report.xml`` writes one; a failed, errored, skipped, xfailed or missing
+    (deselected) test fails the gate. A test is a pass only if its suite ran it: a suite that lists
+    more tests without an outcome than its counts say passed (``pytest --setup-only`` or
+    ``--setup-plan`` list every test and run none) passes none of them (Spec issue 109).
     """
     if not report.is_file():
         return [f"G1: no test report at {report}; the gates cannot prove the route tests ran"]
     outcomes: dict[str, str] = {}
-    for case in ElementTree.parse(report).getroot().iter("testcase"):
-        parts = case.get("classname", "").split(".")
-        name = case.get("name", "").split("[")[0]
-        for split in range(len(parts), 0, -1):  # ``tests.test_x.TestClass`` -> ``tests/test_x.py::TestClass``
-            file = "/".join(parts[:split]) + ".py"
-            if (brick.root / file).is_file():
-                key = "::".join([file, *parts[split:], name])
-                break
-        else:
-            continue
-        status = "passed"
-        for child in case:
-            if child.tag in {"skipped", "failure", "error"}:
-                status = child.tag
-        if outcomes.get(key, "passed") == "passed":
-            outcomes[key] = status
+    for suite in ElementTree.parse(report).getroot().iter("testsuite"):
+        cases = suite.findall("testcase")
+        counted = _passes_counted(suite)
+        listed = sum(not any(child.tag in {"skipped", "failure", "error"} for child in case) for case in cases)
+        unrun = counted is not None and listed > counted
+        for case in cases:
+            parts = case.get("classname", "").split(".")
+            name = case.get("name", "").split("[")[0]
+            for split in range(len(parts), 0, -1):  # ``tests.test_x.TestClass`` -> ``tests/test_x.py::TestClass``
+                file = "/".join(parts[:split]) + ".py"
+                if (brick.root / file).is_file():
+                    key = "::".join([file, *parts[split:], name])
+                    break
+            else:
+                continue
+            status = "did not run" if unrun else "passed"
+            for child in case:
+                if child.tag in {"skipped", "failure", "error"}:
+                    status = "xfailed" if child.get("type") == "pytest.xfail" else child.tag
+            if outcomes.get(key, "passed") == "passed":
+                outcomes[key] = status
     return [f"G1: the gate test {test} {outcomes.get(test, 'did not run')}"
+            + (" (its suite counts fewer passes than the tests it lists)" if outcomes.get(test) == "did not run" else "")
             for test in sorted(gate_tests(brick)) if outcomes.get(test) != "passed"]
 
 

@@ -52,7 +52,9 @@ python tools/gates/gates.py --check-against origin/main --test-report report.xml
   backticks (see [Owner decisions](#owner-decisions-g2)), printed with the decision. A `REF` that is not
   available fails;
 - `--test-report XML`: G1, every test the gates rely on (route rows, refusals, fast-variant tests) passed in a
-  JUnit report (`pytest --junitxml=report.xml`); skipped, failed or absent fails;
+  JUnit report (`pytest --junitxml=report.xml`); skipped, xfailed, failed, errored or absent (deselected)
+  fails, and so does a test its suite lists without running it (`pytest --setup-only`: the suite's counts show
+  fewer passes than the tests it lists);
 - `--lower-baseline`: lower entries to the code and drop fixed ones; it never adds or raises an entry. Like
   `--write-baseline`, it exits 1 while a problem that is never baselined (G1, G3, the register) remains;
 - `--rename OLD=NEW` (repeatable): move the entries of `file::function` `OLD` (and its methods) to `NEW` when
@@ -226,10 +228,12 @@ it with `--lower-baseline`), so the baseline always equals the code.
   types and is left to review.
 - **G9 (register):** every notebook is run or excluded with a `why`; `notebooks.py` runs them.
 - **G10:** each shipped route has its register row and a test that runs it: the test, or a helper or fixture of
-  its file at any depth, **calls** a `[route_callables]` callable or one of the row's own `callables` (or hands
-  it to a call, `cli_refusal(main, argv)`), or, for a notebook, names the notebook's file. A reference is not
+  its file at any depth, **calls** one of **that route's own** callables: its `[route_callables]` entry, its
+  row's `callables` or the target of its `pyproject.toml` script or entry point (or hands it to a call,
+  `cli_refusal(main, argv)`), or, for a notebook, names the notebook's file. Another route's callable does not
+  count: a Python-only test does not run the CLI or a notebook row (Spec issue 109). A reference is not
   a call (`assert main` runs nothing), and `subprocess.run` does not reach a route called `run`. Each declared
-  refusal is reached on every route that applies it by a test that calls the route's callable **and** names
+  refusal is reached on every route that applies it by a test that runs that route so **and** names
   the code. Every route callable is defined in the package; a test the register names exists. With
   `--test-report`, each passed. G10 checks that the routes are run, not that their outputs are compared (the
   shared comparison is `equivalence.py`'s; S10 G14 checks that it is used).

@@ -11,7 +11,8 @@ their findings, which a brick baselines like any other (G2).
 - G13 :func:`refusal_code_findings`: every ``ENTRY_*`` / ``RUN_FOLDER_*`` code written in the package
   or the register is one the accepted ADRs define (``refusal_codes.toml``); a superseded code is named.
 - G14 :func:`comparison_findings`: each route row has a test that compares through the shared
-  ``equivalence`` helpers (``assert_routes_identical``, or ``route_differences`` asserted empty),
+  ``equivalence`` helpers (``assert_routes_identical``, or ``route_differences`` asserted empty, never
+  an assertion that requires a difference or one whose failure is expected),
   and every output a ``Volatile(files=...)`` leaves out is in the register with a ``why``.
 
 What these static checks cannot prove (S10): that a route test fed the routes the same input, that
@@ -164,18 +165,86 @@ def _is(node: ast.AST, aliases: Mapping[str, str], name: str) -> bool:
     return called == name or called.endswith("." + name)
 
 
-def compares(nodes: Iterable[ast.AST], aliases: Mapping[str, str]) -> bool:
-    """Return whether these nodes compare routes through the shared helpers, the result never discarded.
+NEUTRALISERS = frozenset({"raises", "assertRaises", "assertRaisesRegex", "suppress"})
+"""G14: a ``with`` whose context is one of these (``pytest.raises(AssertionError)``) turns a failed
+comparison into a pass; a comparison inside it requires a difference."""
+CAUGHT = frozenset({"AssertionError", "Exception", "BaseException"})
 
-    ``assert_routes_identical(...)`` asserts itself; ``route_differences(...)`` counts only inside an
-    ``assert`` (``assert not route_differences(...)``, ``assert route_differences(...) == []``).
+
+def _catches(node: ast.AST | None) -> bool:
+    """Return whether an exception type (a name, a tuple, None for a bare ``except``) catches an ``AssertionError``."""
+    if node is None:
+        return True
+    names = node.elts if isinstance(node, ast.Tuple) else [node]
+    return any(scan.dotted(name, {}).rsplit(".", 1)[-1] in CAUGHT for name in names)
+
+
+def _neutralised(node: ast.AST) -> set[int]:
+    """Return the ids of the nodes where a failed assertion is expected or swallowed.
+
+    The body of ``with pytest.raises(AssertionError)`` / ``self.assertRaises(AssertionError)`` /
+    ``contextlib.suppress(AssertionError)`` (``Exception`` or ``BaseException`` too), and of a ``try``
+    with an ``except`` that catches one (a bare ``except`` too).
+    """
+    inside: set[int] = set()
+    for outer in ast.walk(node):
+        body: list[ast.AST] = []
+        if isinstance(outer, (ast.With, ast.AsyncWith)) and any(
+                isinstance(item.context_expr, ast.Call)
+                and scan.dotted(item.context_expr.func, {}).rsplit(".", 1)[-1] in NEUTRALISERS
+                and any(_catches(arg) for arg in item.context_expr.args)
+                for item in outer.items):
+            body = outer.body
+        elif isinstance(outer, ast.Try) and any(_catches(handler.type) for handler in outer.handlers):
+            body = outer.body
+        inside |= {id(n) for statement in body for n in ast.walk(statement)}
+    return inside
+
+
+def _asserts_no_difference(test: ast.AST, aliases: Mapping[str, str]) -> bool:
+    """Return whether an ``assert``'s test is true exactly when ``route_differences(...)`` is empty.
+
+    ``not route_differences(...)``, ``route_differences(...) == []`` (either side) and
+    ``len(route_differences(...)) == 0`` (either side); nothing else (``assert route_differences(...)``
+    requires a difference, ``... is not None`` or ``... or True`` asserts nothing about it).
+    """
+    def differences(node: ast.AST) -> bool:
+        return isinstance(node, ast.Call) and _is(node.func, aliases, DIFFERENCES)
+
+    def counted(node: ast.AST) -> bool:
+        return (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "len"
+                and len(node.args) == 1 and not node.keywords and differences(node.args[0]))
+
+    if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+        return differences(test.operand)
+    if isinstance(test, ast.Compare) and len(test.ops) == 1 and isinstance(test.ops[0], ast.Eq):
+        for one, other in ((test.left, test.comparators[0]), (test.comparators[0], test.left)):
+            if differences(one) and isinstance(other, ast.List) and not other.elts:
+                return True
+            if counted(one) and isinstance(other, ast.Constant) and type(other.value) is int and other.value == 0:
+                return True
+    return False
+
+
+def compares(nodes: Iterable[ast.AST], aliases: Mapping[str, str]) -> bool:
+    """Return whether these nodes assert that the routes agree, through the shared helpers.
+
+    ``assert_routes_identical(...)`` asserts itself; ``route_differences(...)`` counts only when an
+    ``assert`` requires it empty (``assert not route_differences(...)``, ``assert route_differences(...) == []``,
+    ``assert len(route_differences(...)) == 0``). An assertion that requires a difference, asserts
+    something else about the result, or sits where its failure is expected or swallowed
+    (``with pytest.raises(AssertionError)``, ``except AssertionError``) is not a comparison (Spec issue 109).
+    A static check: it does not prove the routes were given the same input.
     """
     for node in nodes:
+        expected = _neutralised(node)
+        asserted = {id(n) for inner in ast.walk(node) if isinstance(inner, ast.Assert) for n in ast.walk(inner.test)}
         for inner in ast.walk(node):
-            if isinstance(inner, ast.Call) and _is(inner.func, aliases, COMPARE):
+            if id(inner) in expected:
+                continue
+            if isinstance(inner, ast.Call) and _is(inner.func, aliases, COMPARE) and id(inner) not in asserted:
                 return True
-            if isinstance(inner, ast.Assert) and any(isinstance(n, ast.Call) and _is(n.func, aliases, DIFFERENCES)
-                                                     for n in ast.walk(inner.test)):
+            if isinstance(inner, ast.Assert) and _asserts_no_difference(inner.test, aliases):
                 return True
     return False
 

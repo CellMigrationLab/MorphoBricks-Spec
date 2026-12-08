@@ -143,6 +143,7 @@ CLEAN = {
     "tests/test_routes.py": '''\
         import pytest
         from equivalence import assert_routes_identical
+        from notebooks import run_notebook
 
         from toy import run
         from toy.cli import main
@@ -151,7 +152,8 @@ CLEAN = {
         def test_cli_equals_python(tmp_path):
             path = tmp_path / "x.txt"
             path.write_text("x")
-            assert_routes_identical({"cli": main(["toy", str(path)]), "python": run(str(path))})
+            assert_routes_identical({"cli": main(["toy", str(path)]), "python": run(str(path)),
+                                     "notebook": run_notebook("notebooks/demo.ipynb")})
             path.write_text("")
             for route in (lambda: run(str(path)), lambda: main(["toy", str(path)])):
                 with pytest.raises(ValueError, match="E_EMPTY"):
@@ -408,8 +410,11 @@ class RouteGate(Toy):
     def test_a_refusal_untested_on_a_route_is_refused(self) -> None:
         self.write("tests/test_routes.py", "from toy import run\n\n\ndef test_cli_equals_python():\n"
                                            "    assert run('x') == 'E_EMPTY'\n")
-        self.assertEqual(self.keys("G10"), ["G10 tools/gates_register.toml::<refusals> refusal E_EMPTY empty table"])
-        self.assertEqual(self.findings()[0][-1].size, 1)  # tested on python, not on cli
+        # a Python-only test runs neither the CLI nor the notebook row (Spec issue 109)
+        self.assertEqual(self.keys("G10"), ["G10 tools/gates_register.toml::<refusals> refusal E_EMPTY empty table",
+                                            "G10 tools/gates_register.toml::<routes> route cli untested",
+                                            "G10 tools/gates_register.toml::<routes> route notebook untested"])
+        self.assertEqual(self.findings()[0][0].size, 1)  # tested on python, not on cli
 
     def test_naming_a_test_that_does_not_exist_is_a_problem(self) -> None:
         self.write("tests/test_routes.py", "def test_other():\n    pass\n")
@@ -620,7 +625,8 @@ class ReviewRegressions(Toy):
                                            "    assert main(['toy']) != 'E_EMPTY'\n")
         found = [f for f in self.findings()[0] if f.gate == "G10"]
         self.assertEqual([(f.key, f.size) for f in found],
-                         [("G10 tools/gates_register.toml::<refusals> refusal E_EMPTY empty table", 1)])
+                         [("G10 tools/gates_register.toml::<refusals> refusal E_EMPTY empty table", 1),
+                          ("G10 tools/gates_register.toml::<routes> route notebook untested", 1)])  # issue 109
 
     def test_a_non_finite_limit_fails(self) -> None:
         self.write("tools/gates_register.toml", REGISTER + "\n[limits]\nsimilarity = nan\n")
@@ -878,6 +884,7 @@ class ExternalAuditRegressions(Toy):
 
     def test_f27_a_dispatch_table_of_route_helpers_is_followed(self) -> None:
         self.write("tests/test_routes.py", textwrap.dedent("""\
+            from notebooks import run_notebook
             from toy import run
             from toy.cli import main
 
@@ -890,12 +897,16 @@ class ExternalAuditRegressions(Toy):
                 return main(["toy", path])
 
 
-            ROUTES = {"python": _python, "cli": _cli}
+            def _notebook(path):
+                return run_notebook("notebooks/demo.ipynb")
+
+
+            ROUTES = {"python": _python, "cli": _cli, "notebook": _notebook}
 
 
             def test_cli_equals_python(tmp_path):
                 results = [route(str(tmp_path)) for route in ROUTES.values()]
-                assert results[0] == results[1] != "E_EMPTY"
+                assert results[0] == results[1] == results[2] != "E_EMPTY"
             """))
         self.assertEqual(self.keys("G10"), [])
         self.write("tests/test_routes.py", "from toy import run\nfrom toy.cli import main\n\n\nROUTES = [run, main]\n\n\n"
