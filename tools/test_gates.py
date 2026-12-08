@@ -143,6 +143,7 @@ CLEAN = {
     "tests/test_routes.py": '''\
         import pytest
         from equivalence import assert_routes_identical
+        from notebooks import run_notebook
 
         from toy import run
         from toy.cli import main
@@ -151,7 +152,8 @@ CLEAN = {
         def test_cli_equals_python(tmp_path):
             path = tmp_path / "x.txt"
             path.write_text("x")
-            assert_routes_identical({"cli": main(["toy", str(path)]), "python": run(str(path))})
+            assert_routes_identical({"cli": main(["toy", str(path)]), "python": run(str(path)),
+                                     "notebook": run_notebook("notebooks/demo.ipynb")})
             path.write_text("")
             for route in (lambda: run(str(path)), lambda: main(["toy", str(path)])):
                 with pytest.raises(ValueError, match="E_EMPTY"):
@@ -408,8 +410,11 @@ class RouteGate(Toy):
     def test_a_refusal_untested_on_a_route_is_refused(self) -> None:
         self.write("tests/test_routes.py", "from toy import run\n\n\ndef test_cli_equals_python():\n"
                                            "    assert run('x') == 'E_EMPTY'\n")
-        self.assertEqual(self.keys("G10"), ["G10 tools/gates_register.toml::<refusals> refusal E_EMPTY empty table"])
-        self.assertEqual(self.findings()[0][-1].size, 1)  # tested on python, not on cli
+        # a Python-only test runs neither the CLI nor the notebook row (Spec issue 109)
+        self.assertEqual(self.keys("G10"), ["G10 tools/gates_register.toml::<refusals> refusal E_EMPTY empty table",
+                                            "G10 tools/gates_register.toml::<routes> route cli untested",
+                                            "G10 tools/gates_register.toml::<routes> route notebook untested"])
+        self.assertEqual(self.findings()[0][0].size, 1)  # tested on python, not on cli
 
     def test_naming_a_test_that_does_not_exist_is_a_problem(self) -> None:
         self.write("tests/test_routes.py", "def test_other():\n    pass\n")
@@ -483,7 +488,8 @@ class RunRules(Toy):
 
     def test_a_skipped_route_test_fails_with_a_test_report(self) -> None:
         report = self.root / "report.xml"
-        case = '<testsuite><testcase classname="tests.test_routes" name="test_cli_equals_python">{}</testcase></testsuite>'
+        case = ('<testsuite tests="1" failures="0" errors="0" skipped="0">'  # counts, as pytest writes (issue 109)
+                '<testcase classname="tests.test_routes" name="test_cli_equals_python">{}</testcase></testsuite>')
         report.write_text(case.format(""))
         self.assertEqual(self.run_gates("--test-report", str(report))[0], 0)
         report.write_text(case.format('<skipped message="no data"/>'))
@@ -620,7 +626,8 @@ class ReviewRegressions(Toy):
                                            "    assert main(['toy']) != 'E_EMPTY'\n")
         found = [f for f in self.findings()[0] if f.gate == "G10"]
         self.assertEqual([(f.key, f.size) for f in found],
-                         [("G10 tools/gates_register.toml::<refusals> refusal E_EMPTY empty table", 1)])
+                         [("G10 tools/gates_register.toml::<refusals> refusal E_EMPTY empty table", 1),
+                          ("G10 tools/gates_register.toml::<routes> route notebook untested", 1)])  # issue 109
 
     def test_a_non_finite_limit_fails(self) -> None:
         self.write("tools/gates_register.toml", REGISTER + "\n[limits]\nsimilarity = nan\n")
@@ -878,6 +885,7 @@ class ExternalAuditRegressions(Toy):
 
     def test_f27_a_dispatch_table_of_route_helpers_is_followed(self) -> None:
         self.write("tests/test_routes.py", textwrap.dedent("""\
+            from notebooks import run_notebook
             from toy import run
             from toy.cli import main
 
@@ -890,12 +898,16 @@ class ExternalAuditRegressions(Toy):
                 return main(["toy", path])
 
 
-            ROUTES = {"python": _python, "cli": _cli}
+            def _notebook(path):
+                return run_notebook("notebooks/demo.ipynb")
+
+
+            ROUTES = {"python": _python, "cli": _cli, "notebook": _notebook}
 
 
             def test_cli_equals_python(tmp_path):
                 results = [route(str(tmp_path)) for route in ROUTES.values()]
-                assert results[0] == results[1] != "E_EMPTY"
+                assert results[0] == results[1] == results[2] != "E_EMPTY"
             """))
         self.assertEqual(self.keys("G10"), [])
         self.write("tests/test_routes.py", "from toy import run\nfrom toy.cli import main\n\n\nROUTES = [run, main]\n\n\n"
@@ -1194,6 +1206,400 @@ class Issue105LiteralTypes(Toy):
         self.assertFalse(scan.same_number(2, 2.0))
         self.assertFalse(scan.same_number(2.0, 2))
         self.assertEqual(scan.literal_value(ast.parse("2", mode="eval").body), 2.0)  # the float form is kept
+
+
+class Issue109GateRepairs(Toy):
+    """Spec issue 109: G14 refuses an assertion that requires differences, G10 binds a row's evidence to
+    its own route, and G1 counts a gate test only when the report shows it ran and passed."""
+
+    ROUTE_TEST = textwrap.dedent("""\
+        import pytest
+        from equivalence import assert_routes_identical, route_differences
+
+        from toy import run
+        from toy.cli import main
+
+
+        def test_cli_equals_python():
+            outputs = {{"cli": main(["toy", "notebooks/demo.ipynb"]), "python": run("x")}}
+            {}
+            for route in (lambda: run(""), lambda: main(["toy", ""])):
+                with pytest.raises(ValueError, match="E_EMPTY"):
+                    route()
+        """)
+
+    def compared(self, statement: str) -> bool:
+        """Return whether G14 counts the toy's route test when its comparison is ``statement``."""
+        self.write("tests/test_routes.py", self.ROUTE_TEST.format(statement))
+        keys = [finding.key for finding in gates.entry_findings(gates.load(self.root)) if finding.gate == "G14"]
+        return "G14 tools/gates_register.toml::<routes> route cli not compared" not in keys
+
+    # --- G14 --------------------------------------------------------------------------------
+
+    def test_g14_an_assertion_that_requires_differences_is_not_a_comparison(self) -> None:
+        for statement in ("assert route_differences(outputs)",
+                          "assert route_differences(outputs) != []",
+                          "assert len(route_differences(outputs)) > 0",
+                          "assert len(route_differences(outputs)) == 1",
+                          "assert not not route_differences(outputs)",
+                          "assert route_differences(outputs) == ['a vs b: differ']"):
+            with self.subTest(statement):
+                self.assertFalse(self.compared(statement))
+
+    def test_g14_an_unrelated_assertion_on_the_differences_is_not_a_comparison(self) -> None:
+        for statement in ("assert route_differences(outputs) is not None",
+                          "assert isinstance(route_differences(outputs), list)",
+                          "assert route_differences(outputs) or True",
+                          "assert not route_differences(outputs) or True",
+                          "assert [] == [] or route_differences(outputs) == []"):
+            with self.subTest(statement):
+                self.assertFalse(self.compared(statement))
+
+    def test_g14_an_inverted_shared_assertion_is_not_a_comparison(self) -> None:
+        for statement in ("with pytest.raises(AssertionError):\n    assert_routes_identical(outputs)",
+                          "with pytest.raises(AssertionError, match='differ'):\n    assert_routes_identical(outputs)",
+                          "pytest.raises(AssertionError, assert_routes_identical, outputs)",
+                          "assert assert_routes_identical(outputs)",
+                          "assert not assert_routes_identical"):
+            with self.subTest(statement):
+                self.assertFalse(self.compared(statement.replace("\n", "\n    ")))
+
+    def test_g14_an_assertion_of_no_difference_is_a_comparison(self) -> None:
+        for statement in ("assert_routes_identical(outputs)",
+                          "assert not route_differences(outputs)",
+                          "assert not route_differences(outputs), 'the routes differ'",
+                          "assert route_differences(outputs) == []",
+                          "assert [] == route_differences(outputs)",
+                          "assert len(route_differences(outputs)) == 0"):
+            with self.subTest(statement):
+                self.assertTrue(self.compared(statement))
+
+    # --- G10 --------------------------------------------------------------------------------
+
+    def test_g10_a_python_only_test_does_not_run_the_cli_or_the_notebook_row(self) -> None:
+        self.write("tests/test_routes.py", textwrap.dedent("""\
+            import pytest
+            from equivalence import assert_routes_identical
+
+            from toy import run
+
+
+            def test_cli_equals_python():
+                assert_routes_identical({"python": run("x"), "again": run("x")})
+                with pytest.raises(ValueError, match="E_EMPTY"):
+                    run("")
+            """))
+        self.assertEqual(self.keys("G10"), [
+            "G10 tools/gates_register.toml::<refusals> refusal E_EMPTY empty table",
+            "G10 tools/gates_register.toml::<routes> route cli untested",
+            "G10 tools/gates_register.toml::<routes> route notebook untested"])
+
+    def test_g10_a_cli_test_runs_the_cli_row_not_the_notebook_row(self) -> None:
+        self.write("tests/test_routes.py", textwrap.dedent(CLEAN["tests/test_routes.py"]).replace(
+            "notebooks/demo.ipynb", "x.txt"))
+        self.assertEqual(self.keys("G10"), ["G10 tools/gates_register.toml::<routes> route notebook untested"])
+
+    def test_g10_an_entry_point_row_is_run_and_refused_through_its_own_target(self) -> None:
+        self.write("pyproject.toml", PYPROJECT + '\n[project.entry-points."toy.providers"]\ntoy = "toy.flow:provide"\n')
+        self.append("src/toy/flow.py", "\n\ndef provide(path):\n    return run(path)\n")
+        register = REGISTER.replace(
+            "[[refusals]]", '[[routes]]\nname = "provider"\nships = "entry-point:toy.providers:toy"\n'
+                            'tests = ["tests/test_provider.py::test_the_provider"]\n\n[[refusals]]').replace(
+            'applies_to = ["python", "cli"]\ntests = ["tests/test_routes.py::test_cli_equals_python"]',
+            'applies_to = ["python", "cli", "provider"]\n'
+            'tests = ["tests/test_routes.py::test_cli_equals_python", "tests/test_provider.py::test_the_provider"]')
+        self.write("tools/gates_register.toml", register)
+        python_only = "import pytest\nfrom toy import run\n\n\ndef test_the_provider():\n    assert run('x')\n" \
+                      "    with pytest.raises(ValueError, match='E_EMPTY'):\n        run('')\n"
+        self.write("tests/test_provider.py", python_only)
+        self.assertEqual([(f.key, f.size) for f in self.findings()[0] if f.gate == "G10"], [
+            ("G10 tools/gates_register.toml::<refusals> refusal E_EMPTY empty table", 1),
+            ("G10 tools/gates_register.toml::<routes> route provider untested", 1)])
+        self.write("tests/test_provider.py", python_only.replace("from toy import run", "from toy.flow import provide")
+                   .replace("run(", "provide("))
+        self.assertEqual(self.keys("G10"), [])
+
+    def test_g10_a_legitimate_multi_route_test_and_a_notebook_fixture_still_run_their_rows(self) -> None:
+        self.assertEqual(self.keys("G10"), [])  # the toy's test runs the CLI, the API and names the notebook
+        self.write("tests/test_routes.py", textwrap.dedent("""\
+            import pytest
+            from equivalence import assert_routes_identical
+
+            from toy import run
+            from toy.cli import main
+
+
+            @pytest.fixture
+            def book():
+                return "notebooks/demo.ipynb"
+
+
+            def test_cli_equals_python(book):
+                assert_routes_identical({"cli": main(["toy", book]), "python": run(book)})
+                for route in (lambda: run(""), lambda: main(["toy", ""])):
+                    with pytest.raises(ValueError, match="E_EMPTY"):
+                        route()
+            """))
+        self.assertEqual(self.keys("G10"), [])
+
+    # --- G1 ---------------------------------------------------------------------------------
+
+    def report(self, suite: str, case: str = "", name: str = "test_cli_equals_python") -> tuple[int, str]:
+        """Run the gates with a one-test JUnit report; return the exit code and output."""
+        path = self.root / "report.xml"
+        path.write_text(f'<testsuites><testsuite {suite}><testcase classname="tests.test_routes" '
+                        f'name="{name}">{case}</testcase></testsuite></testsuites>')
+        return self.run_gates("--test-report", str(path))
+
+    def test_g1_a_test_listed_by_a_run_that_ran_nothing_does_not_pass(self) -> None:
+        # ``pytest --setup-only`` or ``--setup-plan`` lists every test without an outcome and counts no pass
+        code, out = self.report('name="pytest" errors="0" failures="0" skipped="0" tests="0"')
+        self.assertEqual(code, 1, out)
+        self.assertIn("test_cli_equals_python did not run", out)
+        code, out = self.report('name="pytest" errors="1" failures="0" skipped="0" tests="1"')
+        self.assertEqual(code, 1, out)
+        code, out = self.report('name="pytest" errors="0" failures="0" skipped="0" tests="1"')
+        self.assertEqual(code, 0, out)
+
+    def test_g1_an_xfailed_a_skipped_a_failed_or_a_deselected_test_does_not_pass(self) -> None:
+        for case, outcome in (('<skipped type="pytest.xfail" message=""/>', "xfailed"),
+                              ('<skipped type="pytest.skip" message="no data"/>', "skipped"),
+                              ('<failure message="[XPASS(strict)] "/>', "failure"),
+                              ('<error message="failed on teardown"/>', "error")):
+            with self.subTest(case):
+                code, out = self.report('errors="0" failures="0" skipped="1" tests="1"', case)
+                self.assertEqual(code, 1, out)
+                self.assertIn(f"test_cli_equals_python {outcome}", out)
+        code, out = self.report('errors="0" failures="0" skipped="0" tests="1"', name="test_other")  # deselected
+        self.assertEqual(code, 1, out)
+        self.assertIn("test_cli_equals_python did not run", out)
+
+
+class Issue109Review(Toy):
+    """Spec issue 109, review of PR 110: the bypasses G14 still counted, the forms it refused, G10's
+    subprocess routes and G1's suites without counts."""
+
+    HEAD = textwrap.dedent("""\
+        import contextlib
+        import subprocess
+        import sys
+
+        import pytest
+        from equivalence import assert_routes_identical, route_differences
+        from pytest import raises as R
+
+        from toy import run
+        from toy.cli import main
+
+        ERR = (AssertionError,)
+
+
+        def _check(o):
+            assert_routes_identical(o)
+
+
+        """)
+    REFUSE = textwrap.indent(textwrap.dedent("""\
+            for route in (lambda: run(""), lambda: main(["toy", ""])):
+                with pytest.raises(ValueError, match="E_EMPTY"):
+                    route()
+        """), "    ")  # inside the test (review of 7255342)
+
+    def g14(self, body: str, extra: str = "") -> bool:
+        """Return whether G14 counts the toy's route test whose comparison is ``body`` (test-level code)."""
+        test = ("def test_cli_equals_python():\n"
+                '    outputs = {"cli": main(["toy", "notebooks/demo.ipynb"]), "python": run("x")}\n'
+                + textwrap.indent(textwrap.dedent(body).strip("\n"), "    ") + "\n" + self.REFUSE)
+        self.write("tests/test_routes.py", self.HEAD + extra + test)
+        keys = [finding.key for finding in gates.entry_findings(gates.load(self.root)) if finding.gate == "G14"]
+        return "G14 tools/gates_register.toml::<routes> route cli not compared" not in keys
+
+    # --- G14: bypasses -------------------------------------------------------------------------
+
+    def test_g14_an_expected_failure_however_written_is_not_a_comparison(self) -> None:
+        for body in ("with pytest.raises(expected_exception=AssertionError):\n    assert_routes_identical(outputs)",
+                     "with R(AssertionError):\n    assert_routes_identical(outputs)",
+                     "with contextlib.suppress(*[AssertionError]):\n    assert_routes_identical(outputs)",
+                     "with contextlib.suppress(*ERR):\n    assert_routes_identical(outputs)",
+                     "try:\n    assert_routes_identical(outputs)\nexcept ERR:\n    pass",
+                     "LOCAL = (ValueError, AssertionError)\ntry:\n    assert_routes_identical(outputs)\nexcept LOCAL:\n    pass",
+                     "for _ in [0]:\n    try:\n        assert_routes_identical(outputs)\n    finally:\n        break",
+                     "pytest.raises(AssertionError, _check, outputs)",
+                     "with pytest.raises(AssertionError):\n    _check(outputs)",
+                     "with pytest.raises(AssertionError):\n    assert not route_differences(outputs)"):
+            with self.subTest(body):
+                self.assertFalse(self.g14(body))
+        self.assertFalse(self.g14("", extra="def _swallow(o):\n    try:\n        assert_routes_identical(o)\n"
+                                            "    finally:\n        return\n\n\n") or self.g14("_swallow(outputs)", extra=(
+                                      "def _swallow(o):\n    try:\n        assert_routes_identical(o)\n"
+                                      "    finally:\n        return\n\n\n")))
+
+    def test_g14_code_that_never_runs_is_not_a_comparison(self) -> None:
+        for body in ("if False:\n    assert_routes_identical(outputs)",
+                     "if 0:\n    assert not route_differences(outputs)",
+                     "if True:\n    pass\nelse:\n    assert_routes_identical(outputs)",
+                     "while False:\n    assert_routes_identical(outputs)",
+                     "check = lambda: assert_routes_identical(outputs)",
+                     "def check():\n    assert_routes_identical(outputs)",
+                     "d = route_differences(outputs)\nd = []\nassert not d"):
+            with self.subTest(body):
+                self.assertFalse(self.g14(body))
+
+    # --- G14: legitimate forms -----------------------------------------------------------------
+
+    def test_g14_a_named_result_unittest_assertions_and_called_helpers_compare(self) -> None:
+        for body in ("d = route_differences(outputs)\nassert not d",
+                     "d = route_differences(outputs)\nassert d == []",
+                     "differences = route_differences(outputs)\nassert len(differences) == 0, differences",
+                     "_check(outputs)",
+                     "def check():\n    assert_routes_identical(outputs)\ncheck()",
+                     "with pytest.raises(ValueError):\n    run('')\nassert_routes_identical(outputs)",
+                     "if True:\n    assert_routes_identical(outputs)"):
+            with self.subTest(body):
+                self.assertTrue(self.g14(body))
+        self.write("tests/test_routes.py", self.HEAD + textwrap.dedent("""\
+            import unittest
+
+
+            class TestRoutes(unittest.TestCase):
+                def test_cli_equals_python(self):
+                    outputs = {"cli": main(["toy", "notebooks/demo.ipynb"]), "python": run("x")}
+                    self.assertFalse(route_differences(outputs))
+                    self.assertEqual(route_differences(outputs), [])
+                    for route in (lambda: run(""), lambda: main(["toy", ""])):
+                        with pytest.raises(ValueError, match="E_EMPTY"):
+                            route()
+            """))
+        self.write("tools/gates_register.toml", REGISTER.replace("tests/test_routes.py::test_cli_equals_python",
+                                                                 "tests/test_routes.py::TestRoutes::test_cli_equals_python"))
+        self.assertEqual([k for k in gates.entry_findings(gates.load(self.root)) if k.gate == "G14"], [])
+        self.write("tests/test_routes.py", self.root.joinpath("tests/test_routes.py").read_text().replace(
+            "self.assertFalse(route_differences(outputs))\n", "self.assertTrue(route_differences(outputs))\n").replace(
+            "self.assertEqual(route_differences(outputs), [])", "self.assertNotEqual(route_differences(outputs), [])"))
+        self.assertEqual(len([k for k in gates.entry_findings(gates.load(self.root)) if k.gate == "G14"]), 2)
+
+    # --- review of 7255342 ----------------------------------------------------------------------
+
+    def test_g14_code_after_a_terminal_statement_is_not_a_comparison(self) -> None:
+        for body in ("return\nassert_routes_identical(outputs)",
+                     "raise SystemExit(0)\nassert_routes_identical(outputs)",
+                     "pytest.skip('x')\nassert_routes_identical(outputs)",
+                     "pytest.xfail('x')\nassert not route_differences(outputs)",
+                     "pytest.fail('x')\nassert_routes_identical(outputs)",
+                     "pytest.exit('x')\nassert_routes_identical(outputs)",
+                     "while True:\n    break\n    assert_routes_identical(outputs)",
+                     "for _ in [0]:\n    continue\n    assert_routes_identical(outputs)",
+                     "if outputs:\n    return\n    assert_routes_identical(outputs)"):
+            with self.subTest(body):
+                self.assertFalse(self.g14(body))
+        for body in ("for _ in [0]:\n    assert_routes_identical(outputs)\n    break",
+                     "if not outputs:\n    return\nassert_routes_identical(outputs)"):
+            with self.subTest(body):
+                self.assertTrue(self.g14(body))
+
+    def test_g14_a_context_manager_held_in_a_name_is_read(self) -> None:
+        self.assertFalse(self.g14("cm = pytest.raises(AssertionError)\nwith cm:\n    assert_routes_identical(outputs)"))
+        self.assertFalse(self.g14("cm = R(AssertionError)\nwith cm as caught:\n    assert_routes_identical(outputs)"))
+        self.assertTrue(self.g14("cm = contextlib.nullcontext()\nwith cm:\n    assert_routes_identical(outputs)"))
+
+    def test_g14_a_function_counts_only_when_it_runs(self) -> None:
+        generator = "def _gen(o):\n    yield\n    assert_routes_identical(o)\n\n\n"
+        for body in ("def check():\n    assert_routes_identical(outputs)\ncheck",
+                     "def check():\n    assert_routes_identical(outputs)\nunused = [check]",
+                     "_ = _check", "hs = [_check]", "_gen(outputs)",
+                     "def gen():\n    yield\n    assert_routes_identical(outputs)\ngen()"):
+            with self.subTest(body):
+                self.assertFalse(self.g14(body, extra=generator))
+        for body in ("def check():\n    assert_routes_identical(outputs)\ncheck()",
+                     "def check(o):\n    assert_routes_identical(o)\nlist(map(check, [outputs]))",
+                     "_check(outputs)", "list(_gen(outputs))", "for _ in _gen(outputs):\n    pass"):
+            with self.subTest(body):
+                self.assertTrue(self.g14(body, extra=generator))
+
+    def test_g14_a_condition_that_folds_to_a_constant_is_read(self) -> None:
+        for body in ("if not True:\n    assert_routes_identical(outputs)",
+                     "if 1 == 2:\n    assert_routes_identical(outputs)",
+                     "if False or 0:\n    assert_routes_identical(outputs)",
+                     "while not 1:\n    assert_routes_identical(outputs)",
+                     "if 'a' in ():\n    assert_routes_identical(outputs)"):
+            with self.subTest(body):
+                self.assertFalse(self.g14(body))
+        for body in ("if not False:\n    assert_routes_identical(outputs)",
+                     "if 1 == 1 and True:\n    assert_routes_identical(outputs)"):
+            with self.subTest(body):
+                self.assertTrue(self.g14(body))
+
+    def test_g14_a_failure_raised_again_is_still_reported(self) -> None:
+        for body in ("try:\n    assert_routes_identical(outputs)\nexcept AssertionError as e:\n"
+                     "    raise RuntimeError('ctx') from e",
+                     "try:\n    assert_routes_identical(outputs)\nexcept AssertionError:\n    raise",
+                     "try:\n    assert_routes_identical(outputs)\nexcept AssertionError as e:\n"
+                     "    pytest.fail(str(e))"):
+            with self.subTest(body):
+                self.assertTrue(self.g14(body))
+        for body in ("try:\n    assert_routes_identical(outputs)\nexcept AssertionError:\n    if False:\n        raise",
+                     "try:\n    assert_routes_identical(outputs)\nexcept AssertionError:\n    return\n    raise",
+                     "try:\n    assert_routes_identical(outputs)\nexcept AssertionError:\n    pytest.skip('differ')",
+                     "try:\n    assert_routes_identical(outputs)\nexcept AssertionError:\n    pass\n"
+                     "except Exception:\n    raise"):
+            with self.subTest(body):
+                self.assertFalse(self.g14(body))
+
+    def test_g14_an_annotated_named_result_counts_like_a_plain_one(self) -> None:
+        self.assertTrue(self.g14("d: list = route_differences(outputs)\nassert not d"))
+        self.assertFalse(self.g14("d: list = route_differences(outputs)\nd = []\nassert not d"))
+
+    # --- G10: a CLI run in a subprocess --------------------------------------------------------
+
+    def test_g10_a_subprocess_of_the_declared_script_or_module_runs_the_cli_row(self) -> None:
+        def cli_untested(call: str) -> bool:
+            self.write("tests/test_routes.py", self.HEAD + (
+                "def test_cli_equals_python():\n"
+                '    outputs = {"cli": ' + call + ', "python": run("notebooks/demo.ipynb")}\n'
+                "    assert_routes_identical(outputs)\n" + self.REFUSE.replace('lambda: main(["toy", ""])',
+                                                                            "lambda: " + call.replace("'x'", "''"))))
+            return "G10 tools/gates_register.toml::<routes> route cli untested" in self.keys("G10")
+
+        for call in ("subprocess.run(['toy', 'x'])", "subprocess.check_output(['toy', 'x'], text=True)",
+                     "subprocess.run(args=['toy', 'x'])",
+                     "subprocess.run([sys.executable, '-m', 'toy.cli', 'x'])"):
+            with self.subTest(call):
+                self.assertFalse(cli_untested(call))
+                self.assertEqual(self.keys("G10"), [])  # the refusal too: the loop runs the subprocess with ''
+        # the refusal on the CLI comes only from a test that starts the CLI and names the code
+        self.write("tests/test_routes.py", self.HEAD + (
+            "def test_cli_equals_python():\n"
+            '    outputs = {"cli": subprocess.run(["toy", "x"]), "python": run("notebooks/demo.ipynb")}\n'
+            "    assert_routes_identical(outputs)\n"
+            '    with pytest.raises(ValueError, match="E_EMPTY"):\n        run("")\n'))
+        self.write("tests/test_other.py", "import subprocess\n\n\ndef test_other():\n    subprocess.run(['toy', ''])\n")
+        self.write("tools/gates_register.toml", REGISTER.replace(
+            'applies_to = ["python", "cli"]\ntests = ["tests/test_routes.py::test_cli_equals_python"]',
+            'applies_to = ["python", "cli"]\ntests = ["tests/test_other.py::test_other"]'))
+        self.assertEqual([(f.key, f.size) for f in self.findings()[0] if f.gate == "G10"],
+                         [("G10 tools/gates_register.toml::<refusals> refusal E_EMPTY empty table", 2)])
+        for call in ("subprocess.run(['other', 'x'])", "subprocess.run([sys.executable, '-m', 'toy.flow', 'x'])",
+                     "len(['toy', 'x'])", "subprocess.run('toy x', shell=True)"):
+            with self.subTest(call):
+                self.assertTrue(cli_untested(call))
+
+    # --- G1: a suite must count what it ran ----------------------------------------------------
+
+    def test_g1_a_suite_without_counts_proves_nothing(self) -> None:
+        path = self.root / "report.xml"
+        case = '<testcase classname="tests.test_routes" name="test_cli_equals_python"/>'
+        for report in (f"<testsuite>{case}</testsuite>",
+                       f'<testsuites><testsuite tests="1" failures="0" errors="0" skipped="0"><testcase classname="x" '
+                       f'name="y"/></testsuite><testsuite>{case}</testsuite></testsuites>',
+                       f'<testsuite tests="one">{case}</testsuite>', f"<testsuites>{case}</testsuites>"):
+            with self.subTest(report):
+                path.write_text(report)
+                code, out = self.run_gates("--test-report", str(path))
+                self.assertEqual(code, 1, out)
+                self.assertIn("test_cli_equals_python did not run", out)
+        path.write_text(f'<testsuites><testsuite tests="1" failures="0" errors="0" skipped="0">{case}</testsuite>'
+                        f'</testsuites>')
+        self.assertEqual(self.run_gates("--test-report", str(path))[0], 0)
 
 
 class ScopedOwnerDecisions(ReviewRegressions):

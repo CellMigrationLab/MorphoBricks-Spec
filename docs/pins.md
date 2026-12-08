@@ -32,11 +32,34 @@ Spec-defined artefact (per the 2026-11-09 survey, preprocessing is the only bric
 today). The file set for each is decided in its Stage 2 PR; fill in the first four columns then.
 
 ## The settings module (ADR 0011)
-The vendored runtime module `src/<pkg>/_brick_settings.py` has its own pin, `src/<pkg>/_brick_settings.PIN`, written by [`tools/vendor_settings.py`](../tools/vendor_settings.py) and independent of the fixtures pin above. Add a row per brick when its migration PR merges (rows as of 30 November 2026):
+The vendored runtime module `src/<pkg>/_brick_settings.py` has its own pin, `src/<pkg>/_brick_settings.PIN`, written by [`tools/vendor_settings.py`](../tools/vendor_settings.py) and independent of the fixtures pin above. Rows read from each brick's `main` on 8 December 2026; update a row when a brick re-pins:
 
 | Brick | Settings module pinned at | PR |
 |---|---|---|
 | morphobricks-preprocessing | `ce7c0c7` (blob `e191968`) | on `main` |
-| morphobricks-normalization | `ce7c0c7` (blob `e191968`) | on `main`, tag v0.9.0 |
+| morphobricks-normalization | `ce7c0c7` (blob `e191968`) | on `main` |
+| CellPatcher | `ce7c0c7` (blob `e191968`) | on `main` |
+| MorphoFeature | `ce7c0c7` (blob `e191968`) | on `main` |
+| fiberfeatures | `ce7c0c7` (blob `e191968`) | on `main` |
+| MorphoObjects | `ce7c0c7` (blob `e191968`) | on `main` |
 | MorphoRelate | `ce7c0c7` (blob `e191968`) | on `main` |
-| MorphoEmbed | `c8276c0` (blob `8b6acac`, one Spec commit older) | on `main` |
+| MorphoEmbed | `ce7c0c7` (blob `e191968`) | on `main` |
+| MorphoCoverage | `a86653b` (blob `e191968`, the same bytes) | on `main` |
+
+## The gates (ADR 0014 S9)
+
+The shared gates `tools/gates/` have their own pin, `tools/gates.PIN`, written by
+[`tools/vendor_gates.py`](../tools/vendor_gates.py). Read on 8 December 2026 (Spec issue 109); a coordinated
+release pins every participating brick to one gate revision:
+
+| Brick | `main` | Release branch or PR |
+|---|---|---|
+| morphobricks-preprocessing | none | `integration/v0.10.1` (PR 623): `cfc6990` (tag `spec-2026-12-08`) |
+| morphobricks-normalization | `cfc6990` (tag `spec-2026-12-08`) | PR 139: `cfc6990` |
+| CellPatcher | `3ea85e5` (tag `spec-2026-12-06.1`) | none open |
+| MorphoFeature | `3ea85e5` | none open |
+| fiberfeatures | none | PR 273: `3ea85e5` |
+| MorphoObjects | `3ea85e5` | PR 93: none (branched before the gates; needs `main` merged) |
+| MorphoRelate | `3ea85e5` | none open |
+| MorphoEmbed | none | PR 88: `3ea85e5` |
+| MorphoCoverage | `3ea85e5` | PR 676: `3ea85e5` |
