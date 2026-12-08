@@ -1602,6 +1602,119 @@ class Issue109Review(Toy):
         self.assertEqual(self.run_gates("--test-report", str(path))[0], 0)
 
 
+class Issue112Residuals(Toy):
+    """Spec issue 112, the low residuals the final review of PR 110 left in G14."""
+
+    HEAD, REFUSE, g14 = Issue109Review.HEAD, Issue109Review.REFUSE, Issue109Review.g14
+
+    def test_g14_a_lazy_hand_off_counts_only_when_the_wrapper_runs(self) -> None:
+        extra = "import functools\n\n\n"
+        for body in ("map(_check, [outputs])", "filter(_check, [outputs])", "functools.partial(_check, outputs)",
+                     "p = functools.partial(_check, outputs)", "m = map(_check, [outputs])",
+                     "def check(o):\n    assert_routes_identical(o)\nmap(check, [outputs])",
+                     "[map(_check, [outputs])]"):
+            with self.subTest(body):
+                self.assertFalse(self.g14(body, extra=extra))
+        for body in ("list(map(_check, [outputs]))", "functools.partial(_check, outputs)()",
+                     "p = functools.partial(_check, outputs)\np()", "m = map(_check, [outputs])\nlist(m)",
+                     "for _ in filter(_check, [outputs]):\n    pass", "print(*map(_check, [outputs]))",
+                     "list(map(functools.partial(_check), [outputs]))"):
+            with self.subTest(body):
+                self.assertTrue(self.g14(body, extra=extra))
+
+    def test_g14_next_runs_a_generator_to_its_first_yield_only(self) -> None:
+        extra = ("def _late(o):\n    yield\n    assert_routes_identical(o)\n\n\n"
+                 "def _early(o):\n    assert_routes_identical(o)\n    yield\n\n\n")
+        for body in ("next(_late(outputs))",
+                     "def gen():\n    yield\n    assert_routes_identical(outputs)\nnext(gen())",
+                     "def gen():\n    if outputs:\n        yield\n        assert_routes_identical(outputs)\nnext(gen())"):
+            with self.subTest(body):
+                self.assertFalse(self.g14(body, extra=extra))
+        for body in ("next(_early(outputs))", "list(_late(outputs))",
+                     "def gen():\n    assert_routes_identical(outputs)\n    yield\nnext(gen())",
+                     "next(_late(outputs))\nlist(_late(outputs))"):
+            with self.subTest(body):
+                self.assertTrue(self.g14(body, extra=extra))
+
+    def test_g14_a_compound_statement_whose_every_path_ends_is_terminal(self) -> None:
+        after = "\nassert_routes_identical(outputs)"
+        for body in ("if True:\n    return", "if outputs:\n    return\nelse:\n    return",
+                     "if outputs:\n    return\nelif run:\n    raise ValueError\nelse:\n    pytest.skip('x')",
+                     "with contextlib.nullcontext():\n    return", "try:\n    return\nfinally:\n    pass",
+                     "for _ in [0]:\n    return", "try:\n    run('x')\nfinally:\n    return",
+                     "try:\n    return\nexcept ValueError:\n    raise", "while True:\n    pass",
+                     "for _ in outputs:\n    pass\nelse:\n    return", "while 1:\n    if outputs:\n        return",
+                     "if outputs:\n    with contextlib.nullcontext():\n        return\nelse:\n    return"):
+            with self.subTest(body):
+                self.assertFalse(self.g14(body + after))
+        for body in ("if outputs:\n    return\nelse:\n    pass", "for _ in []:\n    return",
+                     "for _ in outputs:\n    return", "for _ in [0]:\n    if outputs:\n        break\n    return",
+                     "for _ in [0]:\n    continue", "while outputs:\n    return",
+                     "while True:\n    if outputs:\n        break",
+                     "while True:\n    for _ in [0]:\n        break\n    else:\n        break",
+                     "try:\n    return\nexcept Exception:\n    pass",
+                     "with pytest.raises(ValueError):\n    run('')\n    return",
+                     "with contextlib.suppress(ValueError):\n    run('')\n    return",
+                     "with contextlib.nullcontext():\n    raise ValueError"):
+            with self.subTest(body):
+                self.assertTrue(self.g14(body + after))
+
+    def test_g14_a_context_bound_by_walrus_tuple_or_attribute_is_read(self) -> None:
+        compare = "\n    assert_routes_identical(outputs)"
+        for body in ("with (cm := pytest.raises(AssertionError)):",
+                     "cm, other = pytest.raises(AssertionError), 1\nwith cm:",
+                     "[cm] = [R(AssertionError)]\nwith cm:",
+                     "a = b = pytest.raises(AssertionError)\nwith b:",
+                     "(cm := pytest.raises(AssertionError))\nwith cm:",
+                     "err, other = AssertionError, ValueError\nwith pytest.raises(err):"):
+            with self.subTest(body):
+                self.assertFalse(self.g14(body + compare))
+        for body in ("with (cm := contextlib.nullcontext()):", "cm, other = contextlib.nullcontext(), 1\nwith cm:",
+                     "other, cm = pytest.raises(AssertionError), contextlib.nullcontext()\nwith cm:"):
+            with self.subTest(body):
+                self.assertTrue(self.g14(body + compare))
+
+    def test_g14_a_class_attribute_context_is_read(self) -> None:
+        self.write("tools/gates_register.toml", REGISTER.replace("tests/test_routes.py::test_cli_equals_python",
+                                                                 "tests/test_routes.py::TestRoutes::test_cli_equals_python"))
+
+        def counted(setup: str, context: str) -> bool:
+            self.write("tests/test_routes.py", self.HEAD + "import unittest\n\n\nclass TestRoutes(unittest.TestCase):\n"
+                       + textwrap.indent(setup, "    ") + textwrap.indent(textwrap.dedent(f"""\
+                def test_cli_equals_python(self):
+                    outputs = {{"cli": main(["toy", "notebooks/demo.ipynb"]), "python": run("x")}}
+                    with {context}:
+                        assert_routes_identical(outputs)
+                    for route in (lambda: run(""), lambda: main(["toy", ""])):
+                        with pytest.raises(ValueError, match="E_EMPTY"):
+                            route()
+                """), "    "))
+            return not [f for f in gates.entry_findings(gates.load(self.root)) if f.gate == "G14"]
+
+        raises = "pytest.raises(AssertionError)"
+        for setup, context in ((f"cm = {raises}\n", "self.cm"), (f"cm = {raises}\n", "TestRoutes.cm"),
+                               (f"def setUp(self):\n    self.cm = {raises}\n", "self.cm"),
+                               ("ERR = AssertionError\n", "pytest.raises(self.ERR)")):
+            with self.subTest(context=context, setup=setup):
+                self.assertFalse(counted(setup, context))
+        for setup, context in (("cm = contextlib.nullcontext()\n", "self.cm"),
+                               ("ERR = ValueError\n", "contextlib.suppress(self.ERR)")):
+            with self.subTest(context=context, setup=setup):
+                self.assertTrue(counted(setup, context))
+
+    def test_g14_a_function_run_through_a_loop_over_a_literal_compares(self) -> None:
+        for body in ("def check(o):\n    assert_routes_identical(o)\nfor f in [check]:\n    f(outputs)",
+                     "def check(o):\n    assert_routes_identical(o)\nfor f in (check,):\n    f(outputs)",
+                     "def check(o):\n    assert_routes_identical(o)\nfor f in [run, check]:\n    f(outputs)"):
+            with self.subTest(body):
+                self.assertTrue(self.g14(body))
+        for body in ("def check(o):\n    assert_routes_identical(o)\nfor f in [check]:\n    pass",
+                     "def check(o):\n    assert_routes_identical(o)\nfor f in [check]:\n    break\n    f(outputs)",
+                     "for f in [_check]:\n    g = f"):
+            with self.subTest(body):
+                self.assertFalse(self.g14(body))
+
+
 class ScopedOwnerDecisions(ReviewRegressions):
     """L36: an ``Owner-decision:`` trailer admits only the items it quotes in backticks."""
 

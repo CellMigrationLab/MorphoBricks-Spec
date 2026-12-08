@@ -177,7 +177,12 @@ REPORTS = frozenset({"pytest.fail"})
 EMPTY_CHECKS = frozenset({"assertFalse"})
 EQUAL_CHECKS = frozenset({"assertEqual", "assertListEqual", "assertSequenceEqual"})
 CONSUMERS = frozenset({"list", "tuple", "set", "sorted", "next", "any", "all", "sum", "dict"})
-"""G14: the builtins that iterate their argument: a generator handed to one runs."""
+"""G14: the builtins that iterate their argument: a generator handed to one runs (``next`` to its first
+``yield`` only)."""
+LAZY = frozenset({"map", "filter", "partial", "starmap", "partialmethod"})
+"""G14: calls that only wrap the function handed to them; it runs when the wrapper is called or iterated
+(Spec issue 112)."""
+LOOPS = (ast.For, ast.AsyncFor, ast.While)
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 UNKNOWN = object()
 COMPARISONS = {ast.Eq: lambda a, b: a == b, ast.NotEq: lambda a, b: a != b, ast.Lt: lambda a, b: a < b,
@@ -222,6 +227,32 @@ def _is_generator(function: ast.AST) -> bool:
     return False
 
 
+def _yields(statement: ast.AST) -> bool:
+    """Return whether a statement holds a ``yield`` of its own function (not of a nested one)."""
+    stack = [statement]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, (ast.Yield, ast.YieldFrom)):
+            return True
+        if not isinstance(node, (*FUNCTIONS, ast.ClassDef, ast.Lambda)):
+            stack.extend(ast.iter_child_nodes(node))
+    return False
+
+
+def _breaks(statements: list[ast.stmt]) -> bool:
+    """Return whether a loop body holds a ``break`` of that loop (not of a nested loop, whose ``else`` counts)."""
+    stack = list(statements)
+    while stack:
+        node = stack.pop()
+        if isinstance(node, ast.Break):
+            return True
+        if isinstance(node, LOOPS):
+            stack.extend(node.orelse)
+        elif not isinstance(node, (*FUNCTIONS, ast.ClassDef, ast.Lambda)):
+            stack.extend(ast.iter_child_nodes(node))
+    return False
+
+
 class _Reader:
     """What G14 reads of one route test: the functions, assignments and imports of the nodes G10 follows."""
 
@@ -229,16 +260,50 @@ class _Reader:
         self.aliases = aliases
         self.functions = {node.name: node for node in nodes if isinstance(node, FUNCTIONS)}
         self.values: dict[str, list[ast.AST]] = {}
+        self.attributes: dict[str, list[ast.AST]] = {}  # ``self.X``/``cls.X``/``Class.X``: a class body's or ``self.X = ...``
+        self.classes = {node.name for node in nodes if isinstance(node, ast.ClassDef)}
         self.tables: dict[str, ast.AST] = {}
         for node in nodes:
             if isinstance(node, (ast.Assign, ast.AnnAssign)):
                 for name in scan._bound_names(node):
                     self.tables[name] = node
             for inner in ast.walk(node):
-                if isinstance(inner, ast.Assign) and len(inner.targets) == 1 and isinstance(inner.targets[0], ast.Name):
-                    self.values.setdefault(inner.targets[0].id, []).append(inner.value)
-                elif isinstance(inner, ast.AnnAssign) and isinstance(inner.target, ast.Name) and inner.value:
-                    self.values.setdefault(inner.target.id, []).append(inner.value)
+                if isinstance(inner, ast.Assign):
+                    for target in inner.targets:
+                        self._bind(target, inner.value)
+                elif isinstance(inner, (ast.AnnAssign, ast.NamedExpr)) and inner.value:
+                    self._bind(inner.target, inner.value)
+                if isinstance(inner, ast.ClassDef):
+                    for statement in inner.body:
+                        if isinstance(statement, ast.Assign):
+                            for target in statement.targets:
+                                if isinstance(target, ast.Name):
+                                    self.attributes.setdefault(target.id, []).append(statement.value)
+                        elif isinstance(statement, ast.AnnAssign) and isinstance(statement.target, ast.Name) and statement.value:
+                            self.attributes.setdefault(statement.target.id, []).append(statement.value)
+
+    def _bind(self, target: ast.AST, value: ast.AST) -> None:
+        """Record what a name (or ``self.X``) is bound to; a tuple target takes its value's items, pairwise."""
+        if isinstance(target, ast.Name):
+            self.values.setdefault(target.id, []).append(value)
+        elif isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name) and target.value.id in {"self", "cls"}:
+            self.attributes.setdefault(target.attr, []).append(value)
+        elif (isinstance(target, (ast.Tuple, ast.List)) and isinstance(value, (ast.Tuple, ast.List))
+              and len(target.elts) == len(value.elts)
+              and not any(isinstance(e, ast.Starred) for e in [*target.elts, *value.elts])):
+            for one, other in zip(target.elts, value.elts):
+                self._bind(one, other)
+
+    def bound(self, node: ast.AST) -> list[ast.AST]:
+        """Return the values a name, a walrus or a class attribute (``self.cm``, ``cls.cm``, ``Class.cm``) holds."""
+        if isinstance(node, ast.NamedExpr):
+            return [node.value]
+        if isinstance(node, ast.Name):
+            return self.values.get(node.id, [])
+        if (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+                and (node.value.id in {"self", "cls"} or node.value.id in self.classes)):
+            return self.attributes.get(node.attr, [])
+        return []
 
     def _last(self, node: ast.AST) -> str:
         return scan.dotted(node, self.aliases).rsplit(".", 1)[-1]
@@ -253,8 +318,8 @@ class _Reader:
             return set().union(*(self.exceptions(e, depth + 1) for e in node.elts)) if node.elts else set()
         if isinstance(node, ast.Starred):
             return self.exceptions(node.value, depth + 1)
-        if isinstance(node, ast.Name) and node.id in self.values:
-            return set().union(*(self.exceptions(v, depth + 1) for v in self.values[node.id]))
+        if self.bound(node):
+            return set().union(*(self.exceptions(v, depth + 1) for v in self.bound(node)))
         if isinstance(node, (ast.Name, ast.Attribute)):
             return {self._last(node)}
         return {"?"}
@@ -265,9 +330,10 @@ class _Reader:
 
     def expects_failure(self, node: ast.AST, depth: int = 0) -> bool:
         """Return whether a context or call is ``pytest.raises`` / ``assertRaises`` / ``suppress`` of an
-        ``AssertionError``, directly or through a name bound to one (``cm = pytest.raises(...)``)."""
-        if isinstance(node, ast.Name) and node.id in self.values and depth < 8:
-            return any(self.expects_failure(value, depth + 1) for value in self.values[node.id])
+        ``AssertionError``, directly or through a name bound to one (``cm = pytest.raises(...)``, a walrus,
+        a tuple target, a class attribute)."""
+        if self.bound(node):
+            return depth < 8 and any(self.expects_failure(value, depth + 1) for value in self.bound(node))
         if not (isinstance(node, ast.Call) and self._last(node.func) in NEUTRALISERS):
             return False
         if self._last(node.func) == "suppress":
@@ -281,10 +347,59 @@ class _Reader:
             return scan.dotted(statement.value.func, self.aliases)
         return None
 
-    def stops(self, statement: ast.stmt) -> bool:
-        """Return whether nothing after this statement in its list runs (a jump, a raise, ``pytest.skip``)."""
-        return (isinstance(statement, (ast.Return, ast.Raise, ast.Break, ast.Continue))
-                or self._call_name(statement) in STOPS)
+    def neutraliser(self, node: ast.AST, depth: int = 0) -> bool:
+        """Return whether a context is ``pytest.raises`` / ``assertRaises`` / ``suppress`` of any exception."""
+        if self.bound(node):
+            return depth < 8 and any(self.neutraliser(value, depth + 1) for value in self.bound(node))
+        return isinstance(node, ast.Call) and self._last(node.func) in NEUTRALISERS
+
+    def exits(self, statements: list[ast.stmt], jumps: bool = True, raises: bool = True) -> bool:
+        """Return whether every path through a statement list leaves it before its end."""
+        return any(self.stops(statement, jumps, raises) for statement in statements)
+
+    def stops(self, statement: ast.stmt, jumps: bool = True, raises: bool = True) -> bool:
+        """Return whether nothing after this statement in its list runs (a jump, a raise, ``pytest.skip``).
+
+        A compound statement stops when every path through it does (Spec issue 112): an ``if`` whose
+        branches all stop (or whose literal condition takes one that does); a ``with`` whose body returns,
+        breaks or continues, unless a context is ``raises``/``suppress``, which may resume after it; a ``try``
+        whose ``finally`` stops, or whose body (or ``else``) and every handler stop; a loop without its own
+        ``break`` whose ``else`` stops, a ``while`` on a true literal, or a ``for`` over a non-empty literal
+        whose body returns or raises. ``jumps``: whether ``break``/``continue`` count; ``raises``: whether a
+        raise does.
+        """
+        if isinstance(statement, ast.Return):
+            return True
+        if isinstance(statement, ast.Raise) or self._call_name(statement) in STOPS:
+            return raises
+        if isinstance(statement, (ast.Break, ast.Continue)):
+            return jumps
+        if isinstance(statement, ast.If):
+            value = _folded(statement.test)
+            if value is not UNKNOWN:
+                return self.exits(statement.body if value else statement.orelse, jumps, raises)
+            return self.exits(statement.body, jumps, raises) and self.exits(statement.orelse, jumps, raises)
+        if isinstance(statement, (ast.With, ast.AsyncWith)):
+            return (not any(self.neutraliser(item.context_expr) for item in statement.items)
+                    and self.exits(statement.body, jumps, raises=False))
+        if isinstance(statement, ast.Try) or type(statement).__name__ == "TryStar":
+            return self.exits(statement.finalbody, jumps, raises) or (
+                (self.exits(statement.body, jumps, raises) or self.exits(statement.orelse, jumps, raises))
+                and all(self.exits(handler.body, jumps, raises) for handler in statement.handlers))
+        if isinstance(statement, LOOPS):
+            if _breaks(statement.body):
+                return False
+            if self.exits(statement.orelse, jumps, raises):
+                return True
+            value = _folded(statement.test if isinstance(statement, ast.While) else statement.iter)
+            if isinstance(statement, ast.While):
+                return value is not UNKNOWN and bool(value)
+            try:
+                filled = value is not UNKNOWN and len(value) > 0
+            except TypeError:
+                filled = False
+            return filled and self.exits(statement.body, jumps=False, raises=raises)
+        return False
 
     def ends(self, statements: list[ast.stmt]) -> str:
         """Return how a statement list ends at its own level: ``raise`` (a failure goes on), ``jump`` or ``on``."""
@@ -295,7 +410,7 @@ class _Reader:
                 return "jump"
         return "on"
 
-    def live(self, root: ast.AST) -> list[ast.AST]:
+    def live(self, root: ast.AST, first: bool = False) -> list[ast.AST]:
         """Return the nodes of a function that run with their failures reported.
 
         Not followed: a statement after a ``return``, ``raise``, ``break``, ``continue`` or ``pytest.skip``
@@ -303,7 +418,8 @@ class _Reader:
         ``AssertionError`` (``with pytest.raises`` or ``suppress``, by name too; an ``except`` that catches
         it and does not raise again; a ``finally`` that returns, breaks or continues); the arguments of
         ``pytest.raises(E, f, ...)``; a branch a literal condition excludes (``if not True``, ``1 == 2``);
-        a lambda; a nested function or class (:func:`compares` follows one that runs).
+        a lambda; a nested function or class (:func:`compares` follows one that runs). With ``first``
+        (a generator run by ``next``), a statement after the first ``yield`` of its list.
         """
         found: list[ast.AST] = []
 
@@ -320,7 +436,7 @@ class _Reader:
         def block(statements: list[ast.stmt]) -> None:
             for statement in statements:
                 visit(statement)
-                if self.stops(statement):
+                if self.stops(statement) or (first and _yields(statement)):
                     return
 
         def visit(node: ast.AST) -> None:
@@ -364,19 +480,60 @@ class _Reader:
         block(getattr(root, "body", [root]))
         return found
 
-    def runs(self, found: list[ast.AST], name: str, generator: bool) -> bool:
+    def lazy(self, node: ast.AST) -> bool:
+        """Return whether a call only wraps what it is handed (``map``, ``filter``, ``functools.partial``)."""
+        return isinstance(node, ast.Call) and self._last(node.func) in LAZY
+
+    def used(self, found: list[ast.AST], node: ast.AST, parents: Mapping[int, ast.AST], depth: int = 0) -> bool:
+        """Return whether live code runs a lazy wrapper: calls or iterates it, hands it on, or so uses the
+        name it is bound to (``m = map(check, xs)``, then ``list(m)``)."""
+        parent = parents.get(id(node))
+        if parent is None or depth > 8:
+            return False
+        if isinstance(parent, ast.Starred):
+            return self.used(found, parent, parents, depth + 1)
+        if isinstance(parent, ast.Call):
+            if parent.func is node:
+                return True
+            return not self.lazy(parent) or self.used(found, parent, parents, depth + 1)
+        if isinstance(parent, (ast.For, ast.AsyncFor, ast.comprehension)):
+            return parent.iter is node
+        if isinstance(parent, (ast.YieldFrom, ast.Await)):
+            return True
+        if isinstance(parent, (ast.Assign, ast.AnnAssign, ast.NamedExpr)):
+            targets = parent.targets if isinstance(parent, ast.Assign) else [parent.target]
+            names = {t.id for t in targets if isinstance(t, ast.Name)}
+            return any(isinstance(n, ast.Name) and n.id in names and isinstance(n.ctx, ast.Load)
+                       and self.used(found, n, parents, depth + 1) for n in found)
+        return False
+
+    def runs(self, found: list[ast.AST], name: str, generator: bool) -> bool | str:
         """Return whether live code runs the function ``name``: calls it or hands it to a call; a generator
-        only when the call is iterated (``for``, ``yield from``, ``list(...)`` and the like)."""
+        only when the call is iterated (``for``, ``yield from``, ``list(...)`` and the like), and ``"first"``
+        when only ``next`` runs it, to its first ``yield``. A hand-off to ``map``, ``filter`` or
+        ``functools.partial`` counts when the wrapper itself runs; ``for f in [check]: f(...)`` runs ``check``
+        (Spec issue 112)."""
+        parents = {id(child): node for node in found for child in ast.iter_child_nodes(node)}
         for node in found:
             if not isinstance(node, ast.Call) or generator or self.expects_failure(node):
                 continue  # ``pytest.raises(AssertionError, f, x)`` runs ``f`` expecting it to fail
             if isinstance(node.func, ast.Name) and node.func.id == name:
                 return True
-            if any(isinstance(a, ast.Name) and a.id == name for a in [*node.args, *(k.value for k in node.keywords)]):
+            if (any(isinstance(a, ast.Name) and a.id == name for a in [*node.args, *(k.value for k in node.keywords)])
+                    and (not self.lazy(node) or self.used(found, node, parents))):
                 return True
         if not generator:
+            ids = {id(n) for n in found}
+            for node in found:  # ``for f in [check]: f(outputs)``
+                if (isinstance(node, (ast.For, ast.AsyncFor)) and isinstance(node.target, ast.Name)
+                        and isinstance(node.iter, (ast.List, ast.Tuple, ast.Set))
+                        and any(isinstance(e, ast.Name) and e.id == name for e in node.iter.elts)
+                        and any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == node.target.id
+                                and id(n) in ids for statement in node.body for n in ast.walk(statement))):
+                    return True
             return False
         made = {id(n) for n in found if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == name}
+        first = False
         for node in found:
             if isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension)) and id(node.iter) in made:
                 return True
@@ -384,8 +541,10 @@ class _Reader:
                 return True
             if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in CONSUMERS
                     and any(id(a) in made for a in node.args)):
-                return True
-        return False
+                if node.func.id != "next":
+                    return True
+                first = True
+        return "first" if first else False
 
     def differences(self, node: ast.AST, named: set[str]) -> bool:
         """Return whether a node is a ``route_differences(...)`` result: the call, or a name bound once to it."""
@@ -463,34 +622,34 @@ def compares(nodes: Sequence[ast.AST], aliases: Mapping[str, str]) -> bool:
     """
     reader = _Reader(nodes, aliases)
     roots = [f for name, f in reader.functions.items() if name.startswith("test")] or list(reader.functions.values())
-    todo = list(roots)
+    todo = [(root, False) for root in roots]
     for root in roots:
-        todo += [reader.functions[a.arg] for a in root.args.args if a.arg in reader.functions]  # fixtures
-    seen: set[int] = set()
+        todo += [(reader.functions[a.arg], False) for a in root.args.args if a.arg in reader.functions]  # fixtures
+    seen: set[tuple[int, bool]] = set()
     while todo:
-        function = todo.pop()
-        if id(function) in seen:
+        function, first = todo.pop()
+        if (id(function), first) in seen or (id(function), False) in seen:
             continue
-        seen.add(id(function))
-        found = reader.live(function)
+        seen.add((id(function), first))
+        found = reader.live(function, first)
         followed: set[int] = set()
         grew = True
         while grew:  # a nested function runs with the function when its live code runs it
             grew = False
             nested = {n.name: n for n in found if isinstance(n, FUNCTIONS) and n is not function and id(n) not in followed}
             for name, inner in nested.items():
-                if reader.runs(found, name, _is_generator(inner)):
+                if ran := reader.runs(found, name, _is_generator(inner)):
                     followed.add(id(inner))
-                    found += reader.live(inner)
+                    found += reader.live(inner, ran == "first")
                     grew = True
         if reader.compares_in(function, found):
             return True
         for name, helper in reader.functions.items():
-            if id(helper) not in seen and reader.runs(found, name, _is_generator(helper)):
-                todo.append(helper)
+            if (id(helper), False) not in seen and (ran := reader.runs(found, name, _is_generator(helper))):
+                todo.append((helper, ran == "first"))
         for node in found:  # ``ROUTES = {"cli": _cli}``: the helpers a table the live code reads lists
             if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node.id in reader.tables:
-                todo += [reader.functions[n.id] for n in ast.walk(reader.tables[node.id])
+                todo += [(reader.functions[n.id], False) for n in ast.walk(reader.tables[node.id])
                          if isinstance(n, ast.Name) and n.id in reader.functions]
     return False
 
