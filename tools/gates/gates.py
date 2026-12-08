@@ -819,8 +819,8 @@ def grown_against(brick: Brick, ref: str) -> tuple[list[str], list[str]]:
     dropped one is a loosening).
 
     An ``Owner-decision:`` trailer in a commit of ``ref..HEAD`` admits only the items it names, each
-    quoted in backticks (:func:`decision_subjects`): a baseline entry by its key, every new or grown
-    entry of one baseline by that baseline's path, a register item by its subject
+    quoted in backticks (:func:`decision_subjects`): a baseline entry by its key, every entry of a
+    baseline the change introduces (a first baseline only) by its path, a register item by its subject
     (:func:`register_loosening_items`). An admitted item is printed as a note with the decision, never
     silently; an item no trailer names stays a problem, and a trailer that names nothing raised here
     (the free text of earlier trailers included) is printed as a note and admits nothing.

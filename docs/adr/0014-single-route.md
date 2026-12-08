@@ -119,8 +119,8 @@ equivalence test counts as a failure in CI.
   new or grown entry;
 - raising a baseline, loosening a threshold or disabling a gate needs the owner's recorded decision, quoted in the
   commit as an `Owner-decision:` trailer that **names each item it admits** in backticks: a baseline entry by its
-  key, every entry of a baseline the change introduces (a first baseline only) by that baseline's path, a register change by the subject the gate
-  prints for it (for example `` Owner-decision: `[[constants]] literal scan turned off: HIGH` decision 26 of
+  key, every entry of a baseline the change introduces (a first baseline only) by that baseline's
+  path, a register change by the subject the gate prints for it (for example `` Owner-decision: `[[constants]] literal scan turned off: HIGH` decision 26 of
   7 December 2026 ``). An item no trailer names is refused; a trailer that names nothing (free text) admits
   nothing (amendment of 7 December 2026, L36);
 - a gate that edits its own baseline in a normal run is refused; regeneration is an explicit command.
