@@ -66,6 +66,11 @@ INLINE_CODE = re.compile(r"(`+)(?!`)(.*?)\1(?!`)")
 PLACEHOLDER = re.compile(r"^(?:TODO|TBD|FIXME|WIP|PLACEHOLDER|COMING SOON|\.\.\.)[.!:]?$", re.I)
 # S4: a line that starts with a placeholder word is never content, whatever follows it.
 PLACEHOLDER_START = re.compile(r"^(?:[-+*>]\s*|\d+[.)]\s*)?(?:(?:TODO|TBD|FIXME|WIP|XXX)\b|(?i:placeholder|coming soon))")
+# S4: a placeholder word anywhere in a line, in any case and markup (**TODO**, [todo], `TBD`), is not content.
+PLACEHOLDER_WORD = re.compile(r"(?<![^\W_])(?:TODO|TBD|FIXME)(?![^\W_])", re.I)
+LIST_ITEM = re.compile(r"^[ ]{0,3}(?:[-+*]|\d+[.)])(?:[ \t]|$)")
+# Raw HTML containers whose content is literal text, never Markdown: fences inside are not fences.
+LITERAL_RAW = frozenset({"pre", "script", "style", "textarea"})
 MIN_WORDS = 3
 ADVANCED = "docs/advanced/README.md"
 ADVANCED_LINK = re.compile(r"(?<![!\\])\[[^\]\n]+\]\((?:\./)?docs/advanced/(?:README\.md)?\)")
@@ -101,6 +106,7 @@ class Page:
     sections: list[Section] = field(default_factory=list)
     unclosed: list[tuple[str, int]] = field(default_factory=list)
     blocks: list[documentation_usage.Block] = field(default_factory=list)
+    source: list[str] = field(default_factory=list)
 
 
 def heading_text(line: str) -> tuple[int, str] | None:
@@ -158,8 +164,9 @@ def substantive(line: str) -> bool:
 def meaningful(line: str) -> bool:
     """S4: prose of at least three words that is not a placeholder, a lone mark or HTML only."""
     text = line.strip()
-    if not substantive(text) or PLACEHOLDER_START.match(text):
+    if not substantive(text) or PLACEHOLDER_START.match(text) or PLACEHOLDER_WORD.search(text):
         return False
+    text = INLINE_CODE.sub(" ", text)  # inline code is code, not prose
     visible = re.sub(r"\]\([^)]*\)", "]", re.sub(r"<[^>]*>", " ", text))  # link targets and tags are not words
     return len(re.findall(r"[^\W\d_]+", visible)) >= MIN_WORDS
 
@@ -171,7 +178,7 @@ def parse_page(text: str) -> Page:
     cannot supply headings or the required guide link. Indented code and quoted
     headings are not top-level headings. This is not a full CommonMark parser.
     """
-    page = Page()
+    page = Page(source=text.splitlines())
     current: Section | None = None
     fence: tuple[str, int, int] | None = None
     block: documentation_usage.Block | None = None
@@ -181,6 +188,8 @@ def parse_page(text: str) -> Page:
     html = False
     indent = 0
     previous = ""
+    in_list = False
+    indented_code = False
     for number, line in enumerate(text.splitlines(), 1):
         before, previous = previous, line
         if html:
@@ -200,6 +209,15 @@ def parse_page(text: str) -> Page:
             continue
         if raw is not None:
             tag, start, depth = raw
+            # Markdown inside <details>, <div>...: its fences are fences (S3, shell restriction), never prose.
+            match = FENCE.fullmatch(line) if tag.lower() not in LITERAL_RAW else None
+            if match and (match[1][0] == "~" or "`" not in match[2]):
+                fence = match[1][0], len(match[1]), number
+                indent = len(line) - len(line.lstrip(" "))
+                language = match[2].strip().split(maxsplit=1)
+                marked = before.strip() == documentation_usage.EXAMPLE_MARKER
+                block = (current.title if current else "<page>", language[0].lower() if language else "", [], marked)
+                continue
             depth += len(re.findall(rf"<{tag}\b[^>]*>", line, re.I))
             depth -= len(re.findall(rf"</{tag}\s*>", line, re.I))
             raw = (tag, start, depth) if depth > 0 else None
@@ -236,6 +254,7 @@ def parse_page(text: str) -> Page:
         found = heading_text(clean) if line.startswith("#") and not was_comment else None
         if found is not None:
             level, title = found
+            in_list = indented_code = False
             if level == 1:
                 page.titles.append((title, number))
                 current = None
@@ -243,8 +262,18 @@ def parse_page(text: str) -> Page:
                 current = Section(title, number)
                 page.sections.append(current)
             continue
+        # S4: a line indented by four spaces (or a tab) after a blank line, outside a list, is indented code.
+        if not clean.strip():
+            pass
+        elif LIST_ITEM.match(clean):
+            in_list = True
+        elif not clean.startswith((" ", "\t")):
+            in_list = False
+        code = (not in_list and clean.strip() != "" and re.match(r"^(?: {4}|\t)", clean) is not None
+                and (indented_code or not before.strip()))
+        indented_code = code or (indented_code and not clean.strip())
         if current is not None and substantive(clean):
-            current.has_content = current.has_content or meaningful(clean)
+            current.has_content = current.has_content or (not code and meaningful(clean))
             # Require the navigational link in visible, non-code Markdown.
             if not clean.startswith(("    ", "\t", ">")):
                 current.prose.append(INLINE_CODE.sub("", clean))
@@ -278,7 +307,8 @@ def local_figure(root: Path, line: str) -> bool:
         return False
 
 
-def check_page(file: str, page: Page, root: Path, register: dict | None = None) -> list[Issue]:
+def check_page(file: str, page: Page, root: Path, register: dict | None = None,
+               upcoming: list[str] | None = None) -> list[Issue]:
     """Check required sections once, in order, and with actual content."""
     gate, required = GATES[file], REQUIRED[file]
     issues: list[Issue] = []
@@ -339,7 +369,8 @@ def check_page(file: str, page: Page, root: Path, register: dict | None = None) 
     prose: dict[str, list[str]] = {}
     for section in page.sections:
         prose.setdefault(section.title, []).extend(section.prose)
-    for section, rule, detail, size in documentation_usage.content_findings(root, file, page.blocks, prose, register):
+    for section, rule, detail, size in documentation_usage.content_findings(root, file, page.blocks, prose, register,
+                                                                       page.source, upcoming):
         add(section, rule, detail, size)
     return issues
 
@@ -350,7 +381,7 @@ def link_problems(root: Path, path: Path, page: Page) -> dict[str, list[str]]:
     cache: dict = {}
     for number, line in doc_links.lines(path):
         text = doc_links.CODE_SPAN.sub("", line)
-        for raw in doc_links.LINK.findall(text) + doc_links.IMAGE.findall(text):
+        for raw in doc_links.targets(text, images=True):
             problem = doc_links.resolve(root, path, raw, cache)
             if problem is not None:
                 owner = [s.title for s in page.sections if s.line <= number]
@@ -367,6 +398,7 @@ def findings(root: Path) -> list[Issue]:
         issues.append(Issue("D2", documentation_usage.REGISTER, "[documentation]", "register", 1, detail))
     for detail in documentation_usage.protected_anchors(root, register):
         issues.append(Issue("D2", documentation_usage.REGISTER, "[documentation]", "protected-anchor", 1, detail))
+    pages: dict[str, Page] = {}
     for name in REQUIRED:
         path = root / name
         try:
@@ -376,7 +408,11 @@ def findings(root: Path) -> list[Issue]:
         except (OSError, UnicodeError, RuntimeError) as exc:
             issues.append(Issue(GATES[name], name, "<page>", "unreadable", 1, str(exc)))
             continue
-        issues.extend(check_page(name, parse_page(text), root, register))
+        pages[name] = parse_page(text)
+    # S1: an upcoming release is marked only in the guide's Installation, for both pages.
+    upcoming = [line for s in pages[GUIDE].sections if s.title == "Installation" for line in s.prose] if GUIDE in pages else []
+    for name, page in pages.items():
+        issues.extend(check_page(name, page, root, register, upcoming))
     # Same stable issue key convention as G2; no line numbers in keys.
     unique: dict[str, Issue] = {}
     for issue in issues:

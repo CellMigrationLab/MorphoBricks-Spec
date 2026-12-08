@@ -9,11 +9,12 @@ from __future__ import annotations
 
 import ast
 import json
+import posixpath
 import re
 import subprocess
 import tomllib
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 
 import doc_links
 
@@ -22,7 +23,9 @@ BRICKS = frozenset({
     "morphoobjects", "morphorelate", "fiberfeatures", "morphoembed",
     "morphofeature", "morphocoverage",
 })
-SHELL = frozenset({"bash", "sh", "shell", "console", "zsh", "shell-session", "powershell", "cmd"})
+# Every shell-like fence is held to the shell restriction (ADR 0016 S3); ``console`` included.
+SHELL = frozenset({"bash", "sh", "shell", "console", "zsh", "fish", "shell-session", "shellsession",
+                   "powershell", "pwsh", "ps1", "cmd", "bat", "batch"})
 # S7: the one allowed index flag is the PyTorch CPU wheel index, before the requirement, on the same line.
 TORCH_CPU = "https://download.pytorch.org/whl/cpu"
 INSTALL = re.compile(
@@ -33,10 +36,16 @@ INSTALL = re.compile(
 # S1: the exact visible line, in Installation, for a version that is not tagged yet.
 UPCOMING = re.compile(r"Upcoming release: v([0-9]+\.[0-9]+\.[0-9]+) is not tagged yet\.")
 TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
+# S1 everywhere in the two pages: any GitHub requirement or ``==`` pin of the brick names a version.
+GIT_REF = re.compile(r"git\+https://github\.com/CellMigrationLab/([A-Za-z0-9_.-]+?)(?:\.git)?@v?([0-9][^\s\"'`#)>\]]*)")
+PIN = re.compile(r"(?<![\w.-])([A-Za-z0-9][A-Za-z0-9_.-]*)(?:\[[^\]\s]*\])?\s*===?\s*v?([0-9][^\s\"'`;,)>\]]*)")
 # S2: the marker on the line directly above the checked example, as fiberfeatures' tests/doc_blocks.py reads it.
 EXAMPLE_MARKER = "<!-- usage: first-analysis -->"
-SHELL_OUTS = frozenset({"os.system", "os.popen", "get_ipython"})
-NOTEBOOK = re.compile(r"(?<![!\\])\[[^\]\n]+\]\((\.\./notebooks/[^\s()<>]+\.ipynb)\)")
+SHELL_OUTS = frozenset({"os.system", "os.popen", "os.startfile", "get_ipython", "IPython.get_ipython"})
+SHELL_OUT_PREFIXES = ("subprocess", "os.exec", "os.spawn", "os.posix_spawn")
+DYNAMIC_IMPORTS = frozenset({"__import__", "importlib.import_module"})
+# S6: every inline link of the section; notebook targets are normalised before they are classified.
+LINK_TARGET = re.compile(r"(?<![!\\])\[[^\]\n]+\]\((?:<([^>\n]+)>|([^\s()]+))(?:\s+[^)]*)?\)")
 NO_NOTEBOOK = "No user-facing notebook is available."
 REGISTER = "tools/gates_register.toml"
 TABLE = "documentation"
@@ -156,10 +165,23 @@ def public_names(root: Path, register: dict | None, project: str | None) -> tupl
     return package, None
 
 
-def _dotted(node: ast.AST) -> str:
+def _qualified(node: ast.AST, aliases: dict[str, str]) -> str:
+    """The dotted name ``node`` refers to, through imports, aliases and ``__import__("module")``."""
     if isinstance(node, ast.Attribute):
-        return f"{_dotted(node.value)}.{node.attr}"
-    return node.id if isinstance(node, ast.Name) else ""
+        base = _qualified(node.value, aliases)
+        return f"{base}.{node.attr}" if base else ""
+    if isinstance(node, ast.Name):
+        return aliases.get(node.id, node.id)
+    if (isinstance(node, ast.Call) and _qualified(node.func, aliases) in DYNAMIC_IMPORTS and node.args
+            and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str)):
+        return node.args[0].value
+    return ""
+
+
+def _shell_out(qualified: str) -> bool:
+    return qualified in SHELL_OUTS or any(qualified == prefix or qualified.startswith(prefix + ".")
+                                          or (prefix.startswith("os.") and qualified.startswith(prefix))
+                                          for prefix in SHELL_OUT_PREFIXES)
 
 
 def example_problem(block: Block, package: str | None, public: set[str] | None) -> str | None:
@@ -173,18 +195,33 @@ def example_problem(block: Block, package: str | None, public: set[str] | None) 
     if package is None or public is None:
         return "Cannot read the literal __all__ of the brick's package (<source>/<package>/__init__.py)."
     modules, functions = set(), set()
+    aliases: dict[str, str] = {}
     for node in ast.walk(tree):
         imported = [alias.name for alias in node.names] if isinstance(node, ast.Import) else (
             [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
         if any(module.split(".")[0] == "subprocess" for module in imported):
             return "The example must not use subprocess."
         if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.asname:
+                    aliases[alias.asname] = alias.name
+                else:
+                    top = alias.name.split(".")[0]
+                    aliases[top] = top
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            for alias in node.names:
+                if alias.name == "*" and node.module.split(".")[0] in ("os", "subprocess"):
+                    return "The example must not shell out (no star import of os or subprocess)."
+                aliases[alias.asname or alias.name] = f"{node.module}.{alias.name}"
+        if isinstance(node, ast.Import):
             modules.update(alias.asname or package for alias in node.names if alias.name == package)
         elif isinstance(node, ast.ImportFrom) and node.module == package and not node.level:
             functions.update(alias.asname or alias.name for alias in node.names if alias.name in public)
     calls = [node.func for node in ast.walk(tree) if isinstance(node, ast.Call)]
-    if any(_dotted(func) in SHELL_OUTS for func in calls):
-        return "The example must not shell out (os.system, os.popen, get_ipython)."
+    # Every reference counts, called or not, so an alias such as ``run = os.system`` is refused too.
+    if any(_shell_out(_qualified(node, aliases)) for node in ast.walk(tree)
+           if isinstance(node, (ast.Name, ast.Attribute, ast.Call))):
+        return "The example must not shell out (subprocess, os.system, os.popen, os.exec*, os.spawn*, get_ipython)."
     if any((isinstance(f, ast.Name) and f.id in functions)
            or (isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id in modules
                and f.attr in public) for f in calls):
@@ -247,14 +284,67 @@ def install_problems(version: str | None, versions: list[str], prose: list[str],
     return problems
 
 
+def own_versions(lines: list[str], project: str | None) -> list[tuple[int, str]]:
+    """S1 everywhere: ``(line, version)`` of each install of the brick itself that names a version.
+
+    A ``git+https://github.com/CellMigrationLab/<brick>@<ref>`` requirement anywhere, or a
+    ``<brick>==X.Y.Z`` pin on a line that installs, in any fence, inline code or prose.
+    """
+    found: list[tuple[int, str]] = []
+    if project is None:
+        return found
+    for number, line in enumerate(lines, 1):
+        found += [(number, match[2]) for match in GIT_REF.finditer(line) if name(match[1]) == project]
+        if re.search(r"\binstall\b", line):
+            found += [(number, match[2]) for match in PIN.finditer(line) if name(match[1]) == project]
+    return found
+
+
+def mention_problems(version: str | None, mentions: list[tuple[int, str]], upcoming: list[str],
+                     tags: list[str] | None) -> list[str]:
+    """S1 for an install of the brick outside the guide's checked Installation: never an invented tag.
+
+    The named version is the package version, and that version is a tag or the upcoming release that
+    the guide's **Installation** marks. Unreadable or missing tags are reported by D2's install check.
+    """
+    if not mentions:
+        return []
+    if version is None:
+        return ["Cannot read the static package version ([project].version or setup.py version=)."]
+    problems = [f"line {number}: install of v{found} differs from the package version {version}."
+                for number, found in mentions if found != version]
+    marked = {match[1] for line in upcoming if (match := UPCOMING.fullmatch(line.strip()))}
+    if tags and f"v{version}" not in tags and marked != {version} and any(f == version for _, f in mentions):
+        problems.append(f"v{version} is not a tag of the brick, and the guide's Installation does not mark it "
+                        "as the upcoming release.")
+    return problems
+
+
+def notebook_link(raw: str, page: str = "docs/usage.md") -> str | None:
+    """The repository-relative, normalised path of a local notebook link of ``page``; None for anything else.
+
+    ``./../notebooks/X.ipynb``, ``../notebooks/X.ipynb#top`` and ``/notebooks/X.ipynb`` all name
+    ``notebooks/X.ipynb``; a path that leaves the repository keeps its leading ``..``.
+    """
+    link = urlsplit(raw)
+    if link.scheme or link.netloc:
+        return None
+    path = unquote(link.path)
+    if not path.lower().endswith(".ipynb"):
+        return None
+    joined = path.lstrip("/") if path.startswith("/") else posixpath.join(posixpath.dirname(page), path)
+    return posixpath.normpath(joined)
+
+
 def notebook_problems(root: Path, register: dict | None, prose: list[str]) -> list[tuple[str, str]]:
     """S6: the register classifies the notebooks; the guide links a user notebook or states there is none."""
     problems = [("notebook-register", detail) for detail in notebook_register(root, register)]
     if problems:
         return problems
-    links = [unquote(match[1]).removeprefix("../") for line in prose for match in NOTEBOOK.finditer(line)]
+    links = [link for line in prose for match in LINK_TARGET.finditer(line)
+             if (link := notebook_link(match[1] or match[2])) is not None]
     absent = any(line.strip() == NO_NOTEBOOK for line in prose)
-    user = set(_strings(register, "user_notebooks"))
+    user = {posixpath.normpath(path) for path in _strings(register, "user_notebooks")}
     if user and not (links and all(link in user for link in links) and not absent):
         return [("notebook-link", "Link a notebook of [documentation] user_notebooks, and only those; state no absence.")]
     if not user and (links or not absent):
@@ -263,8 +353,12 @@ def notebook_problems(root: Path, register: dict | None, prose: list[str]) -> li
 
 
 def content_findings(root: Path, file: str, blocks: list[Block], prose: dict[str, list[str]],
-                     register: dict | None) -> list[Problem]:
-    """Check canonical installs, Python-first examples and notebook discovery."""
+                     register: dict | None, source: list[str] = (), upcoming: list[str] | None = None) -> list[Problem]:
+    """Check canonical installs, Python-first examples and notebook discovery.
+
+    ``source`` holds the page's lines, searched for every install of the brick (S1 everywhere);
+    ``upcoming`` is the guide's **Installation** prose, where an upcoming release is marked.
+    """
     problems: list[Problem] = []
     versions: list[str] = []
     bad_shell: dict[str, int] = {}
@@ -282,11 +376,17 @@ def content_findings(root: Path, file: str, blocks: list[Block], prose: dict[str
                 versions.append(found[1])
     for section, count in sorted(bad_shell.items()):
         problems.append((section, "shell-example", f"{count} noncanonical shell line(s): keep only tagged brick pip installs; move CLI and development commands to advanced documentation.", count))
+    mentions = own_versions(list(source), project)
     if file != "docs/usage.md":
+        tags = git_tags(root) if mentions else None
+        for detail in mention_problems(version, mentions, upcoming or [], tags):
+            problems.append(("<page>", "install-tag", detail, 1))
         return problems
     if project not in BRICKS or not versions:
         problems.append(("Installation", "tagged-install", "Include the current brick's tagged GitHub pip install in a shell fence; package identity must match static packaging metadata.", 1))
     else:
+        # The checked install of Installation, and every other install of the brick in the guide (S1).
+        versions += [found for _, found in mentions]
         for detail in install_problems(version, versions, prose.get("Installation", []), git_tags(root)):
             problems.append(("Installation", "install-tag", detail, 1))
     examples = [block for block in blocks if block[0] == "Your first analysis" and block[1] == "python"]
@@ -304,8 +404,13 @@ def protected_anchors(root: Path, register: dict | None) -> list[str]:
     problems: list[str] = []
     cache: dict = {}
     for entry in _strings(register, "protected_anchors"):
-        if "#" not in entry or entry.startswith("#"):
+        path, _, anchor = entry.partition("#")
+        if not path or not anchor:
             problems.append(f"{entry}: name an anchor as path#anchor")
+            continue
+        if not path.lower().endswith(".md"):
+            # Only Markdown anchors can be checked; an unchecked anchor is never silently accepted.
+            problems.append(f"{entry}: protect an anchor of a Markdown (.md) file")
             continue
         problem = doc_links.resolve(root, root / "README.md", entry, cache)
         if problem is not None:

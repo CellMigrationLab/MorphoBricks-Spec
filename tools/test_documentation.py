@@ -535,6 +535,125 @@ class DocumentationTests(unittest.TestCase):
             self.write("tools/gates_register.toml", register().replace("adopted = true", "adopted = false"))
             self.assertEqual(docs.main([str(self.root)]), 1)
 
+    # Re-review of 33a115e (8 December 2026): one regression test per finding.
+    def test_s2_shell_outs_through_imports_and_aliases_fail(self):
+        call = "import fiberfeatures\nfiberfeatures.run_folder('RUN')\n"
+        for code in ("from os import system\nsystem('fiberfeatures run RUN')",
+                     "import os as o\no.system('fiberfeatures run')", "from os import popen as p\np('x')",
+                     "import os\nos.execvp('fiberfeatures', ['x'])", "import os\nos.spawnl(0, 'x')",
+                     "import os\nrun = os.system\nrun('x')", "__import__('os').system('x')",
+                     "__import__('subprocess').run(['fiberfeatures'])",
+                     "import importlib\nimportlib.import_module('subprocess').run(['x'])",
+                     "from os import *\nsystem('x')"):
+            with self.subTest(code=code):
+                example = f"<!-- usage: first-analysis -->\n```python\n{call}{code}\n```"
+                self.write(docs.GUIDE, page(docs.GUIDE).replace(EXAMPLE, example))
+                self.assertIn("D2 docs/usage.md::Your first analysis python-example", self.keys())
+        example = f"<!-- usage: first-analysis -->\n```python\nimport os\nfrom os import path\n{call}print(os.path.join('a', 'b'), path.sep)\n```"
+        self.write(docs.GUIDE, page(docs.GUIDE).replace(EXAMPLE, example))
+        self.assertEqual(self.keys(), set())
+
+    def test_s3_fences_inside_details_are_checked(self):
+        settings = "## Change the settings\n\nA real explanation."
+        for fence, rule in (("```\nfiberfeatures run RUN\n```", "unlabelled-fence"),
+                            ("```bash\nfiberfeatures run --settings s.toml RUN\n```", "shell-example")):
+            with self.subTest(rule=rule):
+                details = f"{settings}\n\n<details>\n<summary>CLI</summary>\n\n{fence}\n\n</details>"
+                self.write(docs.GUIDE, page(docs.GUIDE).replace(settings, details))
+                self.assertIn(f"D2 docs/usage.md::Change the settings {rule}", self.keys())
+        details = f"{settings}\n\n<details>\n<summary>Output</summary>\n\n```text\nOK\n```\n\n</details>"
+        self.write(docs.GUIDE, page(docs.GUIDE).replace(settings, details))
+        self.assertEqual(self.keys(), set())
+
+    def test_s3_every_shell_language_is_restricted(self):
+        settings = "## Change the settings\n\nA real explanation."
+        for language in ("bash", "fish", "pwsh", "powershell", "zsh", "sh", "shell", "bat", "cmd", "console"):
+            with self.subTest(language=language):
+                self.write(docs.GUIDE, page(docs.GUIDE).replace(settings, f"{settings}\n\n```{language}\nfiberfeatures run X\n```"))
+                self.assertIn("D2 docs/usage.md::Change the settings shell-example", self.keys())
+                self.write(docs.GUIDE, page(docs.GUIDE).replace("```bash\n" + INSTALL, f"```{language}\n" + INSTALL))
+                self.assertEqual(self.keys(), set())
+
+    def test_s4_code_and_placeholder_lines_are_not_prose(self):
+        for body in ("`one two three`", "`one` `two` `three` words", "    one two three", "\tone two three",
+                     "todo: write this section", "**TODO** write this section.", "[TODO] write this section.",
+                     "_tbd_: write this section", "Fixme: write this section", "Write this section later (TODO).",
+                     "`TODO` write this section"):
+            with self.subTest(body=body):
+                self.write(docs.README, page(docs.README).replace("## Limitations\n\nA real explanation.", f"## Limitations\n\n{body}"))
+                self.assertIn("D1 README.md::Limitations empty-section", self.keys())
+        for body in ("Run `fiberfeatures` on one folder.", "1. Step one\n\n    Then check the result table.",
+                     "A first line\n    continued here as prose."):
+            with self.subTest(body=body):
+                self.write(docs.README, page(docs.README).replace("## Limitations\n\nA real explanation.", f"## Limitations\n\n{body}"))
+                self.assertEqual(self.keys(), set())
+
+    def test_s6_notebook_links_are_normalised(self):
+        notebook = '{"cells": [{"cell_type": "code", "source": ["pass"]}]}'
+        self.write("notebooks/A.ipynb", notebook)
+        self.write("notebooks/Bench.ipynb", notebook)
+        self.write("examples/demo.ipynb", notebook)
+        absent = "No user-facing notebook is available."
+        self.write("tools/gates_register.toml", register(other=["notebooks/A.ipynb", "notebooks/Bench.ipynb"]))
+        self.write(docs.GUIDE, page(docs.GUIDE).replace(absent, f"{absent}\n\nSee [the demo](../examples/demo.ipynb)."))
+        self.assertIn("D2 docs/usage.md::Your first analysis notebook-link", self.keys())
+        self.write("tools/gates_register.toml", register(user=["notebooks/A.ipynb"], other=["notebooks/Bench.ipynb"]))
+        for other in ("../notebooks/Bench.ipynb#top", "./../notebooks/Bench.ipynb", "../examples/demo.ipynb"):
+            with self.subTest(other=other):
+                self.write(docs.GUIDE, page(docs.GUIDE).replace(absent, f"[Open](../notebooks/A.ipynb) and [more]({other})"))
+                self.assertIn("D2 docs/usage.md::Your first analysis notebook-link", self.keys())
+        for user in ("./../notebooks/A.ipynb", "../notebooks/A.ipynb#first-cell", "../notebooks/./A.ipynb"):
+            with self.subTest(user=user):
+                self.write(docs.GUIDE, page(docs.GUIDE).replace(absent, f"[Open the notebook]({user})"))
+                self.assertEqual(self.keys(), set())
+
+    def test_s9_protected_anchor_needs_a_markdown_fragment(self):
+        self.write("docs/README.md", "# Docs\n\n## Analysis guides\n\nList.\n")
+        self.write("docs/ref.html", "<h2 id='a'>A</h2>\n")
+        for bad in ("docs/README.md#", "docs/ref.html#zzz", "docs/ref.html#a"):
+            with self.subTest(bad=bad):
+                self.write("tools/gates_register.toml", register(extra=f'protected_anchors = ["{bad}"]\n'))
+                self.assertIn("D2 tools/gates_register.toml::[documentation] protected-anchor", self.keys())
+
+    def test_s5_nested_fences_root_relative_and_angle_links(self):
+        nested = ('1. Run it:\n\n    <!-- usage: first-analysis -->\n    ```python\n    import fiberfeatures\n'
+                  '    fiberfeatures.run_folder("RUN")\n    handlers = [print]\n    handlers[0](RUN)\n    ```')
+        self.write(docs.GUIDE, page(docs.GUIDE).replace(EXAMPLE, nested))
+        self.assertEqual(self.keys(), set())
+        self.write("docs/my guide.md", "# Guide\n")
+        documentation = "## Documentation\n\nA real explanation."
+        for link in ("/docs/usage.md", "/docs/usage.md#installation", "<docs/my guide.md>"):
+            with self.subTest(link=link):
+                self.write(docs.README, page(docs.README).replace(documentation, f"{documentation} [x]({link})"))
+                self.assertEqual(self.keys(), set())
+        for link in ("/docs/missing.md", "<docs/no guide.md>"):
+            with self.subTest(link=link):
+                self.write(docs.README, page(docs.README).replace(documentation, f"{documentation} [x]({link})"))
+                self.assertIn("D1 README.md::Documentation broken-link", self.keys())
+
+    def test_s1_own_install_anywhere_holds_the_tag(self):
+        invented = INSTALL.replace("@v0.9.0", "@v9.9.9")
+        before = "## Prepare your inputs\n\nA real explanation."
+        limitations = "## Limitations\n\nA real explanation."
+        cases = ((docs.GUIDE, before, f"{before}\n\n```bash\n{invented}\n```", "D2 docs/usage.md::Installation install-tag"),
+                 (docs.GUIDE, before, f"{before} Or run `pip install fiberfeatures==9.9.9` instead.", "D2 docs/usage.md::Installation install-tag"),
+                 (docs.README, limitations, f"{limitations}\n\n```bash\n{invented}\n```", "D1 README.md::<page> install-tag"),
+                 (docs.README, limitations, f"{limitations} Install with `pip install fiberfeatures==9.9.9` today.", "D1 README.md::<page> install-tag"),
+                 (docs.README, limitations, f'{limitations} Install with `pip install "git+https://github.com/CellMigrationLab/fiberfeatures@v9.9.9"`.', "D1 README.md::<page> install-tag"))
+        for file, old, new, key in cases:
+            with self.subTest(new=new):
+                self.write(file, page(file).replace(old, new))
+                self.assertIn(key, self.keys())
+                self.write(file, page(file))
+        self.write(docs.README, page(docs.README).replace(limitations, f"{limitations}\n\n```bash\n{INSTALL}\n```"))
+        self.assertEqual(self.keys(), set())
+        # The upcoming release that the guide marks may be named in the README too.
+        git(self.root, "tag", "-d", "v0.9.0")
+        self.write(docs.GUIDE, page(docs.GUIDE).replace("Install the released", "Upcoming release: v0.9.0 is not tagged yet.\n\nInstall the released"))
+        self.assertEqual(self.keys(), set())
+        self.write(docs.GUIDE, page(docs.GUIDE))
+        self.assertIn("D1 README.md::<page> install-tag", self.keys())
+
 
 if __name__ == "__main__":
     unittest.main()

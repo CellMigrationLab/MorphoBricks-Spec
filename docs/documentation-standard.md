@@ -16,7 +16,7 @@ The root `README.md` has exactly one non-empty column-zero ATX level-1 title, fo
 | Limitations | Scientific caveats, unsupported inputs and capabilities. |
 | Documentation | Link to further local documentation, the advanced index `docs/advanced/README.md` when present (checked), and shared MorphoBricks documentation where available. |
 
-A short introductory description, badges and figures may precede the required sections. Additional level-2 sections (Citation, Licence, Contributing) follow the required sections. Use level-3 or deeper headings for subdivisions. The application figure must appear in **What can you use it for?**, with explanatory text. A representative illustration of the input, analysis and results, ideally from real microscopy data, helps the reader decide whether the package is relevant.
+A short introductory description, badges and figures may precede the required sections. Additional level-2 sections (Citation, Licence, Contributing) follow the required sections. Use level-3 or deeper headings for subdivisions. The application figure must appear in **What can you use it for?**, with explanatory text. A representative illustration of the input, analysis and results helps the reader decide whether the package is relevant. For normalization, preprocessing, MorphoCoverage, MorphoEmbed, MorphoFeature and MorphoRelate the figure is made from real microscopy data and reviewed by the owner (ADR 0016 S8, decision 84); a synthetic or misleading figure is never presented as real.
 
 Use a standalone inline Markdown image, for example:
 
@@ -63,7 +63,7 @@ Show the first analysis in a fenced `python` code block, with actual public impo
 
 In **Your first analysis**, link the actual user-facing notebook by a direct, relative Markdown link, for example `[Open the analysis notebook](../notebooks/Example.ipynb)`. Add a release-pinned Colab or app link if relevant, not instead of the local source link. Do not use a verification/benchmark notebook to imply a normal user workflow exists. The brick's register lists every notebook under `notebooks/` once, in `[documentation] user_notebooks` or `other_notebooks`; the guide links only user notebooks (S6). If the user list is empty, write exactly `No user-facing notebook is available.` (normalization and library-only bricks may legitimately lack one); document the gap rather than create a placeholder.
 
-Every fence in the two essential pages has a language label (S3). All shell fences use the canonical tagged-install form; the draft refuses other non-comment shell lines. External dependencies and special setup that cannot be handled by the normal package installation belong in a clearly linked advanced installation guide. A `text` or `console` block is left to review.
+Every fence in the two essential pages has a language label (S3). All shell fences use the canonical tagged-install form; the draft refuses other non-comment shell lines. External dependencies and special setup that cannot be handled by the normal package installation belong in a clearly linked advanced installation guide. Fences inside `<details>` are checked like any other. `bash`, `sh`, `shell`, `zsh`, `fish`, `pwsh`, `powershell`, `cmd`, `bat` and `console` fences are all shell fences. A `text` block is left to review.
 
 ### Advanced material and shared notebooks
 
@@ -85,7 +85,7 @@ Start from the scientific question. Introduce terminology before using it. Write
 - Get started contains a direct, plain inline Markdown link to the entry guide, rather than a code sample, image or comment.
 - Documentation links `docs/advanced/README.md` when it exists (S9).
 - Every fence is labelled (S3); every relative link and image resolves, anchors included (S5).
-- Installation contains a canonical tagged GitHub pip command for the brick's own distribution whose tag equals the package version and exists, or is marked as the upcoming release (S1), with no noncanonical commands in shell fences in either essential page and no index flag but the PyTorch CPU one (S7).
+- Installation contains a canonical tagged GitHub pip command for the brick's own distribution whose tag equals the package version and exists, or is marked as the upcoming release (S1); every other install of the brick that names a version, anywhere in either page, names the same tag; with no noncanonical commands in shell fences in either essential page and no index flag but the PyTorch CPU one (S7).
 - Your first analysis has a marked `python` block that imports the brick and calls a name of its `__all__`, without shelling out (S2).
 - The register classifies every notebook; Your first analysis links a user notebook, or states the absence when there is none (S6).
 - Every `[documentation] protected_anchors` entry resolves; the `[documentation]` table is well formed (S9, S10).

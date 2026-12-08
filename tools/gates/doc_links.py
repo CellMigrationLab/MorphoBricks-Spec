@@ -10,15 +10,23 @@ from urllib.parse import unquote, urlsplit
 
 CODE_SPAN = re.compile(r"(\x60+)(?:(?!\1).)+?\1")
 """An inline code span: its text is shown literally, never a link."""
-LINK = re.compile(r"(?<!!)\[[^\]\n]*\]\(([^)\s]+)(?:\s+[^)]*)?\)")
-IMAGE = re.compile(r"!\[[^\]\n]*\]\(([^)\s]+)(?:\s+[^)]*)?\)")
+# The destination is ``<...>`` (CommonMark: may hold spaces) or a run without spaces; see ``targets``.
+LINK = re.compile(r"(?<!!)\[[^\]\n]*\]\((?:<([^>\n]*)>|([^)\s]+))(?:\s+[^)]*)?\)")
+IMAGE = re.compile(r"!\[[^\]\n]*\]\((?:<([^>\n]*)>|([^)\s]+))(?:\s+[^)]*)?\)")
 HEADING = re.compile(r"^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$")
 
 
+def targets(text, images=False):
+    """The link (and, with ``images``, image) destinations of ``text``, angle brackets removed."""
+    found = [a or b for a, b in LINK.findall(text)]
+    return found + ([a or b for a, b in IMAGE.findall(text)] if images else [])
+
+
 def lines(path):
+    """The lines of ``path`` outside fenced code, including fences indented inside list items."""
     fence = None
     for number, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
-        marker = re.match(r"^\s{0,3}(\x60{3,}|~{3,})", line)
+        marker = re.match(r"^[ \t]*(\x60{3,}|~{3,})", line)
         if marker:
             token = marker.group(1)
             if fence is None:
@@ -52,7 +60,12 @@ def resolve(root, path, raw, cache):
     link = urlsplit(raw)
     if link.scheme or link.netloc:
         return None
-    target = (path.parent / unquote(link.path)).resolve() if link.path else path
+    if not link.path:
+        target = path
+    elif link.path.startswith("/"):  # root-relative: GitHub resolves it against the repository root
+        target = (root / unquote(link.path).lstrip("/")).resolve()
+    else:
+        target = (path.parent / unquote(link.path)).resolve()
     if not target.is_relative_to(root) or not target.exists():
         return f"missing target {raw}"
     if link.fragment and target.suffix.lower() == ".md":
@@ -69,8 +82,7 @@ def check(root, paths, images=False):
     for path in paths:
         for number, line in lines(path):
             text = CODE_SPAN.sub("", line)
-            found = LINK.findall(text) + (IMAGE.findall(text) if images else [])
-            for raw in found:
+            for raw in targets(text, images):
                 if urlsplit(raw).scheme or urlsplit(raw).netloc:
                     continue
                 checked += 1
