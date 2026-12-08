@@ -193,7 +193,7 @@ The architectural discussion is
 
 ## For developers
 
-Everything below is the normative material. Read it when you write or change a reader, a
+The documents below include normative material and explicitly labelled proposals. Read the relevant accepted rules when you write or change a reader, a
 writer or a brick that consumes the description.
 
 ### Documents
@@ -288,6 +288,8 @@ writer or a brick that consumes the description.
   a registered, compressed, full-resolution mask with a `purpose`, read only after declaration (BM15 unchanged), and one
   order for choosing it (`ENTRY_MASK_OTHER_RULE`); inspection files are auxiliary and outside identity (ADR 0007 RE7
   amended), preprocessing owns the rendering, 8-bit PNG ≤ 1024 px.
+
+- [ADR 0016](docs/adr/0016-federated-documentation.md) (**proposed**, 8 December 2026): source-owned user documentation, a shared hub in MorphoFeature, standalone and agentic analysis, a compact essential reading path, initial README and entry-guide gates, and a future federated website. Companion: [documentation standard](docs/documentation-standard.md). The draft gates are not active.
 
 ### Fixtures and goldens
 

@@ -48,6 +48,13 @@ class DocLinks(unittest.TestCase):
         text = "```\n[a](missing.md)\n```\nUse `[a](missing.md)` literally. [w](https://example.org/x.md) ![i](img.png)\n"
         self.assertEqual(self.issues(self.write("a.md", text)), [])
 
+    def test_list_nested_fences_root_relative_and_angle_links(self) -> None:
+        self.write("docs/usage.md", "# U\n")
+        self.write("docs/my guide.md", "# G\n")
+        text = ("1. Run:\n\n    ```python\n    handlers[0](RUN)\n    ```\n\n"
+                "[u](/docs/usage.md) [g](<docs/my guide.md>) [m](/missing.md)\n")
+        self.assertEqual(self.issues(self.write("README.md", text)), ["README.md:7: missing target /missing.md"])
+
     def test_a_link_outside_the_repository_is_missing(self) -> None:
         self.assertEqual(self.issues(self.write("a.md", "[x](../../outside.md)\n")),
                          ["a.md:1: missing target ../../outside.md"])
