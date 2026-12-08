@@ -257,8 +257,11 @@ def _breaks(statements: list[ast.stmt], jump: type = ast.Break) -> bool:
 class _Reader:
     """What G14 reads of one route test: the functions, assignments and imports of the nodes G10 follows."""
 
-    def __init__(self, nodes: Sequence[ast.AST], aliases: Mapping[str, str]) -> None:
+    def __init__(self, nodes: Sequence[ast.AST], aliases: Mapping[str, str], context: Sequence[ast.AST] = ()) -> None:
+        """``context`` (a test method's class body and set-up methods) binds ``self.X`` only, never a bare name."""
         self.aliases = aliases
+        owned = {id(node) for node in nodes}
+        nodes = [*nodes, *context]
         self.functions = {node.name: node for node in nodes if isinstance(node, FUNCTIONS)}
         self.values: dict[str, list[ast.AST]] = {}
         self.attributes: dict[str, list[ast.AST]] = {}  # ``self.X``/``cls.X``/``Class.X``: a class body's or ``self.X = ...``
@@ -271,9 +274,9 @@ class _Reader:
             for inner in ast.walk(node):
                 if isinstance(inner, ast.Assign):
                     for target in inner.targets:
-                        self._bind(target, inner.value)
+                        self._bind(target, inner.value, id(node) in owned)
                 elif isinstance(inner, (ast.AnnAssign, ast.NamedExpr)) and inner.value:
-                    self._bind(inner.target, inner.value)
+                    self._bind(inner.target, inner.value, id(node) in owned)
                 if isinstance(inner, ast.ClassDef):
                     for statement in inner.body:
                         if isinstance(statement, ast.Assign):
@@ -283,9 +286,12 @@ class _Reader:
                         elif isinstance(statement, ast.AnnAssign) and isinstance(statement.target, ast.Name) and statement.value:
                             self.attributes.setdefault(statement.target.id, []).append(statement.value)
 
-    def _bind(self, target: ast.AST, value: ast.AST) -> None:
-        """Record what a name (or ``self.X``) is bound to; a tuple target takes its value's items, pairwise."""
+    def _bind(self, target: ast.AST, value: ast.AST, names: bool = True) -> None:
+        """Record what a name (or ``self.X``) is bound to; a tuple target takes its value's items, pairwise.
+        Without ``names`` (the class context), only ``self.X``/``cls.X`` is recorded."""
         if isinstance(target, ast.Name):
+            if not names:
+                return
             self.values.setdefault(target.id, []).append(value)
         elif isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name) and target.value.id in {"self", "cls"}:
             self.attributes.setdefault(target.attr, []).append(value)
@@ -293,7 +299,7 @@ class _Reader:
               and len(target.elts) == len(value.elts)
               and not any(isinstance(e, ast.Starred) for e in [*target.elts, *value.elts])):
             for one, other in zip(target.elts, value.elts):
-                self._bind(one, other)
+                self._bind(one, other, names)
 
     def bound(self, node: ast.AST) -> list[ast.AST]:
         """Return the values a name, a walrus or a class attribute (``self.cm``, ``cls.cm``, ``Class.cm``) holds."""
@@ -497,7 +503,9 @@ class _Reader:
         parent = parents.get(id(node))
         if parent is None or depth > 8:
             return False
-        if isinstance(parent, (ast.List, ast.Tuple, ast.Set, ast.Starred)):
+        if isinstance(parent, ast.Starred):
+            return False  # ``[*map(check, x)]``: unpacking iterates the wrapper
+        if isinstance(parent, (ast.List, ast.Tuple, ast.Set)):
             return self.discarded(found, parent, parents, depth + 1)
         if isinstance(parent, ast.Expr):
             return True
@@ -626,7 +634,7 @@ def compares(nodes: Sequence[ast.AST], aliases: Mapping[str, str], context: Sequ
     code runs (calls, or hands to a call; a generator only when iterated) (Spec issue 109). A static
     check: it does not prove the routes had the same input; README lists what it cannot see.
     """
-    reader = _Reader([*nodes, *context], aliases)
+    reader = _Reader(nodes, aliases, context)
     roots = [f for f in nodes if isinstance(f, FUNCTIONS) and f.name.startswith("test")] or [
         f for f in nodes if isinstance(f, FUNCTIONS)]
     todo = [(root, False) for root in roots]

@@ -1766,6 +1766,38 @@ class Issue112Residuals(Toy):
                                      "    with self.cm:\n        assert_routes_identical(outputs)\n" + self.REFUSE, "    "))
         self.assertEqual([f.key for f in gates.entry_findings(gates.load(self.root)) if f.gate == "G14"], [])
 
+    # --- second review of PR 114 --------------------------------------------------------------
+
+    def test_g14_starred_unpacking_runs_a_lazy_wrapper(self) -> None:
+        for body in ("[*map(_check, [outputs])]", "{*map(_check, [outputs])}", "r = (*map(_check, [outputs]),)",
+                     "(*filter(_check, [outputs]),)", "map(print, *map(_check, [outputs]))"):
+            with self.subTest(body):
+                self.assertTrue(self.g14(body))
+        for body in ("[map(_check, [outputs])]", "r = (map(_check, [outputs]),)"):
+            with self.subTest(body):
+                self.assertFalse(self.g14(body))
+
+    def test_g14_class_context_binds_attributes_not_bare_names(self) -> None:
+        self.write("tools/gates_register.toml", REGISTER.replace("tests/test_routes.py::test_cli_equals_python",
+                                                                 "tests/test_routes.py::TestRoutes::test_cli_equals_python"))
+
+        def counted(setup: str, body: str) -> bool:
+            self.write("tests/test_routes.py", self.HEAD + "import unittest\n\n\nclass TestRoutes(unittest.TestCase):\n"
+                       + textwrap.indent(setup + "\ndef test_cli_equals_python(self):\n"
+                                         '    outputs = {"cli": main(["toy", "notebooks/demo.ipynb"]), "python": run("x")}\n'
+                                         + textwrap.indent(body, "    ") + "\n" + self.REFUSE, "    "))
+            return not [f for f in gates.entry_findings(gates.load(self.root)) if f.gate == "G14"]
+
+        local = "cm = contextlib.nullcontext()\nwith cm:\n    assert_routes_identical(outputs)"
+        for setup in ("cm = pytest.raises(AssertionError)\n",
+                      "def setUp(self):\n    cm = contextlib.suppress(AssertionError)\n    self.x = cm\n"):
+            with self.subTest(setup):
+                self.assertTrue(counted(setup, local))
+        with self.subTest("self.cm from the class body still read"):
+            self.assertFalse(counted("cm = pytest.raises(AssertionError)\n",
+                                     "with self.cm:\n    assert_routes_identical(outputs)"))
+
+
 class ScopedOwnerDecisions(ReviewRegressions):
     """L36: an ``Owner-decision:`` trailer admits only the items it quotes in backticks."""
 
