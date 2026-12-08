@@ -24,6 +24,9 @@ BRICKS = frozenset({
     "morphofeature", "morphocoverage",
 })
 # Every shell-like fence is held to the shell restriction (ADR 0016 S3); ``console`` included.
+# A shell session transcript: ``$ `` / ``> `` / ``PS> `` / ``% `` prompts; unprompted lines are output.
+SESSIONS = frozenset({"console", "shell-session", "shellsession"})
+PROMPT = re.compile(r"^[ \t]*(?:\$|>|PS(?: [^>\n]*)?>|%)[ \t]+")
 SHELL = frozenset({"bash", "sh", "shell", "console", "zsh", "fish", "shell-session", "shellsession",
                    "powershell", "pwsh", "ps1", "cmd", "bat", "batch"})
 # S7: the one allowed index flag is the PyTorch CPU wheel index, before the requirement, on the same line.
@@ -37,8 +40,12 @@ INSTALL = re.compile(
 UPCOMING = re.compile(r"Upcoming release: v([0-9]+\.[0-9]+\.[0-9]+) is not tagged yet\.")
 TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
 # S1 everywhere in the two pages: any GitHub requirement or ``==`` pin of the brick names a version.
-GIT_REF = re.compile(r"git\+https://github\.com/CellMigrationLab/([A-Za-z0-9_.-]+?)(?:\.git)?@v?([0-9][^\s\"'`#)>\]]*)")
-PIN = re.compile(r"(?<![\w.-])([A-Za-z0-9][A-Za-z0-9_.-]*)(?:\[[^\]\s]*\])?\s*===?\s*v?([0-9][^\s\"'`;,)>\]]*)")
+GIT_REF = re.compile(r"git\+(?:https://|ssh://git@)github\.com[/:]CellMigrationLab/([A-Za-z0-9_.-]+?)(?:\.git)?"
+                     r"@v?([0-9][^\s\"'`#)>\]]*)", re.I)
+ARCHIVE = re.compile(r"github\.com/CellMigrationLab/([A-Za-z0-9_.-]+?)/archive/(?:refs/tags/)?v?([0-9][^\s\"'`#)>\]]*?)"
+                     r"\.(?:zip|tar\.gz)", re.I)
+PIN = re.compile(r"(?<![\w.-])([A-Za-z0-9][A-Za-z0-9_.-]*)(?:\[[^\]\s]*\])?\s*(?:===?|~=|>=)\s*v?([0-9][^\s\"'`;,)>\]]*)")
+INSTALLS = re.compile(r"\b(?:install|uv\s+add)\b")
 # S2: the marker on the line directly above the checked example, as fiberfeatures' tests/doc_blocks.py reads it.
 EXAMPLE_MARKER = "<!-- usage: first-analysis -->"
 SHELL_OUTS = frozenset({"os.system", "os.popen", "os.startfile", "get_ipython", "IPython.get_ipython"})
@@ -294,8 +301,9 @@ def own_versions(lines: list[str], project: str | None) -> list[tuple[int, str]]
     if project is None:
         return found
     for number, line in enumerate(lines, 1):
-        found += [(number, match[2]) for match in GIT_REF.finditer(line) if name(match[1]) == project]
-        if re.search(r"\binstall\b", line):
+        found += [(number, match[2]) for pattern in (GIT_REF, ARCHIVE) for match in pattern.finditer(line)
+                  if name(match[1]) == project]
+        if INSTALLS.search(line):
             found += [(number, match[2]) for match in PIN.finditer(line) if name(match[1]) == project]
     return found
 
@@ -352,6 +360,12 @@ def notebook_problems(root: Path, register: dict | None, prose: list[str]) -> li
     return []
 
 
+def session_commands(lines: list[str]) -> list[str]:
+    """The commands of a ``console`` session: prompts removed and, when the block uses prompts, output dropped."""
+    prompted = [match for line in lines if (match := PROMPT.match(line))]
+    return [match.string[match.end():] for match in prompted] if prompted else lines
+
+
 def content_findings(root: Path, file: str, blocks: list[Block], prose: dict[str, list[str]],
                      register: dict | None, source: list[str] = (), upcoming: list[str] | None = None) -> list[Problem]:
     """Check canonical installs, Python-first examples and notebook discovery.
@@ -366,7 +380,7 @@ def content_findings(root: Path, file: str, blocks: list[Block], prose: dict[str
     for section, language, lines, _ in blocks:
         if language not in SHELL:
             continue
-        for line in lines:
+        for line in session_commands(lines) if language in SESSIONS else lines:
             if not line.strip() or line.lstrip().startswith("#"):
                 continue
             found = installed_brick(line)

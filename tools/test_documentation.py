@@ -654,6 +654,60 @@ class DocumentationTests(unittest.TestCase):
         self.write(docs.GUIDE, page(docs.GUIDE))
         self.assertIn("D1 README.md::<page> install-tag", self.keys())
 
+    # Re-check of ac879a2 (8 December 2026).
+    def test_s3_console_prompts_and_output(self):
+        for language in ("console", "shell-session", "shellsession"):
+            for session in (f"$ {INSTALL}", f"$ {INSTALL}\nSuccessfully installed fiberfeatures-0.9.0",
+                            f"PS> {INSTALL}", f"% {INSTALL}\nCollecting fiberfeatures", f"> {INSTALL}"):
+                with self.subTest(language=language, session=session):
+                    self.write(docs.GUIDE, page(docs.GUIDE).replace(f"```bash\n{INSTALL}", f"```{language}\n{session}"))
+                    self.assertEqual(self.keys(), set())
+            with self.subTest(language=language, cli=True):
+                cli = f"$ {INSTALL}\nSuccessfully installed fiberfeatures-0.9.0\n$ fiberfeatures run RUN"
+                self.write(docs.GUIDE, page(docs.GUIDE).replace(f"```bash\n{INSTALL}", f"```{language}\n{cli}"))
+                self.assertIn("D2 docs/usage.md::Installation shell-example", self.keys())
+        self.write(docs.GUIDE, page(docs.GUIDE).replace(f"```bash\n{INSTALL}", f"```bash\n$ {INSTALL}"))
+        self.assertIn("D2 docs/usage.md::Installation shell-example", self.keys())
+
+    def test_s4_placeholder_word_inside_prose_counts(self):
+        for body in ("The reader ignores rows whose status column says TODO or TBD.",
+                     "Rows marked todo are skipped by the reader."):
+            with self.subTest(body=body):
+                self.write(docs.README, page(docs.README).replace("## Limitations\n\nA real explanation.", f"## Limitations\n\n{body}"))
+                self.assertEqual(self.keys(), set())
+        for body in ("TODO write this section.", "FIXME: write this section", "Write this section later [TODO].",
+                     "Write this section **TBD** soon."):
+            with self.subTest(body=body):
+                self.write(docs.README, page(docs.README).replace("## Limitations\n\nA real explanation.", f"## Limitations\n\n{body}"))
+                self.assertIn("D1 README.md::Limitations empty-section", self.keys())
+
+    def test_s1_other_install_forms_hold_the_tag(self):
+        limitations = "## Limitations\n\nA real explanation."
+        for line in ('pip install "fiberfeatures @ git+https://github.com/cellmigrationlab/fiberfeatures.git@v9.9.9"',
+                     'pip install "git+ssh://git@github.com/CellMigrationLab/fiberfeatures.git@v9.9.9"',
+                     "pip install https://github.com/CellMigrationLab/fiberfeatures/archive/refs/tags/v9.9.9.zip",
+                     "pip install fiberfeatures~=9.9.9", "pip install 'fiberfeatures>=9.9.9'",
+                     "uv add fiberfeatures==9.9.9", "uv pip install fiberfeatures==9.9.9", "pipx install fiberfeatures==9.9.9"):
+            with self.subTest(line=line):
+                self.write(docs.README, page(docs.README).replace(limitations, f"{limitations} Or use `{line}` today."))
+                self.assertIn("D1 README.md::<page> install-tag", self.keys())
+        for line in ("pip install fiberfeatures>=0.9.0", "uv add fiberfeatures==0.9.0",
+                     "pip install https://github.com/CellMigrationLab/fiberfeatures/archive/refs/tags/v0.9.0.zip"):
+            with self.subTest(line=line):
+                self.write(docs.README, page(docs.README).replace(limitations, f"{limitations} Or use `{line}` today."))
+                self.assertEqual(self.keys(), set())
+
+    def test_s3_fences_inside_blockquotes_are_checked(self):
+        settings = "## Change the settings\n\nA real explanation."
+        for fence, rule in (("> ```\n> fiberfeatures run RUN\n> ```", "unlabelled-fence"),
+                            ("> ```bash\n> fiberfeatures run RUN\n> ```", "shell-example"),
+                            (">```bash\n>fiberfeatures run RUN", "shell-example")):
+            with self.subTest(fence=fence):
+                self.write(docs.GUIDE, page(docs.GUIDE).replace(settings, f"{settings}\n\n{fence}"))
+                self.assertIn(f"D2 docs/usage.md::Change the settings {rule}", self.keys())
+        self.write(docs.GUIDE, page(docs.GUIDE).replace(settings, f"{settings}\n\n> ```text\n> OK\n> ```\n\nMore text after the quote."))
+        self.assertEqual(self.keys(), set())
+
 
 if __name__ == "__main__":
     unittest.main()

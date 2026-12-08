@@ -66,8 +66,11 @@ INLINE_CODE = re.compile(r"(`+)(?!`)(.*?)\1(?!`)")
 PLACEHOLDER = re.compile(r"^(?:TODO|TBD|FIXME|WIP|PLACEHOLDER|COMING SOON|\.\.\.)[.!:]?$", re.I)
 # S4: a line that starts with a placeholder word is never content, whatever follows it.
 PLACEHOLDER_START = re.compile(r"^(?:[-+*>]\s*|\d+[.)]\s*)?(?:(?:TODO|TBD|FIXME|WIP|XXX)\b|(?i:placeholder|coming soon))")
-# S4: a placeholder word anywhere in a line, in any case and markup (**TODO**, [todo], `TBD`), is not content.
-PLACEHOLDER_WORD = re.compile(r"(?<![^\W_])(?:TODO|TBD|FIXME)(?![^\W_])", re.I)
+# S4, in any case: a line that starts, after markup, with TODO, TBD or FIXME (``todo:``, ``**TODO**``,
+# ``[TODO]``, `` `TBD` ``), or holds a bracketed or bold marker (``[TODO]``, ``(TBD)``, ``**FIXME**``), is not content.
+PLACEHOLDER_LEAD = re.compile(r"^(?:[-+*>]\s*|\d+[.)]\s*)?[\s*_`\[(]*(?:TODO|TBD|FIXME)(?![^\W_])", re.I)
+PLACEHOLDER_MARK = re.compile(r"(?:\[|\(|\*\*|__)\s*(?:TODO|TBD|FIXME)\s*:?\s*(?:\]|\)|\*\*|__)", re.I)
+QUOTE = re.compile(r"^[ ]{0,3}>[ ]?")
 LIST_ITEM = re.compile(r"^[ ]{0,3}(?:[-+*]|\d+[.)])(?:[ \t]|$)")
 # Raw HTML containers whose content is literal text, never Markdown: fences inside are not fences.
 LITERAL_RAW = frozenset({"pre", "script", "style", "textarea"})
@@ -164,7 +167,7 @@ def substantive(line: str) -> bool:
 def meaningful(line: str) -> bool:
     """S4: prose of at least three words that is not a placeholder, a lone mark or HTML only."""
     text = line.strip()
-    if not substantive(text) or PLACEHOLDER_START.match(text) or PLACEHOLDER_WORD.search(text):
+    if not substantive(text) or PLACEHOLDER_START.match(text) or PLACEHOLDER_LEAD.match(text) or PLACEHOLDER_MARK.search(text):
         return False
     text = INLINE_CODE.sub(" ", text)  # inline code is code, not prose
     visible = re.sub(r"\]\([^)]*\)", "]", re.sub(r"<[^>]*>", " ", text))  # link targets and tags are not words
@@ -190,13 +193,23 @@ def parse_page(text: str) -> Page:
     previous = ""
     in_list = False
     indented_code = False
+    quoted = False
     for number, line in enumerate(text.splitlines(), 1):
         before, previous = previous, line
         if html:
             html = bool(line.strip())
             continue
+        quote = QUOTE.match(line)
+        if fence is not None and quoted and quote is None:
+            # A fence inside a blockquote ends with the blockquote.
+            fence = None
+            if block is not None:
+                page.blocks.append(block)
+            block = None
         if fence is not None:
             char, length, _ = fence
+            if quoted:
+                line = line[quote.end():]
             if re.fullmatch(rf"[ \t]*{re.escape(char)}{{{length},}}[ \t]*", line):
                 fence = None
                 if block is not None:
@@ -212,7 +225,7 @@ def parse_page(text: str) -> Page:
             # Markdown inside <details>, <div>...: its fences are fences (S3, shell restriction), never prose.
             match = FENCE.fullmatch(line) if tag.lower() not in LITERAL_RAW else None
             if match and (match[1][0] == "~" or "`" not in match[2]):
-                fence = match[1][0], len(match[1]), number
+                fence, quoted = (match[1][0], len(match[1]), number), False
                 indent = len(line) - len(line.lstrip(" "))
                 language = match[2].strip().split(maxsplit=1)
                 marked = before.strip() == documentation_usage.EXAMPLE_MARKER
@@ -228,12 +241,15 @@ def parse_page(text: str) -> Page:
         if comment and not was_comment:
             comment_line = number
         # Opening a fence inside a comment is not a fence.
-        match = FENCE.fullmatch(clean)
+        # A fence inside a blockquote (``> ```bash``) is a fence too (S3, shell restriction).
+        quoted = quote is not None and not comment and not was_comment
+        match = FENCE.fullmatch(clean[quote.end():] if quoted else clean)
         if match and not comment:
             token, info = match.groups()
             if token[0] == "~" or "`" not in info:
                 fence = token[0], len(token), number
-                indent = len(clean) - len(clean.lstrip(" "))
+                body = clean[quote.end():] if quoted else clean
+                indent = len(body) - len(body.lstrip(" "))
                 language = info.strip().split(maxsplit=1)
                 marked = before.strip() == documentation_usage.EXAMPLE_MARKER
                 block = (current.title if current else "<page>", language[0].lower() if language else "", [], marked)
