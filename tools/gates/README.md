@@ -240,14 +240,15 @@ it with `--lower-baseline`), so the baseline always equals the code.
   `--test-report`, each passed. G10 checks that the routes are run, not that their outputs are compared (the
   shared comparison is `equivalence.py`'s; S10 G14 checks that it is used). G14 reads the test, its fixtures and
   the helpers and nested functions that code calls or hands to a call (a generator only when iterated, and by
-  `next` only to its first `yield`; a hand-off to `map`, `filter` or `functools.partial` only when the wrapper
-  is called or iterated; a nested function run through a loop over a literal, `for f in [check]: f(o)`). It
+  `next` only to its first `yield`; a hand-off to `map`, `filter` or `functools.partial` unless the wrapper is
+  thrown away: an expression statement, or a name never read; a nested function run through a loop over a literal, `for f in [check]: f(o)`). It
   skips what its static reading sees cannot report a failure: code after a `return`, `raise`, `break`,
   `continue` or `pytest.skip`/`fail`/`xfail`/`exit`, or after a compound statement every path of which ends
   (`if c: return` / `else: return`, `with nullcontext(): return`, `try: return` / `finally: pass`,
   `for _ in [0]: return`, `while True:` without a `break`); a body under `pytest.raises`/`assertRaises`/
   `suppress` of an `AssertionError` (directly, through a name, a walrus, a tuple target, a class attribute
-  or `self.X` set in `setUp`); an `except` that catches it without raising again; a `finally` that returns,
+  or `self.X` set in `setUp`, an attribute only when every binding of it is one; the class and its set-up
+  are read for this only, not for `Volatile(files=...)`); an `except` that catches it without raising again; a `finally` that returns,
   breaks or continues; a branch a literal condition excludes; a lambda (Spec issues 109, 112).
   **G14 limits (left to review):** a neutraliser applied indirectly (`ExitStack.enter_context(raises(...))`, a
   file-local `@contextmanager` that wraps `raises`); a dead condition that depends on run-time values
@@ -259,7 +260,10 @@ it with `--lower-baseline`), so the baseline always equals the code.
   a hand-written context that swallows an exception before a `return` of its body is not seen; `any`/`all`
   stopping a generator early; a module-level helper run only through a loop over a literal
   (`for f in [_check]: f(o)`), which G10 does not follow either, and a call through a comprehension over one
-  (`[f(o) for f in [check]]`) are not counted. G14 does not prove the routes had the same input.
+  (`[f(o) for f in [check]]`) are not counted. Still counted: a lazy wrapper handed to any other call
+  (`print(map(check, xs))`); a generator run by `next` whose comparison is in a `finally` (it runs only when the
+  generator is closed, where its failure is ignored); a neutraliser held in a loop variable
+  (`for cm in [pytest.raises(AssertionError)]: with cm: ...`). G14 does not prove the routes had the same input.
   **G10 limits:** a route callable is matched by its bare name (a file-local `def main` counts as the CLI); a
   callable the test monkeypatches still counts; a notebook named but not executed counts, and one found by
   `glob("*.ipynb")` does not; a CLI test that only runs `--help` counts; a command line built outside the

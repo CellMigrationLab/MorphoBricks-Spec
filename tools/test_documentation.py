@@ -764,6 +764,21 @@ class DocumentationTests(unittest.TestCase):
                 self.write(docs.README, page(docs.README).replace(limitations, f"{limitations} Or use `{line}` today."))
                 self.assertEqual(self.keys(), set())
 
+    # Independent review of PR 114.
+    def test_s3_output_lines_that_are_not_exact_commands_pass(self):
+        for output in ("Python 3.11.9 detected", "Set up complete.", "Source distribution built",
+                       "fiberfeatures 0.9.0 installed", "Make sure to restart the kernel."):
+            with self.subTest(output=output):
+                self.write(docs.GUIDE, page(docs.GUIDE).replace(f"```bash\n{INSTALL}", f"```console\n$ {INSTALL}\n{output}"))
+                self.assertEqual(self.keys(), set())
+
+    def test_s1_an_at_sign_in_prose_is_not_a_pin(self):
+        limitations = "## Limitations\n\nA real explanation."
+        for text in ("To install, write to fiberfeatures@2lab.org.", "We install via the fiberfeatures@1.0 API of napari.",
+                     "Use `poetry add fiberfeatures@0.9.0` today."):
+            with self.subTest(text=text):
+                self.write(docs.README, page(docs.README).replace(limitations, f"{limitations} {text}"))
+                self.assertEqual(self.keys(), set())
 
 if __name__ == "__main__":
     unittest.main()

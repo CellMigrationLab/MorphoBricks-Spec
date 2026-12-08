@@ -33,6 +33,7 @@ PROMPT = re.compile(r"^[ \t]*(?:\$|>|PS(?: [^>\n]*)?>|%)[ \t]+")
 COMMANDS = frozenset({"python", "python3", "py", "pip", "pip3", "pipx", "uv", "uvx", "conda", "mamba",
                       "micromamba", "pixi", "poetry", "pdm", "git", "cd", "export", "set", "source", "sudo",
                       "jupyter", "pytest", "bash", "sh", "zsh", "docker", "make", "curl", "wget"})
+VERSION_WORD = re.compile(r"v?[0-9]+(?:\.[0-9]+)*[.,:]?")
 SHELL = frozenset({"bash", "sh", "shell", "console", "zsh", "fish", "shell-session", "shellsession",
                    "powershell", "pwsh", "ps1", "cmd", "bat", "batch"})
 # S7: the one allowed index flag is the PyTorch CPU wheel index, before the requirement, on the same line.
@@ -53,8 +54,13 @@ ARCHIVE = re.compile(r"github\.com/CellMigrationLab/([A-Za-z0-9_.-]+?)/archive/(
 # The same archive, served by GitHub's download host: ``codeload.github.com/<org>/<brick>/zip/refs/tags/<tag>``.
 CODELOAD = re.compile(r"codeload\.github\.com/CellMigrationLab/([A-Za-z0-9_.-]+?)/(?:legacy\.)?(?:zip|tar\.gz)/"
                       r"(?:refs/tags/)?v?([0-9][^\s\"'`#)>\]]*)", re.IGNORECASE)
-PIN = re.compile(r"(?<![\w.-])([A-Za-z0-9][A-Za-z0-9_.-]*)(?:\[[^\]\s]*\])?\s*(?:===?|~=|>=|@[\^~]?)\s*v?([0-9][^\s\"'`;,)>\]]*)")
+PIN = re.compile(r"(?<![\w.-])([A-Za-z0-9][A-Za-z0-9_.-]*)(?:\[[^\]\s]*\])?\s*(?:===?|~=|>=)\s*v?([0-9][^\s\"'`;,)>\]]*)")
 INSTALLS = re.compile(r"\b(?:install|(?:uv|poetry|pixi|pdm|rye|hatch)\s+add)\b")
+# Poetry's ``<brick>@X.Y.Z`` (``@^``, ``@~``), only on an ``add`` line and only a whole version, so that
+# ``write to brick@2lab.org`` is not a pin (Spec PR 114 review).
+ADDS = re.compile(r"\b(?:uv|poetry|pixi|pdm|rye|hatch)\s+add\b")
+AT_PIN = re.compile(r"(?<![\w.-])([A-Za-z0-9][A-Za-z0-9_.-]*)(?:\[[^\]\s]*\])?@[\^~]?v?([0-9]+(?:\.[0-9]+)+)"
+                    r"(?=[\s\"'`;,)>\]]|$)")
 # S2: the marker on the line directly above the checked example, as fiberfeatures' tests/doc_blocks.py reads it.
 EXAMPLE_MARKER = "<!-- usage: first-analysis -->"
 SHELL_OUTS = frozenset({"os.system", "os.popen", "os.startfile", "get_ipython", "IPython.get_ipython"})
@@ -314,6 +320,8 @@ def own_versions(lines: list[str], project: str | None) -> list[tuple[int, str]]
                   if name(match[1]) == project]
         if INSTALLS.search(line):
             found += [(number, match[2]) for match in PIN.finditer(line) if name(match[1]) == project]
+        if ADDS.search(line):
+            found += [(number, match[2]) for match in AT_PIN.finditer(line) if name(match[1]) == project]
     return found
 
 
@@ -376,21 +384,24 @@ def console_scripts(root: Path) -> set[str]:
     except (OSError, UnicodeError, ValueError):
         return set()
     scripts = data.get("project", {}).get("scripts", {}) if isinstance(data.get("project"), dict) else {}
-    return {name(script) for script in scripts} if isinstance(scripts, dict) else set()
+    return {script for script in scripts if isinstance(script, str)} if isinstance(scripts, dict) else set()
 
 
 def session_commands(lines: list[str], commands: Iterable[str] = ()) -> list[str]:
     """The commands of a ``console`` session: prompts removed and, when the block uses prompts, output dropped.
 
-    An unprompted line that starts with a command word (``COMMANDS``, a brick, or one of ``commands``) is a
-    command written without its prompt, never output, so it is kept (Spec issue 111).
+    An unprompted line that starts with a command word, written exactly (``COMMANDS``, a brick, or one of
+    ``commands``; commands are case-sensitive, so ``Python 3.11 detected`` is output), is a command written
+    without its prompt, never output, so it is kept (Spec issue 111). A brick or command name followed by a
+    version (``fiberfeatures 0.9.0 installed``) is output.
     """
-    known = COMMANDS | BRICKS | {name(command) for command in commands}
+    known = COMMANDS | BRICKS | set(commands)
     kept = []
     for line in lines:
         if match := PROMPT.match(line):
             kept.append(line[match.end():])
-        elif (words := line.split()) and name(posixpath.basename(words[0])) in known:
+        elif ((words := line.split()) and posixpath.basename(words[0]) in known
+              and not (len(words) > 1 and VERSION_WORD.fullmatch(words[1]))):
             kept.append(line)
     return kept if any(PROMPT.match(line) for line in lines) else lines
 
@@ -406,7 +417,7 @@ def content_findings(root: Path, file: str, blocks: list[Block], prose: dict[str
     versions: list[str] = []
     bad_shell: dict[str, int] = {}
     project, version = project_metadata(root)
-    scripts = console_scripts(root) | ({project} if project else set())
+    scripts = console_scripts(root) | ({project} if project else set())  # ``project``: normalised, as BRICKS
     for section, language, lines, _ in blocks:
         if language not in SHELL:
             continue

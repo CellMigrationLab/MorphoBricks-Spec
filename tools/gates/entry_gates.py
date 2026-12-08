@@ -179,9 +179,9 @@ EQUAL_CHECKS = frozenset({"assertEqual", "assertListEqual", "assertSequenceEqual
 CONSUMERS = frozenset({"list", "tuple", "set", "sorted", "next", "any", "all", "sum", "dict"})
 """G14: the builtins that iterate their argument: a generator handed to one runs (``next`` to its first
 ``yield`` only)."""
-LAZY = frozenset({"map", "filter", "partial", "starmap", "partialmethod"})
-"""G14: calls that only wrap the function handed to them; it runs when the wrapper is called or iterated
-(Spec issue 112)."""
+LAZY = frozenset({"map", "filter", "functools.partial", "functools.partialmethod", "itertools.starmap"})
+"""G14: calls that only wrap the function handed to them, read through the imports (``pool.map`` is not one);
+the function does not run when the wrapper is thrown away (Spec issue 112)."""
 LOOPS = (ast.For, ast.AsyncFor, ast.While)
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 UNKNOWN = object()
@@ -239,12 +239,13 @@ def _yields(statement: ast.AST) -> bool:
     return False
 
 
-def _breaks(statements: list[ast.stmt]) -> bool:
-    """Return whether a loop body holds a ``break`` of that loop (not of a nested loop, whose ``else`` counts)."""
+def _breaks(statements: list[ast.stmt], jump: type = ast.Break) -> bool:
+    """Return whether a loop body holds a ``break`` (or ``jump``) of that loop (not of a nested loop, whose
+    ``else`` counts)."""
     stack = list(statements)
     while stack:
         node = stack.pop()
-        if isinstance(node, ast.Break):
+        if isinstance(node, jump):
             return True
         if isinstance(node, LOOPS):
             stack.extend(node.orelse)
@@ -319,7 +320,9 @@ class _Reader:
         if isinstance(node, ast.Starred):
             return self.exceptions(node.value, depth + 1)
         if self.bound(node):
-            return set().union(*(self.exceptions(v, depth + 1) for v in self.bound(node)))
+            found = [self.exceptions(v, depth + 1) for v in self.bound(node)]
+            # an attribute's bindings may be in other methods: only what all of them catch counts
+            return set.intersection(*found) if isinstance(node, ast.Attribute) else set().union(*found)
         if isinstance(node, (ast.Name, ast.Attribute)):
             return {self._last(node)}
         return {"?"}
@@ -333,7 +336,8 @@ class _Reader:
         ``AssertionError``, directly or through a name bound to one (``cm = pytest.raises(...)``, a walrus,
         a tuple target, a class attribute)."""
         if self.bound(node):
-            return depth < 8 and any(self.expects_failure(value, depth + 1) for value in self.bound(node))
+            agree = all if isinstance(node, ast.Attribute) else any  # see :meth:`exceptions`
+            return depth < 8 and agree(self.expects_failure(value, depth + 1) for value in self.bound(node))
         if not (isinstance(node, ast.Call) and self._last(node.func) in NEUTRALISERS):
             return False
         if self._last(node.func) == "suppress":
@@ -350,7 +354,8 @@ class _Reader:
     def neutraliser(self, node: ast.AST, depth: int = 0) -> bool:
         """Return whether a context is ``pytest.raises`` / ``assertRaises`` / ``suppress`` of any exception."""
         if self.bound(node):
-            return depth < 8 and any(self.neutraliser(value, depth + 1) for value in self.bound(node))
+            agree = all if isinstance(node, ast.Attribute) else any  # see :meth:`exceptions`
+            return depth < 8 and agree(self.neutraliser(value, depth + 1) for value in self.bound(node))
         return isinstance(node, ast.Call) and self._last(node.func) in NEUTRALISERS
 
     def exits(self, statements: list[ast.stmt], jumps: bool = True, raises: bool = True) -> bool:
@@ -398,7 +403,8 @@ class _Reader:
                 filled = value is not UNKNOWN and len(value) > 0
             except TypeError:
                 filled = False
-            return filled and self.exits(statement.body, jumps=False, raises=raises)
+            # a ``continue`` may skip the rest of every pass, so the loop can end normally
+            return filled and not _breaks(statement.body, ast.Continue) and self.exits(statement.body, False, raises)
         return False
 
     def ends(self, statements: list[ast.stmt]) -> str:
@@ -482,36 +488,36 @@ class _Reader:
 
     def lazy(self, node: ast.AST) -> bool:
         """Return whether a call only wraps what it is handed (``map``, ``filter``, ``functools.partial``)."""
-        return isinstance(node, ast.Call) and self._last(node.func) in LAZY
+        return isinstance(node, ast.Call) and scan.dotted(node.func, self.aliases) in LAZY
 
-    def used(self, found: list[ast.AST], node: ast.AST, parents: Mapping[int, ast.AST], depth: int = 0) -> bool:
-        """Return whether live code runs a lazy wrapper: calls or iterates it, hands it on, or so uses the
-        name it is bound to (``m = map(check, xs)``, then ``list(m)``)."""
+    def discarded(self, found: list[ast.AST], node: ast.AST, parents: Mapping[int, ast.AST], depth: int = 0) -> bool:
+        """Return whether a lazy wrapper is thrown away: an expression statement (in a literal too), handed
+        to another wrapper that is, or bound only to names that live code never reads. Any other use (a
+        call, an iteration, an argument, a container, a ``return``) runs it."""
         parent = parents.get(id(node))
         if parent is None or depth > 8:
             return False
-        if isinstance(parent, ast.Starred):
-            return self.used(found, parent, parents, depth + 1)
-        if isinstance(parent, ast.Call):
-            if parent.func is node:
-                return True
-            return not self.lazy(parent) or self.used(found, parent, parents, depth + 1)
-        if isinstance(parent, (ast.For, ast.AsyncFor, ast.comprehension)):
-            return parent.iter is node
-        if isinstance(parent, (ast.YieldFrom, ast.Await)):
+        if isinstance(parent, (ast.List, ast.Tuple, ast.Set, ast.Starred)):
+            return self.discarded(found, parent, parents, depth + 1)
+        if isinstance(parent, ast.Expr):
             return True
+        if isinstance(parent, ast.Call) and parent.func is not node and self.lazy(parent):
+            return self.discarded(found, parent, parents, depth + 1)
         if isinstance(parent, (ast.Assign, ast.AnnAssign, ast.NamedExpr)):
             targets = parent.targets if isinstance(parent, ast.Assign) else [parent.target]
-            names = {t.id for t in targets if isinstance(t, ast.Name)}
-            return any(isinstance(n, ast.Name) and n.id in names and isinstance(n.ctx, ast.Load)
-                       and self.used(found, n, parents, depth + 1) for n in found)
+            if not all(isinstance(t, ast.Name) for t in targets):
+                return False
+            names = {t.id for t in targets}
+            read = any(isinstance(n, ast.Name) and n.id in names and isinstance(n.ctx, ast.Load) for n in found)
+            return not read and (not isinstance(parent, ast.NamedExpr)
+                                 or self.discarded(found, parent, parents, depth + 1))
         return False
 
     def runs(self, found: list[ast.AST], name: str, generator: bool) -> bool | str:
         """Return whether live code runs the function ``name``: calls it or hands it to a call; a generator
         only when the call is iterated (``for``, ``yield from``, ``list(...)`` and the like), and ``"first"``
         when only ``next`` runs it, to its first ``yield``. A hand-off to ``map``, ``filter`` or
-        ``functools.partial`` counts when the wrapper itself runs; ``for f in [check]: f(...)`` runs ``check``
+        ``functools.partial`` counts unless the wrapper is thrown away; ``for f in [check]: f(...)`` runs ``check``
         (Spec issue 112)."""
         parents = {id(child): node for node in found for child in ast.iter_child_nodes(node)}
         for node in found:
@@ -520,7 +526,7 @@ class _Reader:
             if isinstance(node.func, ast.Name) and node.func.id == name:
                 return True
             if (any(isinstance(a, ast.Name) and a.id == name for a in [*node.args, *(k.value for k in node.keywords)])
-                    and (not self.lazy(node) or self.used(found, node, parents))):
+                    and (not self.lazy(node) or not self.discarded(found, node, parents))):
                 return True
         if not generator:
             ids = {id(n) for n in found}
@@ -610,7 +616,7 @@ class _Reader:
         return False
 
 
-def compares(nodes: Sequence[ast.AST], aliases: Mapping[str, str]) -> bool:
+def compares(nodes: Sequence[ast.AST], aliases: Mapping[str, str], context: Sequence[ast.AST] = ()) -> bool:
     """Return whether a route test asserts that the routes agree, through the shared helpers.
 
     ``assert_routes_identical(...)`` asserts itself; ``route_differences(...)`` counts only when asserted
@@ -620,8 +626,9 @@ def compares(nodes: Sequence[ast.AST], aliases: Mapping[str, str]) -> bool:
     code runs (calls, or hands to a call; a generator only when iterated) (Spec issue 109). A static
     check: it does not prove the routes had the same input; README lists what it cannot see.
     """
-    reader = _Reader(nodes, aliases)
-    roots = [f for name, f in reader.functions.items() if name.startswith("test")] or list(reader.functions.values())
+    reader = _Reader([*nodes, *context], aliases)
+    roots = [f for f in nodes if isinstance(f, FUNCTIONS) and f.name.startswith("test")] or [
+        f for f in nodes if isinstance(f, FUNCTIONS)]
     todo = [(root, False) for root in roots]
     for root in roots:
         todo += [(reader.functions[a.arg], False) for a in root.args.args if a.arg in reader.functions]  # fixtures
@@ -632,14 +639,16 @@ def compares(nodes: Sequence[ast.AST], aliases: Mapping[str, str]) -> bool:
             continue
         seen.add((id(function), first))
         found = reader.live(function, first)
-        followed: set[int] = set()
+        followed: dict[int, bool] = {}  # a nested function's id: whether it was followed in full
         grew = True
         while grew:  # a nested function runs with the function when its live code runs it
             grew = False
-            nested = {n.name: n for n in found if isinstance(n, FUNCTIONS) and n is not function and id(n) not in followed}
+            nested = {n.name: n for n in found if isinstance(n, FUNCTIONS) and n is not function
+                      and not followed.get(id(n))}
             for name, inner in nested.items():
-                if ran := reader.runs(found, name, _is_generator(inner)):
-                    followed.add(id(inner))
+                ran = reader.runs(found, name, _is_generator(inner))
+                if ran and not (id(inner) in followed and ran == "first"):  # a full run after a ``next`` one
+                    followed[id(inner)] = ran is True
                     found += reader.live(inner, ran == "first")
                     grew = True
         if reader.compares_in(function, found):
@@ -673,20 +682,21 @@ def excluded_outputs(nodes: Iterable[ast.AST], aliases: Mapping[str, str]) -> tu
 
 
 def comparison_findings(rows: Iterable[Mapping], register: Mapping, register_name: str,
-                        reached: Mapping[str, tuple[list[ast.AST], Mapping[str, str]]]) -> list[Finding]:
+                        reached: Mapping[str, tuple]) -> list[Finding]:
     """G14: return each route row no test of which compares, and each output left out without a ``why``.
 
     ``reached`` maps a test key to the nodes it runs (itself, the helpers, fixtures and tables of
-    its file G10 follows) and its file's imports.
+    its file G10 follows), its file's imports and, optionally, what binds names for the comparison only
+    (a test method's class attributes and set-up methods): the excluded outputs are read from the nodes.
     """
     declared = {entry["pattern"]: entry for entry in register.get("excluded_outputs", [])}
     findings = []
     for row in rows:
         tests = [reached[test] for test in row.get("tests", []) if test in reached]
-        if not any(compares(nodes, aliases) for nodes, aliases in tests):
+        if not any(compares(*test) for test in tests):
             findings.append(Finding("G14", register_name, "<routes>", f"route {row['name']} not compared", 1,
                                     f"{row['name']}: no test of the row compares the routes through equivalence"))
-        for nodes, aliases in tests:
+        for nodes, aliases, *_ in tests:
             patterns, readable = excluded_outputs(nodes, aliases)
             if not readable:
                 findings.append(Finding("G14", register_name, "<routes>", f"route {row['name']} exclusion unreadable", 1,

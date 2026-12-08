@@ -606,7 +606,7 @@ def entry_findings(brick: Brick) -> list[Finding]:
     reached = {}
     for key, node in functions.items():
         unit = units[key.split("::")[0]]
-        reached[key] = ([*_reach(node, unit, brick.package)[2], *_class_context(unit, key)], scan.import_aliases(unit))
+        reached[key] = (_reach(node, unit, brick.package)[2], scan.import_aliases(unit), _class_context(unit, key))
     return merged([*entry_gates.default_findings(declarations), *entry_gates.shared_key_findings(declarations),
                    *entry_gates.refusal_code_findings(brick.units, brick.register, brick.register_name),
                    *entry_gates.comparison_findings(brick.register.get("routes", []), brick.register, brick.register_name,

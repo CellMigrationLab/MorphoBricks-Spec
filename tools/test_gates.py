@@ -1714,6 +1714,57 @@ class Issue112Residuals(Toy):
             with self.subTest(body):
                 self.assertFalse(self.g14(body))
 
+    # --- independent review of PR 114 ---------------------------------------------------------
+
+    def test_g14_a_lazy_wrapper_kept_or_passed_on_still_runs(self) -> None:
+        extra = ("import functools\nfrom multiprocessing.pool import ThreadPool\n\n\n"
+                 "def _make(o):\n    return functools.partial(_check, o)\n\n\n"
+                 "def _runner(callback):\n    callback()\n\n\n")
+        for body in ("c = _make(outputs)\nc()", "_runner(callback=functools.partial(_check, outputs))",
+                     "checks = {'cli': functools.partial(_check, outputs)}\nchecks['cli']()",
+                     "checks = [functools.partial(_check, outputs)]\nfor c in checks:\n    c()",
+                     "[c() for c in [functools.partial(_check, outputs)]]",
+                     "a, b = functools.partial(_check, outputs), functools.partial(_check, outputs)\na()\nb()",
+                     "ThreadPool(1).map(_check, [outputs])"):
+            with self.subTest(body):
+                self.assertTrue(self.g14(body, extra=extra))
+        for body in ("map(_check, [outputs])", "(m := map(_check, [outputs]))", "map(functools.partial(_check), [outputs])"):
+            with self.subTest(body):
+                self.assertFalse(self.g14(body, extra=extra))
+
+    def test_g14_class_context_does_not_reach_the_excluded_outputs(self) -> None:
+        self.write("tools/gates_register.toml", REGISTER.replace("tests/test_routes.py::test_cli_equals_python",
+                                                                 "tests/test_routes.py::TestRoutes::test_cli_equals_python"))
+        for setup in ("PATTERNS = ['*.log']\nVOL = Volatile(files=PATTERNS)\n",
+                      "def setUp(self):\n    self.vol = Volatile(files=['*.log'])\n"):
+            with self.subTest(setup):
+                self.write("tests/test_routes.py", self.HEAD + "import unittest\n\nfrom equivalence import Volatile\n\n\n"
+                           "class TestRoutes(unittest.TestCase):\n" + textwrap.indent(setup, "    ") + textwrap.indent(
+                               "def test_cli_equals_python(self):\n"
+                               '    outputs = {"cli": main(["toy", "notebooks/demo.ipynb"]), "python": run("x")}\n'
+                               "    assert_routes_identical(outputs)\n" + self.REFUSE, "    "))
+                self.assertEqual([f.key for f in gates.entry_findings(gates.load(self.root)) if f.gate == "G14"], [])
+
+    def test_g14_a_for_over_a_literal_that_may_continue_is_not_terminal(self) -> None:
+        for body in ("for name in ['cli']:\n    if name not in outputs:\n        continue\n    raise ValueError",
+                     "for name in ['cli']:\n    if name not in outputs:\n        continue\n    return"):
+            with self.subTest(body):
+                self.assertTrue(self.g14(body + "\nassert_routes_identical(outputs)"))
+
+    def test_g14_a_nested_generator_run_by_next_then_in_full_is_followed_in_full(self) -> None:
+        self.assertTrue(self.g14("def gen():\n    yield\n    assert_routes_identical(outputs)\n"
+                                 "def chk():\n    list(gen())\nnext(gen())\nchk()"))
+
+    def test_g14_an_attribute_bound_both_ways_is_not_a_neutraliser(self) -> None:
+        self.write("tools/gates_register.toml", REGISTER.replace("tests/test_routes.py::test_cli_equals_python",
+                                                                 "tests/test_routes.py::TestRoutes::test_cli_equals_python"))
+        self.write("tests/test_routes.py", self.HEAD + "import unittest\n\n\nclass TestRoutes(unittest.TestCase):\n"
+                   + textwrap.indent("def setUp(self):\n    self.cm = pytest.raises(AssertionError)\n\n"
+                                     "def test_cli_equals_python(self):\n"
+                                     '    outputs = {"cli": main(["toy", "notebooks/demo.ipynb"]), "python": run("x")}\n'
+                                     "    self.cm = contextlib.nullcontext()\n"
+                                     "    with self.cm:\n        assert_routes_identical(outputs)\n" + self.REFUSE, "    "))
+        self.assertEqual([f.key for f in gates.entry_findings(gates.load(self.root)) if f.gate == "G14"], [])
 
 class ScopedOwnerDecisions(ReviewRegressions):
     """L36: an ``Owner-decision:`` trailer admits only the items it quotes in backticks."""
