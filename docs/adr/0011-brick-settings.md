@@ -3,9 +3,9 @@
 - **Status:** **Accepted** by the owner on 29 November 2026 ("Accept and merge"), as revised after that day's
   adversarial audit ([revision](#revision-after-the-adversarial-audit-of-29-november-2026); [owner decisions](#owner-decisions-of-29-november-2026)).
   Extended by [ADR 0007 revision R2](0007-run-folder-entry.md#revision-of-30-november-2026) (30 November 2026):
-  `settings -o --run-folder`, `--set`, `entry_settings.json`, `ENTRY_SETTING_*`. Partly implemented: preprocessing,
-  normalization, MorphoEmbed and MorphoRelate vendor the module ([pins](../pins.md#the-settings-module-adr-0011));
-  the other bricks follow the [migration](#migration-one-pr-per-brick-no-release-until-all-of-wave-1-is-in-owner-decision).
+  `settings -o --run-folder`, `--set`, `entry_settings.json`, `ENTRY_SETTING_*`. Implemented: on 8 December 2026
+  all nine bricks vendor the module on `main`, every copy the same blob ([pins](../pins.md#the-settings-module-adr-0011));
+  see the [migration](#migration-one-pr-per-brick-no-release-until-all-of-wave-1-is-in-owner-decision).
   It made one contract of two first versions shipped that day: MorphoEmbed `main` `cf9c769` (PR 80; JSON, `_common`)
   and fiberfeatures PR 238 (TOML, `[common.<key>]`).
   Amended on 1 December 2026 by owner decisions 4 and 5 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858)): readers for old data stay, and old setting names
