@@ -25,11 +25,9 @@ It also writes `PIN.toml` (the full commit SHA and those hashes), a `README.md` 
 regenerate with vendor.py") and `.gitattributes` (`* -text`, so git never rewrites line endings).
 `vendor.py` manages the **whole destination folder**, `README.md` included: it writes the same
 generic README for every brick and `--check` compares it byte for byte, like `PIN.toml` and
-`.gitattributes`. morphobricks-preprocessing's `README.md` is still brick-specific (it also
-documents its skipped-test gate). Preprocessing adopts the generic README in a later PR, after its
-v0.5.0 tag; until then its folder differs from `vendor.py`'s output in that one file, so it must
-not run `--check` (or re-run `vendor.py`, which replaces the README) before that PR. Everything
-else in its folder is identical to what the tool writes for its pinned commit `1bed024`.
+`.gitattributes`. morphobricks-preprocessing's folder, once the exception, now carries the generic
+README too and passes `--check` (preprocessing `main` `2051257` and `integration/v0.10.1`
+`bdbaa85`, read on 8 December 2026; Spec issue #65).
 Content comes from git objects of the commit (never the working tree) and is written in binary
 mode: copies are byte-exact on every platform.
 
