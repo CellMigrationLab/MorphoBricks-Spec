@@ -236,3 +236,7 @@ it with `--lower-baseline`), so the baseline always equals the code.
 
 What the gates do not catch is in ADR 0014 S7: two formulas that compute one quantity with different
 primitives. Review still checks new math against the register.
+
+## Proposed documentation gates D1/D2 (not yet active)
+
+[ADR 0016](../../docs/adr/0016-federated-documentation.md) and its [documentation standard](../../docs/documentation-standard.md) propose a common README and standalone entry guide for every software brick. The draft `documentation.py` checks the two source Markdown files offline (including the application figure and direct entry-guide link). Run `python tools/gates/documentation.py /path/to/brick` for an audit. Spec self-tests: `python -I -m unittest discover -s tools -p test_documentation.py -v`. This draft is not called by `gates.py`; it does not change G1-G14, CI or baseline rules. Adoption requires owner review and a separate runner integration and pilot.
