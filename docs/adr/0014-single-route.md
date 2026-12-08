@@ -14,6 +14,10 @@
   **Amendment S10 of 6 December 2026: accepted (owner decision of 6 December 2026): [S10](#s10-four-more-gates).** Four
   more gates (G11-G14), revised after the external audit of 6 December 2026 (PR #97, §4), implemented in
   `tools/gates/entry_gates.py` and enforced like G1-G10; each brick baselines what it holds at its next re-pin.
+  **Amendment of 7 December 2026 (owner decision 26 of 7 December 2026; Spec issue #105 and ledger row L36):**
+  G6 compares a literal's type as well as its value (an `int` never restates a `float` constant) and no longer scans
+  a widget's `step`; an `Owner-decision:` trailer admits only the items it names in backticks (G2); an `_at` record
+  key is volatile only when it names an event of the run (G10). Bricks re-pin the tool (S9).
 - **Applies to:** every brick (CellPatcher, MorphoObjects, MorphoEmbed, MorphoRelate, fiberfeatures, MorphoCoverage,
   MorphoFeature, preprocessing, normalization).
 - **Complements:** [ADR 0002](0002-shared-request-resolver.md) AR2 and AR4 (two routes kept; cross-route conformance between
@@ -114,7 +118,11 @@ equivalence test counts as a failure in CI.
 - the gate compares the baseline with the base branch's (`--check-against origin/main` or equivalent) and refuses any
   new or grown entry;
 - raising a baseline, loosening a threshold or disabling a gate needs the owner's recorded decision, quoted in the
-  commit;
+  commit as an `Owner-decision:` trailer that **names each item it admits** in backticks: a baseline entry by its
+  key, every entry of a baseline the change introduces (a first baseline only) by that baseline's
+  path, a register change by the subject the gate prints for it (for example `` Owner-decision: `[[constants]] literal scan turned off: HIGH` decision 26 of
+  7 December 2026 ``). An item no trailer names is refused; a trailer that names nothing (free text) admits
+  nothing (amendment of 7 December 2026, L36);
 - a gate that edits its own baseline in a normal run is refused; regeneration is an explicit command.
 
 **G3. Register of canonical math.** Each brick keeps a machine-readable register (for example MorphoCoverage's
@@ -140,10 +148,12 @@ the code and the notebooks.
 assigned once, in its home module. The gate reads the AST, not the text. It refuses:
 
 - a second assignment of a registered constant's name;
-- a function default, comparison or keyword argument whose literal equals a registered constant's value, in a module
-  that does not import that constant.
+- a function default, comparison or keyword argument whose literal equals a registered constant's value, of the same
+  type, in a module that does not import that constant. An `int` literal never matches a `float` constant, nor the
+  reverse: `len(groups) < 2` is not a copy of `HIGH = 2.0` (amendment of 7 December 2026, Spec issue #105). The
+  register states the type the home module assigns (`value = 2.0`, not `value = 2`, for `HIGH = 2.0`).
 
-Strings, comments and plot geometry are not scanned.
+Strings, comments, plot geometry and a widget's `step` are not scanned.
 
 **G7. Fast-variant gate.** Every fast variant in the register names its canonical function. The gate refuses a variant
 unless a test calls both, on random data and on the edge cases of S2: constant, missing and tied values.
@@ -174,6 +184,8 @@ Every notebook is also executed in CI.
 
 It compares the tables (values, dtypes, missingness), the refusal codes, the records (settings, input identity) and the
 report files byte for byte, after removing only the fields listed as volatile (timestamps, durations, absolute paths).
+A timestamp is the run's own (`written_at`, `started_at`; a date with a time of day); a time of the data
+(`acquired_at`) or a date alone is compared.
 A new route without its row in this test is refused.
 
 A brick documents its gate commands and its register in its `AGENTS.md`.
@@ -229,7 +241,8 @@ two bricks.
   and `--check-against` still refuses every new or grown entry (this baseline and the brick's other baselines,
   such as `code_rules_baseline.json`) and every loosening of the register against the base (a raised limit, a
   new primitive home, a dropped constant, route, refusal, baseline or wrapper rule). The owner's recorded
-  decision is quoted in the commit as an `Owner-decision: ...` trailer, which admits them and is printed.
+  decision is quoted in the commit as an `Owner-decision: ...` trailer that names, in backticks, each item it
+  admits (G2); each admitted item is printed with the decision.
 
 **The shared helpers (owner request of 5 December 2026).** The same reasoning applies to checks each brick had
 written for itself; they are vendored with the gates, in the same folder and under the same pin:
