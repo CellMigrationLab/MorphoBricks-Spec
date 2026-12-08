@@ -238,14 +238,24 @@ it with `--lower-baseline`), so the baseline always equals the code.
   refusal is reached on every route that applies it by a test that runs that route so **and** names
   the code. Every route callable is defined in the package; a test the register names exists. With
   `--test-report`, each passed. G10 checks that the routes are run, not that their outputs are compared (the
-  shared comparison is `equivalence.py`'s; S10 G14 checks that it is used, and only where a failure would be
-  reported: not under `pytest.raises(AssertionError)`, a swallowing `except` or `finally`, dead code or a lambda).
-  **Limits (static reading, left to review):** a notebook named but not executed counts, and one found by
-  `glob("*.ipynb")` does not; a CLI test that only runs `--help` counts; a callable the test monkeypatches
-  still counts; a command line built outside the `subprocess` call, or run with `shell=True`, is not read;
-  G14 does not prove the routes had the same input. For G1, the JUnit report is not bound to a commit (CI
-  must write it in the same job, on the same checkout), and a parametrized test some of whose cases were
-  deselected passes on the cases that ran.
+  shared comparison is `equivalence.py`'s; S10 G14 checks that it is used). G14 reads the test, its fixtures and
+  the helpers and nested functions that code calls or hands to a call (a generator only when iterated). It skips
+  what its static reading sees cannot report a failure: code after a `return`, `raise`, `break`, `continue` or
+  `pytest.skip`/`fail`/`xfail`/`exit`; a body under `pytest.raises`/`assertRaises`/`suppress` of an
+  `AssertionError` (directly or through a name); an `except` that catches it without raising again; a `finally`
+  that returns, breaks or continues; a branch a literal condition excludes; a lambda.
+  **G14 limits (left to review):** a neutraliser applied indirectly (`ExitStack.enter_context(raises(...))`, a
+  file-local `@contextmanager` that wraps `raises`); a dead condition that depends on run-time values
+  (`if os.environ.get(...)`); a named result mutated before its assert (`d.clear()`, `d[:] = []`); a rebound
+  helper name (`assert_routes_identical = print`) or a monkeypatched one; a comparison run in another thread
+  (`Thread(target=...)`); a comparison of a route with itself. G14 does not prove the routes had the same input.
+  **G10 limits:** a route callable is matched by its bare name (a file-local `def main` counts as the CLI); a
+  callable the test monkeypatches still counts; a notebook named but not executed counts, and one found by
+  `glob("*.ipynb")` does not; a CLI test that only runs `--help` counts; a command line built outside the
+  `subprocess` call, or run with `shell=True`, is not read; a refusal counts on a route when one test of the
+  refusal runs the route and names the code, even in different places. **G1 limits:** the JUnit report is not
+  bound to a commit (CI must write it in the same job, on the same checkout), and a parametrized test some of
+  whose cases were deselected passes on the cases that ran.
 
 What the gates do not catch is in ADR 0014 S7: two formulas that compute one quantity with different
 primitives. Review still checks new math against the register.
