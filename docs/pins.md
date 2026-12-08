@@ -9,9 +9,8 @@ brick pins which Spec commit. Workflow: [vendoring.md](vendoring.md).
 `.gitattributes`.
 
 **README.** `vendor.py` manages the whole destination folder, `README.md` included, and writes a
-generic one. morphobricks-preprocessing's current `README.md` is brick-specific; it adopts the
-generic one in a later PR, after its v0.5.0 tag, and until then must not run `vendor.py --check`
-([vendoring.md](vendoring.md)).
+generic one. morphobricks-preprocessing's copy, once the exception, now has it too and passes
+`vendor.py --check` ([vendoring.md](vendoring.md)).
 
 Update a row in the same Spec pull request (or a follow-up) whenever a brick's re-pin merges.
 
@@ -46,11 +45,19 @@ The vendored runtime module `src/<pkg>/_brick_settings.py` has its own pin, `src
 | MorphoEmbed | `ce7c0c7` (blob `e191968`) | on `main` |
 | MorphoCoverage | `a86653b` (blob `e191968`, the same bytes) | on `main` |
 
+**Not re-vendored in the coordinated release** (owner decision of 8 December 2026). The Spec's
+`tools/brick_settings.py` changed after blob `e191968`: `save_settings` now keeps a file's mode
+instead of leaving it at 0600 (Spec issue #61). Vendored into preprocessing, the new helpers
+duplicate its `_io.py` writer, so G5 reports 4 new problems there. The release keeps blob
+`e191968` in every brick, and `vendor_settings.py` is not run for it: its default is `HEAD`. The
+re-vendor follows the release, together with the removal of preprocessing's duplicate.
+
 ## The gates (ADR 0014 S9)
 
 The shared gates `tools/gates/` have their own pin, `tools/gates.PIN`, written by
 [`tools/vendor_gates.py`](../tools/vendor_gates.py). Read on 8 December 2026 (Spec issue 109); a coordinated
-release pins every participating brick to one gate revision:
+release pins every participating brick to one gate revision, and its gate runs use Python 3.11
+([the gate interpreter](../tools/gates/README.md), Spec issue #103):
 
 | Brick | `main` | Release branch or PR |
 |---|---|---|
@@ -63,3 +70,8 @@ release pins every participating brick to one gate revision:
 | MorphoRelate | `3ea85e5` | none open |
 | MorphoEmbed | none | PR 88: `3ea85e5` |
 | MorphoCoverage | `3ea85e5` | PR 676: `3ea85e5` |
+
+Gate jobs read on 8 December 2026: preprocessing (`integration/v0.10.1`) and MorphoCoverage run
+their gates on 3.11. normalization's `gates` job runs on 3.12 (`29b26b8`). At that commit its gates
+report 0 findings on 3.11, 3.12 and 3.13 alike, so the verdict is unchanged, but the job should move
+to 3.11 at its next re-pin. The private bricks' workflows were not read.

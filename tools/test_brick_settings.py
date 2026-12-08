@@ -8,10 +8,13 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
+import stat
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 _SPEC = importlib.util.spec_from_file_location(
     "brick_settings", Path(__file__).resolve().parent / "brick_settings.py"
@@ -156,7 +159,8 @@ class BrickSettingsTest(unittest.TestCase):
             for line in text.splitlines()
             if line.startswith(("import ", "from ")) and not line.startswith("from __future__")
         }
-        allowed = {"copy", "json", "math", "os", "tempfile", "tomllib", "collections"}
+        allowed = {"copy", "json", "math", "os", "stat", "tempfile", "threading", "tomllib"}
+        allowed |= {"collections"}
         self.assertLessEqual(imports, allowed | {"dataclasses", "pathlib"})
 
     def test_an_explicit_none_is_kept_in_json_and_refused_in_toml(self) -> None:
@@ -189,6 +193,57 @@ class BrickSettingsTest(unittest.TestCase):
             text=True,
         )
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+
+@unittest.skipUnless(os.name == "posix", "file modes are POSIX only")
+class SaveSettingsModeTest(unittest.TestCase):
+    """Spec issue #61 (A8): a saved file is not left owner-only by the temporary file."""
+
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp())
+        self.settings = {"common": {"device": "cpu"}}
+        self.old_umask = os.umask(0o022)
+        self.addCleanup(os.umask, self.old_umask)
+
+    def mode(self, path: Path) -> int:
+        return stat.S_IMODE(path.stat().st_mode)
+
+    def test_a_new_file_gets_0666_without_the_umask(self) -> None:
+        for umask, expected in ((0o022, 0o644), (0o077, 0o600), (0o002, 0o664)):
+            os.umask(umask)
+            for name in ("new.toml", "new.json"):
+                with self.subTest(umask=oct(umask), name=name):
+                    path = self.tmp / f"{umask:o}-{name}"
+                    bs.save_settings(self.settings, path)
+                    self.assertEqual(self.mode(path), expected)
+
+    def test_a_replaced_file_keeps_its_mode(self) -> None:
+        for kept in (0o600, 0o664, 0o640):
+            with self.subTest(mode=oct(kept)):
+                path = self.tmp / f"{kept:o}.toml"
+                path.write_text("settings_version = 1\n", encoding="utf-8")
+                path.chmod(kept)
+                bs.save_settings(self.settings, path)
+                self.assertEqual(self.mode(path), kept)
+                self.assertIn("device", path.read_text(encoding="utf-8"))
+
+    def test_the_umask_is_read_where_proc_is_missing_and_left_unchanged(self) -> None:
+        os.umask(0o027)
+        with mock.patch.object(bs, "open", side_effect=OSError, create=True):
+            bs.save_settings(self.settings, self.tmp / "noproc.toml")
+        self.assertEqual(self.mode(self.tmp / "noproc.toml"), 0o640)
+        self.assertEqual(os.umask(0o027), 0o027)
+
+    def test_a_failed_replace_leaves_the_old_file_and_no_temporary_file(self) -> None:
+        path = self.tmp / "keep.toml"
+        path.write_text("settings_version = 1\n", encoding="utf-8")
+        path.chmod(0o600)
+        failing = mock.patch.object(bs.os, "replace", side_effect=OSError("disk full"))
+        with failing, self.assertRaises(OSError):
+            bs.save_settings(self.settings, path)
+        self.assertEqual([p.name for p in self.tmp.iterdir()], ["keep.toml"])
+        self.assertEqual(path.read_text(encoding="utf-8"), "settings_version = 1\n")
+        self.assertEqual(self.mode(path), 0o600)
 
 
 if __name__ == "__main__":

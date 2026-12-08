@@ -31,13 +31,18 @@ import copy
 import json
 import math
 import os
+import stat
 import tempfile
+import threading
 import tomllib
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 SETTINGS_VERSION = 1
+
+_UMASK_LOCK = threading.Lock()
+"""Serialises reading the umask by setting it, the only portable way to read it."""
 COMMON = "common"
 _ENTRY_KEYS = {"default", "unit", "help"}
 
@@ -293,7 +298,9 @@ def _plain(value: object) -> object:
 def save_settings(settings: Mapping, path: str | os.PathLike) -> Path:
     """Write ``settings`` whole (TOML, or JSON for a ``.json`` path), atomically; return the path.
 
-    The text is read back before it replaces anything: what is written is what loads.
+    The text is read back before it replaces anything: what is written is what loads. The file
+    keeps the mode of the file it replaces; a new file gets the mode a plain ``open()`` gives,
+    ``0666`` without the umask (:func:`_give_mode`), not the owner-only mode of a temporary file.
     """
     path = Path(path)
     plain = _plain(settings)
@@ -310,11 +317,47 @@ def save_settings(settings: Mapping, path: str | os.PathLike) -> Path:
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(text)
+        _give_mode(tmp, path)
         os.replace(tmp, path)
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise
     return path
+
+
+def _give_mode(temporary: str | os.PathLike, target: Path) -> None:
+    """Give the temporary file the mode it is to have once it replaces ``target``.
+
+    The mode of an existing ``target`` is kept as the user set it; a new file gets ``0666``
+    without the process's umask, as preprocessing's writer does. Nothing changes on Windows.
+    """
+    if os.name != "posix":
+        return
+    try:
+        wanted = stat.S_IMODE(os.stat(target).st_mode)
+    except OSError:  # no such file (or a link to none): a new file
+        wanted = 0o666 & ~_umask()
+    os.chmod(temporary, wanted)
+
+
+def _umask() -> int:
+    """Return the process's umask, reading it without changing it where the system can.
+
+    Linux gives it in ``/proc/self/status``. Elsewhere it is read by setting it, under a lock;
+    while it is set it is the most restrictive one, so a file another thread creates meanwhile is
+    never more readable than asked.
+    """
+    try:
+        with open("/proc/self/status", encoding="ascii") as status:
+            for line in status:
+                if line.startswith("Umask:"):
+                    return int(line.split()[1], 8)
+    except (OSError, ValueError, IndexError):
+        pass
+    with _UMASK_LOCK:
+        umask = os.umask(0o077)
+        os.umask(umask)
+    return umask
 
 
 __all__ = [
