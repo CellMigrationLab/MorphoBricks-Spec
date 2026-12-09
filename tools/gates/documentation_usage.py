@@ -271,11 +271,15 @@ def notebook_register(root: Path, register: dict | None) -> list[str]:
     table = register.get(TABLE, {})
     if not isinstance(table, dict) or "user_notebooks" not in table or "other_notebooks" not in table:
         return [f"[{TABLE}] must list user_notebooks and other_notebooks (either may be empty)."]
-    user, other = _strings(register, "user_notebooks"), _strings(register, "other_notebooks")
-    problems = [f"{path} is listed twice" for path in sorted(set(user) & set(other))]
-    problems += [f"{path} is not a notebook with a code cell under notebooks/" for path in user
+    raw_user, raw_other = _strings(register, "user_notebooks"), _strings(register, "other_notebooks")
+    user, other = [posixpath.normpath(p) for p in raw_user], [posixpath.normpath(p) for p in raw_other]
+    listed = user + other  # ``./notebooks/A.ipynb`` is ``notebooks/A.ipynb``: each is classified once
+    problems = [f"{path} is listed twice" for path in sorted({p for p in listed if listed.count(p) > 1})]
+    problems += [f"{raw} is not a notebook with a code cell under notebooks/" for raw, path in zip(raw_user, user)
                  if not notebook_exists(root, path)]
-    problems += [f"{path} does not exist" for path in other if not (root / path).is_file()]
+    problems += [f"{raw} does not exist" for raw, path in zip(raw_other, other) if not (root / path).is_file()]
+    problems += [f"{raw} is not a .ipynb file under notebooks/" for raw, path in zip(raw_other, other)
+                 if (root / path).is_file() and not (path.endswith(".ipynb") and path.startswith("notebooks/"))]
     folder = root / "notebooks"
     found = {path.relative_to(root).as_posix() for path in folder.rglob("*.ipynb")
              if ".ipynb_checkpoints" not in path.parts} if folder.is_dir() else set()
@@ -462,6 +466,10 @@ def protected_anchors(root: Path, register: dict | None) -> list[str]:
         path, _, anchor = entry.partition("#")
         if not path or not anchor:
             problems.append(f"{entry}: name an anchor as path#anchor")
+            continue
+        if urlsplit(entry).scheme or urlsplit(entry).netloc:
+            # an external page cannot be checked here, so it protects nothing (ChatGPT review cc B3)
+            problems.append(f"{entry}: protect an anchor of a local Markdown file of the brick")
             continue
         if not path.lower().endswith(".md"):
             # Only Markdown anchors can be checked; an unchecked anchor is never silently accepted.
