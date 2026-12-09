@@ -490,6 +490,30 @@ class DocumentationTests(unittest.TestCase):
         self.write("tools/gates_register.toml", register(other=["notebooks/gone.ipynb"]))
         self.assertIn("D2 docs/usage.md::Your first analysis notebook-register", self.keys())
 
+    def test_s6_each_notebook_is_classified_exactly_once_as_a_notebook(self):
+        # ChatGPT review cc B3: a duplicate in one list, an alias of a path or a non-notebook passed
+        self.write("notebooks/verify.ipynb", '{"cells": [{"cell_type": "code", "source": ["pass"]}]}')
+        bad = "D2 docs/usage.md::Your first analysis notebook-register"
+        for user, other in ((["notebooks/verify.ipynb", "notebooks/verify.ipynb"], []),
+                            ([], ["notebooks/verify.ipynb", "notebooks/verify.ipynb"]),
+                            (["notebooks/verify.ipynb"], ["./notebooks/verify.ipynb"]),
+                            ([], ["notebooks/verify.ipynb", "README.md"]),
+                            ([], ["notebooks/verify.ipynb", "pyproject.toml"])):
+            with self.subTest(user=user, other=other):
+                self.write("tools/gates_register.toml", register(user=user, other=other))
+                self.assertIn(bad, self.keys())
+        for other in (["notebooks/verify.ipynb"], ["./notebooks/verify.ipynb"]):
+            with self.subTest(other=other):
+                self.write("tools/gates_register.toml", register(other=other))
+                self.assertEqual(self.keys(), set())
+
+    def test_s9_an_external_page_is_not_a_protected_anchor(self):
+        self.write("docs/README.md", "# Docs\n\n## Analysis guides\n\nList.\n")
+        for bad in ("https://example.invalid/deleted.md#gone", "//example.invalid/docs/README.md#analysis-guides"):
+            with self.subTest(bad=bad):
+                self.write("tools/gates_register.toml", register(extra=f'protected_anchors = ["{bad}"]\n'))
+                self.assertIn("D2 tools/gates_register.toml::[documentation] protected-anchor", self.keys())
+
     def test_s7_pytorch_cpu_index_only(self):
         cpu = INSTALL.replace("install ", "install --extra-index-url https://download.pytorch.org/whl/cpu ")
         self.write(docs.GUIDE, page(docs.GUIDE).replace(INSTALL, cpu))

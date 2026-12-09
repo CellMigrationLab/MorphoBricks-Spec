@@ -1798,6 +1798,80 @@ class Issue112Residuals(Toy):
                                      "with self.cm:\n    assert_routes_identical(outputs)"))
 
 
+class ChatGPTccReview(Toy):
+    """ChatGPT review cc of Spec PRs 107/110/114/115: code that cannot run, or whose failure is swallowed,
+    is neither a G14 comparison nor a G10 route run; a module is run only after the interpreter."""
+
+    HEAD, REFUSE, g14 = Issue109Review.HEAD, Issue109Review.REFUSE, Issue109Review.g14
+
+    def test_g14_a_comparison_that_cannot_run_or_report_does_not_count(self) -> None:
+        compare = "assert_routes_identical(outputs)"
+        for body in (f"try:\n    pass\nexcept ValueError:\n    {compare}",  # no handler can run
+                     f"try:\n    raise ValueError('x')\nexcept ValueError:\n    {compare}\nfinally:\n    return",
+                     f"try:\n    run('x')\nexcept ValueError:\n    pass\nelse:\n    {compare}\nfinally:\n    return",
+                     f"try:\n    raise ValueError('x')\nexcept ValueError:\n    pass\nelse:\n    {compare}",
+                     f"for _ in []:\n    {compare}", f"for _ in ():\n    {compare}",
+                     f"False and {compare}", f"True or {compare}", f"outputs and False and {compare}",
+                     f"if outputs and False:\n    {compare}", f"if outputs or True:\n    return\n{compare}"):
+            with self.subTest(body):
+                self.assertFalse(self.g14(body))
+        for body in (f"try:\n    raise ValueError('x')\nexcept ValueError:\n    {compare}",
+                     f"try:\n    run('x')\nexcept ValueError:\n    {compare}",
+                     f"try:\n    run('x')\nfinally:\n    {compare}",
+                     f"try:\n    run('x')\nexcept ValueError:\n    pass\nelse:\n    {compare}",
+                     f"for _ in [0]:\n    {compare}", f"outputs and {compare}", f"True and {compare}",
+                     f"False or {compare}", f"if outputs or False:\n    {compare}"):
+            with self.subTest(body):
+                self.assertTrue(self.g14(body))
+
+    def cli_untested(self, call: str, before: str = "") -> bool:
+        """Return whether G10 finds the CLI row untested when its test starts the CLI with ``call``
+        (after ``before``, test-level code) and its refusal loop runs ``call`` with an empty path."""
+        refuse = self.REFUSE.replace('lambda: main(["toy", ""])', "lambda: " + call.replace("'x'", "''"))
+        self.write("tests/test_routes.py", self.HEAD + "def test_cli_equals_python():\n"
+                   + textwrap.indent(textwrap.dedent(before), "    ")
+                   + '    outputs = {"cli": ' + call + ', "python": run("notebooks/demo.ipynb")}\n'
+                   "    assert_routes_identical(outputs)\n" + refuse)
+        return "G10 tools/gates_register.toml::<routes> route cli untested" in self.keys("G10")
+
+    def test_g10_a_module_runs_only_as_the_interpreters_first_option(self) -> None:
+        for call in ("subprocess.run([sys.executable, '-c', 'pass', '-m', 'toy.cli', 'x'], check=True)",
+                     "subprocess.run(['echo', '-m', 'toy.cli', 'x'])",
+                     "subprocess.run([sys.executable, 'script.py', '-m', 'toy.cli', 'x'])",
+                     "subprocess.run([sys.executable, '-X', '-m', 'toy.cli', 'x'])"):
+            with self.subTest(call):
+                self.assertTrue(self.cli_untested(call))
+        for call in ("subprocess.run([sys.executable, '-m', 'toy.cli', 'x'])",
+                     "subprocess.run([sys.executable, '-I', '-m', 'toy.cli', 'x'])",
+                     "subprocess.run([sys.executable, '-X', 'dev', '-W', 'error', '-m', 'toy.cli', 'x'])",
+                     "subprocess.run(['python3', '-m', 'toy.cli', 'x'])", "subprocess.run(['toy', 'x'])"):
+            with self.subTest(call):
+                self.assertFalse(self.cli_untested(call))
+
+    def test_g10_code_that_cannot_run_runs_no_route(self) -> None:
+        dead = "None"  # the CLI row's only run is in code that never runs
+        for before in ("if False:\n    main(['toy', 'x'])\n", "if False:\n    subprocess.run(['toy', 'x'])\n",
+                       "for _ in []:\n    main(['toy', 'x'])\n", "False and main(['toy', 'x'])\n",
+                       "try:\n    pass\nexcept ValueError:\n    main(['toy', 'x'])\n"):
+            with self.subTest(before):
+                self.assertTrue(self.cli_untested(dead, before))
+        # a refusal code given in a parametrize decorator is read (the decorator is not dead code)
+        self.write("tests/test_routes.py", self.HEAD + (
+            '@pytest.mark.parametrize("code", ["E_EMPTY"])\n'
+            "def test_cli_equals_python(code):\n"
+            '    outputs = {"cli": main(["toy", "x"]), "python": run("notebooks/demo.ipynb")}\n'
+            "    assert_routes_identical(outputs)\n"
+            "    for route in (lambda: run(\"\"), lambda: main([\"toy\", \"\"])):\n"
+            "        with pytest.raises(ValueError, match=code):\n            route()\n"))
+        self.assertEqual(self.keys("G10"), [])
+        for before in ("if outputs is None:\n    main(['toy', 'x'])\n",
+                       "with pytest.raises(ValueError):\n    main(['toy', 'x'])\n",
+                       "try:\n    main(['toy', 'x'])\nexcept AssertionError:\n    pass\n",
+                       "check = lambda: main(['toy', 'x'])\ncheck()\n"):
+            with self.subTest(before):
+                self.assertFalse(self.cli_untested(dead, before))
+
+
 class ScopedOwnerDecisions(ReviewRegressions):
     """L36: an ``Owner-decision:`` trailer admits only the items it quotes in backticks."""
 
