@@ -406,9 +406,11 @@ def _runnable(node: ast.AST, aliases: Mapping[str, str]) -> list[ast.AST]:
     """Return the nodes of a test or helper that can run: a function's code less what cannot run (a branch a
     literal condition excludes, a statement after a ``return``/``raise``/``pytest.skip``, the body of a loop
     over a literal empty collection, an operand ``False and`` skips; :meth:`entry_gates._Reader.live`
-    without ``reported``). Lambdas and nested functions count, as before. Any other node: all of it."""
+    without ``reported``). Lambdas and nested functions count, as before; so do the decorators
+    (``@pytest.mark.parametrize("code", ["E_X"])``) and argument defaults. Any other node: all of it."""
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-        return entry_gates._Reader([node], aliases).live(node, reported=False)
+        signature = [n for part in [*node.decorator_list, node.args] for n in ast.walk(part)]
+        return signature + entry_gates._Reader([node], aliases).live(node, reported=False)
     return list(ast.walk(node))
 
 

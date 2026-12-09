@@ -1855,6 +1855,15 @@ class ChatGPTccReview(Toy):
                        "try:\n    pass\nexcept ValueError:\n    main(['toy', 'x'])\n"):
             with self.subTest(before):
                 self.assertTrue(self.cli_untested(dead, before))
+        # a refusal code given in a parametrize decorator is read (the decorator is not dead code)
+        self.write("tests/test_routes.py", self.HEAD + (
+            '@pytest.mark.parametrize("code", ["E_EMPTY"])\n'
+            "def test_cli_equals_python(code):\n"
+            '    outputs = {"cli": main(["toy", "x"]), "python": run("notebooks/demo.ipynb")}\n'
+            "    assert_routes_identical(outputs)\n"
+            "    for route in (lambda: run(\"\"), lambda: main([\"toy\", \"\"])):\n"
+            "        with pytest.raises(ValueError, match=code):\n            route()\n"))
+        self.assertEqual(self.keys("G10"), [])
         for before in ("if outputs is None:\n    main(['toy', 'x'])\n",
                        "with pytest.raises(ValueError):\n    main(['toy', 'x'])\n",
                        "try:\n    main(['toy', 'x'])\nexcept AssertionError:\n    pass\n",
