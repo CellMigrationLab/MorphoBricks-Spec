@@ -39,8 +39,10 @@ Use a direct relative inline link in **Get started**, for example `[Read the ent
 | Prepare your inputs | Required data and how to prepare it; link to authoritative preparation guidance. |
 | Your first analysis | A complete standard standalone Python example and direct local link to the user notebook where available. |
 | Change the settings | Discover and modify actual TOML settings or public parameters. If the task has no configurable settings, state that explicitly. |
-| Check that it worked | Find outputs; assess execution, exclusions, scientific validity and QC. |
+| Check that it worked | Find outputs; assess execution, exclusions, scientific validity and QC. Holds the subsection **Understand and use your results** (below). |
 | If something does not work | Common errors/refusals and corrective actions. |
+
+**Understand and use your results.** For the coordinated release, **Check that it worked** holds a level-3 subsection with exactly this title. It explains what the principal outputs mean, how to recognise a meaningful result (and an incorrect one, not only a failed run), which outputs address the common scientific questions, the important limitations, and the appropriate downstream analysis. This is an editorial requirement, reviewed and not checked. After the coordinated release it becomes a mandatory level-2 heading of D2 (see [Planned after the coordinated release](#planned-after-the-coordinated-release)).
 
 The recommended title is “How to use [package name]”; the mechanical check requires one non-empty title, not a particular title string. Use subheadings for Python and notebook use. Keep specialist workflows and CLI instructions in advanced documentation. A direct, explicitly named link to a prerequisite is allowed, but the main Python example must appear in this guide. Do not make a user navigate a chain of unrelated pages. Do not make MorphoFeature a dependency of standalone workflows that do not need it. Never invent interfaces, settings or input information.
 
@@ -61,7 +63,7 @@ The draft recognises stable `vMAJOR.MINOR.PATCH` tags, one quoted direct GitHub 
 
 Show the first analysis in a fenced `python` code block, with actual public imports, explicit inputs/settings and the call that runs the analysis. Put `<!-- usage: first-analysis -->` on the line directly above it: the brick's own tests find that block and run it on a fixture. The block imports the brick's package and calls a name of its `__all__`; D2 checks that statically (S2). Continue through checking the outputs. Do not substitute `subprocess` or shell magics for the Python route. If a required public API is missing, record an implementation blocker instead of inventing an API or promoting a CLI example into the essential guide. Retain all supported interfaces; the CLI remains supported where implemented, but its commands, settings workflows and reference belong to the advanced layer.
 
-In **Your first analysis**, link the actual user-facing notebook by a direct, relative Markdown link, for example `[Open the analysis notebook](../notebooks/Example.ipynb)`. Add a release-pinned Colab or app link if relevant, not instead of the local source link. Do not use a verification/benchmark notebook to imply a normal user workflow exists. The brick's register lists every notebook under `notebooks/` once, in `[documentation] user_notebooks` or `other_notebooks`; the guide links only user notebooks (S6). If the user list is empty, write exactly `No user-facing notebook is available.` (normalization and library-only bricks may legitimately lack one); document the gap rather than create a placeholder.
+In **Your first analysis**, link the actual user-facing notebook by a direct, relative Markdown link, for example `[Open the analysis notebook](../notebooks/Example.ipynb)`. Add a release-pinned Colab or app link if relevant, not instead of the local source link. Do not use a verification/benchmark notebook to imply a normal user workflow exists. A user-facing notebook is one intended to perform a legitimate scientific task: single-image exploration, quality control, a standard analysis and parameter optimisation are all user tasks, and a notebook need not analyse a complete dataset to be user-facing. `other_notebooks` is reserved for internal tests, development probes, benchmarks and regression verification. (Proposed clarification, for owner review: it supersedes FiberFeatures decision 98 of 8 December 2026, which classified single-image notebook 01 as an other notebook because it is not a dataset analysis; that decision stands until the owner accepts this clarification.) The brick's register lists every notebook under `notebooks/` once, in `[documentation] user_notebooks` or `other_notebooks`; the guide links only user notebooks (S6). If the user list is empty, write exactly `No user-facing notebook is available.` (normalization and library-only bricks may legitimately lack one); document the gap rather than create a placeholder.
 
 Every fence in the two essential pages has a language label (S3). All shell fences use the canonical tagged-install form; the draft refuses other non-comment shell lines. External dependencies and special setup that cannot be handled by the normal package installation belong in a clearly linked advanced installation guide. Fences inside `<details>` and blockquotes are checked like any other. `bash`, `sh`, `shell`, `zsh`, `fish`, `pwsh`, `powershell`, `cmd`, `bat` and `console` fences are all shell fences; a `console` session's prompts are removed and its output lines ignored. A `text` block is left to review.
 
@@ -73,7 +75,49 @@ Use consistent notebook stages, source-owner-maintained preprocessing and Morpho
 
 ## Initial editorial standard
 
-Start from the scientific question. Introduce terminology before using it. Write concise paragraphs, meaningful headings, practical complete workflows and explicit scientific limitations. Use British English in prose; preserve exact software identifiers and package names. Keep the primary reading path short, with suggested prose targets of 800 words for the README and 1,800 for usage (not blocking limits; no word counter in this draft). Preserve essential warnings where decisions are made. Link to the authoritative deeper explanation rather than duplicate it. Do not edit numerical or scientific facts as a structural migration; flag contradictions for owner review. Preserve code blocks and executable markers byte-for-byte, old anchors, generated reference sources, tests and provenance when moving them. Changes needed for tagged installation or Python-first examples must be separately reviewed and verified; do not silently rewrite tested code.
+Start from the scientific question. Write concise paragraphs, meaningful headings, practical complete workflows and explicit scientific limitations. Use British English in prose; preserve exact software identifiers and package names. Keep the primary reading path short, with suggested prose targets of 800 words for the README and 1,800 for usage: these are flexible, and completeness and readability take precedence over word count (no word counter in this draft). Preserve essential warnings where decisions are made. Link to the authoritative deeper explanation rather than duplicate it. Do not edit numerical or scientific facts as a structural migration; flag contradictions for owner review. Preserve code blocks and executable markers byte-for-byte, old anchors, generated reference sources, tests and provenance when moving them. Changes needed for tagged installation or Python-first examples must be separately reviewed and verified; do not silently rewrite tested code.
+
+The two essential pages also follow these requirements (reviewed, not checked):
+
+- The README starts from scientific questions, not implementation details.
+- Introduce scientific terminology before using it, and explain what a measurement means before introducing its variable name.
+- The basic guide takes the reader from input preparation to scientifically interpretable results.
+- Show actual representative outputs of the documented analysis, computed with the documented software and settings.
+- Explain how to recognise an incorrect result, not just a failed execution.
+- Explain how to use the results downstream.
+- Minimise the number of pages a newcomer must visit to complete a standard analysis.
+- Keep internal decision numbers, implementation modules, error codes, definition hashes and maintenance instructions out of the basic documentation; they belong in the advanced or developer layers.
+- Use British English in prose.
+
+## Scientific editorial rules
+
+These rules apply to prose, examples, figures, captions and notebooks. They are editorial requirements, reviewed by people; no automated scientific-reasoning gate implements them.
+
+- Each cell is a unique biological individual, not a replicate.
+- Biological reproducibility requires independent biological repeats.
+- The field of view is the spatial sampling unit; cells and patches are observations within fields of view.
+- Repeated time points are repeated measurements, not biological replicates.
+- Technical repeats and additional fields of view do not increase the number of biological repeats.
+- Never write "sample cells" when describing microscopy acquisition: fields of view are acquired, and the cells within them are measured.
+- Per-cell p-values describe differences between the observed distributions, not biological reproducibility.
+- Mathematical image descriptors are not automatically biological ground truth. Do not describe a descriptor as measuring a biological quantity unless that interpretation has been established.
+- Undefined, excluded, unavailable and censored measurements are never interpreted as zero.
+- Parameters selected to maximise the separation of conditions require evaluation on independent data.
+- Successful execution is not evidence of scientific validity.
+
+## Release readiness of the documentation
+
+Development documentation and published release documentation differ. On a development branch, a version that is not tagged yet is allowed with the exact line `Upcoming release: vX.Y.Z is not tagged yet.` (S1). Documentation published with a release tag has, in addition to passing D1/D2:
+
+- an installation tag that resolves;
+- consistent installation instructions in the README, the entry guide, the advanced installation page, the notebooks' index and the notebooks' installation cells;
+- dependency pins compatible with the coordinated release set;
+- notebook installation references that match the release tag;
+- executable documentation examples that run (the brick's tests);
+- working local and cross-repository documentation links;
+- no remaining upcoming-release instructions or obsolete version notes.
+
+Do not create a release tag to satisfy this list: the tag is created by the release, after the list holds.
 
 ## What the draft enforces
 
@@ -106,3 +150,12 @@ The command returns 0 if both files pass, 1 for findings, and argparse's 2 for i
 ## Adoption
 
 Follow [ADR 0016](adr/0016-federated-documentation.md#migration-and-acceptance). The draft Issue fields map directly to `scan.Finding(gate, file, function, what, size, detail)` (section to function, rule to what). Adapt within the existing runner rather than create a separate baseline implementation. D1/D2 findings are never baselined, and a brick activates them by opting in through its register ([ADR 0016 D-E, S10](adr/0016-federated-documentation.md#d-e-initial-mechanical-gates-d1-and-d2)). Pilot FiberFeatures, move CLI material and existing detailed user pages into the indexed advanced layer where safe, and preserve anchors, executable blocks, generated references and tests. Do not silently enable D1/D2 on all bricks before migration.
+
+## Planned after the coordinated release
+
+D1/D2 stay as they are for the coordinated release: offline, deterministic and owned by Spec. These improvements are recorded for later implementation:
+
+- Allow narrowly defined environment creation, activation and verification commands (`python -m venv`, its activation, an import check) in **Installation**.
+- Make **Understand and use your results** a mandatory D2 heading.
+- Check cross-repository documentation links at the ecosystem level.
+- Implement the shared notebook composition mechanism already planned in [ADR 0016 D-G](adr/0016-federated-documentation.md#d-g-consistent-notebooks-and-owner-maintained-shared-cells-deferred-until-after-the-coordinated-release).
