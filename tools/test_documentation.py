@@ -280,11 +280,36 @@ class DocumentationTests(unittest.TestCase):
         self.assertEqual(self.keys(), set())
 
     def test_cli_shell_example_belongs_in_advanced(self):
-        for file in docs.REQUIRED:
-            with self.subTest(file=file):
-                self.write(file, page(file) + '\n```bash\nfiberfeatures run RUN --settings settings.toml\n```\n')
-                self.assertTrue(any(key.startswith(f'{docs.GATES[file]} {file}::') and key.endswith('shell-example') for key in self.keys()))
-                self.write(file, page(file))
+        self.write(docs.README, page(docs.README) + '\n```bash\nfiberfeatures run RUN --settings settings.toml\n```\n')
+        self.assertIn('D1 README.md::Documentation shell-example', self.keys())
+
+    # Owner decision of 11 December 2026 (S3): the entry guide may show a brick's own console commands.
+    def test_s3_brick_cli_in_the_guide_passes(self):
+        self.write("pyproject.toml", '[project]\nname = "fiberfeatures"\nversion = "0.9.0"\n\n'
+                                     '[project.scripts]\nfibers = "fiberfeatures.cli:main"\n')
+        settings = "## Change the settings\n\nA real explanation."
+        for cli in ("fiberfeatures run RUN --settings settings.toml", "fibers check <run folder>",
+                    "morphobricks-preprocessing describe RUN", "fiberfeatures run \\\n  --settings s.toml \\\n  RUN",
+                    "# Check, then run.\nfiberfeatures check RUN\nfiberfeatures run RUN"):
+            for language in ("bash", "console"):
+                with self.subTest(cli=cli, language=language):
+                    body = cli if language == "bash" else "$ " + cli.replace("\n", "\n$ ") if "\\" not in cli else "$ " + cli
+                    details = (f"{settings}\n\n<details>\n<summary>Command line</summary>\n\n"
+                               f"```{language}\n{body}\n```\n\n</details>")
+                    self.write(docs.GUIDE, page(docs.GUIDE).replace(settings, details))
+                    self.assertEqual(self.keys(), set())
+
+    def test_s3_other_shell_lines_still_fail_in_the_guide(self):
+        settings = "## Change the settings\n\nA real explanation."
+        for line in ("git clone https://github.com/CellMigrationLab/fiberfeatures.git", "cd fiberfeatures",
+                     "pip install -e .", "python -m pip install -e .", "python -m fiberfeatures run RUN",
+                     "./fiberfeatures run RUN", "fiberfeatures run RUN && rm -rf RUN", "fiberfeatures run RUN; ls",
+                     "fiberfeatures run RUN | tee log", "fiberfeatures run $(cat runs)", "fiberfeatures run `cat runs`",
+                     "fiberfeatures run \\\n  RUN && ls", "fiberfeatures run \\", "cellpose --dir RUN"):
+            with self.subTest(line=line):
+                details = f"{settings}\n\n<details>\n<summary>CLI</summary>\n\n```bash\n{line}\n```\n\n</details>"
+                self.write(docs.GUIDE, page(docs.GUIDE).replace(settings, details))
+                self.assertIn("D2 docs/usage.md::Change the settings shell-example", self.keys())
 
     def test_python_example_is_required(self):
         for bad in ('```text\nimport fiberfeatures\n```', '```python\n# example\n```',
@@ -556,7 +581,7 @@ class DocumentationTests(unittest.TestCase):
     def test_s3_fences_inside_details_are_checked(self):
         settings = "## Change the settings\n\nA real explanation."
         for fence, rule in (("```\nfiberfeatures run RUN\n```", "unlabelled-fence"),
-                            ("```bash\nfiberfeatures run --settings s.toml RUN\n```", "shell-example")):
+                            ("```bash\ngit clone https://github.com/CellMigrationLab/fiberfeatures.git\n```", "shell-example")):
             with self.subTest(rule=rule):
                 details = f"{settings}\n\n<details>\n<summary>CLI</summary>\n\n{fence}\n\n</details>"
                 self.write(docs.GUIDE, page(docs.GUIDE).replace(settings, details))
@@ -569,7 +594,7 @@ class DocumentationTests(unittest.TestCase):
         settings = "## Change the settings\n\nA real explanation."
         for language in ("bash", "fish", "pwsh", "powershell", "zsh", "sh", "shell", "bat", "cmd", "console"):
             with self.subTest(language=language):
-                self.write(docs.GUIDE, page(docs.GUIDE).replace(settings, f"{settings}\n\n```{language}\nfiberfeatures run X\n```"))
+                self.write(docs.GUIDE, page(docs.GUIDE).replace(settings, f"{settings}\n\n```{language}\ncd X\n```"))
                 self.assertIn("D2 docs/usage.md::Change the settings shell-example", self.keys())
                 self.write(docs.GUIDE, page(docs.GUIDE).replace("```bash\n" + INSTALL, f"```{language}\n" + INSTALL))
                 self.assertEqual(self.keys(), set())
@@ -663,7 +688,7 @@ class DocumentationTests(unittest.TestCase):
                     self.write(docs.GUIDE, page(docs.GUIDE).replace(f"```bash\n{INSTALL}", f"```{language}\n{session}"))
                     self.assertEqual(self.keys(), set())
             with self.subTest(language=language, cli=True):
-                cli = f"$ {INSTALL}\nSuccessfully installed fiberfeatures-0.9.0\n$ fiberfeatures run RUN"
+                cli = f"$ {INSTALL}\nSuccessfully installed fiberfeatures-0.9.0\n$ pip install -e ."
                 self.write(docs.GUIDE, page(docs.GUIDE).replace(f"```bash\n{INSTALL}", f"```{language}\n{cli}"))
                 self.assertIn("D2 docs/usage.md::Installation shell-example", self.keys())
         self.write(docs.GUIDE, page(docs.GUIDE).replace(f"```bash\n{INSTALL}", f"```bash\n$ {INSTALL}"))
@@ -700,8 +725,8 @@ class DocumentationTests(unittest.TestCase):
     def test_s3_fences_inside_blockquotes_are_checked(self):
         settings = "## Change the settings\n\nA real explanation."
         for fence, rule in (("> ```\n> fiberfeatures run RUN\n> ```", "unlabelled-fence"),
-                            ("> ```bash\n> fiberfeatures run RUN\n> ```", "shell-example"),
-                            (">```bash\n>fiberfeatures run RUN", "shell-example")):
+                            ("> ```bash\n> cd RUN\n> ```", "shell-example"),
+                            (">```bash\n>cd RUN", "shell-example")):
             with self.subTest(fence=fence):
                 self.write(docs.GUIDE, page(docs.GUIDE).replace(settings, f"{settings}\n\n{fence}"))
                 self.assertIn(f"D2 docs/usage.md::Change the settings {rule}", self.keys())
@@ -713,8 +738,7 @@ class DocumentationTests(unittest.TestCase):
         self.write("pyproject.toml", '[project]\nname = "fiberfeatures"\nversion = "0.9.0"\n\n'
                                      '[project.scripts]\nfibers = "fiberfeatures.cli:main"\n')
         for language in ("console", "shell-session"):
-            for line in ("fiberfeatures run RUN", "fibers run RUN", "python -m fiberfeatures RUN",
-                         "pip install -e .", "./fibers run RUN", "morphoobjects run RUN"):
+            for line in ("python -m fiberfeatures RUN", "pip install -e .", "./fibers run RUN", "git clone RUN"):
                 with self.subTest(language=language, line=line):
                     self.write(docs.GUIDE, page(docs.GUIDE).replace(
                         f"```bash\n{INSTALL}", f"```{language}\n$ {INSTALL}\nSuccessfully installed fiberfeatures-0.9.0\n{line}"))
@@ -727,15 +751,15 @@ class DocumentationTests(unittest.TestCase):
 
     def test_s3_fences_in_nested_blockquotes_are_checked(self):
         settings = "## Change the settings\n\nA real explanation."
-        for fence, rule in ((">> ```bash\n>> fiberfeatures run RUN\n>> ```", "shell-example"),
-                            ("> > ```bash\n> > fiberfeatures run RUN\n> > ```", "shell-example"),
+        for fence, rule in ((">> ```bash\n>> cd RUN\n>> ```", "shell-example"),
+                            ("> > ```bash\n> > cd RUN\n> > ```", "shell-example"),
                             (">>> ```\n>>> fiberfeatures run RUN\n>>> ```", "unlabelled-fence"),
-                            ("> Note:\n>\n>> ```sh\n>> fiberfeatures run RUN", "shell-example")):
+                            ("> Note:\n>\n>> ```sh\n>> cd RUN", "shell-example")):
             with self.subTest(fence=fence):
                 self.write(docs.GUIDE, page(docs.GUIDE).replace(settings, f"{settings}\n\n{fence}"))
                 self.assertIn(f"D2 docs/usage.md::Change the settings {rule}", self.keys())
         for fence in (">> ```text\n>> OK\n>> ```", ">> ```console\n>> $ " + INSTALL + "\n>> ```",
-                      ">> ```text\n>> OK\n> ```bash\n> fiberfeatures run RUN"):
+                      ">> ```text\n>> OK\n> ```bash\n> cd RUN"):
             with self.subTest(fence=fence):
                 # the last: the inner quote ends at a one-level line, which is quoted prose, not its fence
                 self.write(docs.GUIDE, page(docs.GUIDE).replace(settings, f"{settings}\n\n{fence}\n\nMore text."))
