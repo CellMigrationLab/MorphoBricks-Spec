@@ -43,9 +43,17 @@ INSTALL = re.compile(
     r"(?:\[[A-Za-z0-9_,.-]+\])? @ git\+https://github\.com/CellMigrationLab/([A-Za-z0-9_.-]+)\.git"
     r"@v([0-9]+\.[0-9]+\.[0-9]+)\1"
 )
-# S3, owner decision of 11 December 2026: in the entry guide a shell line may also run a brick's own console
-# command (the brick's ``[project.scripts]`` or a brick name), as written, with no shell operator or substitution.
-SHELL_OPERATOR = re.compile(r"[;&|`]|\$\(")
+# S3, owner decision of 11 December 2026: in the entry guide a shell line may also run a MorphoBricks brick's
+# console command (the brick's own ``[project.scripts]`` or one of ``BRICK_COMMANDS``), as written, with no
+# shell operator, redirection, expansion or substitution. A ``<placeholder>`` (``<run folder>``) is not one.
+# The console scripts the bricks declare, read from each brick's ``main`` on 11 December 2026
+# (``[project.scripts]``, or CellPatcher's ``setup.py`` ``console_scripts``); normalization declares none.
+BRICK_COMMANDS = frozenset({
+    "cellpatcher", "fiberfeatures", "morphobricks-preprocessing", "morphocoverage", "morphoembed",
+    "morphofeature", "morphoobjects", "morphorelate",
+})
+PLACEHOLDER = re.compile(r"<[A-Za-z][A-Za-z0-9_ .-]*>")
+SHELL_OPERATOR = re.compile(r"[;&|`$<>]")
 # S1: the exact visible line, in Installation, for a version that is not tagged yet.
 UPCOMING = re.compile(r"Upcoming release: v([0-9]+\.[0-9]+\.[0-9]+) is not tagged yet\.")
 TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
@@ -414,19 +422,24 @@ def session_commands(lines: list[str], commands: Iterable[str] = ()) -> list[str
 def brick_commands(lines: list[str], scripts: set[str]) -> list[str]:
     """``lines`` without the brick console commands (S3, entry guide only), continued lines included.
 
-    A command is one whose first word, exactly as written, is in ``scripts`` and holds no shell operator
-    (``;``, ``&``, ``|`` or a command substitution; ``<placeholder>`` is allowed). A line ending in ``\\`` continues it.
+    A command is one whose first word, exactly as written, is in ``scripts`` and that holds no ``;``, ``&``,
+    ``|``, backtick, ``$`` (expansion, substitution), ``<`` or ``>`` (redirection, process substitution)
+    once its ``<placeholder>`` words are removed. A line ending in ``\\`` continues it.
     """
+
+    def operator(text: str) -> bool:
+        return SHELL_OPERATOR.search(PLACEHOLDER.sub("", text)) is not None
+
     kept, continued, joined = [], False, ""
     for line in lines:
         if continued:
             joined += " " + line.rstrip().removesuffix("\\")
             continued = line.rstrip().endswith("\\")
-            if not continued and SHELL_OPERATOR.search(joined):
+            if not continued and operator(joined):
                 kept.append(joined)
             continue
         words = line.split()
-        if words and words[0] in scripts and not SHELL_OPERATOR.search(line):
+        if words and words[0] in scripts and not operator(line):
             joined, continued = line.rstrip().removesuffix("\\"), line.rstrip().endswith("\\")
             continue
         kept.append(line)
@@ -452,7 +465,7 @@ def content_findings(root: Path, file: str, blocks: list[Block], prose: dict[str
             continue
         lines = session_commands(lines, scripts) if language in SESSIONS else lines
         if file == "docs/usage.md":
-            lines = brick_commands(lines, scripts | BRICKS)
+            lines = brick_commands(lines, console_scripts(root) | BRICK_COMMANDS)
         for line in lines:
             if not line.strip() or line.lstrip().startswith("#"):
                 continue
