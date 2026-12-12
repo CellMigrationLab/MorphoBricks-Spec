@@ -33,6 +33,10 @@
   the supported set of BM10 becomes `{5}` in that wave, checked the same way, and F13 then reads
   (a) 4, (b) 6, (c) 5, with the cache entry written under version 5; when AR12 and ADR 0010 are
   implemented in one wave, version 4 is never released and (a) also covers 3.
+- **Amendment proposed** on 12 December 2026 (owner decision of that day to draft it; **not in force** until the
+  owner accepts it): a [tiled exact route for derived region masks](#amendment-of-12-december-2026-proposed-a-tiled-exact-route-for-derived-region-masks-bm15)
+  (TM1-TM11), so that the H&E tissue mask of a whole slide is computed through execution windows with a result
+  byte-identical to the whole-plane route, or refused; the rule records, the lineage and BM15's guarantees are unchanged.
 - **Tracking:** [#42](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/42) ("one
   consistent, simpler policy for binary masks across all bricks"). The implementing PRs follow in the
   [order below](#implementation-order), one per brick.
@@ -64,7 +68,7 @@ the difference is a defect to report.
 | BM12 | Explicit, recorded conversion helpers write new mask files with a lineage line. | [BM12](#decisions), [the conversion helpers](#the-conversion-helpers-bm12) | in force |
 | BM13 | CellPatcher's notebook shows the recorded conversion read-only. | [BM13](#decisions) | in force |
 | BM14 | Grouping inside `parent_labels` is a measurement, not a labeller. | [BM14](#decisions) | in force |
-| BM15 | Derived region masks: opt-in, named versioned rule, new file; read only after the user declares it and the mask step checks it. | [BM15](#decisions), [derived region masks](#derived-region-masks-bm15) | in force |
+| BM15 | Derived region masks: opt-in, named versioned rule, new file; read only after the user declares it and the mask step checks it. | [BM15](#decisions), [derived region masks](#derived-region-masks-bm15) | in force; a tiled exact route is **proposed** ([amendment of 12 December 2026](#amendment-of-12-december-2026-proposed-a-tiled-exact-route-for-derived-region-masks-bm15), not in force) |
 
 ## Context
 
@@ -593,6 +597,10 @@ skips the classes already published (idempotent, as above) and continues.
 
 ## Derived region masks (BM15)
 
+*A second, tiled route for the same helper, byte-identical to this one, is proposed in the
+[amendment of 12 December 2026](#amendment-of-12-december-2026-proposed-a-tiled-exact-route-for-derived-region-masks-bm15)
+(not in force); this section describes the whole-plane route, which stays the canonical computation.*
+
 **The FOV is the run's, resolved before any read.** A BM15 helper takes the opened run
 (`RunInputs`) and one FOV, given as a `Fov` or as its image path. Before any pixel is read it
 resolves that FOV **by its image path, relative to the experiment folder,** to the run's own
@@ -878,3 +886,150 @@ Proposals unless marked **accepted by the owner**; the owner may amend the other
 *None: the draft's open points (the CellPatcher notebook, the mask step's value rule with the
 all-zero and all-foreground rulings, MorphoRelate's `parent_labels` grouping) were decided by the
 owner on 15 November 2026 as BM13, BM11 and BM14.*
+
+## Amendment of 12 December 2026 (proposed): a tiled exact route for derived region masks (BM15)
+
+*Status: **Proposed**, for the owner's review. Drafted on the owner decision of 12 December 2026 ("YES: draft the
+Spec ADR 0005 BM15 amendment as a Spec PR for the owner's review, then preprocessing implements the tiled exact
+re-route"; preprocessing roadmap item B4 and owner decision 4 of its Stable 2 roadmap). Nothing below is in force
+until the owner accepts it; until then BM15 and [derived region masks](#derived-region-masks-bm15) rule unchanged,
+and the helper reads the plane whole. Where this section, once accepted, and an earlier paragraph differ, this
+section rules for the tiled route only; the whole-plane route is unchanged.*
+
+- **Base:** MorphoBricks-Spec `main` `4d0b71c`. **Read at:** morphobricks-preprocessing `main` `946867b`
+  (`he_tissue_mask.py`, `he_tissue_rule.py`, `mask_lineage.py`, `run_inputs_window.py`, `window_map.py`; design
+  `docs/developer/design/he-tissue-mask.md`; roadmap B4); morphobricks-normalization `main` `8e9ba0c`
+  (`optical_density.py`, `stain.py`). Line references below are to those commits.
+- **Tracking:** preprocessing roadmap B4; preprocessing
+  [#454](https://github.com/CellMigrationLab/morphobricks-preprocessing/issues/454) (the helper's working memory is
+  not budgeted); Spec umbrella [#2](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/2) (whole-slide
+  tiling).
+- **Amends:** BM15 and [derived region masks](#derived-region-masks-bm15) only (a second route for the same helper).
+  BM1-BM14, the BM12 lineage schema, the BM15 lineage schema, its retry comparator and ADR 0015 I3/I4 are unchanged.
+  No fixture, golden or validator changes (`python -I tools/audit/refval.py fixtures .` unchanged).
+
+### Context
+
+`RunInputs.he_tissue_mask` reads the FOV's plane whole (`he_tissue_mask._compute`, `run.read_plane`) and computes the
+rule on it (`rule_on_plane`). On a whole slide that read alone is 8.8 GiB (CMU-1, preprocessing roadmap B4), and the
+rule's working arrays are larger again: normalization's `float64` optical density `(Y, X, 3)`, the `float32` `E` and
+`H`, five `float64` quantities and SciPy's `int32` labels (#454 estimates more than 2.5 GiB for a 6000 x 6000 plane).
+A whole slide therefore cannot get a tissue mask today. The owner wants it to, **without changing the mask**: the
+tiled route is a re-route of the same computation, not a new rule, an approximation or a lower resolution.
+
+The two rules (`he_tissue_rule.py`) have these steps, in order:
+
+| # | Step | Rule | Locality |
+| --- | --- | --- | --- |
+| 1 | White estimate: per channel, the median of the pixels whose `R + G + B` is at or above the 99.9th percentile of `R + G + B` (NumPy `percentile`, `linear`), at least 1 | v2 only | **global** (a statistic of the whole plane) |
+| 2 | Rescale to that white, `clip(rint(I * 255 / white), 0, 255)` (normalization `rescale_to_white`) | v2 only | per pixel, given step 1 |
+| 3 | `E`, `H` (normalization `stain.to_scalar(..., preset="he_eosin")`, scikit-image `separate_stains`), `OD` (normalization `optical_density`), the five quantities and the pixel comparisons of each component | v1, v2 | per pixel |
+| 4 | Nuclei, red cells: remove 8-connected pieces of fewer than 15 px | v1, v2 | **non-local** (a piece's size) |
+| 5 | Nuclei: dilate by the disk of radius 2; red cells: radius 1 | v1, v2 | local, bounded |
+| 6 | Background: open by the disk of radius 2 (clipped at the image border) | v1, v2 | local, bounded |
+| 7 | Background: remove 8-connected pieces of fewer than 1000 px | v1, v2 | **non-local** (a piece's size) |
+| 8 | `keep = not (nuclei or red_cells or background)` | v1, v2 | per pixel |
+| 9 | `fractions` (kept share, each component's share, normalization's `floored_fraction`) | v1, v2 | **global** (counts over the plane) |
+| 10 | `source.content_sha256`, `output.content_sha256` (BM12's canonical digest) | v1, v2 | **global** (a hash of the whole plane in C order) |
+
+Neither rule fills holes, keeps the largest piece or uses any other step whose reach is unbounded.
+
+### Decisions proposed
+
+| ID | Decision | Rejected alternative |
+| --- | --- | --- |
+| TM1 | **Exact means byte-identical.** On the same source, rule record and code identity, the tiled route writes an output file whose pixels are **byte-identical** to the whole-plane route's (equal `output.content_sha256`) and a lineage line **identical in every key**, `fractions` and `source.content_sha256` included. There is no tolerance, no approximation and no "nearly equal": a step that cannot be made exact on tiles is refused on the tiled route (TM8), never approximated. The whole-plane route stays the canonical computation (ADR 0014 S2); the tiled route is a bounded-memory variant of it, tested against it (ADR 0014 G7, TC1-TC6) | A tiled mask "close enough" by Dice or by area (an approximation the lineage could not show); a mask at a lower pyramid level (another resolution is another mask, ADR 0015 I3 requires full resolution) |
+| TM2 | **The route is execution, not identity.** The rule record, `rule_sha256`, `operation`, the BM15 lineage keys and BM15's retry comparator are unchanged; no key is added to the lineage line. An output written by one route is the **same computation** for the other (BM15's comparator decides, as today), so a retry by the other route is a no-op and ADR 0015 I4's reuse "by identity: the same rule record and the same source digest" holds across routes. The route and its geometry (`route` `"whole_plane"` or `"tiled"`, tile size, per-component halos, number of passes, workers) are recorded **outside the identity**, as an execution record (ADR 0007 RE7, ADR 0004 EW9): on the helper's result (`TissueMaskResult.execution`) and in what the `tissue-mask` command prints and records; if the route is ever offered as a setting it is declared `affects_values: false` (ADR 0011), which TC1-TC6 prove | A lineage key `route` (two routes would write two different lines for one computation; the comparator would need an exception and old lines would lack the key); the route as identity (a whole-plane mask would never be reused by a tiled retry although its bytes are equal) |
+| TM3 | **Global statistics: an exact first pass over windows (v2 step 1).** The white is computed from an **exact integer histogram**, never from samples: one pass over windows accumulates, per channel `c`, the joint count `J[c, s, v]` of pixels with `R + G + B = s` (0..765) and channel value `v` (0..255), in `int64` (3 x 766 x 256 counts, about 4.7 MB, whatever the plane size). Because `R + G + B` is an integer, the bright set `R + G + B >= p` depends only on the two order statistics NumPy's `linear` method interpolates between, which the cumulative histogram gives exactly; each channel's median of the bright pixels is the mean of its one or two middle order statistics, also exact from `J` (a sum of two integers halved in `float64` is exact). **One implementation:** preprocessing replaces `estimate_white(rgb)` by a function of the histogram, `white_from_histogram(J, n)`, which both routes call (the whole-plane route builds `J` from the whole plane, the tiled route adds the windows' `J`; integer addition is exact), so the two routes cannot differ in step 1. The rule record's `white.estimate` text is unchanged, because the value is: a test compares `white_from_histogram` with the current `estimate_white` (NumPy `percentile` and `median`) on random planes and on the S2 edge cases (one pixel, constant planes, ties at the percentile, sizes whose virtual index `(n - 1) * 0.999` is whole) and requires equal floats. Steps 2 and 3 then run per window with that white | Estimating the white from a downsampled level or a sample of tiles (another white, another mask); a per-tile white (another rule: a new rule ID, never this route); keeping `estimate_white` beside a histogram copy (two implementations of one statistic, ADR 0014 S2) |
+| TM4 | **Per-pixel steps (2, 3, 8): no halo.** Each output pixel depends on that pixel only, so a window gives the plane's values on its pixels. *Caveat, stated rather than assumed:* the per-pixel values come from library code (NumPy `log`, `log10`, `rint`, the `@` product in scikit-image's `separate_stains`, possibly through BLAS) whose bitwise result is not documented to be independent of the array's shape. The equality is therefore a **tested property of the installed code identity** (TC1-TC4 run on the release's own pins and the Colab image), not a proof; BM15's comparator already ties reuse to equal code identities and library versions. The windows the per-pixel stage receives are **C-contiguous arrays of their own** (as `RunInputs.read_window` returns them), never strided views into a larger array, so the elementwise kernels take the same contiguous path as on the whole plane | Calling the per-pixel stage on strided views (NumPy may take another loop for non-contiguous input); asserting shape-independence without a test |
+| TM5 | **Bounded local steps (4-7): a halo derived from the rule record.** Each clean-up step has a **reach** `h` in pixels (Chebyshev distance): dilation by a disk of radius `r`: `r`; opening by a disk of radius `r`: `2 r`; removal of pieces of fewer than `N` px: `N - 1`. A component's halo is the **sum** of the reaches of its steps, in order: `he_tissue` v1/v2 give nuclei `14 + 2 = 16`, red cells `14 + 1 = 15`, background `4 + 999 = 1003`. The halo is computed from the record by one function (a table of step kinds), never written as a constant. Each core tile is computed on its **context window**, the tile grown by the component's halo and clipped at the plane edge (ADR 0004 EW5's formula, `context_bounds`; computed in preprocessing, which cannot import CellPatcher); the clean-up runs on the context window with the existing functions (`clean_up`), and only the core is kept. Why it is exact: **dilation and opening** read at most `r` (`2 r`) pixels away, so a core pixel never sees past its halo; the image-border rule (structuring element clipped, `border_value` 0 for dilation, 1 for erosion) applies at the window's edges too, but a window edge that is not the plane's edge is at least a halo away from the core, so its effect falls in the discarded margin, and where the window edge *is* the plane edge the rule applies exactly as on the whole plane (EW6: inside a plane nothing is padded). **Piece removal** is exact with a halo of `N - 1` although a piece may be unbounded: for a core pixel `p`, either its piece inside the context window reaches the window's outer ring away from the plane edge, and then it holds an 8-connected path of at least `N` pixels, so the true piece has at least `N` and is kept, as the window also keeps it; or it does not, and then it is the whole true piece (a piece can leave the window only through that ring), with its exact size. Steps compose because each step's output is exact on the core grown by the reaches of the steps after it | A union-find merge of labels across tile seams for the size filters (exact too, but more state and a second pass; not needed while every size threshold is bounded, and kept for a step that needs it, TM8); padding a tile (a padded edge is not the plane's edge rule); a fixed overlap "large enough" (not derived from the record, so a new rule could silently outgrow it) |
+| TM6 | **Counts and fractions (step 9): exact integers.** The tiled route sums, over the core tiles, the integer count of kept pixels and of each component, and divides once by the plane's pixel count in `float64`, which equals NumPy's `mean` of the whole-plane boolean (its sum of zeros and ones is exact below 2^53 pixels). normalization's `floored_fraction` of a window is turned back into its integer count by `rint(fraction * pixels of the window)`, exact while a window holds fewer than 2^51 pixels; the per-pixel stage takes it from the **core** pixels only, so no pixel is counted twice. A window of 2^51 pixels or more is refused (TM8), never rounded | Averaging the windows' fractions (wrong weights at the plane edge, rounding); recounting floored pixels in preprocessing (a copy of normalization's definition, BM15 "never reimplemented") |
+| TM7 | **Digests (step 10): streamed in the digest's own byte order.** `source.content_sha256` is BM12's digest of the `CYX` plane in C order: the canonical header, then every row of R, then every row of G, then every row of B. The tiled route feeds one SHA-256 in exactly that order, reading **each channel's rows top to bottom through windows** (full-width row bands of one channel), and never holds a whole channel. That is at most one ordered pass per channel, and an implementation may share one of them with the compute pass (and, for v2, another with the histogram pass). `output.content_sha256` is fed band by band as the output's rows are produced, top to bottom. The output file is written by tiles (or strips) and, as BM12 requires, its digest is checked by re-reading the written file, through windows too. The image's fingerprint (`RunInputs._unchanged`) is checked before the first pass and after each pass; an image changed in between refuses the call and nothing is written (the existing `RunInputsError`) | Another digest for the tiled route (a hash of tiles, of the file's bytes, or per channel): another `content_sha256` would make the two routes' lines differ and break reuse by identity (ADR 0015 I4); buffering G and B to a temporary file (a second whole-plane copy on disk) |
+| TM8 | **What the tiled route refuses, before any pixel is read.** (a) A rule record holding a step kind without a stated reach (TM5) or a global step without an exact window method (TM3): hole filling, keeping the largest piece, removing pieces **larger** than `N`, a percentile of a non-integer quantity, or any unknown step; such a rule is computed on the whole-plane route only, until an amendment states its exact tiled method (for hole filling: a seam merge of the complement's pieces with a "touches the plane edge" flag). (b) A plan over the memory budget (TM9), with the existing `WindowMemoryError`; the tile size is never lowered and the whole plane never read to fit. (c) An image whose storage `RunInputs.read_window` cannot read by window (its existing `WindowLayoutError`), never read whole instead. (d) A window of 2^51 pixels or more (TM6). Refusal text names the reason and says that nothing was read or written; one constructor, `he_tissue_tiled.refuse_tiled(reason, ...)`, with the closed reasons `rule_step`, `memory`, `layout`, `window_size` (BM9's construction rule) | Falling back to the whole-plane read when tiling is refused (an implicit route change that may exhaust memory); approximating the refused step |
+| TM9 | **Reads and memory.** The tiled route reads pixels **only** through `RunInputs.read_window` / `window_reader` (ADR 0004 windows, plane frame, `pixel_edge` bounds) and **never** calls `read_plane` or any whole-plane read. Before any pixel is read it plans its peak memory, the scientific arrays included (#454), and refuses a plan over the budget (TM8 b). With a core tile of `T x T`, a per-pixel sub-window of at most `S x S` pixels and the largest component halo `H`, the bound is, per worker: `S^2 * b_pixel + (T + 2H)^2 * b_clean + C_reader + C_out`, where `b_pixel` is the per-pixel stage's peak bytes per pixel (`uint8` input, normalization's `float64` OD and `float32` `E`, `H`, the `float64` quantities and booleans), `b_clean` the clean-up's (three boolean maps, SciPy's `int32` labels and scratch), `C_reader` the window reader's cache and `C_out` the output and digest buffers. `b_pixel` and `b_clean` are measured by preprocessing and stated in its contract with the benchmark that measured them; the bound does **not** grow with the plane's size. With `H = 1003` (v1/v2), `T = 4096` and `S = 1024`, the per-worker working set is of the order of half a GiB (with `b_clean` near 10 and `b_pixel` near 200 bytes), against 8.8 GiB for the whole-plane read of CMU-1 alone (an estimate to be measured in B4, not a claim). The price is recomputation: each core tile computes its context window, `((T + 2H) / T)^2` (about 2.2 at these values) times the per-pixel work, and up to three passes for the source digest (TM7). Tiles may run in threads (`window_map.map_windows`); results are assembled in tile order, so the output is identical for any worker count (ADR 0004 EW9) | Reading the plane whole and tiling only the computation (the read alone is 8.8 GiB); a memory bound that leaves out the scientific arrays (#454) |
+| TM10 | **The route is chosen explicitly, before any read; never a fallback.** The helper takes `route = "whole_plane" \| "tiled"` (the CLI and notebook card the same, ADR 0014 S4). Today's behaviour is `"whole_plane"`; the default is [open question Q1](#open-questions-for-the-owner-tm). Whatever the default, the choice is made before any pixel is read, from the request and the headers only, recorded (TM2), and never changed after a refusal: a whole-plane plan over budget is refused naming the tiled route, and a tiled refusal (TM8) names the whole-plane route, neither switches by itself. `preview_he_tissue_mask` returns whole-plane arrays (`E`, `H`, `od`, components) by definition, so it stays whole-plane and its plan refuses a plane over budget; a bounded preview of a whole slide is not part of this amendment ([Q5](#open-questions-for-the-owner-tm)) | An automatic switch after an out-of-memory error (an implicit fallback); a tiled preview that returns other arrays under the same name |
+| TM11 | **What does not change.** BM15's guarantees hold on both routes: an opt-in helper, never run by default; a named, versioned, fixed rule whose colour maths is normalization's (the tiled route calls the same `stain.to_scalar`, `optical_density` and `rescale_to_white` on windows, never a copy); the FOV is the run's, resolved before any read, with the same refusals; one new `uint8` `(Y, X)` file with its BM15 lineage line, BM12's path, collision and publication rules; the producer writes, **the user declares** it `binary`, **the mask step checks** it, and only then does a brick read it (ADR 0015 I4); reuse by identity through BM15's comparator; an unverified code identity writes a mask that is never reused; freezing a rule makes a new mask under a new ID. ADR 0015 I3 (compressed, `purpose = "tissue_region"`) applies to both routes when preprocessing implements it (roadmap B3); compression changes the file's bytes, not the pixels the digest covers | |
+
+### Exactness per step, v1 and v2
+
+| Step | v1 | v2 | Exact method on tiles |
+| --- | --- | --- | --- |
+| White (1) | not used (white 255) | used | first pass: exact joint histogram `J`, one `white_from_histogram` for both routes (TM3) |
+| Rescale (2) | not used | used | per window, with the white of pass 1 (TM4) |
+| `E`, `H`, `OD`, comparisons (3) | used | used | per window, C-contiguous, no halo; equality tested (TM4) |
+| Nuclei: pieces `< 15`, dilate 2 (4, 5) | used | used | halo 16 (TM5) |
+| Red cells: pieces `< 15`, dilate 1 (4, 5) | used | used | halo 15 (TM5) |
+| Background: open 2, pieces `< 1000` (6, 7) | used | used | halo 1003 (TM5) |
+| `keep` (8) | used | used | per pixel |
+| `fractions` (9) | used | used | integer counts over core tiles; `floored_fraction` back to its count (TM6) |
+| Digests (10) | used | used | streamed in C order of `CYX` and `YX`, row bands per channel (TM7) |
+| Hole filling, largest piece, other unbounded steps | absent | absent | none stated: refused on the tiled route (TM8 a) |
+
+Both rules therefore get the tiled route; a v1 call simply has no first pass.
+
+*Evidence, not a gate:* a standalone prototype written for this draft (Python 3.13, NumPy 2.5.5, SciPy 1.18.1,
+scikit-image 0.26.0, normalization `8e9ba0c`, preprocessing's `he_tissue_rule.py` at `946867b`, unchanged) computed
+both rules on synthetic 2600 x 2900 H&E-like planes with white glass and with grey glass (v2's white
+(147, 143, 154)), tissue, nuclei, red cells and about 190 lumens of 860-1130 px crossing tile borders, with 2-D core
+tiles of 97 and 512 px (the per-pixel stage on tiles, the clean-up with the TM5 halos, the white from `J`). Every
+component and `keep` were equal to the whole-plane computation in all 8 cases, and `white_from_histogram` equalled
+`estimate_white` on 720 random and edge-case planes. It ran on one machine, on synthetic data, and is not a
+conformance result; TC1-TC10 are.
+
+### Conformance rows to add
+
+Written as tests in preprocessing's B4 PR (the Spec's fixture framework holds no pixels, as for F01-F13). "Equal"
+means `numpy.array_equal` on the output pixels, equal `output.content_sha256`, and the two lineage lines equal as
+parsed JSON in every key (`fractions` included). Tile sizes are chosen small so that every structure crosses a border.
+
+| Row | Rule | Input | Expected outcome (exact) |
+| --- | --- | --- | --- |
+| TC1 | TM1, TM5 | v1 and v2 on a plane larger than `T + 2 * 1003` px in each direction, so that the background halo is clipped by tiles and not only by the plane, with tissue, nuclei and red cells crossing tile borders and tile corners, at `T` in {97, 512} | equal to the whole-plane route, for each `T` |
+| TC2 | TM5 piece removal | background pieces of exactly 999, 1000 and 1001 px (and nuclei of 14, 15, 16 px) placed (a) inside one tile, (b) across a vertical, (c) a horizontal border, (d) a tile corner, (e) touching the plane edge, (f) as a thin 8-connected line longer than the halo | equal to the whole-plane route; the 999 and 14 px pieces removed, the others kept, wherever they lie |
+| TC3 | TM5 opening and dilation | background "holes" (lumens) and tissue bridges one and two pixels wide across borders; components touching each plane edge and each corner | equal to the whole-plane route (the clipped-border rule at the plane edge, nothing from artificial edges) |
+| TC4 | TM3 | v2 on (a) grey glass (Zenodo 4550300 crop `he_core_1B_D9_crop.npz`), (b) white glass, (c) a plane with no glass, (d) a plane whose `R + G + B` has ties at the 99.9th percentile, (e) a plane whose virtual index `(n - 1) * 0.999` is whole, (f) a one-pixel and a constant plane | the white of the tiled route equals `estimate_white`'s (floats equal), and the mask equals the whole-plane route's; `white_from_histogram` equals the current `estimate_white` on random planes and on (d)-(f) |
+| TC5 | TM6, TM7 | TC1's planes | `fractions` equal as floats; `source.content_sha256` equal to an independent SHA-256 of the canonical header and the whole plane's bytes; the written file re-read equals the pixels |
+| TC6 | TM2 | a mask written by the whole-plane route, then the same call on the tiled route, and the reverse | the second call is a no-op returning the existing result (BM15 comparator), files and lines byte-identical; the result's `execution` names each call's route |
+| TC7 | TM9 | a spy `RunInputs` on TC1's plane | the tiled route never calls `read_plane` or any whole-plane read; every read is a window inside the plane; the source digest's reads are row bands of one channel in order; the plan's peak, measured by `tracemalloc` and peak RSS, stays within the stated bound and does not grow when the plane's area is quadrupled |
+| TC8 | TM8 | (a) a rule record with an added `fill_holes` step (a test record, not offered); (b) a budget below one tile's plan; (c) a source `read_window` cannot read by window; (d) the image rewritten between two passes | (a)-(c) refused before any pixel is read with the TM8 constructor and reason, nothing written, no temporary file, `mask_lineage.jsonl` unchanged, no whole-plane read; (d) `RunInputsError`, nothing published |
+| TC9 | TM10 | the whole-plane route with a budget below its plan; the tiled route refused by TM8 (a) | each refuses before any read, naming the other route; neither switches by itself |
+| TC10 | TM9 | TC1 with 1, 2 and 4 workers | identical outputs and lines |
+
+The real-slide check (CMU-1, set A of the design note, a level-0 region large enough to need several tiles in each
+direction; and the whole slide on the tiled route alone, with its measured peak memory and time) is release
+evidence for B4, recorded in preprocessing; it is not a substitute for TC1-TC10.
+
+### Implementation order
+
+| # | Repository | Change |
+| --- | --- | --- |
+| 0 | MorphoBricks-Spec | this amendment (once accepted: the status line, the rules-in-force row of BM15, the README entry) |
+| 1 | morphobricks-preprocessing (B4, one PR) | `white_from_histogram` replacing `estimate_white` in both routes (TM3); the reach table and halo function (TM5); the tiled orchestration on `read_window` with the TM9 plan, the streamed digests and the windowed output write and re-read (TM6, TM7); `route` on the API, CLI and card (TM10); `TissueMaskResult.execution` (TM2); the TM8 constructor; TC1-TC10; the measured `b_pixel` and `b_clean` in its contract; the design note updated |
+
+normalization and every other brick are unchanged: the colour maths is called as is, and no consumer reads anything new.
+
+### Open questions for the owner (TM)
+
+1. **Default route.** (a) `"whole_plane"` stays the default and `"tiled"` is asked for; (b) the route is chosen
+   before any read by a fixed, recorded rule: tiled when the whole-plane plan exceeds the memory budget, whole-plane
+   otherwise (an explicit decision from the headers, not a fallback, and harmless since the outputs are identical);
+   (c) always tiled. *Recommended: (b), once TC1-TC10 pass; (a) until then.*
+2. **Default tile size `T`** (and sub-window `S`). The halo of 1003 px makes small tiles costly (recomputation
+   `((T + 2006) / T)^2`: 4.0 at `T = 2048`, 2.2 at 4096, 1.5 at 8192). *Recommended: `T = 4096`, `S = 1024`, recorded
+   as execution, with the budget deciding whether it fits; the value is confirmed by B4's benchmark.*
+3. **Both rules.** v1 and v2 both get the tiled route (both are made of tileable steps). *Recommended: yes; a v1 call
+   has no first pass.*
+4. **Execution record.** TM2 keeps the route out of the lineage line (identity unchanged, lines identical). Should
+   it **also** be written beside the mask, for example in a separate execution file in the mask-type folder? *Recommended: no
+   new file; the result and the command's record carry it, as RE7 does for threads.*
+5. **A preview of a whole slide.** The preview returns whole-plane arrays and stays whole-plane (TM10). Should B4 also
+   offer a bounded display preview of a slide (for example the tiled mask's thumbnail through ADR 0015's rendering),
+   clearly labelled as display only? *Recommended: yes, as the ADR 0015 inspection thumbnail of the written mask, not
+   as a second computation.*
+6. **A runtime self-check.** TM4's per-pixel equality is tested, not proven. Should the tiled route also, once per
+   process, compute a small fixed fixture both ways and refuse (TM8) if they differ? *Recommended: no runtime probe;
+   the tests run on the release's pins and on the Colab image, and the comparator already ties reuse to the code
+   identity and library versions. Accept if the owner prefers belt and braces (a few hundred milliseconds per process).*
+7. **The mask step on the written slide mask.** BM11's check reads a mask file whole today; a whole-slide `uint8` mask
+   is about 1.4 GiB at CMU-1's size. Out of scope here (it is the mask step, not BM15), but B4 is not usable end to end
+   on a slide until the mask step also reads by window. *Recommended: a separate preprocessing item, tracked with B4.*
