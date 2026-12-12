@@ -291,6 +291,11 @@ writer or a brick that consumes the description.
 
 - [ADR 0016](docs/adr/0016-federated-documentation.md) (**proposed**, 8 December 2026): source-owned user documentation, a shared hub in MorphoFeature, standalone and agentic analysis, a compact essential reading path, initial README and entry-guide gates, and a future federated website. Companion: [documentation standard](docs/documentation-standard.md). The draft gates are not active.
 
+- [ADR 0017](docs/adr/0017-unpaired-design.md) (**proposed**, draft for owner review, 12 December 2026): a declared
+  unpaired design in MorphoCoverage (`design = "paired" | "unpaired"`, default `"paired"`, never inferred), Welch's
+  t-test on the biological-repeat means with n = the repeats on each side, the exploratory screen still run and
+  labelled exploratory; no change to `morphobricks.toml`.
+
 ### Fixtures and goldens
 
 [`fixtures/`](fixtures/README.md) holds 43 valid files, 150 invalid ones (each with the exact
