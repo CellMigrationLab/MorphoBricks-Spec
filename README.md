@@ -227,8 +227,8 @@ writer or a brick that consumes the description.
   one policy for binary masks: 8-connected and fixed, one labeller in preprocessing with one
   recorded conversion, one region checker, `empty_region` for an empty region, and the PR order per brick;
   amends experiment-v1 §4.5, §4.5b and §8 (a `binary` file holds values in {0, v} for one positive v).
-  An [amendment of 12 December 2026](docs/adr/0005-binary-masks.md#amendment-of-12-december-2026-proposed-a-tiled-exact-route-for-derived-region-masks-bm15)
-  is **proposed** (owner review): a tiled route for the H&E tissue mask (BM15) on whole slides, byte-identical to the
+  An [amendment of 12 December 2026](docs/adr/0005-binary-masks.md#amendment-of-12-december-2026-accepted-13-december-2026-a-tiled-exact-route-for-derived-region-masks-bm15)
+  is **accepted** (13 December 2026, not yet implemented; preprocessing roadmap B4): a tiled route for the H&E tissue mask (BM15) on whole slides, byte-identical to the
   whole-plane route or refused, reading only through execution windows; rule identity and lineage unchanged.
 - [ADR 0006](docs/adr/0006-fast-channel-layout.md) (**accepted** 20 November 2026; owner decisions of 16 November 2026):
   fast mode, the default for a new description: one ordered channel list stated once for the
