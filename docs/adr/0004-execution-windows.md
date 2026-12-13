@@ -1,6 +1,8 @@
 # ADR 0004: execution windows, typed coordinates and the patch catalogue (first slice)
 
-- **Status:** **Accepted** (owner, 14 November 2026). Amended by
+- **Status:** **Accepted** (owner, 14 November 2026). Amended on 13 December 2026 by an
+  [owner note on Aperio SVS slides](#owner-note-of-13-december-2026-aperio-svs-slides-read-the-baseline-series-only)
+  (only the Baseline series at level 0 is read). Amended by
   [ADR 0008](0008-plane-histograms-v6.md) (19 November 2026: EW11's plane table is schema version 6
   and its reference is the table's `content_sha256`, PQ6, PQ9) and
   [ADR 0012](0012-run-level-fits-and-patch-sets.md) (the `run` scope's fits). Amended on 1 December 2026 by owner decisions 3 and 7
@@ -856,3 +858,20 @@ feature value.
 *Open point 3 (may a windowed call return `valid_empty` without listing its patch) was answered by
 the owner on 16 November 2026: no, see [unmeasured columns](#step-2-the-scaling-applied); the
 earlier text is in git history.*
+
+## Owner note of 13 December 2026: Aperio SVS slides, read the Baseline series only
+
+*Owner decision 11 of morphobricks-preprocessing PR #660 (13 December 2026). A reading rule for whole-slide files;
+it adds no field to the frame record and changes no fixture, golden or validator.*
+
+- **Rule.** For an Aperio SVS whole-slide file, a brick or bridge reads pixels **only from the Baseline series**. The
+  associated images (Thumbnail, Label, Macro) are **never decoded**: the label and macro images may show patient
+  identifiers (preprocessing contract, section 2). The reduced levels belong to the Baseline series: they are read only
+  where a level rule allows it (ADR 0015 IC3 thumbnails, the run level policy of the
+  [one-route design](../design/one-route.md)); preprocessing currently reads level 0 only.
+- **Who.** Every brick or bridge that opens image files (CellPatcher, the QuPath/Fiji bridges, preprocessing) follows it.
+- **What counts as SVS.** A file is an SVS slide only if it is both named `.svs` and identified by `tifffile.is_svs`;
+  neither alone is enough.
+- **Where implemented.** morphobricks-preprocessing `svs_slide.py` (its contract, section 2, "Series" row; warning
+  `svs_baseline_only`). The series and level fields of the frame record remain "later amendment"
+  (see Consequences).

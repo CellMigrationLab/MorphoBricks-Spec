@@ -222,11 +222,17 @@ writer or a brick that consumes the description.
   acceptance gates.
 - [ADR 0004](docs/adr/0004-execution-windows.md) (**accepted**, 14 November 2026): execution windows,
   typed coordinates and the patch catalogue, the first slice of the one-route design; reference
-  conversions in `tools/execution_frames.py`.
+  conversions in `tools/execution_frames.py`. An
+  [owner note of 13 December 2026](docs/adr/0004-execution-windows.md#owner-note-of-13-december-2026-aperio-svs-slides-read-the-baseline-series-only):
+  for Aperio SVS slides, bricks read pixels only from the Baseline series; the Thumbnail, Label and Macro images are
+  never decoded.
 - [ADR 0005](docs/adr/0005-binary-masks.md) (**accepted** 15 November 2026, implemented for resolver v3):
   one policy for binary masks: 8-connected and fixed, one labeller in preprocessing with one
   recorded conversion, one region checker, `empty_region` for an empty region, and the PR order per brick;
   amends experiment-v1 §4.5, §4.5b and §8 (a `binary` file holds values in {0, v} for one positive v).
+  An [amendment of 12 December 2026](docs/adr/0005-binary-masks.md#amendment-of-12-december-2026-accepted-13-december-2026-a-tiled-exact-route-for-derived-region-masks-bm15)
+  is **accepted** (13 December 2026, not yet implemented; preprocessing roadmap B4): a tiled route for the H&E tissue mask (BM15) on whole slides, byte-identical to the
+  whole-plane route or refused, reading only through execution windows; rule identity and lineage unchanged.
 - [ADR 0006](docs/adr/0006-fast-channel-layout.md) (**accepted** 20 November 2026; owner decisions of 16 November 2026):
   fast mode, the default for a new description: one ordered channel list stated once for the
   experiment (`channel_layout`), materialised in every unit with `channels_from`; matching headers are
