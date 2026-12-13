@@ -736,10 +736,12 @@ release that introduces the new version writes **every** field of ADRs 0008, 000
 (VZ32), `consumer_check`,
 the two table digests), even while the description-step Z gate is still closed (every image then is a
 plane image). A field added by a later release takes a further version.
-*Scope (13 December 2026, [#126](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/126)):* VC15 applies from the version VZ27's combined bump
-introduces. Run-manifest version 6 received one optional key after its release, `ignored_masks`
-(preprocessing v0.10.1), before this rule took effect; that is the last additive change to version 6,
-and a reader of version 6 treats `ignored_masks` as optional.
+*Scope (13 December 2026, owner decision in chat, recorded in [#126](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/126)):* VZ27's
+combined bump introduced run-manifest version 6 (the next integer after `"5"`), and VC15 holds for
+every version after 6. Version 6 itself has one recorded exception: the optional key `ignored_masks`,
+added after version 6's release by preprocessing v0.10.1 (accepted 3 December 2026, tagged 10 December
+2026). That is the last additive change to version 6; a reader of version 6 treats `ignored_masks` as
+optional, and any further field takes a new version.
 
 **VC16. The resolver version everywhere (I11).** Resolver contract version 5 is written into ADR 0005's
 BM10 and fixture F13 as well as ADR 0002 ([normative text](#proposed-normative-text)), and on
