@@ -864,12 +864,14 @@ earlier text is in git history.*
 *Owner decision 11 of morphobricks-preprocessing PR #660 (13 December 2026). A reading rule for whole-slide files;
 it adds no field to the frame record and changes no fixture, golden or validator.*
 
-- **Rule.** For an Aperio SVS whole-slide file, a brick or bridge reads **only the Baseline series at level 0**. The
-  associated images (Thumbnail, Label, Macro) and the reduced pyramid levels are **never decoded**: the label and macro
-  images may show patient identifiers.
+- **Rule.** For an Aperio SVS whole-slide file, a brick or bridge reads pixels **only from the Baseline series**. The
+  associated images (Thumbnail, Label, Macro) are **never decoded**: the label and macro images may show patient
+  identifiers (preprocessing contract, section 2). The reduced levels belong to the Baseline series: they are read only
+  where a level rule allows it (ADR 0015 IC3 thumbnails, the run level policy of the
+  [one-route design](../design/one-route.md)); preprocessing currently reads level 0 only.
 - **Who.** Every brick or bridge that opens image files (CellPatcher, the QuPath/Fiji bridges, preprocessing) follows it.
 - **What counts as SVS.** A file is an SVS slide only if it is both named `.svs` and identified by `tifffile.is_svs`;
-  neither alone is enough (no guessing from one signal).
+  neither alone is enough.
 - **Where implemented.** morphobricks-preprocessing `svs_slide.py` (its contract, section 2, "Series" row; warning
   `svs_baseline_only`). The series and level fields of the frame record remain "later amendment"
   (see Consequences).

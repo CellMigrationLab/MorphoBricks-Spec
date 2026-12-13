@@ -224,8 +224,8 @@ writer or a brick that consumes the description.
   typed coordinates and the patch catalogue, the first slice of the one-route design; reference
   conversions in `tools/execution_frames.py`. An
   [owner note of 13 December 2026](docs/adr/0004-execution-windows.md#owner-note-of-13-december-2026-aperio-svs-slides-read-the-baseline-series-only):
-  for Aperio SVS slides, bricks read only the Baseline series at level 0; the Thumbnail, Label and Macro images and
-  reduced levels are never decoded.
+  for Aperio SVS slides, bricks read pixels only from the Baseline series; the Thumbnail, Label and Macro images are
+  never decoded.
 - [ADR 0005](docs/adr/0005-binary-masks.md) (**accepted** 15 November 2026, implemented for resolver v3):
   one policy for binary masks: 8-connected and fixed, one labeller in preprocessing with one
   recorded conversion, one region checker, `empty_region` for an empty region, and the PR order per brick;
