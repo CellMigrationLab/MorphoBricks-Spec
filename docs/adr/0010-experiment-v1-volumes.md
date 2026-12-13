@@ -821,7 +821,7 @@ added: a mask's Z comes from its file and is checked against its image.
   this ADR that land in the same preprocessing release share **one** new run-manifest version (the
   next integer after `"5"`, today's `MANIFEST_VERSION`), so a run folder is re-run once, not once
   per ADR; an ADR that lands in a later release takes the next integer then. The implementing PR
-  states the number. One published version is one schema, never extended later (VC15). New
+  states the number. One published version is one schema, never extended later (VC15; version 6's one recorded exception is in VC15's scope note). New
   **required** fields per image: `z_count`, `t_count`, `c_count`, `shape`, `image_kind`,
   `plane_statistics`, `statistics_rows`, and `plane_count` redefined (VC2); each `pixel_sizes`
   entry gains the required key `reason` and writes `source = "unknown"` in place of `null`, with the
