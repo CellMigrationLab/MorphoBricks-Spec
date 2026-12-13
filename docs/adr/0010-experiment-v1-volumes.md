@@ -736,6 +736,10 @@ release that introduces the new version writes **every** field of ADRs 0008, 000
 (VZ32), `consumer_check`,
 the two table digests), even while the description-step Z gate is still closed (every image then is a
 plane image). A field added by a later release takes a further version.
+*Scope (13 December 2026, [#126](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/126)):* VC15 applies from the version VZ27's combined bump
+introduces. Run-manifest version 6 received one optional key after its release, `ignored_masks`
+(preprocessing v0.10.1), before this rule took effect; that is the last additive change to version 6,
+and a reader of version 6 treats `ignored_masks` as optional.
 
 **VC16. The resolver version everywhere (I11).** Resolver contract version 5 is written into ADR 0005's
 BM10 and fixture F13 as well as ADR 0002 ([normative text](#proposed-normative-text)), and on
@@ -820,7 +824,7 @@ added: a mask's Z comes from its file and is checked against its image.
   `plane_statistics`, `statistics_rows`, and `plane_count` redefined (VC2); each `pixel_sizes`
   entry gains the required key `reason` and writes `source = "unknown"` in place of `null`, with the
   matrix of VC4; new required top-level keys `checks` (VC5) and `statistics_artifacts` (VC1). Read
-  strictly (closed field set, unknown or missing refused) and checked field against field (VC3). Older run-manifest versions stay readable (ADR 0002 AR11 (7) as amended by owner
+  strictly (closed field set, unknown or missing refused) and checked field against field (VC3). Older run-manifest versions (5 and later, [#125](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/125)) stay readable (ADR 0002 AR11 (7) as amended by owner
   decision 10 of 1 December 2026, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)):
   an older manifest is read as it was written, never upgraded, and no reader ever infers `z_count` from histogram rows;
   a preprocessing that does not know the new version refuses it (`RUN_FOLDER_VERSION`). This is the guard that keeps any consumer pinned to an older preprocessing from meeting a
