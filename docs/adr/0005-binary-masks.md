@@ -37,6 +37,10 @@
   drafted on 12 December 2026; **accepted, not yet implemented**, preprocessing roadmap B4): a [tiled exact route for derived region masks](#amendment-of-12-december-2026-accepted-13-december-2026-a-tiled-exact-route-for-derived-region-masks-bm15)
   (TM1-TM11), so that the H&E tissue mask of a whole slide is computed through execution windows with a result
   byte-identical to the whole-plane route, or refused; the rule records, the lineage and BM15's guarantees are unchanged.
+- **Amended** on 15 December 2026 (owner decision in chat): BM15's lineage line gains the last key `purpose`
+  ([ADR 0015](0015-inspection-outputs-and-generated-masks.md) I3), and a mask type holding BM15 lines written before
+  `purpose` is refused by the producing command, with a rebuild and no migration
+  ([owner note](#owner-note-of-15-december-2026-the-purpose-of-a-bm15-line)). BM12's line is unchanged.
 - **Tracking:** [#42](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/42) ("one
   consistent, simpler policy for binary masks across all bricks"). The implementing PRs follow in the
   [order below](#implementation-order), one per brick.
@@ -68,7 +72,7 @@ the difference is a defect to report.
 | BM12 | Explicit, recorded conversion helpers write new mask files with a lineage line. | [BM12](#decisions), [the conversion helpers](#the-conversion-helpers-bm12) | in force |
 | BM13 | CellPatcher's notebook shows the recorded conversion read-only. | [BM13](#decisions) | in force |
 | BM14 | Grouping inside `parent_labels` is a measurement, not a labeller. | [BM14](#decisions) | in force |
-| BM15 | Derived region masks: opt-in, named versioned rule, new file; read only after the user declares it and the mask step checks it. | [BM15](#decisions), [derived region masks](#derived-region-masks-bm15) | in force; tiled exact route **accepted 13 December 2026, not yet implemented** (preprocessing roadmap B4; [amendment of 12 December 2026](#amendment-of-12-december-2026-accepted-13-december-2026-a-tiled-exact-route-for-derived-region-masks-bm15)) |
+| BM15 | Derived region masks: opt-in, named versioned rule, new file, lineage line with a `purpose`; read only after the user declares it and the mask step checks it. | [BM15](#decisions), [derived region masks](#derived-region-masks-bm15), [lines without `purpose`](#owner-note-of-15-december-2026-the-purpose-of-a-bm15-line) | in force; lineage key `purpose` added by owner decision of 15 December 2026; tiled exact route **accepted 13 December 2026, not yet implemented** (preprocessing roadmap B4; [amendment of 12 December 2026](#amendment-of-12-december-2026-accepted-13-december-2026-a-tiled-exact-route-for-derived-region-masks-bm15)) |
 
 ## Context
 
@@ -642,6 +646,7 @@ these, in this order, all always present:
 | `pixel_size` | the run's recorded X and Y size and unit of the FOV, or `null`; information only, never used |
 | `fractions` | results: the kept share and each excluded component's share of all pixels, and normalization's optical-density `floored_fraction` |
 | `helper`, `helper_version` | the helper's qualified name; `morphobricks_preprocessing.__version__` |
+| `purpose` | what the mask is for, one of `"tissue_region"`, `"cells"`, `"nuclei"`, `"fibres"` ([ADR 0015](0015-inspection-outputs-and-generated-masks.md) I3's closed list), fixed by `operation`: `"tissue_region"` for `"he_tissue_mask"`. Added on 15 December 2026; for a line without it, see the [owner note](#owner-note-of-15-december-2026-the-purpose-of-a-bm15-line) |
 
 **The rule record.** A rule is identified by `rule.id` and `rule.version`; thresholds are never
 chosen per image, and a change of **any** value in the record is a new version. The record is
@@ -717,7 +722,7 @@ both have `reusable` `true`; (2) they are equal in every key except `output.cont
 `fractions` (the results): `source` in every key, `output` `root`, `mask_id`, `path`, `axes`,
 `shape` and `dtype`, `operation`, `rule`, `rule_sha256`, `code`, `numpy_version`,
 `scikit_image_version`, `scipy_version`, `image_type`, `rgb_header_override`, `pixel_size`,
-`helper` and `helper_version` (`code` in every key: an equal `vcs_commit` with another
+`helper`, `helper_version` and `purpose` (`code` in every key: an equal `vcs_commit` with another
 `record_sha256` is another identity); and (3) the existing file's digest equals the line's
 `output.content_sha256`. Anything else is a collision and is refused, never overwritten: a
 different source with identical pixels, another code identity (another installed-artifact
@@ -729,7 +734,25 @@ call (their operations differ).
 **Reading.** A reader selects the schema by `operation`: BM12's two operations select BM12's
 schema, a BM15 rule's operation selects this one; a line that matches neither is refused, as are
 BM12-schema keys under a BM15 operation and the reverse. A `root` of `"experiment"` is valid only in
-a BM15 `source`.
+a BM15 `source`. A BM15 line whose `purpose` is not the one its `operation` fixes is refused.
+
+### Owner note of 15 December 2026: the `purpose` of a BM15 line
+
+Owner decision in chat, 15 December 2026. ADR 0015 I3 (accepted 6 December 2026) requires a generated mask's `purpose` in
+its producer record, but BM15's keys were left closed without it. The [lineage line](#derived-region-masks-bm15) now
+ends with `purpose`, after `helper_version`, and every new line has it.
+
+**A line without `purpose`.** BM15 lines written before this note have every other key, in the same order. Such a line:
+
+- is still **read**, as a BM15 line that records no purpose; this is the only exception to "all always present";
+- is **never reused**. The producing command (`tissue-mask`, `RunInputs.he_tissue_mask`) refuses the **whole mask
+  type** when any published line of its `mask_lineage.jsonl` is such a line, for every image, including one that has no mask yet.
+  It refuses before any pixel is read, writes nothing, names the earlier masks and tells the user to **rebuild**:
+  write the masks under another output mask ID, declare it `binary` and run the mask step again; or remove the old
+  mask-type folder and its declaration, then run the command again;
+- is **never migrated**: no command adds `purpose` to an existing line or converts an existing mask in place.
+
+BM12's lines, its comparator and the rest of BM15 are unchanged.
 
 ## Breaking changes and migration notes
 
