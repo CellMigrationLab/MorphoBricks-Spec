@@ -107,17 +107,17 @@ These rules apply to prose, examples, figures, captions and notebooks. They are 
 
 ## Release readiness of the documentation
 
-Development documentation and published release documentation differ. On a development branch, a version that is not tagged yet is allowed with the exact line `Upcoming release: vX.Y.Z is not tagged yet.` (S1). Documentation published with a release tag has, in addition to passing D1/D2:
+Development documentation and published release documentation differ. On a development branch, a version that is not tagged yet is allowed with the exact line `Upcoming release: vX.Y.Z is not tagged yet.` (S1). Before a version is tagged, the commit to be tagged passes D1/D2 (S11), and its documentation has:
 
-- an installation tag that resolves;
+- installation commands that name the tag about to be created, `vX.Y.Z`;
 - consistent installation instructions in the README, the entry guide, the advanced installation page, the notebooks' index and the notebooks' installation cells;
 - dependency pins compatible with the coordinated release set;
 - notebook installation references that match the release tag;
 - executable documentation examples that run (the brick's tests);
 - working local and cross-repository documentation links;
-- no remaining upcoming-release instructions or obsolete version notes.
+- no upcoming-release instruction other than the S1 line, and no obsolete version note.
 
-Do not create a release tag to satisfy this list: the tag is created by the release, after the list holds.
+The tag is created only after this list holds, never to satisfy it. Once it exists, check that the installation tag resolves and that the S1 line is gone: D2 refuses the line from then on.
 
 ## What the draft enforces
 
