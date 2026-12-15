@@ -29,6 +29,11 @@
   every unit, each unit saying how its list was confirmed (`channels_from`); a contradicting image is
   refused before any pixel read (`R_FAST_LAYOUT_CONTRADICTION`). A file without the table is a strict
   per-unit file, as before (§4.3a, §4.4, §6, §7, §8, §9, §10).
+- **Amended** on 15 December 2026 (owner decision on MorphoCoverage #708,
+  [ADR 0017](adr/0017-unpaired-design.md), **accepted, not yet implemented**): MorphoCoverage may be told, by
+  its own `design` setting, that the biological repeats of a condition and of its reference are different
+  individuals (an unpaired design); it then compares their repeat means with an unpaired test. No field, type, code
+  or fixture of this file changes (§3.4, §5, §7).
 - **Decisions:** [ADR 0001](adr/0001-experiment-description-v1.md).
 - **Fixtures:** [fixtures/README.md](../fixtures/README.md). **Conformance:**
   [conformance-plan.md](conformance-plan.md).
@@ -182,7 +187,10 @@ means, never the number of time points or of depth slices.
   name of the derived `experiment_design.csv`, §11). Grouping and pairing MUST use `repeat_group`: pooling of
   normalization and scaling, pairing of conditions and families in MorphoCoverage, and any
   statement about biological N. A consumer MUST NOT group or pair by `biological_repeat` when a
-  description exists, and MUST NOT fall back to folder-name grouping.
+  description exists, and MUST NOT fall back to folder-name grouping. Amended by
+  [ADR 0017](adr/0017-unpaired-design.md): under MorphoCoverage's declared unpaired design the
+  biological N of a comparison is the number of distinct `repeat_group` values on each side, stated per side; a
+  field of view or a cell is never counted.
 - `repeat_group` is a function of the FOV key (a member belongs to exactly one repeat,
   `E_SOURCE_REPEAT_REUSED`), so adding it creates no new identity: two FOVs with equal keys have
   equal `repeat_group`. Products that pool over a repeat key their caches on the `repeats` section
@@ -757,7 +765,12 @@ date or a reason.
 - Chains are allowed (`VEC_SiCol6a1 → VEC_SiNC → VEC`). A condition is a *control* iff some
   condition references it.
 - If a condition and its reference share no repeat, MorphoCoverage cannot pair them: warning
-  `W_REFERENCE_UNPAIRED`.
+  `W_REFERENCE_UNPAIRED`. Amended by [ADR 0017](adr/0017-unpaired-design.md): the
+  warning and its condition are unchanged, and the file never says which design the experiment has. Under
+  MorphoCoverage's default paired design such a condition gets only the exploratory screen; when the user declares
+  the unpaired design in MorphoCoverage's settings (never inferred from this warning), the condition is compared
+  with its reference by an unpaired test of the biological-repeat means, and the warning is the expected evidence of
+  that design.
 
 ## 6. Validation phases and error catalogue
 
@@ -855,6 +868,10 @@ validation: a reader MUST NOT try to interpret fields of a version it does not s
   pinned to an earlier Spec commit refuses Z-stacks before describing them, and every other reader (a
   validator of `morphobricks.toml`, a consumer) is kept from a volume run by the run-manifest version,
   which it does not accept.
+- **Amendment of v1 (owner decision of 15 December 2026, ADR 0017).** The unpaired design
+  is a MorphoCoverage setting, not a field of this file: no field, type, enumeration, code or fixture changes, and
+  every file keeps its meaning. Only the reading of `W_REFERENCE_UNPAIRED` by MorphoCoverage (§5) and the count of
+  biological N under that design (§3.4) are stated.
 - A migration between versions MUST be an explicit, recorded operation that writes a new file and
   never changes canonical identities silently.
 - **Repeat, condition, technical repeat and channel IDs are immutable** (§4.6) and never reused

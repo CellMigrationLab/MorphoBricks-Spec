@@ -205,7 +205,10 @@ writer or a brick that consumes the description.
   verbatim, with the alternatives that were rejected and why. Amended by ADRs 0005, 0006, 0008 and 0010.
 - [ADR 0002](docs/adr/0002-shared-request-resolver.md) (**accepted** 10 November 2026): one shared request resolver in
   preprocessing, both routes (direct and through MorphoFeature) kept; resolver contract versions 2, 3 and 5 (version 4
-  was never released, ADR 0010 VZ37).
+  was never released, ADR 0010 VZ37). On [15 December 2026](docs/adr/0002-shared-request-resolver.md#provider-manifests-a-device-parameter-that-contradicts-devices-owner-decision-of-15-december-2026):
+  a provider manifest whose `device` parameter contradicts its `devices` is refused at discovery. Bounded on 13 December 2026
+  ([#125](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/125)): run-manifest versions 5 and later
+  stay readable; versions 1–4 are refused.
 - [ADR 0003](docs/adr/0003-plane-histograms-v5.md) (**accepted** 10 November 2026; **superseded in part** by ADR 0008):
   `plane_histograms.csv` schema version 5, by canonical channel ID.
 - **Rule IDs** (RE, BM, VZ, G, T, I, ...) are local to their ADR, and some letters are reused (ADR 0014's gates G1-G14 are
@@ -222,11 +225,22 @@ writer or a brick that consumes the description.
   acceptance gates.
 - [ADR 0004](docs/adr/0004-execution-windows.md) (**accepted**, 14 November 2026): execution windows,
   typed coordinates and the patch catalogue, the first slice of the one-route design; reference
-  conversions in `tools/execution_frames.py`.
+  conversions in `tools/execution_frames.py`. An
+  [owner note of 13 December 2026](docs/adr/0004-execution-windows.md#owner-note-of-13-december-2026-aperio-svs-slides-read-the-baseline-series-only):
+  for Aperio SVS slides, bricks read pixels only from the Baseline series; the Thumbnail, Label and Macro images are
+  never decoded. An
+  [EW7 note](docs/adr/0004-execution-windows.md#ew7-note-percentiles-inside-a-region-mask-accepted-15-december-2026)
+  (**accepted** 15 December 2026, not yet implemented): on `patch_window` with a region mask, percentiles are taken
+  from the patch interior inside the mask.
 - [ADR 0005](docs/adr/0005-binary-masks.md) (**accepted** 15 November 2026, implemented for resolver v3):
   one policy for binary masks: 8-connected and fixed, one labeller in preprocessing with one
   recorded conversion, one region checker, `empty_region` for an empty region, and the PR order per brick;
   amends experiment-v1 §4.5, §4.5b and §8 (a `binary` file holds values in {0, v} for one positive v).
+  An [amendment of 12 December 2026](docs/adr/0005-binary-masks.md#amendment-of-12-december-2026-accepted-13-december-2026-a-tiled-exact-route-for-derived-region-masks-bm15)
+  is **accepted** (13 December 2026, not yet implemented; preprocessing roadmap B4): a tiled route for the H&E tissue mask (BM15) on whole slides, byte-identical to the
+  whole-plane route or refused, reading only through execution windows; rule identity and lineage unchanged.
+  Amended on [15 December 2026](docs/adr/0005-binary-masks.md#owner-note-of-15-december-2026-the-purpose-of-a-bm15-line): BM15's
+  lineage line ends with `purpose`; a mask type with older lines is refused and rebuilt, never migrated.
 - [ADR 0006](docs/adr/0006-fast-channel-layout.md) (**accepted** 20 November 2026; owner decisions of 16 November 2026):
   fast mode, the default for a new description: one ordered channel list stated once for the
   experiment (`channel_layout`), materialised in every unit with `channels_from`; matching headers are
@@ -240,6 +254,8 @@ writer or a brick that consumes the description.
   [4 December 2026](docs/adr/0007-run-folder-entry.md#amendment-of-4-december-2026-the-code-identity-in-v0101)
   (preprocessing v0.10.1): the installers `pip`, `setuptools` and `wheel` are not libraries of the code identity,
   so an output written in a conda environment is reused; an uncertain first run warns; the fix names the library.
+  Corrected on 13 December 2026 ([#127](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/127)): a run
+  report of another version is `RUN_FOLDER_VERSION` from preprocessing v0.10.0.
 - [ADR 0008](docs/adr/0008-plane-histograms-v6.md) (**accepted**, owner decision of 19 November 2026):
   plane histograms schema version 6 as a Parquet table, `plane_histograms.parquet`: exact bins
   kept, one row per plane, the per-bin columns replaced by two list columns per channel (non-zero
@@ -247,7 +263,7 @@ writer or a brick that consumes the description.
   digest of the decoded table; `pyarrow>=18` required, with a release gate across `pyarrow` versions; golden tables in
   [`tools/plane_histograms_v6/`](tools/plane_histograms_v6/README.md).
 - [ADR 0009](docs/adr/0009-consumer-manifest.md) (**accepted** 3 December 2026; owner decisions of 24 and 26 November 2026, answers of 30 November): a consumer manifest (`morphobricks_consumer.toml`) in which the next app declares the image dimensions (and, after ADR 0010, the calibration) it allows, checked by preprocessing in two phases before channel tagging and again before `describe` and `run` publish; absorbs preprocessing #438.
-- [ADR 0010](docs/adr/0010-experiment-v1-volumes.md) (**accepted** 3 December 2026; owner decisions of 23, 24 and 26 November and 2 December 2026, preprocessing#438): the experiment-v1 amendment that lets Z-stacks (volumes) be described and handed off without projection; volume masks accepted, a mix of volumes and planes warned, an unknown calibration of any axis recorded as `W_AXIS_UNCALIBRATED` (never guessed, never blocking preprocessing; a consumer that declares the need refuses), and plane requests on a volume served only for explicitly named Z indices; prerequisite P-1 of ADR 0009, offered for acceptance after it.
+- [ADR 0010](docs/adr/0010-experiment-v1-volumes.md) (**accepted** 3 December 2026; owner decisions of 23, 24 and 26 November and 2 December 2026, preprocessing#438): the experiment-v1 amendment that lets Z-stacks (volumes) be described and handed off without projection; volume masks accepted, a mix of volumes and planes warned, an unknown calibration of any axis recorded as `W_AXIS_UNCALIBRATED` (never guessed, never blocking preprocessing; a consumer that declares the need refuses), and plane requests on a volume served only for explicitly named Z indices; prerequisite P-1 of ADR 0009, offered for acceptance after it. VC15's scope stated on 13 December 2026 ([#126](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/126)): it holds for every run-manifest version after 6; `ignored_masks` (v0.10.1) is version 6's one recorded exception.
 - [ADR 0011](docs/adr/0011-brick-settings.md) (**accepted**, owner decision of 29 November 2026):
   one way to read, edit, save and pass settings, the same for a brick alone and through
   MorphoFeature. A TOML defaults file per brick (`[<section>.<key>]` with `default`, `unit`, `help`),
@@ -285,11 +301,16 @@ writer or a brick that consumes the description.
   2026): the shared orchestration writes inspection thumbnails of what the run read, transformed and measured
   (`<output>/inspection/`, compared across routes, against a declared inventory, with one rendering owner), one
   `[common] inspection` setting (`thumbnails`, the Spec default, `none`, `full`), a segmentation used for measurement is
-  a registered, compressed, full-resolution mask with a `purpose`, read only after declaration (BM15 unchanged), and one
+  a registered, compressed, full-resolution mask with a `purpose`, read only after declaration (BM15, whose lineage line gains `purpose`; a converted mask, BM12, records none), and one
   order for choosing it (`ENTRY_MASK_OTHER_RULE`); inspection files are auxiliary and outside identity (ADR 0007 RE7
   amended), preprocessing owns the rendering, 8-bit PNG ≤ 1024 px.
 
-- [ADR 0016](docs/adr/0016-federated-documentation.md) (**proposed**, 8 December 2026): source-owned user documentation, a shared hub in MorphoFeature, standalone and agentic analysis, a compact essential reading path, initial README and entry-guide gates, and a future federated website. Companion: [documentation standard](docs/documentation-standard.md). The draft gates are not active.
+- [ADR 0016](docs/adr/0016-federated-documentation.md) (**proposed**, 8 December 2026): source-owned user documentation, a shared hub in MorphoFeature, standalone and agentic analysis, a compact essential reading path, initial README and entry-guide gates, and a future federated website. Companion: [documentation standard](docs/documentation-standard.md). The draft gates are not active on every pull request; from 15 December 2026 (owner decision, S11) a brick's version is not tagged while D1 or D2 fails.
+
+- [ADR 0017](docs/adr/0017-unpaired-design.md) (**accepted** 15 December 2026, not yet implemented): a declared
+  unpaired design in MorphoCoverage (`design = "paired" | "unpaired"`, default `"paired"`, never inferred), Welch's
+  t-test on the biological-repeat means with n = the repeats on each side, the exploratory screen still run and
+  labelled exploratory; no change to `morphobricks.toml`.
 
 ### Fixtures and goldens
 
