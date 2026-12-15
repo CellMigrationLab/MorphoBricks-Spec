@@ -56,7 +56,7 @@ the difference is a defect to report.
 | AR5 | A `binary` mask as objects needs the recorded `binary_mask_policy`; preprocessing's `RunInputs.read_objects` applies it, 8-connected, and the resolver records the conversion. | [AR5](#decisions-owner-10-november-2026-all-accepted), [contract version 3](#resolver-contract-version-3-the-conversion-record-adr-0005); [ADR 0005](0005-binary-masks.md#decisions) (BM1, BM2, BM6) | amended by ADR 0005 |
 | AR6-AR7 | Inferential outputs name the biological unit (`repeat_group`); the resolver classifies, MorphoFeature decides provider capability and records scope and device. | [AR6, AR7](#decisions-owner-10-november-2026-all-accepted); [ADR 0017](0017-unpaired-design.md) (under MorphoCoverage's declared unpaired design the unit is still `repeat_group`, counted on each side) | in force; AR6 amended by ADR 0017 (accepted 15 December 2026, not yet implemented) |
 | AR8 | The resolver contract carries a version number (`RESOLVER_VERSION`) and its own conformance suite. | [AR8](#decisions-owner-10-november-2026-all-accepted) | in force (versions in the rows below) |
-| AR9 | The device (`cpu` or `cuda`) is explicit and recorded; `cuda` without a GPU is refused. | [AR9](#decisions-owner-10-november-2026-all-accepted) | in force |
+| AR9 | The device (`cpu` or `cuda`) is explicit and recorded; `cuda` without a GPU is refused. A provider manifest whose `device` parameter names a device outside its `devices` is refused at discovery. | [AR9](#decisions-owner-10-november-2026-all-accepted), [device declarations](#provider-manifests-a-device-parameter-that-contradicts-devices-owner-decision-of-15-december-2026) | in force; device declarations added by owner decision of 15 December 2026 (not yet implemented) |
 | AR10 | No backward compatibility before the first pipeline release; every run needs a published description (`A_DESCRIPTION_REQUIRED`); old versions are refused, never converted; but readers for old data stay, and old setting names and aliases are removed before 1.0; plane histogram schema 5 is the exception. | [AR10](#decisions-owner-10-november-2026-all-accepted) (its amendment); [ADR 0008](0008-plane-histograms-v6.md) PQ7; [ADR 0011](0011-brick-settings.md) | amended by owner decision 4 of 1 December 2026 (#66) |
 | AR11 | Rulings (1)-(8) stand; (7): older run-manifest versions (versions 5 and later; versions 1–4, already refused when decision 10 was made, stay refused with `RUN_FOLDER_VERSION`: owner, 13 December 2026, [#125](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/125)) stay readable, but runs with version 5 histogram tables need them recomputed. ADR 0010's versioning section and ADR 0009 follow it (aligned 6 December 2026). | [AR11](#decisions-owner-10-november-2026-all-accepted) (its amendment); [ADR 0010 versioning](0010-experiment-v1-volumes.md#versioning-and-compatibility) | amended by owner decision 10 of 1 December 2026 (#66); bounded 13 December 2026 (#125) |
 | AR12 | `Request.fov_subset` is explicit and recorded as `fov_scope`; `scope_digest` (with `z_indices` from version 5) is part of every output and cache identity, the fit cache key included; contract-3 run records stay readable but are not reused. | [AR12](#decisions-owner-10-november-2026-all-accepted), [contract version 4](#resolver-contract-version-4-the-recorded-fov-subset-17-november-2026), [contract version 5](#resolver-contract-version-5-volumes-adr-0010); [ADR 0010 VZ37](0010-experiment-v1-volumes.md#owner-answers-of-2-december-2026-on-the-draft-implementation-vz30-vz35-recorded-accepted) | amended by owner decisions 1 and 13 of 1 December 2026 (#66) and by ADR 0010 (ships in version 5); not implemented |
@@ -462,6 +462,29 @@ it unchanged, so `z_indices` is part of every output and cache identity.
 **Versions.** `RESOLVER_VERSION = 5`; every consumer's `SUPPORTED_RESOLVER_VERSIONS` becomes
 `frozenset({5})` in the same wave, checked as ADR 0005 BM10 states; a resolver of version 4 is
 `RESOLVER_VERSION_UNSUPPORTED`.
+
+### Provider manifests: a `device` parameter that contradicts `devices` (owner decision of 15 December 2026)
+
+Owner decision in chat, 15 December 2026, on
+[MorphoFeature #351](https://github.com/CellMigrationLab/MorphoFeature/issues/351), question 1; **not yet implemented** in
+MorphoFeature. A provider manifest lists the devices it computes on in `devices`, and may declare a request parameter named
+`device` in `parameters`. When the two contradict each other, the provider is **refused when it is discovered**, never
+read as one or the other.
+
+| Declaration of `parameters.device` | Verdict |
+|---|---|
+| a `default` that is not in `devices` (`devices: ["cpu"]` with `default: "cuda"`; a selector such as `"auto"`) | refused |
+| an `enum` with at least one value that is not in `devices` (`"auto"` included), even when the `default` is in `devices` | refused |
+| every `enum` value and the `default`, where given, in `devices` (an `enum` may leave out a device of `devices`) | accepted |
+| no `device` parameter, or one without `default`, without `enum` or without both | not refused by this rule |
+
+- **The error is a manifest error**, the one a `rgb_support` that is not a boolean gives
+  ([experiment-v1 §4.4b](../experiment-v1.md), conformance P24 (d)); in MorphoFeature, a `ProviderError`. The Spec has no
+  code for manifest errors and this rule adds none. The message names `device`, the values that are not in `devices`,
+  and `devices`.
+- **Effect:** as for any manifest error. The provider is listed as refused with that message and cannot be used; it is
+  not imported, and the other providers are unaffected.
+- **Not decided here:** how a request whose device cannot be told is routed (#351, question 2).
 
 ### Consequences
 
