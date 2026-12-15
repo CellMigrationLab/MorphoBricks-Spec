@@ -235,6 +235,8 @@ writer or a brick that consumes the description.
   An [amendment of 12 December 2026](docs/adr/0005-binary-masks.md#amendment-of-12-december-2026-accepted-13-december-2026-a-tiled-exact-route-for-derived-region-masks-bm15)
   is **accepted** (13 December 2026, not yet implemented; preprocessing roadmap B4): a tiled route for the H&E tissue mask (BM15) on whole slides, byte-identical to the
   whole-plane route or refused, reading only through execution windows; rule identity and lineage unchanged.
+  Amended on [15 December 2026](docs/adr/0005-binary-masks.md#owner-note-of-15-december-2026-the-purpose-of-a-bm15-line): BM15's
+  lineage line ends with `purpose`; a mask type with older lines is refused and rebuilt, never migrated.
 - [ADR 0006](docs/adr/0006-fast-channel-layout.md) (**accepted** 20 November 2026; owner decisions of 16 November 2026):
   fast mode, the default for a new description: one ordered channel list stated once for the
   experiment (`channel_layout`), materialised in every unit with `channels_from`; matching headers are
@@ -295,7 +297,7 @@ writer or a brick that consumes the description.
   2026): the shared orchestration writes inspection thumbnails of what the run read, transformed and measured
   (`<output>/inspection/`, compared across routes, against a declared inventory, with one rendering owner), one
   `[common] inspection` setting (`thumbnails`, the Spec default, `none`, `full`), a segmentation used for measurement is
-  a registered, compressed, full-resolution mask with a `purpose`, read only after declaration (BM15 unchanged), and one
+  a registered, compressed, full-resolution mask with a `purpose`, read only after declaration (BM15, whose lineage line gains `purpose`), and one
   order for choosing it (`ENTRY_MASK_OTHER_RULE`); inspection files are auxiliary and outside identity (ADR 0007 RE7
   amended), preprocessing owns the rendering, 8-bit PNG ≤ 1024 px.
 
