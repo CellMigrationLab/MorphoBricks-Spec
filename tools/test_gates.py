@@ -22,6 +22,7 @@ TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(TOOLS / "gates"))
 
+import entry_gates  # noqa: E402
 import gates  # noqa: E402
 import scan  # noqa: E402
 
@@ -1061,6 +1062,21 @@ class EntryGates(Toy):
         self.settings({"run.keep_border_objects": {"type": "boolean", "default": 0, "spec": "ADR 0007 R1"}})
         self.assertEqual([k for k in self.entry() if k.startswith("G11")],
                          ["G11 src/toy/entry_settings.json::run.keep_border_objects default"])
+
+    def test_g11_the_device_has_a_default_in_fiberfeatures_only(self) -> None:
+        """Owner decision of 15 December 2026 (ADR 0002, default device cuda)."""
+        good = {"type": "string", "default": "cuda", "spec": "ADR 0002 AR9"}
+
+        def refused(file: str, field: dict) -> bool:
+            return bool(entry_gates.default_findings({file: {"run.device": field}}))
+
+        ours = "src/fiberfeatures/entry_settings.json"
+        self.assertFalse(refused(ours, good))
+        self.assertTrue(refused("src/toy/entry_settings.json", good))
+        self.assertTrue(refused("src/fiberfeatures_tools/entry_settings.json", good))
+        self.assertTrue(refused(ours, {**good, "default": "cpu"}))
+        self.assertTrue(refused(ours, {**good, "type": "boolean"}))
+        self.assertTrue(refused(ours, {**good, "spec": ""}))
 
     def test_g12_a_shared_key_keeps_its_type_and_the_device_is_identity(self) -> None:
         self.settings({"common.device": {"type": "string", "affects_values": False},
