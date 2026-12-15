@@ -13,7 +13,10 @@
   [answer 3](#owner-answers-of-6-december-2026)), [ADR 0011](0011-brick-settings.md) (one more `[common]` key in every
   brick), [ADR 0014](0014-single-route.md) S6/G10 (the route comparison includes `inspection/`),
   [ADR 0005](0005-binary-masks.md) BM12 (a registered mask records a `purpose`; the tissue mask is written compressed).
-  **BM15 is not amended:** a generated mask is still read only after the user declares it and the mask step checks it.
+  **BM15's lineage line is amended** (corrected on 15 December 2026, owner decision; this bullet first said that BM15 is
+  not amended): it gains the last key `purpose`, and lines without it are handled as the
+  [owner note in ADR 0005](0005-binary-masks.md#owner-note-of-15-december-2026-the-purpose-of-a-bm15-line) says.
+  **BM15's declaration rule is not amended:** a generated mask is still read only after the user declares it and the mask step checks it.
   No fixture, golden or validator changes (`python -I tools/audit/refval.py fixtures .` unchanged): `purpose` lives in the producer record only (answer 1).
 - **Base:** MorphoBricks-Spec `main` `28db7a0` (first written on `5aad8d3`; the rebase changes no rule this ADR cites).
 - **Revision of 6 December 2026.** The audit found that the first text put inspection in the entry rather than in the
@@ -88,7 +91,9 @@ inspection writer renders those; the orchestration publishes both with one compl
 1. **fiberfeatures** (next patch or minor) and **preprocessing `tissue-mask`** (v0.10.1 or the next minor) first,
    after preprocessing ships the rendering code (I1c): fiberfeatures writes I1/I2 for the input, the stain map, the analysis region,
    class images and zones, and its `"full"` reuses `map_export`'s writer; `tissue-mask` writes deflate-compressed TIFF
-   (F3), records `purpose = "tissue_region"` and follows I4's comparator.
+   (F3), records `purpose = "tissue_region"` and follows I4's comparator. A mask type with lines written before
+   `purpose` is refused, with a rebuild and no migration (owner decision of 15 December 2026,
+   [ADR 0005](0005-binary-masks.md#owner-note-of-15-december-2026-the-purpose-of-a-bm15-line)).
 2. **CellPatcher, MorphoRelate, MorphoEmbed** and **MorphoObjects** (not in the audit) at their next minor.
 3. **MorphoCoverage** reads no image (ADR 0007) and writes no `inspection/`. **MorphoFeature** renders nothing itself:
    it passes `[common] inspection` to each provider, whose orchestration writes its files under
