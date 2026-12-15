@@ -38,6 +38,8 @@
   An amendment of 5 December 2026 is **accepted** (owner decision of 6 December 2026; its three questions answered by the
   owner on 5 December): MorphoCoverage's entry also reads any feature table with the right keys ([T1-T13](#amendment-of-5-december-2026-proposed-morphocoverage-on-any-feature-table)).
   It is not implemented yet.
+  Amended on 15 December 2026 by [ADR 0017](0017-unpaired-design.md) (accepted by the owner that day): the
+  [closed list](#spec-defaults-closed-list) of Spec defaults gains `design = "paired"`.
 - **Amends:** nothing normative of experiment-v1, ADR 0001, ADR 0002, ADR 0004 or ADR 0005. It adds
   one row to the [conformance plan](../conformance-plan.md) §4 ("Run-folder entry"). No fixture,
   golden or validator changes (`python -I tools/audit/refval.py fixtures .` unchanged): the entry
@@ -423,6 +425,7 @@ Only these may fill a choice the user did not give. Anything else is asked.
 | the images a request uses | `fov_subset`, `fov_subset` (its keys allowed from `fov_keys`) | `"all"` (the resolver's `fov_subset = None`, recorded as `all`) | ADR 0002 AR12 |
 | objects touching the image border (added 30 November 2026) | `keep_border_objects`, `boolean` | `false`: removed, listed as not measured with reason `border` | owner decision of 30 November 2026 (this ADR's revision, R1; [ADR 0012](0012-run-level-fits-and-patch-sets.md) FP9) |
 | inspection outputs (added 6 December 2026) | `inspection`, `string` | `"thumbnails"` | [ADR 0015](0015-inspection-outputs-and-generated-masks.md) I2 (accepted by the owner on 6 December 2026) |
+| design of a comparison across biological repeats, in MorphoCoverage (added 15 December 2026) | `design`, `string` | `"paired"` | [ADR 0017](0017-unpaired-design.md) UD2 (accepted by the owner on 15 December 2026) |
 
 A `default` in a declaration is valid only on a field with that `name` and `type` and that value;
 any other default is a declaration error (row E5).

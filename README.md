@@ -227,7 +227,10 @@ writer or a brick that consumes the description.
   conversions in `tools/execution_frames.py`. An
   [owner note of 13 December 2026](docs/adr/0004-execution-windows.md#owner-note-of-13-december-2026-aperio-svs-slides-read-the-baseline-series-only):
   for Aperio SVS slides, bricks read pixels only from the Baseline series; the Thumbnail, Label and Macro images are
-  never decoded.
+  never decoded. An
+  [EW7 note](docs/adr/0004-execution-windows.md#ew7-note-percentiles-inside-a-region-mask-accepted-15-december-2026)
+  (**accepted** 15 December 2026, not yet implemented): on `patch_window` with a region mask, percentiles are taken
+  from the patch interior inside the mask.
 - [ADR 0005](docs/adr/0005-binary-masks.md) (**accepted** 15 November 2026, implemented for resolver v3):
   one policy for binary masks: 8-connected and fixed, one labeller in preprocessing with one
   recorded conversion, one region checker, `empty_region` for an empty region, and the PR order per brick;
@@ -301,7 +304,7 @@ writer or a brick that consumes the description.
 
 - [ADR 0016](docs/adr/0016-federated-documentation.md) (**proposed**, 8 December 2026): source-owned user documentation, a shared hub in MorphoFeature, standalone and agentic analysis, a compact essential reading path, initial README and entry-guide gates, and a future federated website. Companion: [documentation standard](docs/documentation-standard.md). The draft gates are not active.
 
-- [ADR 0017](docs/adr/0017-unpaired-design.md) (**proposed**, draft for owner review, 12 December 2026): a declared
+- [ADR 0017](docs/adr/0017-unpaired-design.md) (**accepted** 15 December 2026, not yet implemented): a declared
   unpaired design in MorphoCoverage (`design = "paired" | "unpaired"`, default `"paired"`, never inferred), Welch's
   t-test on the biological-repeat means with n = the repeats on each side, the exploratory screen still run and
   labelled exploratory; no change to `morphobricks.toml`.
