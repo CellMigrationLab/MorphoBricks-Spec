@@ -250,7 +250,7 @@ finds:
 5. The brick's own request checks and every provider artifact and identity check, **before any
    reuse decision**: the provider request-check hook (`provider_option_missing` included),
    fiberfeatures' lengths in micrometres, MorphoEmbed's weights verified against their checksum, the
-   device (`cuda` without a GPU refused), and the code identity of the record ([the run
+   device (a named `cuda` without a GPU refused; a default one settled here, [ADR 0002](0002-shared-request-resolver.md#a-default-device-cuda-owner-decision-of-15-december-2026)), and the code identity of the record ([the run
    record](#the-run-record)). An output is never reused by a run that would have been refused.
 6. The output: its place (`ENTRY_OUTPUT_PLACE`), then reuse or refusal by identity (RE10). A reuse
    returns here.
@@ -421,7 +421,7 @@ Only these may fill a choice the user did not give. Anything else is asked.
 |---|---|---|---|
 | execution route of a request (`whole_plane` or a windowed scope) | `execution_route`, `string` | `"whole_plane"` | ADR 0004 EW7, EW10 (windowed execution is opt-in per request; the default route is unchanged) |
 | inferential unit of a score or a statistical comparison | `scoring_unit`, `string` | `"repeat_group"` | ADR 0002 AR6 |
-| device, in the notebook card only | `device`, `string` | the notebook's default (`"cpu"` or `"cuda"`) | ADR 0002 AR9 |
+| device, in the notebook card only (not fiberfeatures: next row) | `device`, `string` | the notebook's default (`"cpu"` or `"cuda"`) | ADR 0002 AR9 |
 | device, in fiberfeatures, on every route (added 15 December 2026) | `device`, `string` | `"cuda"`; `"cpu"` without a usable GPU, with a warning and a record | [ADR 0002, default `cuda`](0002-shared-request-resolver.md#a-default-device-cuda-owner-decision-of-15-december-2026) (owner decision of 15 December 2026) |
 | the images a request uses | `fov_subset`, `fov_subset` (its keys allowed from `fov_keys`) | `"all"` (the resolver's `fov_subset = None`, recorded as `all`) | ADR 0002 AR12 |
 | objects touching the image border (added 30 November 2026) | `keep_border_objects`, `boolean` | `false`: removed, listed as not measured with reason `border` | owner decision of 30 November 2026 (this ADR's revision, R1; [ADR 0012](0012-run-level-fits-and-patch-sets.md) FP9) |
@@ -690,7 +690,7 @@ above for its brick.
 | J2 | MorphoObjects | its settings declared in the provider manifest and its `defaults.toml` (object sets, intensity pairs, features, observation unit). **Revised 30 November 2026:** `morphoobjects.run_folder` and a `morphoobjects` console script (`run`, `check`, `settings`); no fit needed ([revision of 30 November 2026](#revision-of-30-november-2026), R1) |
 | J2 | MorphoEmbed | the same (model, normalization scope and method, crop mode, input size, `tf32`, device; `weights_dir` as a location, outside the identity; the model's verified checksum inside it). **Revised 30 November 2026:** `morphoembed.run_folder` and `run` / `check` added to its console script; its run-level fits through preprocessing's `fit_scaling` and CellPatcher's `fit_max_object_extent` ([ADR 0012](0012-run-level-fits-and-patch-sets.md) FP6) |
 | J2 | MorphoRelate | `morphorelate run <run_folder>` and `morphorelate.run_folder`; the configuration becomes the choices file, `init` becomes `--write-choices`, `inspect` becomes `check`; the restated channel indices and the Z placeholder go (the resolver gives the indices; Z-stacks are refused upstream); `analysis.backend` and `random_seed` are choices; RE9 and RE10 instead of replacing an earlier output |
-| J2 | fiberfeatures | `fiberfeatures.run_folder`, a `fiberfeatures` console script, file outputs (features, patches, status) with the record; one `analysis_mode` with no default; `sample_id_from` a choice with no default; `preset` renamed `stain_preset`; the length unit read from the run, the lengths asked on a calibrated run; the device asked; channels explicit (`"all"` allowed) |
+| J2 | fiberfeatures | `fiberfeatures.run_folder`, a `fiberfeatures` console script, file outputs (features, patches, status) with the record; one `analysis_mode` with no default; `sample_id_from` a choice with no default; `preset` renamed `stain_preset`; the length unit read from the run, the lengths asked on a calibrated run; the device asked *(amended 15 December 2026: default `cuda`, not asked)*; channels explicit (`"all"` allowed) |
 | J2 | MorphoFeature | `morphofeature run <run_folder> --settings FILE`, `morphofeature.run_folder`; the run-file keys that the folder gives leave the settings; `fit_from_histograms` asked; checks of every brick's declaration. **Revised 30 November 2026:** no `--brick`; the fits and patch sets of [ADR 0012](0012-run-level-fits-and-patch-sets.md) called, not computed |
 | J2 | MorphoCoverage | a `morphocoverage` console script with `run <feature_output>` (no run folder, no preprocessing dependency; owner decision of 19 November 2026); its structure checks as they are; no new MorphoBricks dependency (owner decision of 19 November 2026), the `ENTRY_*` texts copied and tested against preprocessing's constructors (Q11); the saved answers as recorded choices |
 

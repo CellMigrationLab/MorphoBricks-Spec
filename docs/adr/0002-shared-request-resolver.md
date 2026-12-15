@@ -504,18 +504,35 @@ CPU is used "and say so". It amends AR9 for a device **nobody named**; a device 
 | not named, declared default `cuda` | no | `cpu`, with a warning before the run starts |
 | not named, declared default `cpu` | either | `cpu` |
 
-- **Named** means given by the user on any route: Python, a flag, a settings file or the notebook card. A device taken
-  from an earlier output's record counts as named.
+- **Named** means chosen by the user on any route: Python, a flag, a settings file or the notebook card. A device taken
+  from an earlier output's record counts as named. A default that a tool only shows is not named: the notebook card
+  offers `default (cuda, or cpu without a usable GPU)` and gives no device while the user leaves it there, and a settings
+  file written with the defaults holds the device as a comment, never as a value. A device that stands in a settings
+  file is named, whoever wrote it. A public function whose `device` is left out (`None`) names none; a signature never
+  has a device name as its default, since it could not be told from a named one.
 - **Usable** means that the brick's own compute library can run on the GPU (for a torch brick,
   `torch.cuda.is_available()`), not that a GPU is installed.
-- **Settled once, before anything else reads it.** The device is fixed when the run is planned, before any cache key,
+- **A route that cannot compute on the GPU** (MorphoFeature's window units, until its CUDA lane exists) counts as having
+  no usable GPU: a device nobody named is `cpu` there, with the warning and the record giving that reason; a named
+  `cuda` is refused.
+- **Settled once for each provider and route of a run, before anything else reads it.** The device is fixed when the run is planned, before any cache key,
   run identity or fit is made, and does not change during the run. A GPU that fails or runs out of memory later is an
   error, never a move to the CPU.
 - **What is keyed and recorded is the device used**, never the default as declared. When the default was replaced, the
   record also holds the declared default and the reason. Outputs of the two devices therefore never share a cache entry
   or an identity, and a run repeated on a computer without a GPU does not reuse or overwrite the GPU output.
-- **Through MorphoFeature**, the same rule applies to a request that names no device: MorphoFeature settles the device
-  before it keys the request and gives the provider that device by name. A provider never replaces a device it was given.
+  In an entry's record the setting has the device used as its value and the source `spec_default`;
+  `execution.device_default` holds `{"declared": "cuda", "reason": "..."}` when the default was replaced. These two facts
+  are not identity.
+- **Through MorphoFeature**, the same rule applies to a request that names no device. A provider whose declared default
+  is `cuda` declares in its manifest a function that says whether its library can use the GPU
+  (`"device_check": {"function": "<module>:<function>", "version": 1}`, returning `{"cuda": true}` or
+  `{"cuda": false, "reason": "..."}`); without it the provider is refused at discovery. MorphoFeature calls it once per
+  run, in the planning process, only when a request names no device, then settles the device before it keys the request
+  and gives it to the provider by name. A provider never replaces a device it was given; one that receives no device uses
+  its declared default and refuses without a usable GPU: only the caller can key and record a replacement.
+- **Order of the releases.** preprocessing's shared entry (its list of defaults, the card, the settings template) and
+  MorphoFeature (`device_check`) come before, or together with, the fiberfeatures release that declares the default.
 - **Who uses it.** Only fiberfeatures has the default `cuda`. Another brick takes it by its own owner decision.
 - **The two devices are compared** on real images before a release and whenever device code changes, not at every change
   (same owner decision).

@@ -1074,6 +1074,8 @@ class EntryGates(Toy):
         self.assertFalse(refused(ours, good))
         self.assertTrue(refused("src/toy/entry_settings.json", good))
         self.assertTrue(refused("src/fiberfeatures_tools/entry_settings.json", good))
+        self.assertTrue(refused("src/fiberfeatures/toy/entry_settings.json", good))
+        self.assertTrue(refused("src/morphoembed/entry_settings.json", good))
         self.assertTrue(refused(ours, {**good, "default": "cpu"}))
         self.assertTrue(refused(ours, {**good, "type": "boolean"}))
         self.assertTrue(refused(ours, {**good, "spec": ""}))

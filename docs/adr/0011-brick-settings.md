@@ -46,7 +46,7 @@ The NucleiSky correspondence:
 - Each brick's `common` is NucleiSky's `_common`.
 - A brick's own sub-sections (a model, a length unit, a mode) are chosen per request (the model) or per FOV (the calibration's unit), as NucleiSky picks the matcher's section.
 
-The compiled file writes every default out, so everything a run uses is in the file the person saw and could edit. MorphoFeature never fills in a value that is in no file (owner decision, 29 November 2026).
+The compiled file writes every default out, so everything a run uses is in the file the person saw and could edit. MorphoFeature never fills in a value that is in no file (owner decision, 29 November 2026). *Amended 15 December 2026: except the device, settled and passed by name ([ADR 0002](0002-shared-request-resolver.md#a-default-device-cuda-owner-decision-of-15-december-2026)).*
 
 ## Context
 On 29 November 2026 a survey of every brick's `main` found six ways of keeping defaults:
@@ -142,7 +142,7 @@ The module checks **structure only**. The brick's configuration object still val
 ### Through MorphoFeature
 1. **Manifests.** A manifest's `parameters.<name>` may declare `default`, `unit` and `help` (MorphoFeature PR 292), **declaration only**. A brick test keeps them equal to its defaults file. A setting whose default depends on the unit (fiberfeatures' lengths) declares no manifest default and stays required with a physical calibration.
 2. **Run file.** `bricks: <provider>:` may name a settings file, `settings: path`, besides or instead of inline values:
-   - **only set values are passed:** the values the file and the inline block set. MorphoFeature never fills in a declared default that is in no file (owner decision; ADR 0007 RE5). `morphofeature settings --write` writes every default out, so a run from a compiled file passes all of them, visibly;
+   - **only set values are passed:** the values the file and the inline block set. MorphoFeature never fills in a declared default that is in no file (owner decision; ADR 0007 RE5). *Amended 15 December 2026: except the device, settled and passed by name ([ADR 0002](0002-shared-request-resolver.md#a-default-device-cuda-owner-decision-of-15-december-2026)).* `morphofeature settings --write` writes every default out (a default `cuda` as a comment, ADR 0002), so a run from a compiled file passes all of them, visibly;
    - **declared keys only:** a key the manifest does not declare is refused, named, before any read. A brick run alone may accept more keys (its own output paths, for example); a brick declares in its manifest every key a pipeline user should set. *Amended 2 December 2026 (owner decision of 2 December 2026, [amendment](#amendment-of-2-december-2026-as-built-in-v0100)): MorphoFeature passes a provider only `common` and the request's section; a key of any other section that is undeclared and at its default is left out, and any other value is refused;*
    - inline values override the file;
    - MorphoFeature reads the brick's defaults file from the installed package without importing the brick (`find_spec`, as it finds manifests);
