@@ -477,7 +477,8 @@ read as one or the other.
 | a `default` that is not in `devices` (`devices: ["cpu"]` with `default: "cuda"`; a selector such as `"auto"`) | refused |
 | an `enum` with at least one value that is not in `devices` (`"auto"` included), even when the `default` is in `devices` | refused |
 | every `enum` value and the `default`, where given, in `devices` (an `enum` may leave out a device of `devices`) | accepted |
-| no `device` parameter, or one without `default`, without `enum` or without both | not refused by this rule |
+| more than one device in `devices`, and no `device` parameter or one without `default` (with an `enum` or `required` too) | refused (question 2, below) |
+| one device in `devices`, and no `device` parameter or one without `default` | accepted |
 
 - **The error is a manifest error**, the one a `rgb_support` that is not a boolean gives
   ([experiment-v1 §4.4b](../experiment-v1.md), conformance P24 (d)); in MorphoFeature, a `ProviderError`. The Spec has no
@@ -485,7 +486,9 @@ read as one or the other.
   and `devices`.
 - **Effect:** as for any manifest error. The provider is listed as refused with that message and cannot be used; it is
   not imported, and the other providers are unaffected.
-- **Not decided here:** how a request whose device cannot be told is routed (#351, question 2).
+- **A default is required with more than one device** (#351, question 2; owner decision in chat, 15 December 2026;
+  MorphoFeature [#361](https://github.com/CellMigrationLab/MorphoFeature/pull/361)): the device of a request that names
+  none is the declared default, and is never guessed. The message names `devices`, `device` and `default`.
 
 ### Consequences
 
