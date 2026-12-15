@@ -40,7 +40,8 @@
 - **Amended** on 15 December 2026 (owner decision in chat): BM15's lineage line gains the last key `purpose`
   ([ADR 0015](0015-inspection-outputs-and-generated-masks.md) I3), and a mask type holding BM15 lines written before
   `purpose` is refused by the producing command, with a rebuild and no migration
-  ([owner note](#owner-note-of-15-december-2026-the-purpose-of-a-bm15-line)). BM12's line is unchanged.
+  ([owner note](#owner-note-of-15-december-2026-the-purpose-of-a-bm15-line)). BM12's line is unchanged:
+  a [converted mask records no purpose](#converted-masks-record-no-purpose-owner-decision-of-15-december-2026) (owner decision of the same day).
 - **Tracking:** [#42](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/42) ("one
   consistent, simpler policy for binary masks across all bricks"). The implementing PRs follow in the
   [order below](#implementation-order), one per brick.
@@ -598,6 +599,13 @@ pending and ignore it, and the next call for the same conversion completes or ro
 anything else, so a retry gives the same files and lines as one uninterrupted call. A multi-output
 `classes_to_binary` publishes output by output in ascending class order; a retry after a failure
 skips the classes already published (idempotent, as above) and continues.
+
+### Converted masks record no purpose (owner decision of 15 December 2026)
+
+The line of a converted mask holds no `purpose`; the keys above stay as they are. The converter cannot know what a mask
+is for without asking the user. [ADR 0015](0015-inspection-outputs-and-generated-masks.md) I3's `purpose` is recorded for
+the masks a producer generates (`tissue-mask`, Cellpose), not for the outputs of `binary_to_instances` and
+`classes_to_binary`.
 
 ## Derived region masks (BM15)
 
