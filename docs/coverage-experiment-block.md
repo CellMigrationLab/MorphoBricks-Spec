@@ -205,7 +205,11 @@ Not a refusal:
   compared: its control `<ID>` has no field in this export", never compared with another
   control.
 - **A condition and its reference that share no repeat.** Spec warning `W_REFERENCE_UNPAIRED`:
-  they are not paired, and the report says so.
+  they are not paired, and the report says so. Amended on 15 December 2026
+  ([ADR 0017](adr/0017-unpaired-design.md), accepted, not yet implemented): under the default `design = "paired"` this stays as
+  written (the exploratory screen runs, labelled exploratory); under a declared `design = "unpaired"` the condition
+  is compared with its reference by Welch's t on the biological-repeat means, and the report names the declared
+  design. The block itself does not change: it carries no design.
 
 ## 5. Worked examples
 
