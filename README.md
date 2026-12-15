@@ -205,7 +205,8 @@ writer or a brick that consumes the description.
   verbatim, with the alternatives that were rejected and why. Amended by ADRs 0005, 0006, 0008 and 0010.
 - [ADR 0002](docs/adr/0002-shared-request-resolver.md) (**accepted** 10 November 2026): one shared request resolver in
   preprocessing, both routes (direct and through MorphoFeature) kept; resolver contract versions 2, 3 and 5 (version 4
-  was never released, ADR 0010 VZ37). Bounded on 13 December 2026
+  was never released, ADR 0010 VZ37). On [15 December 2026](docs/adr/0002-shared-request-resolver.md#provider-manifests-a-device-parameter-that-contradicts-devices-owner-decision-of-15-december-2026):
+  a provider manifest whose `device` parameter contradicts its `devices` is refused at discovery. Bounded on 13 December 2026
   ([#125](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/125)): run-manifest versions 5 and later
   stay readable; versions 1–4 are refused.
 - [ADR 0003](docs/adr/0003-plane-histograms-v5.md) (**accepted** 10 November 2026; **superseded in part** by ADR 0008):
@@ -297,11 +298,11 @@ writer or a brick that consumes the description.
   2026): the shared orchestration writes inspection thumbnails of what the run read, transformed and measured
   (`<output>/inspection/`, compared across routes, against a declared inventory, with one rendering owner), one
   `[common] inspection` setting (`thumbnails`, the Spec default, `none`, `full`), a segmentation used for measurement is
-  a registered, compressed, full-resolution mask with a `purpose`, read only after declaration (BM15, whose lineage line gains `purpose`), and one
+  a registered, compressed, full-resolution mask with a `purpose`, read only after declaration (BM15, whose lineage line gains `purpose`; a converted mask, BM12, records none), and one
   order for choosing it (`ENTRY_MASK_OTHER_RULE`); inspection files are auxiliary and outside identity (ADR 0007 RE7
   amended), preprocessing owns the rendering, 8-bit PNG ≤ 1024 px.
 
-- [ADR 0016](docs/adr/0016-federated-documentation.md) (**proposed**, 8 December 2026): source-owned user documentation, a shared hub in MorphoFeature, standalone and agentic analysis, a compact essential reading path, initial README and entry-guide gates, and a future federated website. Companion: [documentation standard](docs/documentation-standard.md). The draft gates are not active.
+- [ADR 0016](docs/adr/0016-federated-documentation.md) (**proposed**, 8 December 2026): source-owned user documentation, a shared hub in MorphoFeature, standalone and agentic analysis, a compact essential reading path, initial README and entry-guide gates, and a future federated website. Companion: [documentation standard](docs/documentation-standard.md). The draft gates are not active on every pull request; from 15 December 2026 (owner decision, S11) a brick's version is not tagged while D1 or D2 fails.
 
 ### Fixtures and goldens
 

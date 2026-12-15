@@ -92,6 +92,10 @@ Start from the scientific question. Introduce terminology before using it. Write
 
 The scanner deliberately supports literal column-zero ATX headings, not HTML or Setext headings. It handles ordinary fenced code, HTML comments and selected raw HTML containers; it is not a full CommonMark/GFM parser or rendered-site validator. The non-empty check is a minimum structural check: it does not prove complete, meaningful or accurate explanations. It does not execute the example (the brick's tests do), verify release compatibility, prove that a notebook is correct, infer capabilities, fetch external links, check image contents or enforce scientific correctness. It checks explicitly labelled shell fences, not all possible ways CLI instructions can be disguised. Two known conservative limits: an indented code block holding a line of three or more backticks is read as an opening fence and hides the rest of the page (F2), and a notebook link on an indented list-continuation line is not seen (F3); write such content in a fenced block or as an unindented line. Review these limits rather than treating a passing gate as a complete scientific audit. It does not enforce length budgets or the advanced guide, documentation hub or llms.txt. A future site may import and validate the same source pages separately.
 
+## A failing D1 or D2 blocks the release
+
+Owner decision of 15 December 2026, in force: a brick's version is not tagged while D1 or D2 fails on the commit to be tagged ([ADR 0016 D-E, S11](adr/0016-federated-documentation.md#d-e-initial-mechanical-gates-d1-and-d2)). Before tagging, run the audit below in the brick, with its tags fetched. This does not make D1/D2 blocking for every pull request.
+
 ## Run the draft
 
 Python 3.11 or newer, standard library and `git`. From MorphoBricks-Spec:
@@ -101,7 +105,7 @@ python -I -m unittest discover -s tools -p test_documentation.py -v
 python tools/gates/documentation.py --audit /path/to/brick
 ```
 
-The command returns 0 if both files pass, 1 for findings, and argparse's 2 for invalid invocation. Without `--audit`, in a brick whose register has no `[documentation] adopted = true`, it prints that D1/D2 are inactive and returns 0 (S10). It does not change files, access the network, import the analysed brick or skip missing pages. Findings have stable keys independent of source line numbers. The [checker](../tools/gates/documentation.py), [entry content checks](../tools/gates/documentation_usage.py) and [tests](../tools/test_documentation.py) are a draft, not active mandatory gates.
+The command returns 0 if both files pass, 1 for findings, and argparse's 2 for invalid invocation. Without `--audit`, in a brick whose register has no `[documentation] adopted = true`, it prints that D1/D2 are inactive and returns 0 (S10). It does not change files, access the network, import the analysed brick or skip missing pages. Findings have stable keys independent of source line numbers. The [checker](../tools/gates/documentation.py), [entry content checks](../tools/gates/documentation_usage.py) and [tests](../tools/test_documentation.py) are a draft; they are mandatory before a release tag (S11), not on every pull request.
 
 ## Adoption
 
