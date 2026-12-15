@@ -72,7 +72,7 @@ instead of a name, and a person reads a different layout in each brick's setting
 | # | Question | Answer |
 |---|---|---|
 | 1 | The name: `entry` or `run` | **`entry`**. MorphoEmbed and fiberfeatures, whose entry keys are in `[run]` in v0.10.0, move them to `[entry]` like every other brick |
-| 2 | Shared keys that several entries use (`channel_ids`, `device`, `keep_border_objects`): `[entry]` or `[common]` | **`[common]`**. MorphoFeature passes them to providers with the rest of `common`; `keep_border_objects` stays under the one border rule per run ([ADR 0007 A7](0007-run-folder-entry.md#a7-morphofeature)) |
+| 2 | Shared keys that several entries use (`channel_ids`, `device`, `keep_border_objects`): `[entry]` or `[common]` | **`[common]`**. MorphoFeature passes them to providers with the rest of `common`; `keep_border_objects` stays under the one border rule per run ([ADR 0007 A7](0007-run-folder-entry.md#a7-morphofeature)). *Proposed 15 December 2026, not in force: `channel_ids` is passed only to a provider that declares it ([ADR 0007 A13](0007-run-folder-entry.md#amendment-of-15-december-2026-proposed-a-bricks-channel_ids-through-morphofeature))* |
 
 No question is open. Accepted by the owner on 6 December 2026.
 
