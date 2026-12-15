@@ -40,6 +40,8 @@
   It is not implemented yet.
   Amended on 15 December 2026 by [ADR 0017](0017-unpaired-design.md) (accepted by the owner that day): the
   [closed list](#spec-defaults-closed-list) of Spec defaults gains `design = "paired"`.
+  **Proposed** on 16 December 2026, not in force: `RUN_FOLDER_VERSION` gives a newer run and an older one their own
+  advice ([A14](#amendment-of-16-december-2026-proposed-a-run-of-another-version-says-what-to-do)).
 - **Amends:** nothing normative of experiment-v1, ADR 0001, ADR 0002, ADR 0004 or ADR 0005. It adds
   one row to the [conformance plan](../conformance-plan.md) §4 ("Run-folder entry"). No fixture,
   golden or validator changes (`python -I tools/audit/refval.py fixtures .` unchanged): the entry
@@ -117,6 +119,7 @@ MorphoBricks-Spec issues that hold the owner decisions cited in the status and i
 | E7 Orchestrator | MorphoObjects' and MorphoEmbed's own entries meet E1-E6 | [E7](#conformance-tests), [R1](#r1-every-analysis-brick-has-its-own-entry-d1) | revised by R1 |
 | E8 Coverage | Record with `run_folder.plane_histograms` `{}`; a mismatched export is `coverage_export_malformed` | [E8](#conformance-tests), [A9](#a9-morphocoverage-on-a-feature-output-e8) | amended by A9 |
 | T1-T13 MorphoCoverage on any feature table | In force; T1-T12 implemented in MorphoCoverage v0.3.0; T13 implemented on fiberfeatures main (12 December 2026, unreleased): `fiberfeatures run` writes `fovs.csv` and its `features.csv` → `morphocoverage run` round trip runs in its tests | [amendment of 5 December 2026](#amendment-of-5-december-2026-proposed-morphocoverage-on-any-feature-table), [T13](#t13-conformance-and-migration) | accepted 6 December 2026 (owner decision); T13 partial: owner decision 37 of 7 December 2026 |
+| A14 `RUN_FOLDER_VERSION` for a newer and an older run | A newer run: update first, do not run into its folder. An older one: run again, with what is kept and what must be given again | [amendment of 16 December 2026](#amendment-of-16-december-2026-proposed-a-run-of-another-version-says-what-to-do) | **proposed**, not in force |
 
 ## Context
 
@@ -290,7 +293,7 @@ raises `RUN_FOLDER_STALE` after the open, when a brick reads a file that changed
 | `RUN_FOLDER_REPORT_UNREADABLE` | no `run_manifest.json`, and the report cannot be read (not UTF-8, not JSON, a key given twice, `NaN`), is not of the shape report version 1 writes, says the run stopped without recording an error, or is of another `report_version`. **Shipped** (`RunReportUnreadableError`, with `path`, preprocessing PR #324); from preprocessing v0.10.0 a report of another version is `RUN_FOLDER_VERSION` instead ([R3](#r3-open-question-8-a-run-report-of-another-version)) | preprocessing's text, unchanged (`run_inputs_stopped.py:80-86, 175-182` at `1b2adc3`): `RUN_FOLDER_REPORT_UNREADABLE: {path} cannot be read as a preprocessing run report: {why}. ...` or, for another version, `RUN_FOLDER_REPORT_UNREADABLE: {path} is report version {found}; this preprocessing reads report version {expected}, ...` |
 | `A_DESCRIPTION_REQUIRED` | no published description (existing, ADR 0002 AR10, AR11) | today's message, unchanged (preprocessing `required_description.py:42-47` and `FIX`) |
 | `A_DRAFT_REFUSED` | an unconfirmed repeat (existing, experiment-v1 §8) | today's message, unchanged |
-| `RUN_FOLDER_VERSION` | the run manifest, histogram table or conversion record is of a version this preprocessing does not read (and, from preprocessing v0.10.0, the run report, [R3](#r3-open-question-8-a-run-report-of-another-version)). *Amended 1 December 2026 (owner decision 10, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)): an older run-manifest version stays readable, not refused ([ADR 0002](0002-shared-request-resolver.md) AR11 (7)); bounded 13 December 2026 to versions 5 and later; versions 1–4, which preprocessing had refused since v0.6.0, stay refused ([#125](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/125)); a version 5 histogram table is still refused (ADR 0008 PQ7)* | `RUN_FOLDER_VERSION: {path} was written by another preprocessing ({what} version {found}; this one reads {expected}). Run preprocessing {release} again into the same output folder; nothing is converted. Nothing was read or written.` |
+| `RUN_FOLDER_VERSION` | the run manifest, histogram table or conversion record is of a version this preprocessing does not read (and, from preprocessing v0.10.0, the run report, [R3](#r3-open-question-8-a-run-report-of-another-version)). *Amended 1 December 2026 (owner decision 10, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)): an older run-manifest version stays readable, not refused ([ADR 0002](0002-shared-request-resolver.md) AR11 (7)); bounded 13 December 2026 to versions 5 and later; versions 1–4, which preprocessing had refused since v0.6.0, stay refused ([#125](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/125)); a version 5 histogram table is still refused (ADR 0008 PQ7)*. *Proposed 16 December 2026, not in force: other messages ([A14](#amendment-of-16-december-2026-proposed-a-run-of-another-version-says-what-to-do))* | `RUN_FOLDER_VERSION: {path} was written by another preprocessing ({what} version {found}; this one reads {expected}). Run preprocessing {release} again into the same output folder; nothing is converted. Nothing was read or written.` |
 | `RUN_FOLDER_STALE` | a file the run recorded (histogram table, design, calibration, description, conversion record, an image, a mask) changed, was added (`calibration.csv`) or is gone since the run. *Amended 1 December 2026 ([#84](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/84#issuecomment-7303418261)): the error carries the files in `paths` and how they differ in `reason` and `reasons` ([stale reasons](#stale-reasons))* | `RUN_FOLDER_STALE: {n} file(s) the run recorded changed or are gone since the run: {first 10, then ", and k more"}. Run preprocessing again (and the mask step when a mask changed). Nothing was read or written.` |
 | `RUN_FOLDER_CONTENT_NOT_RECORDED` | content verification is asked (`RunInputs.open(..., verify_content=True)`) of a run whose manifest records no content SHA-256 (the run had `verify_content` off); raised before any image is checked; `paths` is the run folder. *Added 1 December 2026 ([#84](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/84#issuecomment-7303418261)); it replaces MorphoFeature's own `SOURCE_CONTENT_NOT_RECORDED`* | `RUN_FOLDER_CONTENT_NOT_RECORDED: {path} recorded no content hashes (the run had verify_content off), so its images' content cannot be checked. Run preprocessing again with verify_content on, or open it without content verification (verify_content=False or None). Nothing was read or written.` |
 | `RUN_FOLDER_MOVED` | every recorded image is missing at the recorded experiment root (or every mask at the masks root) | `RUN_FOLDER_MOVED: none of the {n} images the run recorded is in {root}. If the experiment folder was moved, give where it is now (experiment_root / --experiment-root; masks_root / --masks-root for the masks folder). Nothing was read or written.` |
@@ -1207,6 +1210,103 @@ table**".
 - **Q-T3. A FOV table from fiberfeatures:** yes ("write fovs.csv"): `fiberfeatures run` writes `fovs.csv`, one row per
   processed or valid-empty field, failed and excluded images left out, so fields without observations count; `table.fovs`
   names it. A fiberfeatures change, listed in [T13](#t13-conformance-and-migration).
+
+## Amendment of 16 December 2026 (proposed): a run of another version says what to do
+
+***Proposed** 16 December 2026, for the owner's decision. Not in force: until the owner decides, the message of the
+[run-folder family](#the-run-folder-family-built-by-preprocessing) stays fixed as it is.*
+
+**The problem.** `RUN_FOLDER_VERSION` has one message for every other version: "Run preprocessing {release} again into the
+same output folder". For a run that is **newer** than the installed preprocessing this is harmful: whoever follows it
+replaces the newer run with an older one. For an **older** run it is right, but it leaves out that the next run may take
+nothing from the old one.
+
+**What a released version does** (run on 16 December 2026: preprocessing v0.10.1 with its pinned normalization, on copies of
+two real runs of manifest version 7, which is not released yet):
+
+- `RunInputs.open` says:
+  `RUN_FOLDER_VERSION: {path} was written by another preprocessing (run manifest version 7; this one reads 6). Run preprocessing 0.10.1 again into the same output folder; nothing is converted. Nothing was read or written.`
+- `morphobricks-preprocessing run` into that folder then succeeds. It replaces the version 7 run with a version 6 one and
+  ends with exit status 0. Its only words on it are "All rows were computed because the earlier run manifest could not be
+  read." and a traceback that ends with the same advice.
+- On made-up runs, with the preprocessing in development: after a run of manifest version 8 or 4, the run that follows reads
+  an excluded image again, goes back from 64 to 65536 bins and has no masks folder, unless each is stated again. After a
+  version 5 run, whose manifest can still be read and only its histogram table cannot, all three are kept.
+
+### A14. The messages of `RUN_FOLDER_VERSION`
+
+The code, its constructor, `paths`, `reason` and the order of the checks do not change. `{what}` is the file: `run manifest`,
+`histogram table`, `conversion record` or `run report`. `{release}` is the installed preprocessing.
+
+**Newer** means that `{found}` is a whole number, written as text, above every version this preprocessing reads of that file.
+Every other value is **not newer**: a lower number, and one that is not a version at all.
+
+| Case | Message |
+|---|---|
+| Newer, any file | `RUN_FOLDER_VERSION: {path} was written by a newer preprocessing ({what} version {found}; this one, {release}, reads {expected}). Update first: install the current release of the MorphoBricks tool you are using, which brings its own preprocessing. Do not run preprocessing {release} into this folder: it would replace the newer run. Nothing was read or written.` |
+| Not newer: run manifest or run report | `RUN_FOLDER_VERSION: {path} was written by another preprocessing ({what} version {found}; this one reads {expected}). Run preprocessing {release} again into the same output folder; nothing is converted. The experiment description (morphobricks.toml) is kept. Give everything else again: the axes, the excluded images, the masks folder and any setting you changed. Nothing was read or written.` |
+| Not newer: histogram table | `RUN_FOLDER_VERSION: {path} was written by another preprocessing ({what} version {found}; this one reads {expected}). Run preprocessing {release} again into the same output folder; nothing is converted. The experiment description (morphobricks.toml) and the settings of the old run are kept. Nothing was read or written.` |
+| Not newer: conversion record | `RUN_FOLDER_VERSION: {path} was written by another preprocessing ({what} version {found}; this one reads {expected}). Convert the original images again into a new folder, then run preprocessing {release} on that folder. Nothing was read or written.` |
+
+- **"Install the current release of the tool you are using"**, not "update preprocessing": most people meet this message in an
+  analysis brick, and each brick pins its own preprocessing. Updating preprocessing alone would break that pin.
+- **The conversion record** has its own row because running again does not help there: preprocessing refuses the folder of
+  copies (`conversion_record_unreadable`) and says to convert again. Today's message contradicts it.
+- Bricks pass the message on unchanged, as before.
+
+**Question for the owner.**
+
+- **Q-A14. Should the run itself refuse?** The message helps only who opens the folder. Preprocessing's `run` replaces a newer
+  run without asking, whoever starts it. *Recommended: yes.* `run` and its plan refuse an output folder whose run manifest is
+  newer, before anything is read or written, with the first message above. The user updates, or chooses another output
+  folder.
+  Alternative: `run` only warns, and replaces it.
+
+### Releases already published
+
+v0.10.0 and v0.10.1 keep the old advice. v0.10.1 replaces a newer run, as tried above. The amendment protects from the next release on: that
+release, meeting a later one.
+
+Can manifest version 7 prevent it in the installed ones? Not properly:
+
+- The only part of the old message that the run can change is `{found}`, which is printed as it is written. With
+  `"manifest_version": "7, newer than this preprocessing: update it and do NOT run it again here"`, v0.10.1 does print that
+  text (tried), but the old advice still follows it, and `run` still replaces the run. The version would no longer be a version
+  for any reader. *Not proposed.*
+- Another file name for the manifest would only change the message to `RUN_FOLDER_NOT_A_RUN`, "run preprocessing first", and a
+  run would still write its tables into the folder (read in the code, not tried). *Not proposed.*
+
+What helps is to say it where people upgrade: the release notes of the wave, and each brick's page on updating, say to update
+every tool together and not to run an older notebook into an existing output folder.
+
+### What each repository must change
+
+Read at the releases of the v0.10 wave and on main, 16 December 2026 (not run).
+
+| Repository | The text or its test today | Change |
+|---|---|---|
+| morphobricks-preprocessing | the constructor `run_folder_errors.run_folder_version`; tests `test_run_folder_errors.py`, `test_manifest_version.py`, `test_convert_integrity.py`, `test_run_inputs_stopped.py`; contract §21 | the messages, one test for each row and one for Q-A14 |
+| MorphoFeature | `tests/test_earlier_runs_refused.py` compares with preprocessing's text, then looks for "this one reads 6", "nothing is converted" and "Run preprocessing {release} again" on a version 4 manifest | the versions read; the rest stays true. Its own sentence for a changed pin (`run_verification.read_versions`) agrees with A14 |
+| CellPatcher | the notebook and `docs/advanced/normalization.md` explain the code; the notebook says "a run written by an older preprocessing version" and to run preprocessing | both cases in the notebook. Its tests check the code and that the text is unchanged |
+| fiberfeatures | `docs/advanced/results/outputs-and-quality-control.md`: "Recreate the run with a compatible preprocessing version" | both cases. Its test checks code, `reason` and `paths` only |
+| MorphoEmbed | `docs/advanced/reference/refusals.md`: "Run manifest too old; regenerate preprocessing output" | both cases. Its test checks the code only |
+| MorphoRelate | `docs/advanced/overview.md` and `getting_started.md`: run preprocessing again for a run of v0.5.1 or earlier, which is right | none needed. Its tests check the code only |
+| MorphoObjects | its test checks the code only | none |
+| MorphoCoverage | does not open a run folder | none |
+
+Each brick changes in the pull request that moves its preprocessing pin. The vendored `refusal_codes.toml` does not change: it
+holds the code, not the text.
+
+### Conformance (E2, to be added when accepted)
+
+| Row | Case | Expected |
+|---|---|---|
+| A14a | A run manifest one version above the highest read | The first message; `code`, `paths` and `reason` as today |
+| A14b | A run manifest below the lowest read; and one whose version is not a whole number | The second message. After running again as it says, the description is byte-identical |
+| A14c | A readable version 5 manifest with its version 5 table | The third message. After running again with nothing stated, exclusions, bins and masks are kept |
+| A14d | A conversion record and a run report, one version above and one below | The first message for each above; the fourth and the second below |
+| A14e | `run` and its plan into the folder of A14a (if Q-A14 is accepted) | Refused before anything is read; every file in the folder is byte-identical |
+| A14f | Each brick that opens a run folder, given A14a | The same code and the same `str()` |
 
 ## Open questions for the owner
 
