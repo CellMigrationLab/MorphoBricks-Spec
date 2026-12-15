@@ -210,7 +210,7 @@ shared 2-D capabilities ([conformance plan §4](conformance-plan.md#4-later-stag
 - Provider route remains named-channel based.
 - Direct preprocessing-run reader consumes the resolver: canonical channel IDs and per-FOV indices from the selection instead of raw header names; the recorded `binary_mask_policy` applied with CellPatcher's labeller.
 - The statistics rule (ADR 0002 AR6, fiberfeatures #195): inferential outputs name the biological unit (`repeat_group`); FOV and position scores are labelled exploratory; the default scoring unit changes with a release note.
-- The device is explicit and recorded (ADR 0002 AR9): the automatic CUDA selection is replaced by a `cpu` / `cuda` choice, `cuda` refused without a GPU.
+- The device is explicit and recorded (ADR 0002 AR9): the automatic CUDA selection is replaced by a `cpu` / `cuda` choice, `cuda` refused without a GPU. *Amended 15 December 2026: the default is `cuda`; when nobody named a device and no GPU is usable, the CPU is used, with a warning and a record ([ADR 0002](adr/0002-shared-request-resolver.md#a-default-device-cuda-owner-decision-of-15-december-2026)).*
 - Cross-route conformance test against the MorphoFeature route on the shared 2-D capabilities (ADR 0002 AR4); direct-only: the 137-column table against the provider's 9, the statistics and Optuna layer.
 - Volumes are described and handed off by ADR 0010; a consumer takes them only by declaring `volume_support` (`planes` or `volumes`, ADR 0009) in its own reviewed change. fiberfeatures declares `volumes` (full 3-D) in the resolver-version-5 wave, and the 3-D optical-flow brick once it consumes preprocessing runs (ADR 0010 VZ36).
 - Verify FOV-aware and technical-repeat-aware grouping and metadata exports.

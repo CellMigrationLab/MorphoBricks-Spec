@@ -422,6 +422,7 @@ Only these may fill a choice the user did not give. Anything else is asked.
 | execution route of a request (`whole_plane` or a windowed scope) | `execution_route`, `string` | `"whole_plane"` | ADR 0004 EW7, EW10 (windowed execution is opt-in per request; the default route is unchanged) |
 | inferential unit of a score or a statistical comparison | `scoring_unit`, `string` | `"repeat_group"` | ADR 0002 AR6 |
 | device, in the notebook card only | `device`, `string` | the notebook's default (`"cpu"` or `"cuda"`) | ADR 0002 AR9 |
+| device, in fiberfeatures, on every route (added 15 December 2026) | `device`, `string` | `"cuda"`; `"cpu"` without a usable GPU, with a warning and a record | [ADR 0002, default `cuda`](0002-shared-request-resolver.md#a-default-device-cuda-owner-decision-of-15-december-2026) (owner decision of 15 December 2026) |
 | the images a request uses | `fov_subset`, `fov_subset` (its keys allowed from `fov_keys`) | `"all"` (the resolver's `fov_subset = None`, recorded as `all`) | ADR 0002 AR12 |
 | objects touching the image border (added 30 November 2026) | `keep_border_objects`, `boolean` | `false`: removed, listed as not measured with reason `border` | owner decision of 30 November 2026 (this ADR's revision, R1; [ADR 0012](0012-run-level-fits-and-patch-sets.md) FP9) |
 | inspection outputs (added 6 December 2026) | `inspection`, `string` | `"thumbnails"` | [ADR 0015](0015-inspection-outputs-and-generated-masks.md) I2 (accepted by the owner on 6 December 2026) |
@@ -601,6 +602,8 @@ before. MorphoCoverage validates the table structure and goes with it."; it repl
   BM10's supported set (`{5}` after the AR12 and ADR 0010 wave) and checks them as BM10 and F13 state.
 - The device is a choice (AR9): asked in Python and on the command line when the brick declares
   more than one device, the notebook default in the card, `cuda` without a GPU refused, recorded.
+  *Amended 15 December 2026: fiberfeatures does not ask; its default is `cuda`
+  ([ADR 0002](0002-shared-request-resolver.md#a-default-device-cuda-owner-decision-of-15-december-2026)).*
 - BM10 applies at step 4 and to every reuse. The conversion record is copied as is. Connectivity is
   not a choice (BM1). The refusal codes of ADR 0005 keep their constructors and messages; the new
   codes follow the same construction and propagation rules.
