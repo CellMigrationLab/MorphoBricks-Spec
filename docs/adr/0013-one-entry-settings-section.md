@@ -107,9 +107,9 @@ entry-only, and MorphoFeature passes them with the rest of `common`. A value a p
 **supplied** for a fitted parameter: `common` reaches every request of the brick, so each request has it, MorphoFeature
 fits nothing for it, and records it `supplied` ([ADR 0012](0012-run-level-fits-and-patch-sets.md) FP5, D43), as the brick
 alone does (FP6). Neither key has a default, so a file with every default written out supplies nothing and the fit runs.
-**Open point:** a value supplied for some requests of the brick only (a request's own `scaling`, beside a `[common]` without
-one) stays refused by FP5; whether a `[common]` value and a different request value may coexist (the request's wins, as
-for any parameter) is not settled by the Spec. MorphoCoverage is no MorphoFeature provider and has one
+A value supplied for some requests of the brick only (a request's own `scaling`, beside a `[common]` without one) stays
+refused by FP5. A `[common]` value and a different value in one request may coexist (owner, 16 December 2026): the
+request's value wins, as for any parameter, and the run summary names the override. MorphoCoverage is no MorphoFeature provider and has one
 command, so nearly every key is an entry key by this ADR's definition.
 
 ## Follow-ups tracked with this proposal
