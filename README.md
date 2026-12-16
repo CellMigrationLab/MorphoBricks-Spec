@@ -188,6 +188,8 @@ The work is staged; each stage has a gate that is declared only after the tests 
 | 4: Masks and regression | Progressive segmentation, end-to-end tests across all bricks, migration guide | Not started |
 
 The detailed plan, with gates and acceptance tests, is [docs/roadmap.md](docs/roadmap.md).
+
+**Planned, after the next coordinated release (non-normative):** [consolidate current contracts and traceable enforcement](docs/plans/current-contracts.md). No new gates or migration are activated by this plan.
 The architectural discussion is
 [RFC #1](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/1).
 
