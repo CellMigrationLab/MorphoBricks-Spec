@@ -1171,7 +1171,7 @@ is not required by this amendment.
 ### T9. Record and identity
 
 The input identity is the SHA-256 of each file read, with the `[table]` settings among the recorded choices
-(RE10). `run_folder` holds those digests and `plane_histograms` `{}`, as in A9; `source` holds the table's path
+(RE10). *Amended 16 December 2026: those settings are in `[entry]` ([ADR 0013](0013-one-entry-settings-section.md#amendment-of-16-december-2026-the-placements-of-this-release)).* `run_folder` holds those digests and `plane_histograms` `{}`, as in A9; `source` holds the table's path
 (information only). A table has no producer manifest, so no digest is verified against one: its provenance is the
 user's, and the record says so (`input_kind = "feature_table"`).
 

@@ -87,6 +87,9 @@ No question is open. Accepted by the owner on 6 December 2026.
   each as written.
 - **`channels` is `channel_ids`.** MorphoObjects, MorphoEmbed and MorphoRelate rename their setting `channels` to
   `channel_ids`, and put it in `[common]`. The old name is refused with a message naming the new key, like the old sections.
+  Renamed, it falls under [ADR 0014](0014-single-route.md) G12: `common.channel_ids` is `list[string]`, `required: "always"`,
+  identity, and has no `default`. MorphoObjects' `objects.channels` is already `required: "always"`; MorphoEmbed's
+  `run.channels` and MorphoRelate's `input.channels` are not, and must become so with the move.
 - **Through MorphoFeature,** a brick's `common.channel_ids` follows [ADR 0007 A13](0007-run-folder-entry.md#amendment-of-16-december-2026-a-bricks-channel_ids-through-morphofeature):
   the requests name the channels, and a difference is said.
 
@@ -100,7 +103,13 @@ No question is open. Accepted by the owner on 6 December 2026.
 | MorphoCoverage | none moves | every key of `[common]` and `[table]` (`design` of [ADR 0017](0017-unpaired-design.md) included) | a shared name (`channel_ids`, `device`, `keep_border_objects`) in `[common]`; `[objective]`, `[rare]`, `[calibration]` |
 
 MorphoEmbed's `scaling` and `crop_extent` go to `[common]` because its provider declares them as parameters: they are not
-entry-only, and MorphoFeature passes them with the rest of `common`. MorphoCoverage is no MorphoFeature provider and has one
+entry-only, and MorphoFeature passes them with the rest of `common`. A value a person writes there is a value
+**supplied** for a fitted parameter: `common` reaches every request of the brick, so each request has it, MorphoFeature
+fits nothing for it, and records it `supplied` ([ADR 0012](0012-run-level-fits-and-patch-sets.md) FP5, D43), as the brick
+alone does (FP6). Neither key has a default, so a file with every default written out supplies nothing and the fit runs.
+**Open point:** a value supplied for some requests of the brick only (a request's own `scaling`, beside a `[common]` without
+one) stays refused by FP5; whether a `[common]` value and a different request value may coexist (the request's wins, as
+for any parameter) is not settled by the Spec. MorphoCoverage is no MorphoFeature provider and has one
 command, so nearly every key is an entry key by this ADR's definition.
 
 ## Follow-ups tracked with this proposal
