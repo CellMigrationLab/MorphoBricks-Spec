@@ -143,7 +143,7 @@ The module checks **structure only**. The brick's configuration object still val
 1. **Manifests.** A manifest's `parameters.<name>` may declare `default`, `unit` and `help` (MorphoFeature PR 292), **declaration only**. A brick test keeps them equal to its defaults file. A setting whose default depends on the unit (fiberfeatures' lengths) declares no manifest default and stays required with a physical calibration.
 2. **Run file.** `bricks: <provider>:` may name a settings file, `settings: path`, besides or instead of inline values:
    - **only set values are passed:** the values the file and the inline block set. MorphoFeature never fills in a declared default that is in no file (owner decision; ADR 0007 RE5). *Amended 15 December 2026: except the device, settled and passed by name ([ADR 0002](0002-shared-request-resolver.md#a-default-device-cuda-owner-decision-of-15-december-2026)).* `morphofeature settings --write` writes every default out (a default `cuda` as a comment, ADR 0002), so a run from a compiled file passes all of them but that device, visibly;
-   - **declared keys only:** a key the manifest does not declare is refused, named, before any read. A brick run alone may accept more keys (its own output paths, for example); a brick declares in its manifest every key a pipeline user should set. *Amended 2 December 2026 (owner decision of 2 December 2026, [amendment](#amendment-of-2-december-2026-as-built-in-v0100)): MorphoFeature passes a provider only `common` and the request's section; a key of any other section that is undeclared and at its default is left out, and any other value is refused;*
+   - **declared keys only:** a key the manifest does not declare is refused, named, before any read. A brick run alone may accept more keys (its own output paths, for example); a brick declares in its manifest every key a pipeline user should set. *Amended 2 December 2026 (owner decision of 2 December 2026, [amendment](#amendment-of-2-december-2026-as-built-in-v0100)): MorphoFeature passes a provider only `common` and the request's section; a key of any other section that is undeclared and at its default is left out, and any other value is refused;* *Amended 16 December 2026 (owner decision): except `common.channel_ids`, and the old entry sections until each brick has moved ([ADR 0007 A13](0007-run-folder-entry.md#amendment-of-16-december-2026-a-bricks-channel_ids-through-morphofeature));*
    - inline values override the file;
    - MorphoFeature reads the brick's defaults file from the installed package without importing the brick (`find_spec`, as it finds manifests);
    - the manifest's `settings` block names the file and how a request's section is chosen: `{"defaults": "defaults.toml", "section_by": "feature" | "calibration_unit" | null}`. MorphoEmbed uses `feature` (the model ID). fiberfeatures uses `calibration_unit`: each FOV's calibration picks `pixels` or `um`, and `length_unit` is not a setting in the file. The brick alone chooses it the same way;
@@ -187,7 +187,9 @@ landed in a section of the brick's choosing:
 | MorphoCoverage | `[common]` (with `[objective]`, `[rare]`, `[calibration]` settable) |
 
 - **What MorphoFeature passes a provider:** only `common` and the request's section (by `section_by`). A key of any other
-  section that is undeclared and at its default is left out; any other value is refused.
+  section that is undeclared and at its default is left out; any other value is refused. *MorphoFeature as built differs
+  (it leaves out and lists every key of such a section); [ADR 0007 A13](0007-run-folder-entry.md#amendment-of-16-december-2026-a-bricks-channel_ids-through-morphofeature),
+  accepted 16 December 2026, makes that the rule for the old entry sections until each brick has moved.*
 - **MorphoRelate (row 5).** Row 5 said that only `[analysis]` becomes settings and that `[input]`/`[output]` stay its
   project file. As built, the project-file CLI is removed in v0.10.0, and `[input]`/`[output]` are settings sections of
   the entry.
@@ -214,7 +216,7 @@ next minor, by one `[entry]` section.
   2. the defaults file equals the configuration dataclass (one source; the copies are held equal by tests);
   3. every manifest `default` equals the defaults file;
   4. load, save, load again, then `request_parameters`: the same parameters as the brick computes alone;
-  5. through MorphoFeature: the same parameters as the brick alone with the same file, an undeclared key refused, and a default that is in no file not passed.
+  5. through MorphoFeature: the same parameters as the brick alone with the same file, an undeclared key refused, and a default that is in no file not passed. *Amended 16 December 2026 (owner decision): `common.channel_ids` is the exception ([ADR 0007 A13](0007-run-folder-entry.md#amendment-of-16-december-2026-a-bricks-channel_ids-through-morphofeature)).*
 
 ## Alternatives considered
 - **The machinery in preprocessing:** rejected. normalization is below preprocessing, CellPatcher and MorphoCoverage do not depend on it, and its releases are the heaviest.
