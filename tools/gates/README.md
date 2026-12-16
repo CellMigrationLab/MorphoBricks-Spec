@@ -239,7 +239,11 @@ it with `--lower-baseline`), so the baseline always equals the code.
   its file at any depth, **calls** one of **that route's own** callables: its `[route_callables]` entry, its
   row's `callables` or the target of its `pyproject.toml` script or entry point (or hands it to a call,
   `cli_refusal(main, argv)`), starts its script in a `subprocess` call with a literal argument list
-  (`["toy", ...]`, `[sys.executable, "-m", "toy.cli", ...]`), or, for a notebook, names the notebook's file.
+  (`["toy", ...]`, `[sys.executable, "-m", "toy.cli", ...]`; `-m` counts only as the interpreter's first option
+  after `-I`, `-u`, `-X dev` and the like, never after `-c` or a script, nor for another program), or, for a
+  notebook, names the notebook's file. Only code that can run counts: not a branch a literal condition
+  excludes, code after a `return`/`raise`/`pytest.skip`, a loop over a literal empty collection, an operand
+  `False and` skips or the handlers of a `try` whose body is `pass` (ChatGPT review cc).
   Another route's callable does not count: a Python-only test does not run the CLI or a notebook row (Spec
   issue 109). A reference is not
   a call (`assert main` runs nothing), and `subprocess.run` does not reach a route called `run`. Each declared
@@ -257,7 +261,10 @@ it with `--lower-baseline`), so the baseline always equals the code.
   `suppress` of an `AssertionError` (directly, through a name, a walrus, a tuple target, a class attribute
   or `self.X` set in `setUp`, an attribute only when every binding of it is one; the class and its set-up
   are read for this only, not for `Volatile(files=...)`, and bind only `self.X`, never a bare name); an `except` that catches it without raising again; a `finally` that returns,
-  breaks or continues; a branch a literal condition excludes; a lambda (Spec issues 109, 112).
+  breaks or continues (it swallows the failures of the body, the handlers and the `else`); a branch a literal
+  condition excludes; a `for` over a literal empty collection; an operand a literal one short-circuits
+  (`False and check(o)`, `True or check(o)`); the handlers of a `try` whose body is `pass` only, and the
+  `else` of one whose body always leaves; a lambda (Spec issues 109, 112; ChatGPT review cc).
   **G14 limits (left to review):** a neutraliser applied indirectly (`ExitStack.enter_context(raises(...))`, a
   file-local `@contextmanager` that wraps `raises`); a dead condition that depends on run-time values
   (`if os.environ.get(...)`); a named result mutated before its assert (`d.clear()`, `d[:] = []`); a rebound
@@ -276,7 +283,9 @@ it with `--lower-baseline`), so the baseline always equals the code.
   and `setup_class` are followed) is not seen, and the test counts. G14 does not prove the routes had the same input.
   **G10 limits:** a route callable is matched by its bare name (a file-local `def main` counts as the CLI); a
   callable the test monkeypatches still counts; a notebook named but not executed counts, and one found by
-  `glob("*.ipynb")` does not; a CLI test that only runs `--help` counts; a command line built outside the
+  `glob("*.ipynb")` does not; a CLI test that only runs `--help` counts; a route run in code whose reachability
+  depends on run-time values (`if os.environ.get(...)`), or a `try` handler reached only when a call raises,
+  counts; a command line built outside the
   `subprocess` call, or run with `shell=True`, is not read; a refusal counts on a route when one test of the
   refusal runs the route and names the code, even in different places. **G1 limits:** the JUnit report is not
   bound to a commit (CI must write it in the same job, on the same checkout), and a parametrized test some of
