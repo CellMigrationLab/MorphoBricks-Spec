@@ -1262,6 +1262,19 @@ Every other value is **not newer**: a lower number, and one that is not a versio
   folder.
   Alternative: `run` only warns, and replaces it.
 
+  **Answered by the owner on 16 December 2026: yes** (preprocessing Stable 2, roadmap decision 9). The rule:
+  - `run`, its plan and the mask step refuse an output folder whose run manifest is newer, before anything is read or
+    written, not even the lock. Newer is the definition above for `manifest_version`, **or** a recorded
+    `versions["morphobricks-preprocessing"]` above the installed release, both compared as PEP 440 public versions (the
+    local label left out). Only these two keys are read, so a manifest of a later version is understood.
+  - A release that cannot be compared (missing, not normalized PEP 440, `0.0.0+unknown` from an uninstalled source
+    checkout, on either side) is **not newer**: the run goes on as before, and a warning is logged.
+  - The refusal is the run's own issue `run_folder_newer` (not a `RUN_FOLDER_*` reader error): one line naming the
+    folder, the release and manifest version that made the run and the installed release; the fix is to use that
+    release or a later one (the current release of the tool in use), or a new output folder.
+  - Commands that do not replace a run (`check`, `describe`, `declare-masks`, `calibrate`, `tissue-mask`, `convert`) and
+    the readers are unchanged.
+
 ### Releases already published
 
 v0.10.0 and v0.10.1 keep the old advice. v0.10.1 replaces a newer run, as tried above. The amendment protects from the next release on: that
@@ -1285,7 +1298,7 @@ Read at the releases of the v0.10 wave and on main, 16 December 2026 (not run).
 
 | Repository | The text or its test today | Change |
 |---|---|---|
-| morphobricks-preprocessing | the constructor `run_folder_errors.run_folder_version`; tests `test_run_folder_errors.py`, `test_manifest_version.py`, `test_convert_integrity.py`, `test_run_inputs_stopped.py`; contract §21 | the messages, one test for each row and one for Q-A14 |
+| morphobricks-preprocessing | the constructor `run_folder_errors.run_folder_version`; tests `test_run_folder_errors.py`, `test_manifest_version.py`, `test_convert_integrity.py`, `test_run_inputs_stopped.py`; contract §21 | the messages, one test for each row and one for Q-A14 (Q-A14 done: preprocessing PR #747) |
 | MorphoFeature | `tests/test_earlier_runs_refused.py` compares with preprocessing's text, then looks for "this one reads 6", "nothing is converted" and "Run preprocessing {release} again" on a version 4 manifest | the versions read; the rest stays true. Its own sentence for a changed pin (`run_verification.read_versions`) agrees with A14 |
 | CellPatcher | the notebook and `docs/advanced/normalization.md` explain the code; the notebook says "a run written by an older preprocessing version" and to run preprocessing | both cases in the notebook. Its tests check the code and that the text is unchanged |
 | fiberfeatures | `docs/advanced/results/outputs-and-quality-control.md`: "Recreate the run with a compatible preprocessing version" | both cases. Its test checks code, `reason` and `paths` only |
@@ -1305,7 +1318,7 @@ holds the code, not the text.
 | A14b | A run manifest below the lowest read; and one whose version is not a whole number | The second message. After running again as it says, the description is byte-identical |
 | A14c | A readable version 5 manifest with its version 5 table | The third message. After running again with nothing stated, exclusions, bins and masks are kept |
 | A14d | A conversion record and a run report, one version above and one below | The first message for each above; the fourth and the second below |
-| A14e | `run` and its plan into the folder of A14a (if Q-A14 is accepted) | Refused before anything is read; every file in the folder is byte-identical |
+| A14e | `run`, its plan and the mask step into the folder of A14a, and into one whose recorded preprocessing release is above the installed one (Q-A14, accepted 16 December 2026) | `run_folder_newer` before anything is read; every file in the folder is byte-identical. The same or an older release, and one that cannot be compared, go on |
 | A14f | Each brick that opens a run folder, given A14a | The same code and the same `str()` |
 
 ## Open questions for the owner
