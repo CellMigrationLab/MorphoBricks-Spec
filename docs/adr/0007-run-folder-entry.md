@@ -1337,8 +1337,8 @@ The message helps only who opens the folder; without this, `run` replaces a newe
 - **Newer** is the `manifest_version` only, as defined above. A later preprocessing release recorded in the manifest, with
   the same `manifest_version`, is not newer.
 - The refusal is `RUN_FOLDER_VERSION` with the first message above (newer, any file), not an issue of its own.
-- Commands that do not replace a run (`check`, `describe`, `declare-masks`, `calibrate`, `tissue-mask`, `convert`) and
-  the readers are unchanged.
+- Commands that do not replace a run (`check`, `describe`, `declare-masks`, `calibrate`, `tissue-mask`, `convert`) are
+  unchanged, and the readers get no new refusal (their messages are A14's).
 - Implementation: preprocessing PR [#747](https://github.com/CellMigrationLab/morphobricks-preprocessing/pull/747) (not merged yet).
 
 ### Releases already published
