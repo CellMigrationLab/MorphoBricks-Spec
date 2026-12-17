@@ -40,8 +40,10 @@
   It is not implemented yet.
   Amended on 15 December 2026 by [ADR 0017](0017-unpaired-design.md) (accepted by the owner that day): the
   [closed list](#spec-defaults-closed-list) of Spec defaults gains `design = "paired"`.
-  **Proposed** on 16 December 2026, not in force: `RUN_FOLDER_VERSION` gives a newer run and an older one their own
-  advice ([A14](#amendment-of-16-december-2026-proposed-a-run-of-another-version-says-what-to-do)).
+  Amended on 16 December 2026 by the owner decision of that day (proposed 15 December, PR #137): a brick's
+  `channel_ids` through MorphoFeature ([A13](#amendment-of-16-december-2026-a-bricks-channel_ids-through-morphofeature)).
+  Amended on 17 December 2026 by the owner decision of that day (proposed 16 December, PR #138): `RUN_FOLDER_VERSION`
+  gives a newer run and an older one their own advice ([A14](#amendment-of-16-december-2026-a-run-of-another-version-says-what-to-do)).
 - **Amends:** nothing normative of experiment-v1, ADR 0001, ADR 0002, ADR 0004 or ADR 0005. It adds
   one row to the [conformance plan](../conformance-plan.md) §4 ("Run-folder entry"). No fixture,
   golden or validator changes (`python -I tools/audit/refval.py fixtures .` unchanged): the entry
@@ -119,7 +121,8 @@ MorphoBricks-Spec issues that hold the owner decisions cited in the status and i
 | E7 Orchestrator | MorphoObjects' and MorphoEmbed's own entries meet E1-E6 | [E7](#conformance-tests), [R1](#r1-every-analysis-brick-has-its-own-entry-d1) | revised by R1 |
 | E8 Coverage | Record with `run_folder.plane_histograms` `{}`; a mismatched export is `coverage_export_malformed` | [E8](#conformance-tests), [A9](#a9-morphocoverage-on-a-feature-output-e8) | amended by A9 |
 | T1-T13 MorphoCoverage on any feature table | In force; T1-T12 implemented in MorphoCoverage v0.3.0; T13 implemented on fiberfeatures main (12 December 2026, unreleased): `fiberfeatures run` writes `fovs.csv` and its `features.csv` → `morphocoverage run` round trip runs in its tests | [amendment of 5 December 2026](#amendment-of-5-december-2026-proposed-morphocoverage-on-any-feature-table), [T13](#t13-conformance-and-migration) | accepted 6 December 2026 (owner decision); T13 partial: owner decision 37 of 7 December 2026 |
-| A14 `RUN_FOLDER_VERSION` for a newer and an older run | A newer run: update first, do not run into its folder. An older one: run again, with what is kept and what must be given again | [amendment of 16 December 2026](#amendment-of-16-december-2026-proposed-a-run-of-another-version-says-what-to-do) | **proposed**, not in force; Q-A14 answered yes (owner, Q15 of 16 December 2026) |
+| A13 A brick's `channel_ids` through MorphoFeature | Accepted in `common`, not passed, listed; only the requests' channels are measured, and a difference is said once | [amendment of 16 December 2026](#amendment-of-16-december-2026-a-bricks-channel_ids-through-morphofeature) | accepted 16 December 2026 (owner decision); MorphoFeature change pending |
+| A14 `RUN_FOLDER_VERSION` for a newer and an older run | A newer run: update first, do not run into its folder. An older one: run again, with what is kept and what must be given again | [amendment of 16 December 2026](#amendment-of-16-december-2026-a-run-of-another-version-says-what-to-do) | accepted 17 December 2026 (owner decision; Q-A14: `run` refuses a newer manifest); implementation pending (preprocessing #747) |
 
 ## Context
 
@@ -293,7 +296,7 @@ raises `RUN_FOLDER_STALE` after the open, when a brick reads a file that changed
 | `RUN_FOLDER_REPORT_UNREADABLE` | no `run_manifest.json`, and the report cannot be read (not UTF-8, not JSON, a key given twice, `NaN`), is not of the shape report version 1 writes, says the run stopped without recording an error, or is of another `report_version`. **Shipped** (`RunReportUnreadableError`, with `path`, preprocessing PR #324); from preprocessing v0.10.0 a report of another version is `RUN_FOLDER_VERSION` instead ([R3](#r3-open-question-8-a-run-report-of-another-version)) | preprocessing's text, unchanged (`run_inputs_stopped.py:80-86, 175-182` at `1b2adc3`): `RUN_FOLDER_REPORT_UNREADABLE: {path} cannot be read as a preprocessing run report: {why}. ...` or, for another version, `RUN_FOLDER_REPORT_UNREADABLE: {path} is report version {found}; this preprocessing reads report version {expected}, ...` |
 | `A_DESCRIPTION_REQUIRED` | no published description (existing, ADR 0002 AR10, AR11) | today's message, unchanged (preprocessing `required_description.py:42-47` and `FIX`) |
 | `A_DRAFT_REFUSED` | an unconfirmed repeat (existing, experiment-v1 §8) | today's message, unchanged |
-| `RUN_FOLDER_VERSION` | the run manifest, histogram table or conversion record is of a version this preprocessing does not read (and, from preprocessing v0.10.0, the run report, [R3](#r3-open-question-8-a-run-report-of-another-version)). *Amended 1 December 2026 (owner decision 10, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)): an older run-manifest version stays readable, not refused ([ADR 0002](0002-shared-request-resolver.md) AR11 (7)); bounded 13 December 2026 to versions 5 and later; versions 1–4, which preprocessing had refused since v0.6.0, stay refused ([#125](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/125)); a version 5 histogram table is still refused (ADR 0008 PQ7)*. *Proposed 16 December 2026, not in force: other messages ([A14](#amendment-of-16-december-2026-proposed-a-run-of-another-version-says-what-to-do))* | `RUN_FOLDER_VERSION: {path} was written by another preprocessing ({what} version {found}; this one reads {expected}). Run preprocessing {release} again into the same output folder; nothing is converted. Nothing was read or written.` |
+| `RUN_FOLDER_VERSION` | the run manifest, histogram table or conversion record is of a version this preprocessing does not read (and, from preprocessing v0.10.0, the run report, [R3](#r3-open-question-8-a-run-report-of-another-version)). *Amended 1 December 2026 (owner decision 10, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)): an older run-manifest version stays readable, not refused ([ADR 0002](0002-shared-request-resolver.md) AR11 (7)); bounded 13 December 2026 to versions 5 and later; versions 1–4, which preprocessing had refused since v0.6.0, stay refused ([#125](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/125)); a version 5 histogram table is still refused (ADR 0008 PQ7)*. *Amended 17 December 2026 (owner decision): the message depends on the case ([A14](#amendment-of-16-december-2026-a-run-of-another-version-says-what-to-do))* | `RUN_FOLDER_VERSION: {path} was written by another preprocessing ({what} version {found}; this one reads {expected}). Run preprocessing {release} again into the same output folder; nothing is converted. Nothing was read or written.` |
 | `RUN_FOLDER_STALE` | a file the run recorded (histogram table, design, calibration, description, conversion record, an image, a mask) changed, was added (`calibration.csv`) or is gone since the run. *Amended 1 December 2026 ([#84](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/84#issuecomment-7303418261)): the error carries the files in `paths` and how they differ in `reason` and `reasons` ([stale reasons](#stale-reasons))* | `RUN_FOLDER_STALE: {n} file(s) the run recorded changed or are gone since the run: {first 10, then ", and k more"}. Run preprocessing again (and the mask step when a mask changed). Nothing was read or written.` |
 | `RUN_FOLDER_CONTENT_NOT_RECORDED` | content verification is asked (`RunInputs.open(..., verify_content=True)`) of a run whose manifest records no content SHA-256 (the run had `verify_content` off); raised before any image is checked; `paths` is the run folder. *Added 1 December 2026 ([#84](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/84#issuecomment-7303418261)); it replaces MorphoFeature's own `SOURCE_CONTENT_NOT_RECORDED`* | `RUN_FOLDER_CONTENT_NOT_RECORDED: {path} recorded no content hashes (the run had verify_content off), so its images' content cannot be checked. Run preprocessing again with verify_content on, or open it without content verification (verify_content=False or None). Nothing was read or written.` |
 | `RUN_FOLDER_MOVED` | every recorded image is missing at the recorded experiment root (or every mask at the masks root) | `RUN_FOLDER_MOVED: none of the {n} images the run recorded is in {root}. If the experiment folder was moved, give where it is now (experiment_root / --experiment-root; masks_root / --masks-root for the masks folder). Nothing was read or written.` |
@@ -677,7 +680,7 @@ reader added later joins the helper in the same PR. "0 reads" means 0 counted ca
 | E4 Asked once | A call without choices gives one `ENTRY_CHOICE_MISSING` naming every choice with no Spec default (provider options excepted, E2); `--write-choices` then `--choices` reproduces E3; `choices_from=<output>` reproduces it again |
 | E5 No hidden default | Every `default` of the declaration is on a field whose `name`, `type` and value are a row of the closed list, with its citation; the field-by-field inventory test passes (every configuration field, CLI flag and manifest entry declared or refused); a run given only the required choices records every other one as `spec_default`, `notebook_default` or `fixed` |
 | E6 Rerun | A second identical call reuses (0 reads, no write, `reused = true`); one changed choice is `ENTRY_OUTPUT_EXISTS` naming it (another `fov_subset` included: its `scope_digest` differs); so is each of: a changed version of a library in the identity, a changed `RECORD` digest of a library at the same version, a changed model weight file, another device; a changed file of the brick itself (its `RECORD` unchanged) is found by the per-run hashing (`ENTRY_IDENTITY_UNCERTAIN`), and the run hashes no library file one by one (a spy on the hashing counts only the brick's files); a changed output file, an extra file or a link in the output is `ENTRY_OUTPUT_INCOMPLETE`; an editable install, an installed file of the brick that differs from its `RECORD` hash, and a moved experiment folder whose content was not verified are `ENTRY_IDENTITY_UNCERTAIN`; a moved, content-verified folder with equal content is reused; changed image content is refused at step 2 (`RUN_FOLDER_STALE`, `reason` `content`); provider checks run before reuse (a missing weight file refuses even when an equal output exists); two concurrent calls for one output publish exactly one output, the other reuses or refuses, and no staging folder is left. *Amended 1 December 2026 (owner decision 3, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858); ADR 0004 EW9): another thread setting left this list; the thread count is recorded in the run record but is not identity.* *Amended 4 December 2026 (owner decision of 4 December 2026, [A10-A12](#amendment-of-4-december-2026-the-code-identity-in-v0101)): with `setuptools` installed without a `RECORD` (as conda installs it), a second identical call reuses, and the record's libraries list none of `pip`, `setuptools` and `wheel` unless the brick passes it as a library, in which case it is identified (and, without a `RECORD`, uncertain); another library of the identity without a `RECORD`, or editable, gives a first run that writes its output and warns with the reason and the fix, then `ENTRY_IDENTITY_UNCERTAIN` on the next call, whose fix names that library when the brick is a released install.* |
-| E7 Orchestrator | MorphoFeature checks each brick's settings against that brick's declaration (one wrong name or value refused per brick, before any read). **Revised 30 November 2026:** MorphoObjects' and MorphoEmbed's own entries meet E1-E6; E3 for each compares its tables with the same provider's tables in a MorphoFeature run with the same settings ([revision of 30 November 2026](#revision-of-30-november-2026), R1), and MorphoEmbed's fitted values are byte-identical on both routes ([ADR 0012](0012-run-level-fits-and-patch-sets.md) T7) |
+| E7 Orchestrator | MorphoFeature checks each brick's settings against that brick's declaration (one wrong name or value refused per brick, before any read). **Revised 30 November 2026:** MorphoObjects' and MorphoEmbed's own entries meet E1-E6; E3 for each compares its tables with the same provider's tables in a MorphoFeature run with the same settings ([revision of 30 November 2026](#revision-of-30-november-2026), R1), and MorphoEmbed's fitted values are byte-identical on both routes ([ADR 0012](0012-run-level-fits-and-patch-sets.md) T7). *Amended 16 December 2026 (owner decision, A13): rows [A13a-A13f](#amendment-of-16-december-2026-a-bricks-channel_ids-through-morphofeature)* |
 | E8 Coverage | MorphoCoverage given a feature output computes from its tables alone: it imports no normalization or preprocessing module (an import scan of its package and its declared dependencies unchanged) and opens no run folder; the `ENTRY_*` texts it raises equal preprocessing's constructors (Q11) (in its test environment only); a malformed export, a description block that does not fit the tables, or results of two acquisitions are refused with its own codes before anything is computed; a run folder given in place of a feature output is refused by the same structure checks; E4-E6 apply to its own output. *Amended 2 December 2026 (owner decision of 2 December 2026, [A9](#a9-morphocoverage-on-a-feature-output-e8)): its record has `run_folder.plane_histograms` `{}` and preprocessing's `check_entry_record` accepts it; an export whose tables differ from the digests of MorphoFeature's `run_manifest.json` is `coverage_export_malformed` before any value is read* |
 
 ## Migration per brick (J2)
@@ -991,6 +994,7 @@ Every brick's entry exits `3` when its output is written and some image failed; 
   itself stays preprocessing's `border_labels` ([ADR 0012](0012-run-level-fits-and-patch-sets.md) FP9).
 - **What it passes to a provider:** only `common` and the request's section (by `section_by`); see
   [ADR 0011](0011-brick-settings.md#amendment-of-2-december-2026-as-built-in-v0100).
+- *Amended 16 December 2026 (owner decision): a brick's `common.channel_ids` ([A13](#amendment-of-16-december-2026-a-bricks-channel_ids-through-morphofeature)).*
 
 ### A8. A user-fitted model in `brick.weights`
 
@@ -1170,7 +1174,7 @@ is not required by this amendment.
 ### T9. Record and identity
 
 The input identity is the SHA-256 of each file read, with the `[table]` settings among the recorded choices
-(RE10). `run_folder` holds those digests and `plane_histograms` `{}`, as in A9; `source` holds the table's path
+(RE10). *Amended 16 December 2026: those settings are in `[entry]` ([ADR 0013](0013-one-entry-settings-section.md#amendment-of-16-december-2026-the-placements-of-this-release)).* `run_folder` holds those digests and `plane_histograms` `{}`, as in A9; `source` holds the table's path
 (information only). A table has no producer manifest, so no digest is verified against one: its provenance is the
 user's, and the record says so (`input_kind = "feature_table"`).
 
@@ -1211,10 +1215,80 @@ table**".
   processed or valid-empty field, failed and excluded images left out, so fields without observations count; `table.fovs`
   names it. A fiberfeatures change, listed in [T13](#t13-conformance-and-migration).
 
-## Amendment of 16 December 2026 (proposed): a run of another version says what to do
+## Amendment of 16 December 2026: a brick's `channel_ids` through MorphoFeature
 
-***Proposed** 16 December 2026, for the owner's decision. Not in force: until the owner decides, the message of the
-[run-folder family](#the-run-folder-family-built-by-preprocessing) stays fixed as it is.*
+***Accepted** by the owner on 16 December 2026 (proposed 15 December 2026, [PR #137](https://github.com/CellMigrationLab/MorphoBricks-Spec/pull/137)).
+The owner's decision: a tool measures only the channels it is asked for, and says so. MorphoFeature implements this section;
+the bricks' own changes (`channel_ids` in `[common]`, `channels` renamed) are [ADR 0013's amendment of 16 December 2026](0013-one-entry-settings-section.md#amendment-of-16-december-2026-the-placements-of-this-release).*
+
+**The problem.** [ADR 0013](0013-one-entry-settings-section.md) puts `channel_ids` in a brick's `[common]`, and its owner
+answer 2 says that MorphoFeature passes the shared keys to providers with the rest of `common`. No provider declares
+`channel_ids`: through MorphoFeature each request names its channels. [ADR 0011](0011-brick-settings.md#through-morphofeature)
+item 2 refuses a key the provider's manifest does not declare. So a settings file made for a brick alone, with its channels
+in `[common]`, is refused by MorphoFeature, and one file can no longer serve both. The only exception today is
+`keep_border_objects` ([A7](#a7-morphofeature)), whose rule does not change.
+
+**What MorphoFeature does today.** ADR 0011's amendment of 2 December 2026 says that a key of a section other than `common` and
+the request's is left out when it is undeclared and at its default, and that any other value is refused. MorphoFeature
+differs: as released (v0.9.0), it leaves out every key of such a section, whatever its value, and lists it in `not_passed`. A
+fiberfeatures file with `[run] channel_ids = ["DNA"]` is therefore accepted today, with no message when the requests use
+other channels.
+
+### A13. A brick's `channel_ids` through MorphoFeature
+
+- **The requests name the channels.** A brick's `common.channel_ids` is the choice of the brick's own entry. MorphoFeature
+  accepts it, does not pass it to the provider, and lists it in `not_passed`.
+- **A difference is said.** When it differs from the channels of that brick's requests, `check` and `run` each say so once
+  for the brick, in plain words, with both lists. For example: `fiberfeatures: its settings name the channels DNA and COL1,
+  but this run's requests use DNA. The requests decide, so only DNA is used.` It is not a refusal, and no value changes.
+- **What is compared.** The set of channel IDs the file names, with the set of channel IDs that all of the brick's
+  requests read, object and patch requests together. The order does not count. `"all"`, where a brick's entry accepts it,
+  means **every channel of the run**.
+- **A provider that declares `channel_ids`** as a parameter receives it like any other declared key of `common`.
+- **The old section names, until the bricks have moved** (ADR 0013, Migration):
+  - A key of a brick's old entry section (`[run]`, `[objects]`, `[input]`, `[output]`) is left out and listed in `not_passed`,
+    whatever its value, as MorphoFeature does today. For these sections this replaces ADR 0011's "any other value is refused". A `device`
+    there is the exception: it is never ignored ([ADR 0002](0002-shared-request-resolver.md) AR9).
+  - A `channel_ids` in an old section (fiberfeatures' `[run]`) follows the first three rules above: a difference is said.
+    A channel list under another name (`channels` in MorphoObjects, MorphoEmbed and MorphoRelate, before their move) is only
+    listed. These three bricks rename it `channel_ids` and put it in `[common]` with their move (owner decision of
+    16 December 2026, [ADR 0013](0013-one-entry-settings-section.md#amendment-of-16-december-2026-the-placements-of-this-release)).
+  - This ends for a brick with the release that moves its keys: the old section is then unknown and refused. When every brick has
+    moved, ADR 0013's last migration step applies, and MorphoFeature refuses every section that is not `common`, the
+    request's or `entry`.
+
+### Alternative considered: refuse a different list
+
+MorphoFeature could refuse a brick's `common.channel_ids` that differs from its requests' channels, as it does for
+`keep_border_objects`. Nothing written in a file would then go unused, but a file made for the brick alone would often have to be edited
+before MorphoFeature accepts it. Rejected by the owner on 16 December 2026.
+
+**Why A13.** A request may use fewer channels on purpose, for example one feature on
+one channel of three, so a difference is often not a mistake. `keep_border_objects` is different: it is one setting of the
+whole run, so two values contradict each other. The cost of A13 is that a person may miss the message; `not_passed` in the
+run record still lists the key.
+
+### Conformance of A13 (rows of E7)
+
+| Row | Assertion |
+|---|---|
+| A13a Accepted | A brick's file with `common.channel_ids` equal to its requests' channels is accepted; the key is in `not_passed`, the provider does not receive it, nothing is said, and the tables are byte-identical to those of the same run without the key |
+| A13b A difference | With another list: the same tables, and one message for the brick in `check` and one in `run`, naming the file's channels and the channels used. With object and patch requests of the brick there is still one message |
+| A13c What is compared | The same channels in another order: nothing is said. `"all"`: nothing is said when the brick's requests use every channel of the run, otherwise the message names every channel of the run as the file's |
+| A13d A provider that declares it | It receives `channel_ids`, and the key is not in `not_passed` |
+| A13e An old section | `[run] channel_ids` before the brick's move: as A13a and A13b. Another key there, not at its default: accepted and listed. After the brick's move: the section is refused as unknown |
+| A13f Unchanged | Any other undeclared key of `common`, not at its default, is refused and named; `keep_border_objects` as in A7 |
+
+### Owner decision of 16 December 2026
+
+The question was: when a brick's settings file names other channels than the requests of the MorphoFeature run, use the
+requests' channels and say so (A13), or refuse the file until both agree (the alternative)? **Answer: A13.** A tool measures only
+the channels asked for, and says so.
+
+## Amendment of 16 December 2026: a run of another version says what to do
+
+***Accepted** by the owner on 17 December 2026 (proposed 16 December 2026, [PR #138](https://github.com/CellMigrationLab/MorphoBricks-Spec/pull/138)).
+Its messages replace the fixed message of `RUN_FOLDER_VERSION` in the [run-folder family](#the-run-folder-family-built-by-preprocessing).*
 
 **The problem.** `RUN_FOLDER_VERSION` has one message for every other version: "Run preprocessing {release} again into the
 same output folder". For a run that is **newer** than the installed preprocessing this is harmful: whoever follows it
@@ -1254,27 +1328,18 @@ Every other value is **not newer**: a lower number, and one that is not a versio
   copies (`conversion_record_unreadable`) and says to convert again. Today's message contradicts it.
 - Bricks pass the message on unchanged, as before.
 
-**Question for the owner.**
+**Q-A14. Should the run itself refuse? Owner answer: yes** (Q15 of 16 December 2026, details 17 December 2026;
+[preprocessing roadmap, owner decision 9](https://github.com/CellMigrationLab/morphobricks-preprocessing/blob/main/docs/developer/roadmap.md#owner-decisions)).
+The message helps only who opens the folder; without this, `run` replaces a newer run without asking.
 
-- **Q-A14. Should the run itself refuse?** The message helps only who opens the folder. Preprocessing's `run` replaces a newer
-  run without asking, whoever starts it. *Recommended: yes.* `run` and its plan refuse an output folder whose run manifest is
-  newer, before anything is read or written, with the first message above. The user updates, or chooses another output
-  folder.
-  Alternative: `run` only warns, and replaces it.
-
-  **Owner answer: yes** (Q15 of 16 December 2026; [preprocessing roadmap, owner decision 9](https://github.com/CellMigrationLab/morphobricks-preprocessing/blob/main/docs/developer/roadmap.md#owner-decisions)). This
-  amendment stays **proposed**, not in force, until the owner accepts it; the wording below is the proposed rule:
-  - `run`, its plan and the mask step refuse an output folder whose run manifest is newer (the definition above for
-    `manifest_version`), before anything is read or written, not even the lock.
-  - *Open, for the owner:* whether a recorded `versions["morphobricks-preprocessing"]` above the installed release, with
-    the same `manifest_version`, is newer too (compared as PEP 440 public versions, the local label left out; a release
-    that cannot be compared, such as `0.0.0+unknown`, is not newer and only logged). It also refuses a run of a later
-    patch release, which matters where bricks pin different preprocessing releases.
-  - *Open, for the owner:* whether the refusal is the run's own issue (`run_folder_newer`, one line naming both versions
-    and the fix: that version or a new output folder) or `RUN_FOLDER_VERSION` with the first message above.
-  - Commands that do not replace a run (`check`, `describe`, `declare-masks`, `calibrate`, `tissue-mask`, `convert`) and
-    the readers are unchanged.
-  - A draft implementation is preprocessing PR #747 (not merged).
+- `run`, its plan and the mask step refuse an output folder whose run manifest is newer, before anything is read or
+  written, not even the lock.
+- **Newer** is the `manifest_version` only, as defined above. A later preprocessing release recorded in the manifest, with
+  the same `manifest_version`, is not newer.
+- The refusal is `RUN_FOLDER_VERSION` with the first message above (newer, any file), not an issue of its own.
+- Commands that do not replace a run (`check`, `describe`, `declare-masks`, `calibrate`, `tissue-mask`, `convert`) and
+  the readers are unchanged.
+- Implementation: preprocessing PR [#747](https://github.com/CellMigrationLab/morphobricks-preprocessing/pull/747) (not merged yet).
 
 ### Releases already published
 
@@ -1299,7 +1364,7 @@ Read at the releases of the v0.10 wave and on main, 16 December 2026 (not run).
 
 | Repository | The text or its test today | Change |
 |---|---|---|
-| morphobricks-preprocessing | the constructor `run_folder_errors.run_folder_version`; tests `test_run_folder_errors.py`, `test_manifest_version.py`, `test_convert_integrity.py`, `test_run_inputs_stopped.py`; contract §21 | the messages, one test for each row and one for Q-A14 (Q-A14: draft preprocessing PR #747) |
+| morphobricks-preprocessing | the constructor `run_folder_errors.run_folder_version`; tests `test_run_folder_errors.py`, `test_manifest_version.py`, `test_convert_integrity.py`, `test_run_inputs_stopped.py`; contract §21 | the messages, one test for each row and one for Q-A14 (Q-A14: preprocessing PR #747) |
 | MorphoFeature | `tests/test_earlier_runs_refused.py` compares with preprocessing's text, then looks for "this one reads 6", "nothing is converted" and "Run preprocessing {release} again" on a version 4 manifest | the versions read; the rest stays true. Its own sentence for a changed pin (`run_verification.read_versions`) agrees with A14 |
 | CellPatcher | the notebook and `docs/advanced/normalization.md` explain the code; the notebook says "a run written by an older preprocessing version" and to run preprocessing | both cases in the notebook. Its tests check the code and that the text is unchanged |
 | fiberfeatures | `docs/advanced/results/outputs-and-quality-control.md`: "Recreate the run with a compatible preprocessing version" | both cases. Its test checks code, `reason` and `paths` only |
@@ -1311,7 +1376,7 @@ Read at the releases of the v0.10 wave and on main, 16 December 2026 (not run).
 Each brick changes in the pull request that moves its preprocessing pin. The vendored `refusal_codes.toml` does not change: it
 holds the code, not the text.
 
-### Conformance (E2, to be added when accepted)
+### Conformance (rows of E2)
 
 | Row | Case | Expected |
 |---|---|---|
@@ -1319,7 +1384,7 @@ holds the code, not the text.
 | A14b | A run manifest below the lowest read; and one whose version is not a whole number | The second message. After running again as it says, the description is byte-identical |
 | A14c | A readable version 5 manifest with its version 5 table | The third message. After running again with nothing stated, exclusions, bins and masks are kept |
 | A14d | A conversion record and a run report, one version above and one below | The first message for each above; the fourth and the second below |
-| A14e | `run`, its plan and the mask step into the folder of A14a (Q-A14: owner answer yes, Q15 of 16 December 2026) | Refused before anything is read; every file in the folder is byte-identical |
+| A14e | `run`, its plan and the mask step into the folder of A14a (Q-A14) | Refused before anything is read; every file in the folder is byte-identical |
 | A14f | Each brick that opens a run folder, given A14a | The same code and the same `str()` |
 
 ## Open questions for the owner
