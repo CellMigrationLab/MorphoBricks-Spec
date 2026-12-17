@@ -119,7 +119,7 @@ MorphoBricks-Spec issues that hold the owner decisions cited in the status and i
 | E7 Orchestrator | MorphoObjects' and MorphoEmbed's own entries meet E1-E6 | [E7](#conformance-tests), [R1](#r1-every-analysis-brick-has-its-own-entry-d1) | revised by R1 |
 | E8 Coverage | Record with `run_folder.plane_histograms` `{}`; a mismatched export is `coverage_export_malformed` | [E8](#conformance-tests), [A9](#a9-morphocoverage-on-a-feature-output-e8) | amended by A9 |
 | T1-T13 MorphoCoverage on any feature table | In force; T1-T12 implemented in MorphoCoverage v0.3.0; T13 implemented on fiberfeatures main (12 December 2026, unreleased): `fiberfeatures run` writes `fovs.csv` and its `features.csv` → `morphocoverage run` round trip runs in its tests | [amendment of 5 December 2026](#amendment-of-5-december-2026-proposed-morphocoverage-on-any-feature-table), [T13](#t13-conformance-and-migration) | accepted 6 December 2026 (owner decision); T13 partial: owner decision 37 of 7 December 2026 |
-| A14 `RUN_FOLDER_VERSION` for a newer and an older run | A newer run: update first, do not run into its folder. An older one: run again, with what is kept and what must be given again | [amendment of 16 December 2026](#amendment-of-16-december-2026-proposed-a-run-of-another-version-says-what-to-do) | **proposed**, not in force |
+| A14 `RUN_FOLDER_VERSION` for a newer and an older run | A newer run: update first, do not run into its folder. An older one: run again, with what is kept and what must be given again | [amendment of 16 December 2026](#amendment-of-16-december-2026-proposed-a-run-of-another-version-says-what-to-do) | **proposed**, not in force; Q-A14 answered yes (owner, Q15 of 16 December 2026) |
 
 ## Context
 
@@ -1262,18 +1262,19 @@ Every other value is **not newer**: a lower number, and one that is not a versio
   folder.
   Alternative: `run` only warns, and replaces it.
 
-  **Answered by the owner on 16 December 2026: yes** (preprocessing Stable 2, roadmap decision 9). The rule:
-  - `run`, its plan and the mask step refuse an output folder whose run manifest is newer, before anything is read or
-    written, not even the lock. Newer is the definition above for `manifest_version`, **or** a recorded
-    `versions["morphobricks-preprocessing"]` above the installed release, both compared as PEP 440 public versions (the
-    local label left out). Only these two keys are read, so a manifest of a later version is understood.
-  - A release that cannot be compared (missing, not normalized PEP 440, `0.0.0+unknown` from an uninstalled source
-    checkout, on either side) is **not newer**: the run goes on as before, and a warning is logged.
-  - The refusal is the run's own issue `run_folder_newer` (not a `RUN_FOLDER_*` reader error): one line naming the
-    folder, the release and manifest version that made the run and the installed release; the fix is to use that
-    release or a later one (the current release of the tool in use), or a new output folder.
+  **Owner answer: yes** (Q15 of 16 December 2026; [preprocessing roadmap, owner decision 9](https://github.com/CellMigrationLab/morphobricks-preprocessing/blob/main/docs/developer/roadmap.md#owner-decisions)). This
+  amendment stays **proposed**, not in force, until the owner accepts it; the wording below is the proposed rule:
+  - `run`, its plan and the mask step refuse an output folder whose run manifest is newer (the definition above for
+    `manifest_version`), before anything is read or written, not even the lock.
+  - *Open, for the owner:* whether a recorded `versions["morphobricks-preprocessing"]` above the installed release, with
+    the same `manifest_version`, is newer too (compared as PEP 440 public versions, the local label left out; a release
+    that cannot be compared, such as `0.0.0+unknown`, is not newer and only logged). It also refuses a run of a later
+    patch release, which matters where bricks pin different preprocessing releases.
+  - *Open, for the owner:* whether the refusal is the run's own issue (`run_folder_newer`, one line naming both versions
+    and the fix: that version or a new output folder) or `RUN_FOLDER_VERSION` with the first message above.
   - Commands that do not replace a run (`check`, `describe`, `declare-masks`, `calibrate`, `tissue-mask`, `convert`) and
     the readers are unchanged.
+  - A draft implementation is preprocessing PR #747 (not merged).
 
 ### Releases already published
 
@@ -1298,7 +1299,7 @@ Read at the releases of the v0.10 wave and on main, 16 December 2026 (not run).
 
 | Repository | The text or its test today | Change |
 |---|---|---|
-| morphobricks-preprocessing | the constructor `run_folder_errors.run_folder_version`; tests `test_run_folder_errors.py`, `test_manifest_version.py`, `test_convert_integrity.py`, `test_run_inputs_stopped.py`; contract §21 | the messages, one test for each row and one for Q-A14 (Q-A14 done: preprocessing PR #747) |
+| morphobricks-preprocessing | the constructor `run_folder_errors.run_folder_version`; tests `test_run_folder_errors.py`, `test_manifest_version.py`, `test_convert_integrity.py`, `test_run_inputs_stopped.py`; contract §21 | the messages, one test for each row and one for Q-A14 (Q-A14: draft preprocessing PR #747) |
 | MorphoFeature | `tests/test_earlier_runs_refused.py` compares with preprocessing's text, then looks for "this one reads 6", "nothing is converted" and "Run preprocessing {release} again" on a version 4 manifest | the versions read; the rest stays true. Its own sentence for a changed pin (`run_verification.read_versions`) agrees with A14 |
 | CellPatcher | the notebook and `docs/advanced/normalization.md` explain the code; the notebook says "a run written by an older preprocessing version" and to run preprocessing | both cases in the notebook. Its tests check the code and that the text is unchanged |
 | fiberfeatures | `docs/advanced/results/outputs-and-quality-control.md`: "Recreate the run with a compatible preprocessing version" | both cases. Its test checks code, `reason` and `paths` only |
@@ -1318,7 +1319,7 @@ holds the code, not the text.
 | A14b | A run manifest below the lowest read; and one whose version is not a whole number | The second message. After running again as it says, the description is byte-identical |
 | A14c | A readable version 5 manifest with its version 5 table | The third message. After running again with nothing stated, exclusions, bins and masks are kept |
 | A14d | A conversion record and a run report, one version above and one below | The first message for each above; the fourth and the second below |
-| A14e | `run`, its plan and the mask step into the folder of A14a, and into one whose recorded preprocessing release is above the installed one (Q-A14, accepted 16 December 2026) | `run_folder_newer` before anything is read; every file in the folder is byte-identical. The same or an older release, and one that cannot be compared, go on |
+| A14e | `run`, its plan and the mask step into the folder of A14a (Q-A14: owner answer yes, Q15 of 16 December 2026) | Refused before anything is read; every file in the folder is byte-identical |
 | A14f | Each brick that opens a run folder, given A14a | The same code and the same `str()` |
 
 ## Open questions for the owner
