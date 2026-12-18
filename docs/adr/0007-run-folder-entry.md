@@ -122,7 +122,7 @@ MorphoBricks-Spec issues that hold the owner decisions cited in the status and i
 | E8 Coverage | Record with `run_folder.plane_histograms` `{}`; a mismatched export is `coverage_export_malformed` | [E8](#conformance-tests), [A9](#a9-morphocoverage-on-a-feature-output-e8) | amended by A9 |
 | T1-T13 MorphoCoverage on any feature table | In force; T1-T12 implemented in MorphoCoverage v0.3.0; T13 implemented on fiberfeatures main (12 December 2026, unreleased): `fiberfeatures run` writes `fovs.csv` and its `features.csv` → `morphocoverage run` round trip runs in its tests | [amendment of 5 December 2026](#amendment-of-5-december-2026-proposed-morphocoverage-on-any-feature-table), [T13](#t13-conformance-and-migration) | accepted 6 December 2026 (owner decision); T13 partial: owner decision 37 of 7 December 2026 |
 | A13 A brick's `channel_ids` through MorphoFeature | Accepted in `common`, not passed, listed; only the requests' channels are measured, and a difference is said once | [amendment of 16 December 2026](#amendment-of-16-december-2026-a-bricks-channel_ids-through-morphofeature) | accepted 16 December 2026 (owner decision); MorphoFeature change pending |
-| A14 `RUN_FOLDER_VERSION` for a newer and an older run | A newer run: update first, do not run into its folder. An older one: run again, with what is kept and what must be given again | [amendment of 16 December 2026](#amendment-of-16-december-2026-a-run-of-another-version-says-what-to-do) | accepted 17 December 2026 (owner decision); implementation pending |
+| A14 `RUN_FOLDER_VERSION` for a newer and an older run | A newer run: update first, do not run into its folder. An older one: run again, with what is kept and what must be given again | [amendment of 16 December 2026](#amendment-of-16-december-2026-a-run-of-another-version-says-what-to-do) | accepted 17 December 2026 (owner decision; Q-A14: `run` refuses a newer manifest); Q-A14 in preprocessing #747 (not merged); the messages pending |
 
 ## Context
 
@@ -1328,13 +1328,20 @@ Every other value is **not newer**: a lower number, and one that is not a versio
   copies (`conversion_record_unreadable`) and says to convert again. Today's message contradicts it.
 - Bricks pass the message on unchanged, as before.
 
-**Question for the owner.**
+**Q-A14. Should the run itself refuse? Owner answer: yes** (Q15 of 16 December 2026, details 17 December 2026;
+[preprocessing roadmap, owner decision 9](https://github.com/CellMigrationLab/morphobricks-preprocessing/blob/main/docs/developer/roadmap.md#owner-decisions)).
+The message helps only who opens the folder; without this, `run` replaces a newer run without asking.
 
-- **Q-A14. Should the run itself refuse?** The message helps only who opens the folder. Preprocessing's `run` replaces a newer
-  run without asking, whoever starts it. *Recommended: yes.* `run` and its plan refuse an output folder whose run manifest is
-  newer, before anything is read or written, with the first message above. The user updates, or chooses another output
-  folder.
-  Alternative: `run` only warns, and replaces it.
+- `run`, its plan and the mask step refuse an output folder whose run manifest is newer, before anything is read or
+  written, not even the lock.
+- **Newer** is the `manifest_version` only, as defined above. A later preprocessing release recorded in the manifest, with
+  the same `manifest_version`, is not newer.
+- The refusal is `RUN_FOLDER_VERSION` with the first message above (newer, any file), not an issue of its own.
+- Commands that do not replace a run (`check`, `describe`, `declare-masks`, `calibrate`, `tissue-mask`, `convert`) are
+  unchanged. The readers (`RunInputs.open` and the bricks) get no new refusal; in #747 they keep today's
+  `RUN_FOLDER_VERSION` message, so only the refusal of `run` and the mask step gives the first message above. The readers'
+  A14 messages are a later change, still pending.
+- Implementation: preprocessing PR [#747](https://github.com/CellMigrationLab/morphobricks-preprocessing/pull/747) (not merged yet).
 
 ### Releases already published
 
@@ -1359,7 +1366,7 @@ Read at the releases of the v0.10 wave and on main, 16 December 2026 (not run).
 
 | Repository | The text or its test today | Change |
 |---|---|---|
-| morphobricks-preprocessing | the constructor `run_folder_errors.run_folder_version`; tests `test_run_folder_errors.py`, `test_manifest_version.py`, `test_convert_integrity.py`, `test_run_inputs_stopped.py`; contract §21 | the messages, one test for each row and one for Q-A14 |
+| morphobricks-preprocessing | the constructor `run_folder_errors.run_folder_version`; tests `test_run_folder_errors.py`, `test_manifest_version.py`, `test_convert_integrity.py`, `test_run_inputs_stopped.py`; contract §21 | the messages, one test for each row and one for Q-A14 (Q-A14: preprocessing PR #747) |
 | MorphoFeature | `tests/test_earlier_runs_refused.py` compares with preprocessing's text, then looks for "this one reads 6", "nothing is converted" and "Run preprocessing {release} again" on a version 4 manifest | the versions read; the rest stays true. Its own sentence for a changed pin (`run_verification.read_versions`) agrees with A14 |
 | CellPatcher | the notebook and `docs/advanced/normalization.md` explain the code; the notebook says "a run written by an older preprocessing version" and to run preprocessing | both cases in the notebook. Its tests check the code and that the text is unchanged |
 | fiberfeatures | `docs/advanced/results/outputs-and-quality-control.md`: "Recreate the run with a compatible preprocessing version" | both cases. Its test checks code, `reason` and `paths` only |
@@ -1379,7 +1386,7 @@ holds the code, not the text.
 | A14b | A run manifest below the lowest read; and one whose version is not a whole number | The second message. After running again as it says, the description is byte-identical |
 | A14c | A readable version 5 manifest with its version 5 table | The third message. After running again with nothing stated, exclusions, bins and masks are kept |
 | A14d | A conversion record and a run report, one version above and one below | The first message for each above; the fourth and the second below |
-| A14e | `run` and its plan into the folder of A14a (if Q-A14 is accepted) | Refused before anything is read; every file in the folder is byte-identical |
+| A14e | `run`, its plan and the mask step into the folder of A14a (Q-A14) | Refused before anything is read; every file in the folder is byte-identical |
 | A14f | Each brick that opens a run folder, given A14a | The same code and the same `str()` |
 
 ## Open questions for the owner
