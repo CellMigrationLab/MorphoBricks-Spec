@@ -12,6 +12,8 @@
   implements histogram schema 6, so fits are version 6 only within this wave; CellPatcher writes the patch catalogue into its export folder, with `window_histograms.csv` beside it.
   Amended on 2 December 2026 by the owner decision of that day ([ADR 0007 A7](0007-run-folder-entry.md#a7-morphofeature)): one
   border rule per run through MorphoFeature (FP9).
+  Amended on 19 December 2026 by an owner decision ([release order](#amendment-19-december-2026-owner-morphocoverage-releases-before-fiberfeatures)):
+  MorphoCoverage is released before fiberfeatures, not last.
 - **Amends:** [ADR 0004](0004-execution-windows.md) EW7 (the `run` scope's fits belong to the bricks that own their
   data, FP2, FP3, FP5); nothing else normative of experiment-v1 or ADRs 0001–0006 or 0008; it adds one item to ADR 0011's migration
   row 2 (CellPatcher's `exclude_border` → `keep_border_objects`, FP9). It is the companion of the
@@ -294,7 +296,7 @@ model forward pass) may differ by thread count.
 6. **Release, in dependency order:** *first a normalization release that implements histogram schema 6
    ([ADR 0008](0008-plane-histograms-v6.md)), which every brick, preprocessing v0.10.0 included, pins (amended 1 December 2026, owner
    decision 9, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279))*; then preprocessing **v0.10.0**, then CellPatcher, then MorphoObjects, MorphoEmbed, MorphoRelate and fiberfeatures, then
-   MorphoFeature, then MorphoCoverage. Each brick replaces its commit pin by the tag in its release commit
+   MorphoFeature, then MorphoCoverage *(MorphoCoverage moved: [amendment of 19 December 2026](#amendment-19-december-2026-owner-morphocoverage-releases-before-fiberfeatures))*. Each brick replaces its commit pin by the tag in its release commit
    (in its `pyproject.toml` or `setup.py`).
 
 ## Modelling choices for the owner's review
@@ -331,3 +333,21 @@ model forward pass) may differ by thread count.
 ## Open questions for the owner
 
 *Questions 1-6 were answered on 30 November 2026; see [Owner answers](#owner-answers-of-30-november-2026). The questions, with their recommendations and alternatives, are in git history.*
+
+## Amendment (19 December 2026, owner): MorphoCoverage releases before fiberfeatures
+
+*Owner decision of 19 December 2026. It changes step 6 of the [order of the PRs](#order-of-the-prs-one-wave-d3) only.*
+
+- **Reason.** MorphoCoverage v0.4.0 adds a public settings-score module, which fiberfeatures' optimizer redesign calls
+  (plan: MorphoFeature `docs/restart/PLAN-2026-12-19-OPTIMIZER.md`, branch `claude/restart-doc`). fiberfeatures cannot pin a
+  release that does not exist yet, so MorphoCoverage must be tagged first. The dependency itself is already approved:
+  [ADR 0014](0014-single-route.md) S8 (cross-brick reuse; fiberfeatures already depends on MorphoCoverage's
+  `feature_discovery`), and fiberfeatures pins MorphoCoverage by commit.
+- **New order of step 6.** The normalization release implementing histogram schema 6, then preprocessing **v0.10.0**, then
+  CellPatcher, then MorphoObjects, MorphoEmbed and MorphoRelate, then **MorphoCoverage v0.4.0**, then fiberfeatures, then
+  MorphoFeature. Each brick still replaces its commit pin by the tag in its release commit, so fiberfeatures pins the
+  MorphoCoverage tag.
+- **Does not change.** Which bricks are released and the order of all others among themselves; MorphoFeature still follows
+  fiberfeatures; the direction of the dependency (fiberfeatures on MorphoCoverage, never the reverse); S8's rule that the
+  owning brick exports the function as public API under its own API-change rules; steps 1-5; FP1-FP9, the acceptance tests
+  and the release gates. No fixture, golden or validator changes.
