@@ -122,7 +122,7 @@ MorphoBricks-Spec issues that hold the owner decisions cited in the status and i
 | E8 Coverage | Record with `run_folder.plane_histograms` `{}`; a mismatched export is `coverage_export_malformed` | [E8](#conformance-tests), [A9](#a9-morphocoverage-on-a-feature-output-e8) | amended by A9 |
 | T1-T13 MorphoCoverage on any feature table | In force; T1-T12 implemented in MorphoCoverage v0.3.0; T13 implemented on fiberfeatures main (12 December 2026, unreleased): `fiberfeatures run` writes `fovs.csv` and its `features.csv` → `morphocoverage run` round trip runs in its tests | [amendment of 5 December 2026](#amendment-of-5-december-2026-proposed-morphocoverage-on-any-feature-table), [T13](#t13-conformance-and-migration) | accepted 6 December 2026 (owner decision); T13 partial: owner decision 37 of 7 December 2026 |
 | A13 A brick's `channel_ids` through MorphoFeature | Accepted in `common`, not passed, listed; only the requests' channels are measured, and a difference is said once | [amendment of 16 December 2026](#amendment-of-16-december-2026-a-bricks-channel_ids-through-morphofeature) | accepted 16 December 2026 (owner decision); MorphoFeature change pending |
-| A14 `RUN_FOLDER_VERSION` for a newer and an older run | A newer run: update first, do not run into its folder. An older one: run again, with what is kept and what must be given again | [amendment of 16 December 2026](#amendment-of-16-december-2026-a-run-of-another-version-says-what-to-do) | accepted 17 December 2026 (owner decision; Q-A14: `run` refuses a newer manifest); Q-A14 in preprocessing #747 (not merged); the messages pending |
+| A14 `RUN_FOLDER_VERSION` for a newer and an older run | A newer run: update first, do not run into its folder. An older one: run again, with what is kept and what must be given again | [amendment of 16 December 2026](#amendment-of-16-december-2026-a-run-of-another-version-says-what-to-do) | accepted 17 December 2026 (owner decision; Q-A14: `run` refuses a newer manifest); Q-A14 in preprocessing [#747](https://github.com/CellMigrationLab/morphobricks-preprocessing/pull/747) (merged 18 December 2026 as `fb4d392`, released in v0.11.0); the readers' messages in preprocessing [#754](https://github.com/CellMigrationLab/morphobricks-preprocessing/pull/754) (merged 18 December 2026 as `9596aa6`, on `main` after the v0.11.0 tag `574f4ab`, so in the next release); the bricks pass them on unchanged |
 
 ## Context
 
@@ -1338,10 +1338,11 @@ The message helps only who opens the folder; without this, `run` replaces a newe
   the same `manifest_version`, is not newer.
 - The refusal is `RUN_FOLDER_VERSION` with the first message above (newer, any file), not an issue of its own.
 - Commands that do not replace a run (`check`, `describe`, `declare-masks`, `calibrate`, `tissue-mask`, `convert`) are
-  unchanged. The readers (`RunInputs.open` and the bricks) get no new refusal; in #747 they keep today's
-  `RUN_FOLDER_VERSION` message, so only the refusal of `run` and the mask step gives the first message above. The readers'
-  A14 messages are a later change, still pending.
-- Implementation: preprocessing PR [#747](https://github.com/CellMigrationLab/morphobricks-preprocessing/pull/747) (not merged yet).
+  unchanged. The readers (`RunInputs.open` and the bricks) get no new refusal; in #747 they kept today's
+  `RUN_FOLDER_VERSION` message, so only the refusal of `run` and the mask step gave the first message above. The readers'
+  A14 messages came in a later change, preprocessing [#754](https://github.com/CellMigrationLab/morphobricks-preprocessing/pull/754)
+  (Fixes #751; merged 18 December 2026 as `9596aa6`, on `main` after the v0.11.0 tag, so in the next release).
+- Implementation: preprocessing PR [#747](https://github.com/CellMigrationLab/morphobricks-preprocessing/pull/747) (merged 18 December 2026 as `fb4d392`; in preprocessing v0.11.0).
 
 ### Releases already published
 
