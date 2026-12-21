@@ -211,20 +211,29 @@ class Brick:
         return info.exports if info else None
 
 
-def find_packages(root: Path) -> dict[str, Path]:
-    """The brick's import packages: ``src/<pkg>/__init__.py``, else ``<pkg>/__init__.py``."""
-    found: dict[str, Path] = {}
-    for base in (root / "src", root):
-        if not base.is_dir():
-            continue
-        for child in sorted(base.iterdir()):
-            if (child.is_dir() and child.name.isidentifier() and (child / "__init__.py").is_file()
-                    and child.name not in SKIP_DIRS
-                    and not (base == root and child.name in NOT_PACKAGES)):
-                found[child.name] = child
+def find_packages(root: Path, files: Iterable[str] | None = None) -> dict[str, Path]:
+    """The brick's import packages: ``src/<pkg>/__init__.py``, else ``<pkg>/__init__.py``.
+
+    ``files`` (POSIX paths relative to ``root``) replaces reading the folder, so the same rule
+    applies to a git revision listed with ``git ls-tree`` (GR2's ``tools/graph``).
+    """
+    if files is None:
+        files = [f"{base}{child.name}/__init__.py" for base in ("src/", "")
+                 if (root / base).is_dir() for child in (root / base).iterdir()
+                 if child.is_dir() and (child / "__init__.py").is_file()]
+    inits = sorted(rel for rel in files if rel.endswith("/__init__.py"))
+    for base in ("src/", ""):
+        found: dict[str, Path] = {}
+        for rel in inits:
+            if not rel.startswith(base):
+                continue
+            parts = rel[len(base):].split("/")
+            if (len(parts) == 2 and parts[0].isidentifier() and parts[0] not in SKIP_DIRS
+                    and not (base == "" and parts[0] in NOT_PACKAGES)):
+                found[parts[0]] = root / (base + parts[0])
         if found:
             return found
-    return found
+    return {}
 
 
 def load_bricks(roots: Iterable[Path]) -> list[Brick]:
@@ -483,7 +492,7 @@ def _files(root: Path, suffix: str) -> Iterator[Path]:
             yield path
 
 
-def _cell_source(cell: dict) -> str:
+def cell_source(cell: dict) -> str:
     source = cell.get("source", "")
     text = "".join(source) if isinstance(source, list) else str(source)
     # IPython magics and shell lines are not Python: each becomes ``pass`` at its indentation,
@@ -517,7 +526,7 @@ def scan_brick(brick: Brick, resolver: _Resolver) -> tuple[list[Use], list[str],
             if cell.get("cell_type") != "code":
                 continue
             try:
-                tree = ast.parse(_cell_source(cell), filename=f"{rel}#cell{n}")
+                tree = ast.parse(cell_source(cell), filename=f"{rel}#cell{n}")
             except SyntaxError:
                 notes.append(f"{brick.name}/{rel}: cell {n} does not parse; not read")
                 continue
