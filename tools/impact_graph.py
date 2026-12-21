@@ -18,6 +18,11 @@ Commands::
     python tools/impact_graph.py validate BRICK_DIR [...] [--branch origin/main] [--per-brick N] [--prs BRICK:PR,...]
         [--markdown F] [--json F]
 
+``--dynamic`` (any command) adds GR3's edges: methods of objects whose class is inferred, overrides,
+registries, entry points, fixtures... Every edge says what it is: ``call``, ``load`` and ``init`` are
+static, ``dynamic:<kind>`` is not (``graph/dynamic_edges.py``, ``docs/gr/GR3-DYNAMIC-EDGES-2026-12-21.md``).
+``impact --areas src,tests,tools,notebooks`` counts changes outside the package too.
+
 Report-only (exit 0, or 2 on unusable input). Not a gate: wiring it into a check is GR5 (owner-merged).
 """
 
@@ -36,7 +41,7 @@ from graph import history, report  # noqa: E402
 from graph import build as build_mod  # noqa: E402
 from graph.build import build  # noqa: E402
 from graph.facts import FactCache  # noqa: E402
-from graph.impact import affected, affected_outputs, changed_scopes, writers  # noqa: E402
+from graph.impact import AREAS, affected, affected_outputs, changed_scopes, writers  # noqa: E402
 from graph.trees import GitTree, WorkTree, merge_base  # noqa: E402
 
 
@@ -68,11 +73,11 @@ def _write(path: str | None, text: str) -> None:
 
 def cmd_graph(args) -> int:
     cache = _cache(args.cache)
-    graph = build(_trees(args.bricks, args.rev), cache, _doc_modules(args.doc_modules))
+    graph = build(_trees(args.bricks, args.rev), cache, _doc_modules(args.doc_modules), args.dynamic)
     if args.markdown or not args.json:
         _write(args.markdown, report.graph_markdown(graph))
     if args.json:
-        data = {"summary": graph.summary(),
+        data = {"summary": graph.summary(), **({"dynamic": graph.dynamic_summary()} if args.dynamic else {}),
                 "cross_brick_edges": sum(1 for s, d in graph.edges.items() for t in d
                                          if graph.nodes[s].brick != graph.nodes[t].brick),
                 "outputs": {k: {"bricks": sorted(v["bricks"]), "producers": sorted(v["producers"])}
@@ -92,19 +97,25 @@ def cmd_impact(args) -> int:
     base_tree = GitTree(repo, merge_base(repo, args.base, args.head or "HEAD"))
     head_tree = GitTree(repo, args.head) if args.head else WorkTree(repo)
     doc = _doc_modules(args.doc_modules)
-    base = build([base_tree, *others], cache, doc)
-    head = build([head_tree, *others], cache, doc)
+    areas = tuple(dict.fromkeys(a.strip() for a in args.areas.split(",") if a.strip()))
+    if not areas or set(areas) - set(AREAS):
+        raise SystemExit(f"--areas {args.areas!r}: choose from {', '.join(AREAS)}")
+    base = build([base_tree, *others], cache, doc, args.dynamic)
+    head = build([head_tree, *others], cache, doc, args.dynamic)
     brick = head_tree.name
-    changes = changed_scopes(base, head, brick)
+    changes = changed_scopes(base, head, brick, areas)
     seeds = [n for n, why in changes.items() if why != "removed"]
     callers = base.callers()
     seeds += [c for n, why in changes.items() if why == "removed" for c in callers.get(n, {}) if c in head.nodes]
-    dist = affected(head, seeds, args.depth)
+    steps: dict = {}
+    dist = affected(head, seeds, args.depth, steps=steps)
     head_outputs = head.outputs()
     outs = affected_outputs(head, dist, head_outputs)
     before, after = writers(base, base.outputs()), writers(head, head_outputs)
     gone = {k: before[k] for k in sorted(before) if k not in after}
     result = {"brick": brick, "base": base_tree.label, "head": head_tree.label, "changed": changes,
+              "areas": list(areas), "dynamic": args.dynamic,
+              "reached_through": {n: {"scope": to, "edge": kind} for n, (to, kind) in sorted(steps.items())},
               "affected_count": len(dist),
               "affected_by_brick": dict(Counter(head.nodes[n].brick for n in dist)),
               "affected": dict(sorted(dist.items(), key=lambda kv: (kv[1], kv[0]))), "outputs": outs,
@@ -144,12 +155,12 @@ def cmd_validate(args) -> int:
         for pr in prs:
             print(f"{name} #{pr['pr']}", file=sys.stderr)
             results.append(history.validate_pr(repo, pr, cache, name, tuple(args.truth.split(",")),
-                                               _doc_modules(args.doc_modules)))
+                                               _doc_modules(args.doc_modules), args.dynamic))
     agg = history.aggregate(results)
     if args.json:
         Path(args.json).write_text(json.dumps({"aggregate": agg, "results": results}, indent=1) + "\n",
                                    encoding="utf-8")
-    _write(args.markdown, report.validation_markdown(results, agg, args.truth, args.doc_modules))
+    _write(args.markdown, report.validation_markdown(results, agg, args.truth, args.doc_modules, args.dynamic))
     return 0
 
 
@@ -162,6 +173,9 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--doc-modules", default=build_mod.DOC_MODULES.pattern,
                        help="regex on a module's last name: its constants are documentation (glossaries, "
                             "catalogues), neither seeds nor producers; '' keeps them (default %(default)r)")
+        p.add_argument("--dynamic", action="store_true",
+                       help="add the dynamic edges (methods on inferred classes, overrides, plugins, fixtures...), "
+                            "each labelled with its kind")
         p.add_argument("--markdown", help="write the Markdown report here (default: standard output)")
         p.add_argument("--json", help="write the JSON report here")
 
@@ -178,6 +192,8 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--head", help="default: the working tree")
     i.add_argument("--with", dest="with_", nargs="*", default=[], help="other bricks (working trees)")
     i.add_argument("--depth", type=int, default=None, help="caller steps to follow (default: all)")
+    i.add_argument("--areas", default="src",
+                   help=f"folders whose changed scopes count, comma-separated, of {','.join(AREAS)} (default src)")
     common(i)
     i.set_defaults(func=cmd_impact)
 

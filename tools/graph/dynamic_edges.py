@@ -1,1503 +1,1322 @@
-"""GR3: call edges that a static import/call scan misses ("dynamic edges").
+"""GR3: the calls GR2's static scan cannot see, added to GR2's graph (``impact_graph.py --dynamic``).
 
-A static call graph (GR2) links ``f`` to ``g`` when ``f``'s body contains the call ``g(...)``. Many
-functions in the bricks are never called that way: they are handed to something else that calls
-them later (a widget, an executor, a plugin loader, a test runner, a dispatch table). Without these
-edges such functions look dead and a change to them looks harmless. This module finds them, reading
-the source with :mod:`ast` (nothing is imported or executed; standard library only), and writes
-them in a small format that GR2 can merge into its graph.
+GR2 links a scope to every name it reads and counts the rest: ``obj.method()`` on an object of
+unknown class is a *weak* reference. This module works on that same graph (its nodes, its resolver,
+its cache; there is no second index) and adds edges of three sorts:
 
-Edge format (one JSON object per edge; ``--format jsonl`` writes one per line)::
+- **typed**: the class of ``obj`` follows from the bindings of :mod:`graph.dynamic_facts`
+  (annotations, constructors, return values, containers, ``with``, ``for``, ``isinstance``, pytest
+  fixtures, the arguments call sites pass), so ``obj.method`` is a known method or property;
+- **mechanisms**: overrides, special methods, framework hooks, registries, entry points and their
+  loaders, hook strings, ``getattr`` by name, fixtures, files one brick reads and another writes;
+- **guesses** (``low``): the receiver stays unknown but one method of the bricks has that name.
 
-    {"brick": "MorphoFeature",
-     "caller": "morphofeature.notebook_ui:Panel.__init__",
-     "callee": "morphofeature.notebook_ui:Panel._run",
-     "kind": "callback",
-     "site": "src/morphofeature/notebook_ui.py:120",
-     "confidence": "high",
-     "via": "on_click",
-     "resolved": true}
+Every edge has an origin. GR2's edges keep their kinds (``call``, ``load``, ``init``: *static*); an
+edge added here has the kind ``dynamic:<kind>`` (:data:`KINDS`), so no static edge is ever replaced.
+``Graph.dynamic[src][dst]`` holds its confidence, line and carrier. A function that is handed over
+(``pool.submit(f)``, a dispatch table entry) is already a static ``load`` edge from the scope that
+names it: there the mechanism is a *label* on the static edge (``Graph.mechanisms``), not a new edge.
 
-- ``caller`` / ``callee`` are node ids ``module:qualname``. ``module`` is the import name for a
-  file inside the brick's package (globally unique) and ``Brick/relative/path.py`` for any other
-  file (``MorphoFeature/tests/test_api.py``, ``fiberfeatures/notebooks/x.ipynb``).
-  ``qualname`` is the dotted path of definitions (``Class.method``, ``outer.inner`` for a nested
-  function); module-level code is ``<module>``. These are GR2's node ids (``tools/graph/build.py``). A few synthetic nodes stand for callers outside the code:
-  ``entrypoint:<group>`` (a plugin or script group, for example ``entrypoint:morphofeature.providers``
-  or ``entrypoint:console_scripts``), ``dynamic-import:*`` (any ``import_module`` of a computed
-  name: ``"module:function"`` hook strings are reached from here) and ``framework:<name>``
-  (``framework:pytest``, ``framework:python-data-model``, ``framework:logging.Filter`` ...).
-- ``kind`` says which mechanism makes the call (table ``KINDS``); ``via`` names the call,
-  decorator, table or hook that carries it.
-- ``site`` is ``path:line`` relative to the brick root (``notebook.ipynb:cell3:12`` in notebooks).
-- ``confidence``: ``high`` the callee is invoked by that mechanism whenever the site runs;
-  ``medium`` likely, by a heuristic (dispatch table, override, name-based fixture injection,
-  a callable passed to an unknown function); ``low`` a guess: the callee could not be resolved
-  (``resolved`` false: ``callee`` then holds the dotted text as written, or ``module:*`` for an
-  attribute chosen at run time), or it was matched by name only (a property read on a value of
-  unknown type, when only one property of the bricks has that name).
-
-How GR2 merges: add each edge as an edge ``caller -> callee`` of GR2's graph (same node ids),
-adding the synthetic nodes as roots. ``plugin_loader`` edges link the function
-that calls ``entry_points(group=G)`` to ``entrypoint:G``, and ``entry_point`` edges link
-``entrypoint:G`` to each brick's declared target, so a cross-brick path such as
-"MorphoFeature's provider loader -> fiberfeatures.morphofeature_provider:create_provider" appears
-without any special case.
-
-Usage::
-
-    python tools/graph/dynamic_edges.py BRICK_DIR [BRICK_DIR ...] [--format jsonl|json|markdown]
-                                        [--package-only] [--out FILE]
-
-All bricks given are indexed together, so an edge into another brick's package resolves. Exit
-status: 0 always when the input is usable (this is a report, not a gate), 2 when it is not.
+What stays unresolved is counted by reason, never guessed silently (:func:`Linker.stats`).
 """
 
 from __future__ import annotations
 
-import argparse
 import ast
-import json
-import os
+import builtins
 import re
 import sys
 import tomllib
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Iterator
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
-FORMAT = "morphobricks-dynamic-edges"
-VERSION = 1
+from .dynamic_facts import HOOK_STRING
 
+PREFIX = "dynamic:"
 KINDS = {
-    "callback": "callable registered with an event source (on_click, observe, events.register, "
-                "atexit.register, signal.signal, add_done_callback, a ``callback=``-like keyword)",
-    "executor": "callable run by a thread, process or executor (submit, Pool.map, Thread(target=))",
-    "higher_order": "callable passed to a function that calls it (map, filter, sorted(key=), "
-                    "functools.partial, field(default_factory=), reduce)",
-    "callable_arg": "a function of the bricks passed as an argument to any other call",
-    "dispatch": "function stored in a dict/list/tuple literal (a dispatch table) and read by the caller",
-    "getattr": "getattr(module_or_class, name): a constant name, an f-string prefix or (low) any name",
-    "import_module": "importlib.import_module / __import__ of a module",
-    "import_string": "a 'package.module:function' hook string (provider JSON, Python constants)",
-    "entry_point": "a target declared in pyproject.toml / setup.py entry points or scripts",
-    "plugin_loader": "a function that loads an entry-point group (entry_points(group=...))",
-    "registry": "a decorator that stores the decorated function (a registering decorator, "
-                "singledispatch .register)",
-    "decorator": "a decorator of the bricks wrapping a function (decorator -> decorated: the "
-                 "wrapper calls it) and its application (scope -> decorator, via '@x applied')",
-    "property": "a @property (or cached_property) read as an attribute (on self, a class of the "
-                "bricks, or - low - any value, when the name belongs to one property only)",
-    "override": "a method overriding a method of a base class of the bricks (virtual dispatch)",
-    "framework_hook": "a method or function the runtime or a framework calls by name "
-                      "(module __getattr__, logging.Filter.filter, pytest_* hooks, @pytest.fixture)",
-    "dunder": "a special method the Python data model calls (__len__, __call__, __enter__ ...)",
-    "fixture": "a pytest fixture injected into a test or fixture by parameter name",
-    "root": "a test collected by pytest (test_* functions and Test* methods)",
-    "reference": "a function referenced without a call (assigned, returned, stored in an attribute)",
+    "typed": "a method called or named on an object whose class was inferred",
+    "property": "a property read on an object whose class was inferred (or on self)",
+    "super": "super().method()",
+    "override": "a base class's method -> the method that overrides it (virtual dispatch)",
+    "dunder": "a class -> a special method the language calls (__len__, __enter__, __eq__ ...)",
+    "framework_hook": "a class or module -> a method or function its framework calls by name",
+    "callback": "a function registered with an event source (on_click, observe, atexit.register ...)",
+    "executor": "a function run by a thread, process or executor",
+    "higher_order": "a function passed to one that calls it (map, sorted(key=), partial, default_factory)",
+    "callable_arg": "a function of the bricks passed to any other call",
+    "dispatch": "a function in a table (dict, list, tuple)",
+    "registry": "a table or singledispatch function -> a function a decorator registers in it",
+    "getattr": "getattr(module_or_object, name): a constant name, or every member with an f-string's prefix",
+    "import_module": "import_module of a constant name",
+    "import_string": "a 'package.module:function' string in the code or in a package data file",
+    "plugin_loader": "a function that loads an entry-point group -> the group",
+    "entry_point": "an entry-point group -> the object a brick declares in it",
+    "fixture": "a test or fixture -> the pytest fixture it names as a parameter",
+    "beside": "a test, tool or notebook -> a scope of a file it imports from its own folder",
+    "module_name": "a name a module binds in a tuple, a loop or a with -> that module's body",
+    "file_read": "a scope that names a file only another brick ships or writes -> that file or its writer",
+    "name_only": "a method of unknown receiver whose compound name only one method of the bricks has",
 }
-"""Every edge kind, with what it means."""
-
-PRIORITY = {name: index for index, name in enumerate(
-    ["registry", "entry_point", "plugin_loader", "callback", "executor", "higher_order", "getattr",
-     "import_string", "import_module", "fixture", "property", "dispatch", "decorator",
-     "framework_hook", "dunder", "root", "override", "callable_arg", "reference"])}
-"""When one site yields two edges to the same callee, the kind listed first is kept."""
-
-SKIP_DIRS = frozenset(
-    {".git", ".hg", ".tox", ".nox", ".venv", "venv", "env", "build", "dist", "node_modules",
-     "__pycache__", ".ipynb_checkpoints", "site-packages", ".mypy_cache", ".pytest_cache",
-     ".ruff_cache"}
-)
-NOT_PACKAGES = frozenset({"tests", "test", "tools", "docs", "notebooks", "scripts", "benchmarks",
-                          "examples", "app"})
-
-CALLBACK_CALLS = frozenset(
-    {"on_click", "on_submit", "observe", "unobserve", "on_trait_change", "on_msg", "on_change",
-     "on_event", "on_displayed", "add_done_callback", "connect", "add_listener", "add_handler",
-     "subscribe", "bind", "trace_add", "after", "after_idle", "call_soon", "call_later",
-     "call_soon_threadsafe", "register", "signal", "addFilter", "add_callback",
-     "add_event_listener", "interact", "interactive", "interact_manual", "excepthook"}
-)
-"""Method or function names whose callable arguments are called later by an event source."""
-
-EXECUTOR_CALLS = frozenset(
-    {"submit", "apply_async", "map_async", "starmap_async", "imap", "imap_unordered",
-     "run_in_executor", "to_thread", "start_new_thread", "delayed"}
-)
-EXECUTOR_RECEIVER = re.compile(r"(pool|executor|client|workers?)$", re.IGNORECASE)
-"""``x.map(f)`` / ``x.starmap(f)`` / ``x.apply(f)`` is an executor call when ``x`` is named like one."""
-
-THREAD_CLASSES = frozenset({"Thread", "Process", "Timer", "Pool", "ThreadPoolExecutor",
-                            "ProcessPoolExecutor"})
-
-HIGHER_ORDER_CALLS = frozenset(
-    {"map", "filter", "sorted", "sort", "min", "max", "partial", "partialmethod", "reduce",
-     "starmap", "filterfalse", "takewhile", "dropwhile", "groupby", "accumulate", "defaultdict",
-     "vectorize", "apply_along_axis", "generic_filter", "apply", "applymap", "pipe", "agg",
-     "aggregate", "transform", "wraps", "update_wrapper", "lru_cache", "cache", "singledispatch",
-     "property", "cached_property", "staticmethod", "classmethod", "field", "minimize",
-     "minimize_scalar", "curve_fit", "least_squares", "brentq", "root_scalar", "quad"}
-)
-CALLABLE_KEYWORDS = re.compile(
-    r"^(key|default_factory|factory|callback|callbacks|func|function|fn|hook|handler|target|"
-    r"initializer|on_[a-z_]+|progress|reporter|loader|reader|writer|transform|predicate|cmp|"
-    r"type)$"
-)
-"""Keyword arguments that take a callable: their value is a ``higher_order`` (or callback) edge."""
+"""Every dynamic kind. ``via`` on an edge names the call, table, class or file that carries it."""
 
 FRAMEWORK_BASES: dict[str, tuple[frozenset[str], tuple[str, ...]]] = {
     "logging.Filter": (frozenset({"filter"}), ()),
     "logging.Handler": (frozenset({"emit", "flush", "close", "handle", "handleError", "format"}), ()),
     "logging.StreamHandler": (frozenset({"emit", "flush", "close", "handle", "format"}), ()),
-    "logging.FileHandler": (frozenset({"emit", "flush", "close", "handle", "format"}), ()),
     "logging.Formatter": (frozenset({"format", "formatTime", "formatException", "formatStack"}), ()),
     "logging.LoggerAdapter": (frozenset({"process"}), ()),
     "ast.NodeVisitor": (frozenset({"generic_visit", "visit"}), ("visit_",)),
     "ast.NodeTransformer": (frozenset({"generic_visit", "visit"}), ("visit_",)),
     "json.JSONEncoder": (frozenset({"default", "encode", "iterencode"}), ()),
-    "json.JSONDecoder": (frozenset({"decode", "raw_decode"}), ()),
     "threading.Thread": (frozenset({"run"}), ()),
     "multiprocessing.Process": (frozenset({"run"}), ()),
     "html.parser.HTMLParser": (frozenset(), ("handle_",)),
-    "argparse.Action": (frozenset(), ()),
     "argparse.HelpFormatter": (frozenset(), ("_",)),
-    "unittest.TestCase": (frozenset({"setUp", "tearDown", "setUpClass", "tearDownClass",
-                                     "asyncSetUp", "asyncTearDown"}), ("test",)),
-    "unittest.IsolatedAsyncioTestCase": (frozenset({"asyncSetUp", "asyncTearDown", "setUp",
-                                                    "tearDown"}), ("test",)),
+    "argparse.ArgumentParser": (frozenset({"error", "exit", "print_help", "format_help"}), ()),
+    "unittest.TestCase": (frozenset({"setUp", "tearDown", "setUpClass", "tearDownClass"}), ("test",)),
     "enum.Enum": (frozenset({"_missing_", "_generate_next_value_"}), ()),
     "string.Formatter": (frozenset({"get_value", "format_field", "convert_field"}), ()),
-    "collections.abc.Mapping": (frozenset({"keys", "items", "values", "get"}), ()),
-    "collections.abc.Sequence": (frozenset({"index", "count"}), ()),
-    "io.RawIOBase": (frozenset({"readinto", "write", "readable", "writable", "seekable"}), ()),
-    "pickle.Pickler": (frozenset({"reducer_override", "persistent_id"}), ()),
     "traitlets.HasTraits": (frozenset(), ("_observe_", "_validate_", "_default_")),
-    "ipywidgets.DOMWidget": (frozenset(), ("_observe_",)),
     "torch.nn.Module": (frozenset({"forward", "extra_repr", "reset_parameters"}), ()),
-    "torch.utils.data.Dataset": (frozenset({"__getitem__", "__len__"}), ()),
     "torch.autograd.Function": (frozenset({"forward", "backward"}), ()),
 }
-"""A base class from outside the bricks -> the method names (and name prefixes) it calls itself."""
+"""A base class from outside the bricks -> the methods (and name prefixes) it calls itself."""
 
-FRAMEWORK_CALLING_DECORATORS = {
-    "pytest.fixture": "pytest", "fixture": "pytest", "pytest.hookimpl": "pytest",
-    "hookimpl": "pytest", "atexit.register": "atexit", "traitlets.observe": "traitlets",
-    "observe": "traitlets", "traitlets.validate": "traitlets", "validate": "traitlets",
-    "traitlets.default": "traitlets",
-}
+CONSTRUCTORS = ("__init__", "__post_init__", "__new__", "__call__")
+SEQUENCES = frozenset({
+    "list", "set", "frozenset", "tuple", "List", "Set", "FrozenSet", "Sequence", "MutableSequence", "Iterable",
+    "Iterator", "Collection", "Container", "Generator", "AbstractSet", "MutableSet", "deque", "Deque", "KeysView",
+    "ValuesView", "Reversible"})
+MAPPINGS = frozenset({"dict", "Dict", "Mapping", "MutableMapping", "defaultdict", "OrderedDict", "DefaultDict",
+                      "MappingProxyType", "Counter", "ChainMap"})
+UNKNOWN_CALLS = frozenset({
+    "getattr", "vars", "globals", "locals", "eval", "exec", "__import__", "importlib.import_module",
+    "importlib.util.module_from_spec", "runpy.run_path", "pickle.load", "pickle.loads", "joblib.load",
+    "copy.replace", "object", "inspect.getattr_static"})
+"""External calls that can give back an object of the bricks the reader cannot name."""
+SAME_AS_ARGUMENT = frozenset({"copy.copy", "copy.deepcopy", "dataclasses.replace", "functools.partial",
+                              "functools.wraps", "weakref.proxy", "contextlib.closing", "typing.cast"})
+TO_SEQUENCE = frozenset({"list", "set", "frozenset", "tuple", "sorted", "reversed", "iter", "filter",
+                         "itertools.chain", "collections.deque", "itertools.islice", "tqdm.tqdm",
+                         "tqdm.auto.tqdm", "concurrent.futures.as_completed"})
+RUNS_A_FUNCTION = frozenset({"map", "imap", "imap_unordered", "starmap", "submit"})
+"""``pool.map(f, items)`` gives what ``f`` gives, whatever ``pool`` is."""
+DATA_SUFFIXES = (".json", ".jsonl", ".toml", ".csv", ".tsv", ".parquet", ".yaml", ".yml")
+"""The files :meth:`Linker._files` follows from one brick to another (not pages and pictures)."""
+MAX_NESTING = 4
+MAX_DEPTH = 70
+MAX_CALL_SITES = 40
 
-HOOK_STRING = re.compile(r"^([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*):([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)$")
-"""``package.module:function`` or ``package.module:Class.method`` (entry-point syntax)."""
-
-PROPERTY_DECORATORS = frozenset({"property", "functools.cached_property", "cached_property"})
-DUNDER_SKIP = frozenset({"__init__", "__new__"})
-"""Constructors are reached by ``Class(...)``, which a static call graph already links."""
-
-PYTEST_FILE = re.compile(r"^(test_.*|.*_test|conftest)\.py$")
-
-
-class UsageError(Exception):
-    """The input cannot be read (exit 2)."""
-
-
-# ------------------------------------------------------------------------------- data model
+UNKNOWN = ("?",)
+EXTERNAL = ("E", "")
+Types = frozenset
+NOTHING: Types = frozenset()
+ANY: Types = frozenset({UNKNOWN})
+OUT: Types = frozenset({EXTERNAL})
 
 
 @dataclass(frozen=True)
-class Edge:
-    brick: str
-    caller: str
-    callee: str
+class DynamicEdge:
     kind: str
-    site: str
     confidence: str
+    """``high``: this mechanism makes the call; ``medium``: one of several possible classes, or a
+    heuristic; ``low``: matched by name only."""
     via: str
-    resolved: bool = True
+    line: int
 
 
-@dataclass
-class Module:
-    """One parsed file of a brick."""
-
-    brick: str
-    name: str
-    rel: str
-    tree: ast.Module
-    in_package: bool
-    is_init: bool
-    lines: list[str] | None = None
-    """For notebooks: the site prefix (``x.ipynb:cellN``) of each line of the joined source."""
-    defs: dict[str, str] = field(default_factory=dict)
-    """qualname -> 'function' | 'method' | 'class'."""
-    def_nodes: dict[str, ast.AST] = field(default_factory=dict)
-    aliases: dict[str, tuple[str, str | None]] = field(default_factory=dict)
-    """Local name -> (module, attribute or None) from the file's imports."""
-    constants: dict[str, str] = field(default_factory=dict)
-    """Module-level ``NAME = "string"``."""
-    tables: dict[str, list[tuple[str, int]]] = field(default_factory=dict)
-    """Dispatch table name (``TABLE`` or ``Class.TABLE``) -> [(callee id, line)]."""
-    properties: set[str] = field(default_factory=set)
-
-    def site(self, line: int) -> str:
-        if self.lines is not None and 0 < line <= len(self.lines):
-            return self.lines[line - 1]
-        return f"{self.rel}:{line}"
+def _raised(name: str) -> type | None:
+    """The built-in exception class of that name."""
+    found = getattr(builtins, name, None)
+    return found if isinstance(found, type) and issubclass(found, BaseException) else None
 
 
-@dataclass(frozen=True)
-class Ref:
-    """What an expression names: a module, a definition (``module:qualname``) or a table."""
-
-    what: str  # "module" | "def" | "table" | "unknown"
-    id: str
-    def_kind: str = ""
-
-
-# ------------------------------------------------------------------------------- reading bricks
-
-
-def _iter_files(root: Path, suffixes: tuple[str, ...]) -> Iterator[Path]:
-    """Files with these suffixes under ``root``, in a stable order, never entering ``SKIP_DIRS``."""
-    found = []
-    for folder, dirs, files in os.walk(root, followlinks=True):
-        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not d.startswith(".")]
-        found.extend(Path(folder) / f for f in files if f.endswith(suffixes))
-    yield from sorted(found)
+def _nesting(types: Types) -> int:
+    depth = 0
+    for t in types:
+        for part in t[1:]:
+            if isinstance(part, frozenset):
+                depth = max(depth, 1 + _nesting(part))
+            elif isinstance(part, tuple):
+                depth = max([depth, *(1 + _nesting(p) for p in part if isinstance(p, frozenset))])
+    return depth
 
 
-def package_dirs(root: Path) -> list[Path]:
-    """The brick's importable packages: ``src/<pkg>`` or a top-level folder with ``__init__.py``."""
-    found = []
-    for base in (root / "src", root):
-        if base.is_dir():
-            for child in sorted(base.iterdir()):
-                if (child.is_dir() and (child / "__init__.py").is_file()
-                        and child.name not in NOT_PACKAGES and not child.name.startswith(".")):
-                    found.append(child)
-        if found:
-            break
-    return found
+def _list(types: Types) -> Types:
+    return frozenset({("L", types if _nesting(types) < MAX_NESTING else ANY)})
 
 
-def _module_name(root: Path, path: Path, packages: list[Path]) -> tuple[str, bool]:
-    for package in packages:
-        if path.is_relative_to(package):
-            parts = list(path.relative_to(package.parent).with_suffix("").parts)
-            if parts[-1] == "__init__":
-                parts.pop()
-            return ".".join(parts), True
-    parts = list(path.relative_to(root).with_suffix("").parts)
-    return ".".join(parts), False
+class Linker:
+    """Adds the dynamic edges to a linked :class:`graph.build.Graph`.
 
+    Types are tuples: ``("I", class)`` an instance, ``("C", class)`` the class, ``("F", function)``,
+    ``("M", module)``, ``("E", name)`` something from outside the bricks, ``("L", types)`` a sequence,
+    ``("T", (types, ...))`` a tuple, ``("D", keys, values)`` a mapping, ``("W", types)`` a context
+    manager giving those, ``("R", types)`` a callable returning those, ``("S", ((name, types), ...))`` a
+    namespace, ``("?",)`` unknown. A value's types are a set: every binding of a name counts.
+    """
 
-def _notebook_source(path: Path, rel: str) -> tuple[str, list[str]] | None:
-    try:
-        cells = json.loads(path.read_text(encoding="utf-8")).get("cells", [])
-    except (OSError, ValueError, AttributeError):
-        return None
-    source_lines: list[str] = []
-    sites: list[str] = []
-    for number, cell in enumerate(cells, start=1):
-        if not isinstance(cell, dict) or cell.get("cell_type") != "code":
-            continue
-        text = cell.get("source", "")
-        text = "".join(text) if isinstance(text, list) else str(text)
-        lines = []
-        for line in text.splitlines():
-            stripped = line.lstrip()
-            if stripped.startswith(("%", "!")):  # IPython magics and shell escapes are not Python
-                line = line[: len(line) - len(stripped)] + "pass"
-            lines.append(line)
+    def __init__(self, graph, facts: dict[str, dict], data: dict[str, dict]) -> None:
+        self.g = graph
+        self.facts = facts
+        self.data = data  # brick -> {"projects": {file: text}, "files": {rel: (blob, text)}}
+        self.static = {key: {s["qual"]: s for s in m.facts["scopes"]} for key, m in graph.modules.items()}
+        self.memo: dict = {}
+        self.busy: set = set()
+        self.depth = 0
+        self.counts: dict[str, Counter] = defaultdict(Counter)
+        self.sites: dict[str, list] = defaultdict(list)
+        self.fixtures: dict[str, dict[str, str]] = {}
+        self.imports: dict[str, set[str]] = defaultdict(set)
+        self.children: dict[str, list[str]] = defaultdict(list)
+        self.by_file: dict[tuple[str, str], list[str]] = defaultdict(list)
+        for key, m in graph.modules.items():
+            if not m.importable and key.endswith(".py"):
+                self.by_file[(m.brick, key.rpartition("/")[2][:-3])].append(key)
+        self.fields = Counter(name for f in facts.values() for c in f["classes"].values() for name in c["fields"])
+
+    # ------------------------------------------------------------------ edges
+
+    def add(self, src: str, dst: str, kind: str, confidence: str, via: str, line: int = 0) -> None:
+        """A new edge; or, when GR2 has the pair, the mechanism's label on GR2's edge."""
+        g = self.g
+        if src == dst or src not in g.nodes or dst not in g.nodes:
+            return
+        edge = DynamicEdge(kind, confidence, via, line)
+        have = g.edges.get(src, {}).get(dst)
+        if have is not None and not have.startswith(PREFIX):
+            if kind not in ("typed", "property", "super", "name_only", "beside"):
+                g.mechanisms[src].setdefault(dst, edge)
+            return
+        rank = {"high": 0, "medium": 1, "low": 2}
+        old = g.dynamic[src].get(dst)
+        if old is None or rank[confidence] < rank[old.confidence]:
+            g.dynamic[src][dst] = edge
+            g.edges[src][dst] = PREFIX + kind
+
+    def link(self) -> None:
+        limit = sys.getrecursionlimit()
+        sys.setrecursionlimit(max(limit, 20000))
         try:
-            ast.parse("\n".join(lines))
-        except (SyntaxError, ValueError):
-            continue  # a cell that is not Python (or not complete) is left out, not the notebook
-        source_lines.extend(lines)
-        sites.extend(f"{rel}:cell{number}:{offset}" for offset in range(1, len(lines) + 1))
-    return "\n".join(source_lines) + "\n", sites
+            self._data_nodes()
+            self._find_fixtures()
+            self._call_sites()
+            for mod in self.g.modules.values():
+                for scope in mod.facts["scopes"]:
+                    self._references(mod, scope)
+                    self._marks(mod, scope)
+                self._classes(mod)
+                self._decorated(mod)
+            self._entry_points()
+            self._files()
+        finally:
+            sys.setrecursionlimit(limit)
 
+    # ------------------------------------------------------------------ names and values
 
-def read_brick(root: Path) -> tuple[str, list[Module], list[str]]:
-    """Parse every ``.py`` file and notebook of one brick; returns (brick, modules, unparsable)."""
-    if not root.is_dir():
-        raise UsageError(f"{root}: not a folder")
-    brick = root.absolute().name
-    packages = package_dirs(root)
-    modules: list[Module] = []
-    failed: list[str] = []
-    for path in _iter_files(root, (".py", ".ipynb")):
-        rel = path.relative_to(root).as_posix()
-        name, in_package = _module_name(root, path, packages)
-        lines = None
-        if path.suffix == ".ipynb":
-            notebook = _notebook_source(path, rel)
-            if notebook is None:
-                failed.append(rel)
-                continue
-            source, lines = notebook
-            name = rel  # notebooks are not importable: the node id keeps the file name
-        else:
-            try:
-                source = path.read_text(encoding="utf-8")
-            except (OSError, UnicodeDecodeError):
-                failed.append(rel)
-                continue
+    def _scope(self, key: str, qual: str) -> dict:
+        return self.facts.get(key, {}).get("scopes", {}).get(qual, {})
+
+    def _once(self, key: tuple, compute) -> Types:
+        """Memoised; a value that depends on itself (recursion) adds nothing to itself."""
+        if key in self.memo:
+            return self.memo[key]
+        if key in self.busy:
+            return NOTHING
+        if self.depth > MAX_DEPTH:
+            return ANY
+        self.busy.add(key)
+        self.depth += 1
         try:
-            tree = ast.parse(source, filename=rel)
-        except (SyntaxError, ValueError):
-            failed.append(rel)
-            continue
-        modules.append(Module(brick, name, rel, tree, in_package, path.name == "__init__.py", lines))
-    return brick, modules, failed
-
-
-# ------------------------------------------------------------------------------- the index
-
-
-def _body_defs(body: list[ast.stmt]) -> Iterator[ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef]:
-    """Definitions of one block, including those under ``if``/``try``/``with``/loops."""
-    for stmt in body:
-        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            yield stmt
-        elif isinstance(stmt, (ast.If, ast.For, ast.AsyncFor, ast.While)):
-            yield from _body_defs(stmt.body)
-            yield from _body_defs(stmt.orelse)
-        elif isinstance(stmt, (ast.Try, ast.TryStar)):
-            yield from _body_defs(stmt.body)
-            for handler in stmt.handlers:
-                yield from _body_defs(handler.body)
-            yield from _body_defs(stmt.orelse)
-            yield from _body_defs(stmt.finalbody)
-        elif isinstance(stmt, (ast.With, ast.AsyncWith)):
-            yield from _body_defs(stmt.body)
-
-
-def _nested_in_function(module: "Module", qual: str) -> bool:
-    parent = qual.rpartition(".")[0]
-    return bool(parent) and module.defs.get(parent) in {"function", "method"}
-
-
-def _child_qual(parent_qual: str, parent_is_function: bool, name: str) -> str:
-    if not parent_qual:
-        return name
-    return f"{parent_qual}.{name}"  # GR2's naming: nested functions as ``outer.inner``
-
-
-def _decorator_text(node: ast.expr) -> str:
-    node = node.func if isinstance(node, ast.Call) else node
-    return dotted(node) or ""
-
-
-def dotted(node: ast.AST) -> str | None:
-    """``a.b.c`` for a Name/Attribute chain, else None."""
-    parts = []
-    while isinstance(node, ast.Attribute):
-        parts.append(node.attr)
-        node = node.value
-    if isinstance(node, ast.Name):
-        parts.append(node.id)
-        return ".".join(reversed(parts))
-    return None
-
-
-def _absolute(module: Module, level: int, target: str | None) -> str:
-    if level == 0:
-        return target or ""
-    parts = module.name.split(".")
-    base = parts if module.is_init else parts[:-1]
-    if level > 1:
-        base = base[: len(base) - (level - 1)]
-    return ".".join([*base, *([target] if target else [])])
-
-
-def index_module(module: Module) -> None:
-    """Fill ``defs``, ``aliases``, ``constants`` and ``properties`` of one module."""
-
-    def walk(body: list[ast.stmt], qual: str, is_function: bool, in_class: bool) -> None:
-        for node in _body_defs(body):
-            child = _child_qual(qual, is_function, node.name)
-            if isinstance(node, ast.ClassDef):
-                module.defs[child] = "class"
-                module.def_nodes[child] = node
-                walk(node.body, child, False, True)
-            else:
-                module.defs[child] = "method" if in_class else "function"
-                module.def_nodes[child] = node
-                if in_class and any(_decorator_text(d) in PROPERTY_DECORATORS or
-                                    _decorator_text(d).endswith((".getter", ".setter"))
-                                    for d in node.decorator_list):
-                    module.properties.add(child)
-                walk(node.body, child, True, False)
-
-    walk(module.tree.body, "", False, False)
-    for node in ast.walk(module.tree):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                if alias.asname:
-                    module.aliases[alias.asname] = (alias.name, None)
-                else:
-                    top = alias.name.split(".")[0]
-                    module.aliases.setdefault(top, (top, None))
-        elif isinstance(node, ast.ImportFrom):
-            base = _absolute(module, node.level, node.module)
-            for alias in node.names:
-                if alias.name != "*":
-                    module.aliases[alias.asname or alias.name] = (base, alias.name)
-    for stmt in module.tree.body:
-        if (isinstance(stmt, ast.Assign) and isinstance(stmt.value, ast.Constant)
-                and isinstance(stmt.value.value, str)):
-            for target in stmt.targets:
-                if isinstance(target, ast.Name):
-                    module.constants[target.id] = stmt.value.value
-
-
-def attribute_names(modules: Iterable[Module]) -> Counter[str]:
-    """How many times each name is defined as a member: method, class-level field, ``self.x =``."""
-    seen: Counter[str] = Counter()
-    for module in modules:
-        for qual, kind in module.defs.items():
-            if kind == "method" and qual not in module.properties:
-                seen[qual.rpartition(".")[2]] += 1
-            elif qual in module.properties and not any(
-                    _decorator_text(d).endswith((".setter", ".deleter"))
-                    for d in getattr(module.def_nodes[qual], "decorator_list", [])):
-                seen[qual.rpartition(".")[2]] += 1
-        for node in ast.walk(module.tree):
-            if isinstance(node, ast.ClassDef):
-                for stmt in node.body:
-                    if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name):
-                        seen[stmt.target.id] += 1
-                    elif isinstance(stmt, ast.Assign):
-                        for target in stmt.targets:
-                            if isinstance(target, ast.Name):
-                                seen[target.id] += 1
-            elif (isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Store)
-                  and isinstance(node.value, ast.Name) and node.value.id in {"self", "cls"}):
-                seen[node.attr] += 1
-    return seen
-
-
-class Index:
-    """Every module of every brick, and name resolution across them."""
-
-    def __init__(self, modules: Iterable[Module]):
-        self.modules = list(modules)
-        self.by_name: dict[str, Module] = {}
-        self.local: dict[tuple[str, str], Module] = {}
-        self._bases: dict[str, list[Ref]] = {}
-        for module in self.modules:
-            index_module(module)
-            self.local[(module.brick, module.name)] = module
-            if module.in_package:
-                self.by_name.setdefault(module.name, module)
-        named: dict[str, set[str]] = defaultdict(set)
-        for module in self.modules:
-            if module.in_package:
-                for qual in module.properties:
-                    named[qual.rpartition(".")[2]].add(f"{module.name}:{qual}")
-        taken = attribute_names(self.modules)
-        self.unique_properties = {
-            name: next(iter(ids)) for name, ids in named.items()
-            if len(ids) == 1 and "_" in name.strip("_") and taken[name] <= 1}
-        """Property name -> its id, for a distinctive name (compound, with an underscore) that one
-        property of the bricks has and no other attribute, field or method of the bricks uses."""
-
-    def find_module(self, name: str, near: Module | None = None) -> Module | None:
-        found = self.by_name.get(name)
-        if found is None and near is not None:
-            found = self.local.get((near.brick, name))
-            if found is None and not near.in_package:
-                folder = near.name.rpartition(".")[0]  # a sibling file of a test or tool
-                found = self.local.get((near.brick, f"{folder}.{name}" if folder else name))
+            found = frozenset(compute())
+        finally:
+            self.busy.discard(key)
+            self.depth -= 1
+        self.memo[key] = found
         return found
 
-    def symbol(self, module_name: str, name: str, near: Module | None = None,
-               depth: int = 0) -> Ref | None:
-        """What ``name`` is in module ``module_name`` (follows re-exports)."""
-        if depth > 8:
-            return None
-        module = self.find_module(module_name, near)
-        submodule = self.find_module(f"{module_name}.{name}", near) if module_name else None
-        if module is None:
-            if submodule is not None:
-                return Ref("module", submodule.name)
-            return None
-        if name in module.defs:
-            return Ref("def", f"{module.name}:{name}", module.defs[name])
-        if name in module.tables:
-            return Ref("table", f"{module.name}:{name}")
-        if name in module.aliases:
-            target, attr = module.aliases[name]
-            if attr is None:
-                found = self.find_module(target, module)
-                return Ref("module", found.name) if found else None
-            return self.symbol(target, attr, module, depth + 1)
-        if submodule is not None:
-            return Ref("module", submodule.name)
-        return Ref("unknown", f"{module.name}:{name}")
+    def node_type(self, nid: str) -> Types:
+        """What a node of the graph is as a value."""
+        node = self.g.nodes.get(nid)
+        if node is None:
+            return ANY
+        if node.kind == "class":
+            return frozenset({("C", nid)})
+        if node.kind in ("function", "method"):
+            return frozenset({("F", nid)})
+        key, _, qual = nid.rpartition(":")
+        if node.kind == "module":
+            return frozenset({("M", key)})
+        if node.kind == "constant":
+            return self._once(("const", nid), lambda: self._any(key, qual, self._scope(key, qual).get("value", [])))
+        return ANY
 
-    def attribute(self, ref: Ref, name: str, near: Module | None = None) -> Ref | None:
-        """``ref.name``: a module member, a class member (through bases) or nothing known."""
-        if ref.what == "module":
-            return self.symbol(ref.id, name, near)
-        if ref.what == "def" and ref.def_kind == "class":
-            return self.member(ref.id, name)
+    def _any(self, key: str, qual: str, expressions) -> Types:
+        out: set = set()
+        for e in expressions:
+            out |= self.value(key, qual, e)
+        return frozenset(out)
+
+    def dotted(self, key: str, target: str, rest: tuple = ()) -> Types:
+        """An imported name: a scope of the bricks, a name a module binds, or something external."""
+        g = self.g
+        outcome, nid = g._resolve_dotted(target, list(rest), g.modules[key].brick)
+        if outcome in ("internal", "cross-brick"):
+            return self.node_type(nid)
+        if outcome == "external":
+            beside = self.beside(key, target)
+            if beside is not None:
+                types = frozenset({("M", beside[0])})
+                for part in (*beside[1], *rest):
+                    types = self.read(types, part)[0]
+                return types
+            return frozenset({("E", ".".join([target, *rest]))})
+        return self.lazy(".".join([target, *rest]))[0]
+
+    def beside(self, key: str, target: str) -> tuple[str, tuple] | None:
+        """A test's or tool's import of a file next to it (``from run_fixtures import x``), which GR2 takes
+        for a third-party package: (module, the rest of the name). The file's folder first, then the brick's
+        root, then the only file of that name outside the package."""
+        mod = self.g.modules[key]
+        parts = target.split(".")
+        if mod.importable or not parts[0] or parts[0] in sys.stdlib_module_names:
+            return None
+        folder = mod.file.rpartition("/")[0]
+        for n in range(len(parts), 0, -1):
+            path = "/".join(parts[:n])
+            for base in (f"{folder}/" if folder else "", ""):
+                for tail in (".py", "/__init__.py"):
+                    found = f"{mod.brick}/{base}{path}{tail}"
+                    if found in self.g.modules:
+                        return found, tuple(parts[n:])
+        same = self.by_file.get((mod.brick, parts[0]), [])
+        return (same[0], tuple(parts[1:])) if len(same) == 1 else None
+
+    def lazy(self, name: str) -> tuple[Types, str | None]:
+        """``module.name`` GR2 does not know: bound in the module's body, or by its ``__getattr__``."""
+        module, _, attr = name.rpartition(".")
+        mod = self.g._dotted.get(module) or self.g.modules.get(module)
+        if mod is None:
+            return ANY, None
+        if attr in self._scope(mod.key, "<module>").get("env", {}):
+            return self.name(mod.key, "<module>", attr), f"{mod.key}:<module>"
+        if "__getattr__" in mod.facts["defs"]:
+            imports = self.static[mod.key]["__getattr__"]["imports"]
+            found = self.dotted(mod.key, imports[attr]) if attr in imports else ANY
+            return found, f"{mod.key}:__getattr__"
+        if attr in ("__file__", "__name__", "__doc__", "__path__", "__version__"):
+            return OUT, None
+        return ANY, None
+
+    def name(self, key: str, qual: str, name: str) -> Types:
+        return self._once(("name", key, qual, name), lambda: self._name(key, qual, name))
+
+    def _name(self, key: str, qual: str, name: str) -> Types:
+        g, scopes, mod = self.g, self.static[key], self.g.modules[key]
+        chain = qual.split(".")
+        for i in range(len(chain), 0, -1):
+            here = ".".join(chain[:i])
+            static, facts = scopes.get(here), self._scope(key, here)
+            if static is None:
+                continue
+            if static["kind"] in ("class", "constant", "module"):
+                if i == len(chain) and name in facts.get("env", {}) and here != "<module>":
+                    return self._any(key, here, facts["env"][name])
+                continue
+            if name in static["nested"]:
+                return self.node_type(f"{key}:{here}.{name}")
+            if name in static["imports"]:
+                return self.dotted(key, static["imports"][name])
+            bound = facts.get("env", {}).get(name)
+            params = {p[0]: p for p in facts.get("params", [])}
+            if name in params or bound:
+                out: set = set()
+                if name in params:
+                    out |= self._param(key, here, params[name], facts)
+                if bound:
+                    out |= self._any(key, here, bound)
+                for ann in facts.get("narrow", {}).get(name, []):
+                    out |= {t for t in self.annotation(key, here, ann) if t[0] == "I"}
+                return frozenset(out)
+            if name in static["locals"]:
+                return ANY
+        facts = mod.facts
+        if name in facts["defs"]:
+            return self.node_type(f"{key}:{name}")
+        if name in facts["imports"]:
+            return self.dotted(key, facts["imports"][name])
+        env = self._scope(key, "<module>").get("env", {})
+        if name in env:
+            return self._any(key, "<module>", env[name])
+        for star, target in facts["imports"].items():
+            if star.startswith("*"):
+                outcome, nid = g._resolve_dotted(target, [name], mod.brick)
+                if outcome in ("internal", "cross-brick"):
+                    return self.node_type(nid)
+        if name in BUILTIN_NAMES:
+            return frozenset({("E", name)})
+        return ANY
+
+    def _param(self, key: str, qual: str, param: list, facts: dict) -> Types:
+        name, star, ann = param
+        if facts.get("self", [None])[0] == name:
+            klass = f"{key}:{qual.rpartition('.')[0]}"
+            return frozenset({("C" if facts["self"][1] == "cls" else "I", klass)})
+        found = self.annotation(key, qual, ann) if ann is not None else NOTHING
+        if star == "*":
+            return _list(found or ANY)
+        if star == "**":
+            return frozenset({("D", OUT, found or ANY)})
+        if found and UNKNOWN not in found:
+            return found
+        out = set(found)
+        if name in facts.get("cases", {}):
+            return self.value(key, "<module>", facts["cases"][name])
+        fixture = self.fixture(key, qual, name)
+        if fixture is not None:
+            return self.returned(fixture) if fixture else OUT
+        for skey, squal, e in self.sites.get(f"{key}:{qual}|{name}", ()):
+            out |= self.value(skey, squal, e)
+        if name in facts.get("defaults", {}):
+            out |= self.value(key, qual.rpartition(".")[0] or "<module>", facts["defaults"][name])
+        return frozenset(out) or ANY
+
+    def returned(self, nid: str) -> Types:
+        """What calling a function gives (a fixture: what it returns or yields)."""
+        return self._once(("ret", nid), lambda: self._returned(nid))
+
+    def _returned(self, nid: str) -> Types:
+        key, _, qual = nid.rpartition(":")
+        facts = self._scope(key, qual)
+        decorators = {d.rpartition(".")[2] for d in facts.get("decorators", [])}
+        out = self.annotation(key, qual, facts["ann"]) if "ann" in facts else NOTHING
+        if "contextmanager" in decorators or "fixture" in decorators:
+            if out and UNKNOWN not in out and facts.get("yields"):
+                out = self.elements(out)
+            if not out or UNKNOWN in out:
+                out = self._any(key, qual, facts.get("yields") or facts.get("returns", [])) or OUT
+            return frozenset({("W", out)}) if "contextmanager" in decorators else out
+        if out and UNKNOWN not in out:
+            return out
+        if facts.get("yields"):
+            return _list(self._any(key, qual, facts["yields"]))
+        found = self._any(key, qual, facts.get("returns", []))
+        if not facts.get("returns"):
+            return OUT  # returns None
+        return found or ANY
+
+    # -- annotations
+
+    def annotation(self, key: str, qual: str, e: list) -> Types:
+        op = e[0]
+        if op == "0" or op == "x":
+            return NOTHING if op == "0" else OUT
+        if op == "q":
+            try:
+                from .dynamic_facts import expr
+                return self.annotation(key, qual, expr(ast.parse(e[1], mode="eval").body))
+            except SyntaxError:
+                return ANY
+        if op == "o" or op == "u":
+            out: set = set()
+            for part in e[1:] if op == "o" else e[1]:
+                out |= self.annotation(key, qual, part)
+            return frozenset(out)
+        if op == "t" or op == "l":
+            return frozenset(t for part in e[1] for t in self.annotation(key, qual, part))
+        if op == "s":
+            base = self._ann_name(key, qual, e[1])
+            args = e[2][1] if e[2][0] == "t" else [e[2]]
+            return self._generic(key, qual, base, args, e)
+        if op in ("n", "a"):
+            return self._generic(key, qual, self._ann_name(key, qual, e), None, e)
+        return ANY
+
+    def _ann_name(self, key: str, qual: str, e: list):
+        """The class (or external name) an annotation names; a constant is not one (alias, TypeVar)."""
+        if self._constant(key, qual, e):
+            return ANY
+        types = self.value(key, qual, e)
+        for t in types:
+            if t[0] in ("C", "E"):
+                return t
+        return types
+
+    def _generic(self, key: str, qual: str, base, args: list | None, e: list) -> Types:
+        if isinstance(base, tuple) and base[0] == "C":
+            return frozenset({("I", base[1])})
+        if not isinstance(base, tuple):
+            alias = self._alias(key, qual, e)
+            return alias if alias is not None else ANY
+        last = base[1].rpartition(".")[2]
+        inner = [self.annotation(key, qual, a) for a in args or []]
+        if last in ("Optional", "Annotated", "Final", "ClassVar", "Required", "NotRequired", "Union", "ReadOnly"):
+            if last != "Union":
+                inner = inner[:1]
+            return frozenset(t for i in inner for t in i) or ANY
+        if last == "tuple" or last == "Tuple":
+            if args is None:
+                return _list(ANY)
+            if len(args) == 2 and args[1] in (["x"], ["?"]):
+                return _list(inner[0])
+            return frozenset({("T", tuple(inner))})
+        if last in SEQUENCES or last in ("AbstractContextManager", "ContextManager"):
+            found = inner[0] if inner else ANY
+            return _list(found) if last in SEQUENCES else frozenset({("W", found)})
+        if last in MAPPINGS:
+            return frozenset({("D", inner[0] if inner else ANY, inner[1] if len(inner) > 1 else ANY)})
+        if last == "Callable":
+            return frozenset({("R", inner[-1])}) if inner else ANY
+        if last in ("type", "Type") and inner:
+            return frozenset(("C", t[1]) if t[0] == "I" else t for t in inner[0])
+        if last in ("Any", "object", "ModuleType", "TypeVar", "Self", "Protocol", "Generic"):
+            if last == "Self" and "." in qual:
+                return frozenset({("I", f"{key}:{qual.rpartition('.')[0]}")})
+            return ANY
+        return frozenset({("E", base[1])})
+
+    def _constant(self, key: str, qual: str, e: list) -> str | None:
+        if e[0] != "n":
+            return None
+        outcome, nid = self.g._resolve_ref(self.g.modules[key], self.static[key], {"qual": qual}, e[1])
+        known = outcome in ("internal", "cross-brick") and self.g.nodes[nid].kind == "constant"
+        return nid if known else None
+
+    def _alias(self, key: str, qual: str, e: list) -> Types | None:
+        """``PathLike = str | Path`` used as an annotation: read the constant's value as one."""
+        nid = self._constant(key, qual, e)
+        if nid is None:
+            return None
+        akey, _, aqual = nid.rpartition(":")
+        values = self._scope(akey, aqual).get("value", [])
+        if not values or values[0][0] not in ("o", "s", "n", "a"):
+            return None
+        return self._once(("alias", nid), lambda: self.annotation(akey, aqual, values[0]))
+
+    # -- expressions
+
+    def value(self, key: str, qual: str, e: list) -> Types:
+        op = e[0]
+        if op in ("x", "q"):
+            return OUT
+        if op == "0":
+            return NOTHING
+        if op == "n":
+            return self.name(key, qual, e[1])
+        if op == "T":
+            return self.annotation(key, qual, e[1])
+        if op == "a":
+            return self.read(self.value(key, qual, e[1]), e[2])[0]
+        if op == "c":
+            return self.call(key, qual, e)
+        if op == "s":
+            return self.item(self.value(key, qual, e[1]), e[3])
+        if op == "l":
+            return _list(frozenset(t for i in e[1] for t in (
+                self.elements(self.value(key, qual, i[1])) if i[0] == "*" else self.value(key, qual, i))))
+        if op == "t":
+            parts = tuple(self.value(key, qual, i) for i in e[1])
+            if any(i[0] == "*" for i in e[1]):
+                return _list(frozenset(t for p in parts for t in p))
+            return frozenset({("T", parts)}) if _nesting(frozenset({("T", parts)})) <= MAX_NESTING else _list(ANY)
+        if op == "d":
+            keys, values = self._any(key, qual, e[1]), self._any(key, qual, e[2])
+            return frozenset({("D", keys, values if _nesting(values) < MAX_NESTING else ANY)})
+        if op == "u":
+            return self._any(key, qual, e[1])
+        if op in ("b", "o"):
+            sides = self.value(key, qual, e[1]) | self.value(key, qual, e[2])
+            kept = frozenset(t for t in sides if t[0] in ("L", "D", "?"))
+            return kept or OUT
+        if op == "i":
+            return self.elements(self.value(key, qual, e[1]))
+        if op == "*":
+            return self.value(key, qual, e[1])
+        if op == "k":
+            return self.item(self.value(key, qual, e[1]), e[2])
+        if op == "w":
+            return self.entered(self.value(key, qual, e[1]))
+        if op == "L":
+            return frozenset({("R", self.value(key, qual, e[1]))})
+        if op == "p":
+            return self._lambda_argument(key, qual, e)
+        return ANY
+
+    def _lambda_argument(self, key: str, qual: str, e: list) -> Types:
+        """What ``sorted(rows, key=lambda r: ...)`` passes to the lambda."""
+        _, call, n = e
+        last = call[1][-1] if call[1][0] in ("n", "a") else ""
+        if last in ("sorted", "min", "max", "filter", "map", "groupby") and call[2]:
+            index = n if last == "map" else 0
+            return self.elements(self.value(key, qual, call[2][min(index, len(call[2]) - 1)]))
+        if last == "sort" and call[1][0] == "a":
+            return self.elements(self.value(key, qual, call[1][1]))
+        function = self.value(key, qual, call[1])
+        return OUT if function and all(t[0] == "E" for t in function) else ANY
+
+    def elements(self, types: Types) -> Types:
+        out: set = set()
+        for t in types:
+            if t[0] == "L":
+                out |= t[1]
+            elif t[0] == "T":
+                out |= {x for part in t[1] for x in part}
+            elif t[0] == "D":
+                out |= t[1]
+            elif t[0] == "I":
+                found = self.method(t[1], "__iter__")
+                out |= self._once(("iter", t[1]), lambda f=found: self.elements(self.returned(f))) if found else (
+                    OUT if self.outside(t[1]) else ANY)
+            elif t[0] == "C":
+                out.add(("I", t[1]))  # the members of an Enum
+            else:
+                out.add(EXTERNAL if t[0] == "E" else UNKNOWN)
+        return frozenset(out) or ANY
+
+    def item(self, types: Types, key) -> Types:
+        out: set = set()
+        for t in types:
+            if t[0] == "T" and isinstance(key, int) and -len(t[1]) <= key < len(t[1]):
+                out |= t[1][key]
+            elif t[0] == "D":
+                out |= t[2]
+            elif t[0] in ("L", "T"):
+                out |= self.elements(frozenset({t}))
+            elif t[0] == "I":
+                found = self.method(t[1], "__getitem__")
+                if found:
+                    out |= self.returned(found)
+                else:  # a NamedTuple's fields, or a container class from outside
+                    out |= self.elements(frozenset({t})) if self.method(t[1], "__iter__") else OUT
+            elif t[0] == "C":
+                out.add(("I", t[1]))
+            else:
+                out.add(EXTERNAL if t[0] == "E" else UNKNOWN)
+        return frozenset(out) or ANY
+
+    def entered(self, types: Types) -> Types:
+        out: set = set()
+        for t in types:
+            if t[0] == "W":
+                out |= t[1]
+            elif t[0] == "I":
+                found = self.method(t[1], "__enter__")
+                out |= self.returned(found) if found else {t}
+            else:
+                out.add(EXTERNAL if t[0] == "E" else UNKNOWN)
+        return frozenset(out) or ANY
+
+    def call(self, key: str, qual: str, e: list) -> Types:
+        _, function, args, keywords = e
+        if function == ["n", "super"]:
+            for i in range(qual.count(".") + 1, 0, -1):
+                here = ".".join(qual.split(".")[:i])
+                if self.static[key].get(here, {}).get("kind") == "method":
+                    return frozenset({("P", f"{key}:{here.rpartition('.')[0]}")})
+            return ANY
+        out: set = set()
+        for t in self.value(key, qual, function) or ANY:
+            if t[0] == "C":
+                out.add(("I", t[1]))
+            elif t[0] == "F":
+                out |= self.returned(t[1])
+            elif t[0] == "R":
+                out |= t[1]
+            elif t[0] == "I":
+                found = self.method(t[1], "__call__")
+                out |= self.returned(found) if found else (OUT if self.outside(t[1]) else ANY)
+            elif t[0] == "B":
+                out |= self._container_call(key, qual, t, args)
+            elif t[0] == "E":
+                out |= self._external_call(key, qual, t[1], args, keywords)
+            else:
+                out.add(UNKNOWN)
+        return frozenset(out)
+
+    def _container_call(self, key: str, qual: str, bound: tuple, args: list) -> Types:
+        _, owner, name = bound
+        if owner[0] == "D":
+            if name in ("get", "pop", "setdefault"):
+                extra = self.value(key, qual, args[1]) if len(args) > 1 else NOTHING
+                return (owner[2] | extra) or ANY
+            if name == "values":
+                return _list(owner[2])
+            if name == "keys":
+                return _list(owner[1])
+            if name in ("items", "popitem"):
+                pair = frozenset({("T", (owner[1], owner[2]))})
+                return _list(pair) if name == "items" else pair
+        if name in ("pop", "popleft") and owner[0] == "L":
+            return owner[1] or ANY
+        if name in ("copy", "union", "intersection", "difference", "symmetric_difference", "__copy__"):
+            return frozenset({owner})
+        return OUT
+
+    def _external_call(self, key: str, qual: str, name: str, args: list, keywords: dict) -> Types:
+        def arg(n: int) -> Types:
+            return self.value(key, qual, args[n]) if len(args) > n else NOTHING
+
+        last = name.rpartition(".")[2]
+        if name in ("typing.cast", "cast") and args:
+            return self.annotation(key, qual, args[0])
+        if name == "getattr" and len(args) >= 2 and args[1][0] == "q":
+            found = self.read(arg(0), args[1][1])[0]
+            return found | arg(2)
+        if last in ("import_module", "importorskip") and args and args[0][0] == "q":
+            return self.dotted(key, args[0][1])
+        if name in UNKNOWN_CALLS:
+            return ANY
+        if name in SAME_AS_ARGUMENT:
+            return arg(0) or ANY
+        if name in TO_SEQUENCE:
+            index = 1 if name == "filter" else 0
+            return _list(self.elements(arg(index)) if len(args) > index else NOTHING)
+        if name in ("next", "min", "max"):
+            found = self.elements(arg(0)) if len(args) == 1 or name == "next" else arg(0) | arg(1)
+            return found | (arg(1) if name == "next" else NOTHING)
+        if name == "dict":
+            return arg(0) or frozenset({("D", OUT, frozenset(
+                t for e in keywords.values() for t in self.value(key, qual, e)))})
+        if name == "collections.defaultdict":
+            made = arg(0)
+            return frozenset({("D", NOTHING, frozenset(
+                x for t in made for x in ([("I", t[1])] if t[0] == "C" else [("L", NOTHING)] if t == ("E", "list")
+                                          else t[1] if t[0] == "R" else [EXTERNAL])))})
+        if name == "enumerate":
+            return _list(frozenset({("T", (OUT, self.elements(arg(0))))}))
+        if name in ("zip", "itertools.product", "itertools.zip_longest"):
+            return _list(frozenset({("T", tuple(self.elements(arg(n)) for n in range(len(args))))}))
+        if name in ("type",) and len(args) == 1:
+            return frozenset(("C", t[1]) if t[0] == "I" else EXTERNAL if t[0] != "?" else t for t in arg(0))
+        if last in RUNS_A_FUNCTION - {"submit"} and args:
+            return _list(self._result_of(arg(0)))
+        if last == "submit" and args:
+            return frozenset({("S", (("result", frozenset({("R", self._result_of(arg(0)))})),))})
+        if last == "SimpleNamespace":
+            return frozenset({("S", tuple(sorted((k, self.value(key, qual, e)) for k, e in keywords.items())))})
+        if name in ("pytest.raises", "pytest.warns") and args:
+            kinds = args[0][1] if args[0][0] == "t" else [args[0]]
+            raised = frozenset(t for k in kinds for t in self.annotation(key, qual, k))
+            return frozenset({("W", frozenset({("S", (("value", raised or ANY),))}))})
+        if last == "nullcontext":
+            return frozenset({("W", arg(0) or OUT)})
+        return OUT
+
+    def _result_of(self, functions: Types) -> Types:
+        out: set = set()
+        for t in functions:
+            out |= (self.returned(t[1]) if t[0] == "F" else {("I", t[1])} if t[0] == "C" else
+                    t[1] if t[0] == "R" else {EXTERNAL if t[0] == "E" else UNKNOWN})
+        return frozenset(out) or ANY
+
+    # -- attributes
+
+    def method(self, class_id: str, name: str) -> str | None:
+        """``class.name`` in the class or its bases (also those a test imports from a file beside it)."""
+        nodes = self.g.nodes
+        return next((nid for cid in self.mro(class_id)[0]
+                     if (nid := f"{cid}.{name}") in nodes and nodes[nid].kind == "method"), None)
+
+    def mro(self, class_id: str) -> tuple[list[str], list[str]]:
+        """The class and its bases inside the bricks, and the dotted names of those outside."""
+        key = ("mro", class_id)
+        if key not in self.memo:
+            inside, outside, todo = [], [], [class_id]
+            while todo:
+                cid = todo.pop(0)
+                if cid in inside:
+                    continue
+                inside.append(cid)
+                ckey, _, qual = cid.rpartition(":")
+                mod, bases = self.g.modules[ckey], []
+                for base in mod.facts["classes"].get(qual, {}).get("bases", []):
+                    outcome, nid = self.g._resolve_ref(mod, self.static[ckey], {"qual": "<module>"}, base)
+                    if outcome == "external":
+                        nid = self._imported(mod, self.static[ckey]["<module>"], base) or ""
+                    if nid in self.g.nodes and self.g.nodes[nid].kind == "class":
+                        bases.append(nid)
+                    elif base != "object":
+                        head, _, rest = base.partition(".")
+                        full = mod.facts["imports"].get(head, head)
+                        outside.append(f"{full}.{rest}" if rest else full)
+                todo[:0] = bases  # depth first, as GR2's resolver
+            self.memo[key] = (inside, outside)
+        return self.memo[key]
+
+    def outside(self, class_id: str) -> bool:
+        """Does the class inherit from something outside the bricks (its methods are then not all known)?"""
+        return bool(self.mro(class_id)[1])
+
+    def below(self, class_id: str, name: str) -> tuple[set[str], Types] | None:
+        """``self.name`` in a mixin: what the classes that inherit from it define."""
+        if not self.children:
+            for key, mod in self.g.modules.items():
+                for qual in mod.facts["classes"]:
+                    for base in self.mro(f"{key}:{qual}")[0][1:]:
+                        self.children[base].append(f"{key}:{qual}")
+        found, types = set(), NOTHING
+        for cid in self.children.get(class_id, ()):
+            nid = self.method(cid, name)
+            if nid:
+                found.add(nid)
+                types |= self._member_type(nid)
+            elif (known := self.field(cid, name)) is not None:
+                types |= known or ANY
+        return (found, types) if found or types else None
+
+    def _member_type(self, nid: str) -> Types:
+        """What reading a method gives: itself, or a property's value."""
+        return self.returned(nid) if self.is_property(nid) else frozenset({("F", nid)})
+
+    def is_property(self, nid: str) -> bool:
+        key, _, qual = nid.rpartition(":")
+        return any(d.rpartition(".")[2] in ("property", "cached_property")
+                   for d in self._scope(key, qual).get("decorators", ()))
+
+    def member(self, key: str, name: str) -> str | None:
+        """The scope a module's name is: its own, or one it imports."""
+        mod = self.g.modules[key]
+        if mod.importable:
+            outcome, nid = self.g._resolve_dotted(key, [name], mod.brick)
+            return nid if outcome in ("internal", "cross-brick") else None
+        if name in mod.facts["defs"]:
+            return f"{key}:{name}"
+        for t in self.dotted(key, mod.facts["imports"][name]) if name in mod.facts["imports"] else ():
+            if t[0] in ("C", "F"):
+                return t[1]
+            if t[0] == "M":
+                return f"{t[1]}:<module>"
         return None
 
-    def member(self, class_id: str, name: str, depth: int = 0) -> Ref | None:
-        """``Class.name`` looked up in the class and its bases of the bricks (an approximate MRO)."""
-        if depth > 12:
-            return None
-        module_name, _, qual = class_id.partition(":")
-        module = self.find_module(module_name)
-        if module is None:
-            return None
-        member = f"{qual}.{name}"
-        if member in module.defs:
-            return Ref("def", f"{module.name}:{member}", module.defs[member])
-        if member in module.tables:
-            return Ref("table", f"{module.name}:{member}")
-        for base in self.bases(class_id):
-            if base.what == "def":
-                found = self.member(base.id, name, depth + 1)
-                if found is not None:
-                    return found
+    def field(self, class_id: str, name: str) -> Types | None:
+        """The types a class's attribute is given; None when no class of the bricks sets it."""
+        for cid in self.mro(class_id)[0]:
+            key, _, qual = cid.rpartition(":")
+            found = self.facts.get(key, {}).get("classes", {}).get(qual, {}).get("fields", {}).get(name)
+            if found:
+                return self._once(("field", cid, name), lambda: frozenset(
+                    t for squal, e in found for t in self.value(key, squal, e)))
         return None
 
-    def bases(self, class_id: str) -> list[Ref]:
-        if class_id not in self._bases:
-            self._bases[class_id] = self._read_bases(class_id)
-        return self._bases[class_id]
+    def read(self, types: Types, name: str) -> tuple[Types, set[str], Counter]:
+        """``x.name``: its types, the methods or properties of the bricks it reads, and what x was."""
+        out: set = set()
+        targets: set[str] = set()
+        how: Counter = Counter()
+        for t in types or ANY:
+            kind = t[0]
+            if kind in ("I", "C", "P"):
+                found = None
+                for cid in self.mro(t[1])[0][1:] if kind == "P" else [t[1]]:
+                    found = self.method(cid, name)
+                    if found:
+                        break
+                if found:
+                    targets.add(found)
+                    how["found"] += 1
+                    out |= self._member_type(found)
+                    continue
+                known = self.field(t[1], name)
+                if known is not None:
+                    how["data"] += 1
+                    enum = kind == "C" and any("Enum" in b or "Flag" in b for b in self.mro(t[1])[1])
+                    out |= {("I", t[1])} if enum else known or ANY
+                elif self.outside(t[1]) or name.startswith("__"):
+                    how["external"] += 1
+                    out.add(EXTERNAL)
+                elif self.method(t[1], "__getattr__"):
+                    how["unknown"] += 1
+                    out.add(UNKNOWN)
+                elif below := self.below(t[1], name):
+                    how["found" if below[0] else "data"] += 1
+                    targets |= below[0]
+                    out |= below[1]
+                else:
+                    how["unknown"] += 1  # no such attribute on that class: the class was inferred wrongly
+                    out.add(UNKNOWN)
+            elif kind == "M":
+                nid = self.member(t[1], name)
+                if nid is not None:
+                    how["found"] += 1
+                    targets.add(nid)
+                    out |= self.node_type(nid)
+                else:
+                    found_types, carrier = self.lazy(f"{t[1]}.{name}")
+                    if carrier:
+                        targets.add(carrier)
+                    how["found" if carrier else "unknown"] += 1
+                    out |= found_types
+            elif kind == "E" and _raised(t[1]) and not hasattr(_raised(t[1]), name):
+                how["unknown"] += 1  # ``error: Exception`` may be one of the bricks' own exceptions
+                out.add(UNKNOWN)
+            elif kind == "E":
+                how["external"] += 1
+                full = f"{t[1]}.{name}" if t[1] and t[1].count(".") < 4 else ""
+                out.add(("E", full or (f".{name}" if name in RUNS_A_FUNCTION else "")))
+            elif kind in ("L", "D", "T"):
+                how["external"] += 1
+                out.add(("B", t, name))
+            elif kind == "S":
+                known = dict(t[1]).get(name)
+                how["data" if known is not None else "unknown"] += 1
+                out |= known or ANY
+            elif kind in ("F", "R", "W", "B"):
+                how["external"] += 1
+                out.add(EXTERNAL)
+            else:
+                how["unknown"] += 1
+                out.add(UNKNOWN)
+        return frozenset(out), targets, how
 
-    def _read_bases(self, class_id: str) -> list[Ref]:
-        module_name, _, qual = class_id.partition(":")
-        module = self.find_module(module_name)
-        node = module.def_nodes.get(qual) if module else None
-        if not isinstance(node, ast.ClassDef):
+    # ------------------------------------------------------------------ references
+
+    def _call_sites(self) -> None:
+        """The arguments each function without annotations is called with, where GR2 resolved the call."""
+        g = self.g
+        for key, mod in g.modules.items():
+            scopes = self.static[key]
+            for qual, facts in self.facts.get(key, {}).get("scopes", {}).items():
+                static = scopes.get(qual)
+                if static is None:
+                    continue
+                for dotted, args, keywords in facts.get("calls", ()):
+                    outcome, nid = g._resolve_ref(mod, scopes, static, dotted)
+                    if outcome == "external":
+                        nid = self._imported(mod, static, dotted) or ""
+                    elif outcome not in ("internal", "cross-brick"):
+                        continue
+                    if not nid:
+                        continue
+                    if g.nodes[nid].kind == "class":
+                        nid = self.method(nid, "__init__") or ""
+                    if not nid or g.nodes[nid].kind not in ("function", "method"):
+                        continue
+                    tkey, _, tqual = nid.rpartition(":")
+                    target = self._scope(tkey, tqual)
+                    params = target.get("params", [])[1 if "self" in target else 0:]
+                    pairs = [(p, a) for p, a in zip([p for p in params if not p[1]], args)]
+                    names = {p[0]: p for p in params}
+                    pairs += [(names[k], v) for k, v in keywords.items() if k in names]
+                    for param, e in pairs:
+                        if param[2] is None and not param[1].startswith("*") and e[0] != "*":
+                            known = self.sites[f"{nid}|{param[0]}"]
+                            if len(known) < MAX_CALL_SITES and (key, qual, e) not in known:
+                                known.append((key, qual, e))
+
+    def _imported(self, mod, scope: dict, dotted: str) -> str | None:
+        """The scope a name imported from a file beside this one is (GR2: external)."""
+        head, *rest = dotted.split(".")
+        target = scope["imports"].get(head) or mod.facts["imports"].get(head)
+        found = self.beside(mod.key, target) if target else None
+        if found is None:
+            return None
+        types, last = frozenset({("M", found[0])}), f"{found[0]}:<module>"
+        for part in (*found[1], *rest):
+            types, targets, _ = self.read(types, part)
+            if len(targets) != 1:
+                break
+            last = next(iter(targets))
+        return last
+
+    def _references(self, mod, scope: dict) -> None:
+        """Resolve what GR2 left weak or unknown in one scope."""
+        g, key, qual = self.g, mod.key, scope["qual"]
+        src = f"{key}:{qual}"
+        facts = self._scope(key, qual)
+        line = facts.get("line", scope["line"])
+        for dotted, how in scope["refs"]:
+            outcome, target = g._resolve_ref(mod, self.static[key], scope, dotted)
+            parts = dotted.split(".")
+            if outcome in ("internal", "cross-brick"):
+                self._count(mod, "static")
+            if outcome == "external" and not mod.importable:
+                found = self._imported(mod, scope, dotted)
+                if found:
+                    self._count(mod, "import beside")
+                    self.add(src, found, "beside", "high", dotted, line)
+            if outcome == "unknown":
+                self._count(mod, "unknown " + self._unknown(mod, scope, src, dotted, target, line))
+                continue
+            if len(parts) == 1:
+                if outcome == "local" and how == "call":
+                    for t in self.name(key, qual, parts[0]):
+                        found = self.method(t[1], "__call__") if t[0] == "I" else None
+                        if found:
+                            self.add(src, found, "typed", "medium", dotted, line)
+                continue
+            weak = outcome == "weak" and target in g._methods
+            if not weak and not any(p in g._methods for p in parts[1:]):
+                continue
+            types, last = self.name(key, qual, parts[0]), Counter()
+            for n, part in enumerate(parts[1:], start=2):
+                owner = types
+                types, targets, last = self.read(types, part)
+                if part in g._methods or owner and any(t[0] == "M" for t in owner):
+                    self._reach(src, targets, last, ".".join(parts[:n]), line)
+            if weak:
+                self._count(mod, "weak " + self._settle(src, last, parts[-1], dotted, line))
+        for e, at in facts.get("chains", ()):
+            names = []
+            while e[0] == "a":
+                names.append(e[2])
+                e = e[1]
+            is_super = e[0] == "c" and e[1] == ["n", "super"]
+            types, last = self.value(key, qual, e), Counter()
+            for part in reversed(names):
+                types, targets, last = self.read(types, part)
+                if part in g._methods:
+                    self._reach(src, targets, last, f"(...).{part}", at, "super" if is_super else None)
+            if names[0] in g._methods:
+                self._count(mod, "chain " + self._settle(src, last, names[0], f"(...).{names[0]}", at))
+
+    def _count(self, mod, what: str) -> None:
+        self.counts[mod.brick][what] += 1
+        if mod.area == "src":
+            self.counts[mod.brick]["package " + what] += 1
+
+    def _reach(self, src: str, targets: set[str], how: Counter, via: str, line: int, kind: str | None = None) -> None:
+        confidence = "high" if sum(how.values()) == 1 and len(targets) == 1 else "medium"
+        for nid in sorted(targets):
+            node = self.g.nodes[nid]
+            self.add(src, nid, kind or ("property" if self.is_property(nid) else "module_name" if node.kind == "module" else "typed"),
+                     confidence, via, line)
+
+    def _settle(self, src: str, how: Counter, name: str, via: str, line: int) -> str:
+        """The outcome of one weak reference: found, not of the bricks, guessed by name, or left."""
+        if how["found"]:
+            return "typed"
+        if not how["unknown"] and how:
+            return "data" if how["data"] else "external"
+        methods = self.g._methods[name]
+        if len(methods) == 1 and "_" in name.strip("_") and not self.fields[name] and name not in STANDARD_NAMES \
+                and self.g.nodes[methods[0]].area == "src" \
+                and self.g.nodes[methods[0]].brick in self._reads(self.g.nodes[src].brick):
+            self.add(src, methods[0], "name_only", "low", via, line)
+            return "name_only"
+        return "left"
+
+    def _reads(self, brick: str) -> set[str]:
+        """The brick itself and the bricks its code imports from."""
+        if not self.imports:
+            for src, found in self.g.edges.items():
+                self.imports[self.g.nodes[src].brick] |= {self.g.nodes[d].brick for d in found}
+        return self.imports[brick] | {brick}
+
+    def _unknown(self, mod, scope: dict, src: str, dotted: str, target: str, line: int) -> str:
+        """A bare name GR2 found nowhere: bound by the scope itself, by a module body, or by the runtime."""
+        key, head = mod.key, dotted.split(".")[0]
+        if head in ("__file__", "__name__", "__doc__", "__path__", "__spec__", "__class__", "__annotations__"):
+            return "external"
+        if scope["kind"] in ("class", "constant", "module") and (
+                head in self._scope(key, scope["qual"]).get("env", {}) or head in scope["locals"]):
+            return "local"
+        if head in self._scope(key, "<module>").get("env", {}):
+            self.add(src, f"{key}:<module>", "module_name", "high", dotted, line)
+            return "module_name"
+        if "." in target:
+            _, carrier = self.lazy(target)
+            if carrier:
+                self.add(src, carrier, "module_name" if carrier.endswith("<module>") else "framework_hook",
+                         "high", dotted, line)
+                return "module_name"
+        return "left"
+
+    # ------------------------------------------------------------------ mechanisms
+
+    def _marks(self, mod, scope: dict) -> None:
+        g, key, qual = self.g, mod.key, scope["qual"]
+        src = f"{key}:{qual}"
+        for kind, confidence, via, e, line in self._scope(key, qual).get("marks", ()):
+            if kind == "import_string":
+                found = self.hook(e)
+                if found:
+                    self.add(src, found, kind, confidence, f"'{e}'", line)
+            elif kind == "import_module":
+                if e is None:
+                    self.counts[mod.brick]["computed import_module"] += 1
+                elif e in g._dotted:
+                    self.add(src, f"{e}:<module>", kind, confidence, via, line)
+            elif kind == "plugin_loader":
+                group = e if isinstance(e, str) else self.text(key, qual, e)
+                if group is None:
+                    self.counts[mod.brick]["computed entry-point group"] += 1
+                else:
+                    self.add(src, self.group(group), kind, confidence, via, line)
+            elif kind == "getattr":
+                self._getattr(mod, src, self.value(key, qual, e), via, line)
+            else:
+                strong = kind in ("callback", "executor", "higher_order")
+                for t in self.value(key, qual, e):
+                    if t[0] == "F" or (strong and t[0] == "C"):
+                        self.add(src, t[1], kind, confidence, via, line)
+
+    def _getattr(self, mod, src: str, owner: Types, how: list, line: int) -> None:
+        way, text = how
+        if way == "name":
+            _, targets, _ = self.read(owner, text)
+            for nid in sorted(targets):
+                self.add(src, nid, "getattr", "high", f"getattr {text!r}", line)
+        elif way == "prefix":
+            for t in owner:
+                for nid in self.members(t):
+                    if nid.rpartition(":")[2].rpartition(".")[2].startswith(text):
+                        self.add(src, nid, "getattr", "medium", f"getattr prefix {text!r}", line)
+        elif any(t[0] in ("M", "C", "I") for t in owner):
+            self.counts[mod.brick]["computed getattr on a module or class"] += 1
+
+    def members(self, t: tuple) -> list[str]:
+        if t[0] == "M":
+            return [f"{t[1]}:{name}" for name in self.g.modules[t[1]].facts["defs"]]
+        if t[0] not in ("I", "C"):
             return []
         out = []
-        for base in node.bases:
-            ref = self.expr(base, module, Scope.module_scope(module))
-            if ref is not None:
-                out.append(ref)
-            elif (text := dotted(base)) is not None:
-                out.append(Ref("unknown", qualify(text, module)))
+        for cid in self.mro(t[1])[0]:
+            key, _, qual = cid.rpartition(":")
+            info = self.g.modules[key].facts["classes"].get(qual, {})
+            out += [f"{cid}.{m}" for m in info.get("methods", [])]
         return out
 
-    def expr(self, node: ast.AST, module: Module, scope: "Scope") -> Ref | None:
-        """Resolve a Name/Attribute chain (or ``import_module("x")``) in a scope of a module."""
-        if isinstance(node, ast.Name):
-            return scope.lookup(node.id, self, module)
-        if isinstance(node, ast.Attribute):
-            if isinstance(node.value, ast.Name) and node.value.id in scope.self_names:
-                return self.member(scope.self_names[node.value.id], node.attr)
-            base = self.expr(node.value, module, scope)
-            return self.attribute(base, node.attr, module) if base is not None else None
-        if isinstance(node, ast.Call) and _call_name(node) in {"import_module", "__import__"}:
-            name = _const_str(node.args[0]) if node.args else None
-            found = self.find_module(name, module) if name else None
-            return Ref("module", found.name) if found else None
-        return None
+    def text(self, key: str, qual: str, e: list) -> str | None:
+        """The text of a constant (``GROUP``), through imports."""
+        if e[0] == "q":
+            return e[1]
+        if e[0] not in ("n", "a"):
+            return None
+        names = []
+        while e[0] == "a":
+            names.append(e[2])
+            e = e[1]
+        if e[0] != "n":
+            return None
+        outcome, nid = self.g._resolve_ref(self.g.modules[key], self.static[key], self.static[key][qual],
+                                           ".".join([e[1], *reversed(names)]))
+        node = self.g.nodes.get(nid)
+        return node.strings[0] if outcome in ("internal", "cross-brick") and node and len(node.strings) == 1 else None
 
+    def hook(self, text: str) -> str | None:
+        """The scope a ``package.module:Class.method`` string names."""
+        match = HOOK_STRING.match(text)
+        if not match or match.group(1) not in self.g._dotted:
+            return None
+        outcome, nid = self.g._resolve_dotted(match.group(1), match.group(2).split("."), "")
+        return nid if outcome in ("internal", "cross-brick") and self.g.nodes[nid].kind != "constant" else None
 
-def qualify(text: str, module: Module) -> str:
-    """``np.mean`` -> ``numpy.mean`` using the module's imports (for external names)."""
-    head, _, rest = text.partition(".")
-    if head in module.aliases:
-        target, attr = module.aliases[head]
-        full = f"{target}.{attr}" if attr else target
-        return f"{full}.{rest}" if rest else full
-    return text
+    def _classes(self, mod) -> None:
+        """Overrides, special methods and framework hooks of a file's classes."""
+        for qual, info in mod.facts["classes"].items():
+            cid = f"{mod.key}:{qual}"
+            bases, outside = self.mro(cid)
+            for name in dict.fromkeys(info["methods"]):
+                nid = f"{cid}.{name}"
+                if nid not in self.g.nodes or self.g.nodes[nid].kind != "method":
+                    continue
+                line = self.g.nodes[nid].line
+                if name not in CONSTRUCTORS:
+                    if name.startswith("__") and name.endswith("__"):
+                        self.add(cid, nid, "dunder", "high", name, line)
+                    found = next((f for b in bases[1:] if (f := self.method(b, name)) and f != nid), None)
+                    if found:
+                        self.add(found, nid, "override", "medium", "virtual dispatch", line)
+                for base in outside:
+                    names, prefixes = FRAMEWORK_BASES.get(base, (frozenset(), ()))
+                    if name in names or (prefixes and name.startswith(prefixes)):
+                        self.add(cid, nid, "framework_hook", "high", f"{base}.{name}", line)
 
+    def _decorated(self, mod) -> None:
+        """Registries: the table a decorator stores the function in; ``@f.register``."""
+        g = self.g
+        for qual, facts in self.facts.get(mod.key, {}).get("scopes", {}).items():
+            nid = f"{mod.key}:{qual}"
+            for text in facts.get("decorators", ()):
+                scope = {"qual": qual.rpartition(".")[0] or "<module>"}
+                base = text[:-len(".register")] if text.endswith(".register") else text
+                outcome, found = g._resolve_ref(mod, self.static[mod.key], scope, base)
+                if outcome not in ("internal", "cross-brick") or g.nodes[found].kind not in ("function", "method"):
+                    continue
+                if base != text:
+                    self.add(found, nid, "registry", "high", f"@{text}", facts["line"])
+                    continue
+                dkey, _, dqual = found.rpartition(":")
+                for table in self._scope(dkey, dqual).get("stores", ()):
+                    where, tid = g._resolve_ref(g.modules[dkey], self.static[dkey], self.static[dkey][dqual], table)
+                    if where in ("internal", "cross-brick") and g.nodes[tid].kind == "constant":
+                        self.add(tid, nid, "registry", "high", f"@{text}", facts["line"])
 
-def _const_str(node: ast.AST) -> str | None:
-    return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
+    # -- pytest
 
+    def _find_fixtures(self) -> None:
+        for key, mod in self.g.modules.items():
+            own = {}
+            for qual, facts in self.facts.get(key, {}).get("scopes", {}).items():
+                if any(d in ("pytest.fixture", "fixture") for d in facts.get("decorators", ())):
+                    own[facts.get("fixture_name", qual.rpartition(".")[2])] = f"{key}:{qual}"
+            if own:
+                self.fixtures[f"{mod.brick}/{mod.file}"] = own
 
-def _call_name(node: ast.Call) -> str:
-    func = node.func
-    if isinstance(func, ast.Attribute):
-        return func.attr
-    if isinstance(func, ast.Name):
-        return func.id
-    return ""
+    def fixture(self, key: str, qual: str, name: str) -> str | None:
+        """The fixture a test's or fixture's parameter names; "" for one from outside; None: not a test."""
+        mod = self.g.modules[key]
+        facts = self._scope(key, qual)
+        file = mod.file.rpartition("/")[2]
+        is_fixture = any(d in ("pytest.fixture", "fixture") for d in facts.get("decorators", ()))
+        if not is_fixture and not (qual.rpartition(".")[2].startswith("test") and file.startswith("test")):
+            return None
+        path = f"{mod.brick}/{mod.file}"
+        found = self.fixtures.get(path, {}).get(name)
+        while not found and "/" in path:
+            path = path.rpartition("/")[0]
+            found = self.fixtures.get(f"{path}/conftest.py", {}).get(name)
+        return found or ("" if name in PYTEST_FIXTURES else None)
 
+    def _fixture_edges(self, mod) -> None:
+        for qual, facts in self.facts.get(mod.key, {}).get("scopes", {}).items():
+            names = [p[0] for p in facts.get("params", []) if p[0] not in facts.get("cases", {})]
+            for name in names + facts.get("usefixtures", []):
+                found = self.fixture(mod.key, qual, name)
+                if found:
+                    self.add(f"{mod.key}:{qual}", found, "fixture", "high", f"parameter {name}", facts["line"])
 
-# ------------------------------------------------------------------------------- scopes
+    # -- entry points and files
 
+    def group(self, name: str) -> str:
+        """The node that stands for an entry-point group."""
+        return self._node(f"entrypoint:{name}", "plugins", "plugins", "", "entry-point group", "")
 
-def _params(node: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda) -> list[str]:
-    args = node.args
-    names = [a.arg for a in [*args.posonlyargs, *args.args, *args.kwonlyargs]]
-    if args.vararg:
-        names.append(args.vararg.arg)
-    if args.kwarg:
-        names.append(args.kwarg.arg)
-    return names
+    def _node(self, nid: str, brick: str, area: str, file: str, kind: str, digest: str) -> str:
+        from .build import Node
+        if nid not in self.g.nodes:
+            self.g.nodes[nid] = Node(nid, brick, area, file, nid.partition(":")[2], kind, 1, 1, digest)
+        return nid
 
+    def _data_nodes(self) -> None:
+        """A node for each package data file that holds hook strings (a provider's manifest)."""
+        for brick, data in self.data.items():
+            for rel, (blob, text) in data["files"].items():
+                hooks = {v: n for n, row in enumerate(text.splitlines(), start=1)
+                         for v in re.findall(r'"([^"\\]+)"', row) if HOOK_STRING.match(v)}
+                found = {self.hook(v): (v, n) for v, n in hooks.items() if self.hook(v)}
+                if found:
+                    nid = self._file_node(brick, rel, blob)
+                    for target, (value, line) in found.items():
+                        self.add(nid, target, "import_string", "high", f"'{value}'", line)
 
-def assigned_names(tree: ast.AST) -> dict[int, set[str]]:
-    """For each function of a tree (by ``id``): the names stored in its own body, in one walk."""
-    out: dict[int, set[str]] = {}
+    def _file_node(self, brick: str, rel: str, blob: str) -> str:
+        return self._node(f"{brick}/{rel}:<file>", brick, "src", rel, "data", blob)
 
-    def walk(node: ast.AST, owner: set[str] | None) -> None:
-        for child in ast.iter_child_nodes(node):
-            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                for part in [*child.decorator_list, *child.args.defaults,
-                             *(d for d in child.args.kw_defaults if d is not None)]:
-                    walk(part, owner)
-                mine = out.setdefault(id(child), set())
-                for stmt in child.body:
-                    walk(stmt, mine)
+    def _entry_points(self) -> None:
+        for mod in self.g.modules.values():
+            self._fixture_edges(mod)
+        for brick, data in self.data.items():
+            for group, name, target in declared_entry_points(data["projects"]):
+                module, _, attr = target.partition(":")
+                attr = attr.split("[")[0].strip()
+                found = self.hook(f"{module.strip()}:{attr}") if attr else (
+                    f"{module.strip()}:<module>" if module.strip() in self.g._dotted else None)
+                if found:
+                    self.add(self.group(group), found, "entry_point", "high", f"{brick} {name}")
+                else:
+                    self.counts[brick]["entry point outside the bricks"] += 1
+
+    def _files(self) -> None:
+        """A brick's code that names a data file it neither ships nor writes, and another brick does."""
+        g = self.g
+        callers = g.callers()
+
+        def writes(nid: str, steps: int = 2) -> bool:
+            key, _, qual = nid.rpartition(":")
+            return g.nodes[nid].writes or self._scope(key, qual).get("writes", False) or (
+                steps > 0 and any(writes(n, steps - 1) for n in g.edges.get(nid, ())))
+
+        shipped, written, own = defaultdict(dict), defaultdict(dict), defaultdict(set)
+        for brick, files in g.data_files.items():
+            for rel, blob in files.items():
+                if rel.startswith("src/"):
+                    shipped[rel.rpartition("/")[2]].setdefault(brick, (rel, blob))
+        for node in list(g.nodes.values()):
+            if node.kind in ("constant", "data") or not writes(node.id, 0) or node.area not in ("src", "tools"):
                 continue
-            if isinstance(child, ast.Name) and isinstance(child.ctx, (ast.Store, ast.Del)):
-                if owner is not None:
-                    owner.add(child.id)
-            elif isinstance(child, (ast.Global, ast.Nonlocal)) and owner is not None:
-                owner.difference_update(child.names)  # rebinding a global is not a local
-                continue
-            walk(child, owner)
+            named = set(node.files) | {f for d in g.edges.get(node.id, {}) if g.nodes[d].kind == "constant"
+                                       for f in g.nodes[d].files if len(g.nodes[d].strings) == 1}
+            for f in named:
+                name = f.rpartition("/")[2]
+                if "{}" not in name:
+                    written[name].setdefault(node.brick, []).append(node.id)
+        for name, bricks in (*shipped.items(), *written.items()):
+            own[name] |= set(bricks)
+        for node in [n for n in g.nodes.values() if n.area == "src" and n.kind != "data"]:
+            for f in node.files:
+                name = f.rpartition("/")[2]
+                if not name.endswith(DATA_SUFFIXES) or "{}" in name or node.brick in own[name]:
+                    continue
+                for brick, (rel, blob) in shipped.get(name, {}).items():
+                    nid = self._file_node(brick, rel, blob)
+                    self.add(node.id, nid, "file_read", "high", name, node.line)
+                    for writer in written.get(name, {}).get(brick, []):
+                        self.add(nid, writer, "file_read", "medium", f"writes {name}", g.nodes[writer].line)
+                if name in shipped or len(written.get(name, {})) != 1 or writes(node.id) or any(
+                        writes(c) for c in callers.get(node.id, ())):
+                    continue  # shipped, written by several bricks, or this brick's own output of that name
+                for writer in next(iter(written[name].values())):
+                    self.add(node.id, writer, "file_read", "medium", name, node.line)
 
-    walk(tree, None)
+    def stats(self, brick: str) -> dict[str, int]:
+        return dict(sorted(self.counts[brick].items()))
+
+
+BUILTIN_NAMES = frozenset(dir(builtins))
+STANDARD_NAMES = frozenset(name for kind in (str, bytes, dict, list, set, int, float, Path, BaseException)
+                           for name in dir(kind))
+"""Attributes of the everyday standard types: never matched to a method by name alone."""
+PYTEST_FIXTURES = frozenset({
+    "tmp_path", "tmp_path_factory", "tmpdir", "tmpdir_factory", "monkeypatch", "capsys", "capfd", "caplog",
+    "recwarn", "pytestconfig", "record_property", "doctest_namespace", "capsysbinary", "cache"})
+
+
+def declared_entry_points(projects: dict[str, str]) -> list[tuple[str, str, str]]:
+    """(group, name, target) of every script and entry point ``pyproject.toml`` and ``setup.py`` declare."""
+    out = []
+    try:
+        project = tomllib.loads(projects.get("pyproject.toml", "")).get("project", {})
+    except tomllib.TOMLDecodeError:
+        project = {}
+    groups = {"console_scripts": project.get("scripts", {}), "gui_scripts": project.get("gui-scripts", {}),
+              **project.get("entry-points", {})}
+    out += [(group, name, target) for group, found in groups.items() for name, target in found.items()]
+    try:
+        tree = ast.parse(projects.get("setup.py", ""))
+    except SyntaxError:
+        return out
+    for node in ast.walk(tree):
+        if isinstance(node, ast.keyword) and node.arg == "entry_points":
+            try:
+                value = ast.literal_eval(node.value)
+            except ValueError:
+                continue
+            for group, specs in value.items() if isinstance(value, dict) else ():
+                for spec in [specs] if isinstance(specs, str) else specs:
+                    name, _, target = spec.partition("=")
+                    out.append((group, name.strip(), target.strip()))
     return out
 
 
-@dataclass
-class Scope:
-    kind: str  # "module" | "class" | "function"
-    qual: str
-    defs: dict[str, str]
-    """Names of definitions made directly in this block -> their qualname."""
-    params: set[str]
-    self_names: dict[str, str]
-    """For a method: its first parameter -> the class id (``self`` / ``cls``)."""
-    parent: "Scope | None" = None
-    class_id: str | None = None
-
-    stores: set[str] = field(default_factory=set)
-
-    @property
-    def locals(self) -> set[str]:
-        """Parameters and names assigned in the function."""
-        return self.params | self.stores
-
-    @staticmethod
-    def module_scope(module: Module) -> "Scope":
-        defs = {d.name: d.name for d in _body_defs(module.tree.body)}
-        return Scope("module", "", defs, set(), {})
-
-    def lookup(self, name: str, index: Index, module: Module) -> Ref | None:
-        scope: Scope | None = self
-        first = True
-        while scope is not None:
-            if scope.kind == "module":
-                break
-            if scope.kind == "function" or first:
-                if name in scope.defs:
-                    qual = scope.defs[name]
-                    return Ref("def", f"{module.name}:{qual}", module.defs.get(qual, "function"))
-                if scope.kind == "function" and name in scope.locals:
-                    return None  # a local variable shadows any global of that name
-            first = False
-            scope = scope.parent
-        if name in module.defs:
-            return Ref("def", f"{module.name}:{name}", module.defs[name])
-        if name in module.tables:
-            return Ref("table", f"{module.name}:{name}")
-        if name in module.aliases:
-            target, attr = module.aliases[name]
-            if attr is None:
-                found = index.find_module(target, module)
-                return Ref("module", found.name) if found else None
-            return index.symbol(target, attr, module)
-        return None
-
-
-# ------------------------------------------------------------------------------- edge finder
-
-
-def _registers(node: ast.AST) -> bool:
-    """Does a decorator's body store a function parameter in a container (a registry)?"""
-    params: set[str] = set()
-    for inner in ast.walk(node):
-        if isinstance(inner, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
-            params.update(_params(inner))
-    for inner in ast.walk(node):
-        if isinstance(inner, ast.Assign) and isinstance(inner.value, ast.Name) and inner.value.id in params:
-            if any(isinstance(t, ast.Subscript) for t in inner.targets):
-                return True
-        if isinstance(inner, ast.Call) and isinstance(inner.func, ast.Attribute):
-            if inner.func.attr in {"append", "add", "register", "setdefault", "insert", "extend"}:
-                if any(isinstance(a, ast.Name) and a.id in params for a in inner.args):
-                    return True
-            if inner.func.attr == "update" and any(
-                    isinstance(a, ast.Dict) and any(isinstance(v, ast.Name) and v.id in params
-                                                    for v in a.values) for a in inner.args):
-                return True
-    return False
-
-
-class Finder(ast.NodeVisitor):
-    """Walk one module and collect its dynamic edges."""
-
-    def __init__(self, index: Index, module: Module, edges: list[Edge], collect_tables: bool):
-        self.index = index
-        self.module = module
-        self.edges = edges
-        self.collect_tables = collect_tables
-        self.scope = Scope.module_scope(module)
-        self.consumed: set[int] = set()
-        self.docstrings: set[int] = set()
-        self.stores = {} if collect_tables else assigned_names(module.tree)
-        self.by_name_seen: set[tuple[str, str]] = set()
-
-    def collect(self) -> None:
-        """Pass 1: only the module- and class-level dispatch tables (no full walk)."""
-
-        def block(body: list[ast.stmt]) -> None:
-            for stmt in body:
-                if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1:
-                    self._table(stmt.targets[0], stmt.value)
-                elif isinstance(stmt, ast.AnnAssign) and stmt.value is not None:
-                    self._table(stmt.target, stmt.value)
-                elif isinstance(stmt, ast.ClassDef):
-                    outer = self.scope
-                    self.scope = self._enter("class", stmt, self._qual(stmt.name))
-                    block(stmt.body)
-                    self.scope = outer
-                elif isinstance(stmt, (ast.If, ast.With, ast.Try, ast.TryStar)):
-                    for part in ("body", "orelse", "finalbody"):
-                        block(getattr(stmt, part, []))
-                    for handler in getattr(stmt, "handlers", []):
-                        block(handler.body)
-
-        block(self.module.tree.body)
-
-    # -- helpers
-
-    @property
-    def caller(self) -> str:
-        scope = self.scope
-        return f"{self.module.name}:{scope.qual or '<module>'}"
-
-    def emit(self, kind: str, callee: str, line: int, confidence: str, via: str,
-             resolved: bool = True, caller: str | None = None) -> None:
-        if self.collect_tables:
-            return
-        self.edges.append(Edge(self.module.brick, caller or self.caller, callee, kind,
-                               self.module.site(line), confidence, via, resolved))
-
-    def resolve(self, node: ast.AST) -> Ref | None:
-        return self.index.expr(node, self.module, self.scope)
-
-    def text(self, node: ast.AST) -> str | None:
-        found = dotted(node)
-        return qualify(found, self.module) if found else None
-
-    # -- scopes
-
-    def _enter(self, kind: str, node: ast.AST, qual: str) -> Scope:
-        body = getattr(node, "body", [])
-        defs = {d.name: _child_qual(qual, kind == "function", d.name) for d in _body_defs(body)}
-        self_names: dict[str, str] = {}
-        class_id = None
-        if kind == "class":
-            class_id = f"{self.module.name}:{qual}"
-        locals_: set[str] = set()
-        if kind == "function":
-            params = _params(node)
-            locals_ = set(params)
-            decorators = {_decorator_text(d) for d in node.decorator_list}
-            if self.scope.kind == "class" and params and "staticmethod" not in decorators:
-                self_names[params[0]] = self.scope.class_id or ""
-            else:  # a closure inside a method still sees the method's self, unless it rebinds it
-                self_names = {k: v for k, v in self.scope.self_names.items() if k not in locals_}
-        scope = Scope(kind, qual, defs, locals_, self_names, self.scope, class_id,
-                      self.stores.get(id(node), set()))
-        return scope
-
-    def _qual(self, name: str) -> str:
-        return _child_qual(self.scope.qual, self.scope.kind == "function", name)
-
-    def _docstring(self, body: list[ast.stmt]) -> None:
-        if body and isinstance(body[0], ast.Expr) and _const_str(body[0].value) is not None:
-            self.docstrings.add(id(body[0].value))
-
-    def visit_Module(self, node: ast.Module) -> None:
-        self._docstring(node.body)
-        self.generic_visit(node)
-
-    def visit_ClassDef(self, node: ast.ClassDef) -> None:
-        qual = self._qual(node.name)
-        self._decorators(node, qual)
-        for child in [*node.bases, *node.keywords]:
-            self.visit(child)
-        self._docstring(node.body)
-        outer, self.scope = self.scope, self._enter("class", node, qual)
-        for stmt in node.body:
-            self.visit(stmt)
-        self.scope = outer
-        if not self.collect_tables:
-            self._class_hooks(node, qual)
-
-    def visit_FunctionDef(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
-        qual = self._qual(node.name)
-        self._decorators(node, qual)
-        for default in [*node.args.defaults, *node.args.kw_defaults]:
-            if default is not None:
-                self.visit(default)
-        self._docstring(node.body)
-        in_class = self.scope.kind == "class"
-        if not self.collect_tables:
-            self._function_hooks(node, qual, in_class)
-        outer, self.scope = self.scope, self._enter("function", node, qual)
-        for stmt in node.body:
-            self.visit(stmt)
-        self.scope = outer
-
-    visit_AsyncFunctionDef = visit_FunctionDef
-
-    def visit_Lambda(self, node: ast.Lambda) -> None:
-        outer = self.scope
-        self.scope = Scope("function", outer.qual, {}, set(_params(node)), dict(outer.self_names),
-                           outer, outer.class_id)
-        self.scope.qual = outer.qual  # a lambda's calls are attributed to its enclosing function
-        self.visit(node.body)
-        self.scope = outer
-
-    def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
-        self.visit(node.target)
-        if node.value is not None:
-            self._table(node.target, node.value)  # first: marks the table's entries as used
-            self.visit(node.value)
-
-    def visit_Assign(self, node: ast.Assign) -> None:
-        for target in node.targets:
-            self.visit(target)
-        if len(node.targets) == 1:
-            self._table(node.targets[0], node.value)
-        self.visit(node.value)
-
-    def visit_arg(self, node: ast.arg) -> None:
-        return  # annotations are not calls
-
-    # -- decorators and hooks
-
-    def _decorators(self, node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef, qual: str) -> None:
-        callee = f"{self.module.name}:{qual}"
-        for decorator in node.decorator_list:
-            target = decorator.func if isinstance(decorator, ast.Call) else decorator
-            self.consumed.add(id(target))
-            if isinstance(decorator, ast.Call):
-                for arg in [*decorator.args, *(k.value for k in decorator.keywords)]:
-                    self.visit(arg)
-            text = self.text(target) or ""
-            ref = self.resolve(target)
-            line = decorator.lineno
-            if ref is not None and ref.what == "def" and ref.def_kind in {"function", "method"}:
-                node_def = self.index.find_module(ref.id.partition(":")[0])
-                definition = node_def.def_nodes.get(ref.id.partition(":")[2]) if node_def else None
-                registers = definition is not None and _registers(definition)
-                self.emit("registry" if registers else "decorator", callee, line,
-                          "high" if registers else "medium", f"@{text}", caller=ref.id)
-                if not isinstance(decorator, ast.Call):  # ``@d`` calls d; ``@d(...)`` is a call already
-                    self.emit("decorator", ref.id, line, "high", f"@{text} applied")
-            elif (isinstance(target, ast.Attribute) and target.attr == "register"
-                  and (base := self.resolve(target.value)) is not None and base.what == "def"):
-                self.emit("registry", callee, line, "high", f"@{text}", caller=base.id)
-            elif text in FRAMEWORK_CALLING_DECORATORS or (
-                    raw := dotted(target) or "") in FRAMEWORK_CALLING_DECORATORS:
-                name = FRAMEWORK_CALLING_DECORATORS.get(text) or FRAMEWORK_CALLING_DECORATORS[raw]
-                if name == "pytest" and text.endswith("fixture"):
-                    continue  # fixtures are linked to their users (kind fixture) by the pytest pass
-                self.emit("framework_hook", callee, line, "high", f"@{text}",
-                          caller=f"framework:{name}")
-
-    def _function_hooks(self, node: ast.FunctionDef | ast.AsyncFunctionDef, qual: str,
-                        in_class: bool) -> None:
-        callee = f"{self.module.name}:{qual}"
-        name = node.name
-        line = node.lineno
-        if self.scope.kind == "module" and name in {"__getattr__", "__dir__"}:
-            self.emit("framework_hook", callee, line, "high", f"module {name}",
-                      caller="framework:module-attribute")
-        elif in_class and name.startswith("__") and name.endswith("__") and name not in DUNDER_SKIP:
-            self.emit("dunder", callee, line, "high", name, caller="framework:python-data-model")
-        filename = Path(self.module.rel).name
-        if PYTEST_FILE.match(filename):
-            if filename == "conftest.py" and self.scope.kind == "module" and name.startswith("pytest_"):
-                self.emit("framework_hook", callee, line, "high", name, caller="framework:pytest")
-            elif name.startswith("test") and filename != "conftest.py" and (
-                    self.scope.kind == "module" or
-                    (in_class and self.scope.qual.rpartition(".")[2].startswith("Test"))):
-                self.emit("root", callee, line, "high", "pytest collection", caller="framework:pytest")
-
-    def _class_hooks(self, node: ast.ClassDef, qual: str) -> None:
-        class_id = f"{self.module.name}:{qual}"
-        methods = [d for d in _body_defs(node.body) if not isinstance(d, ast.ClassDef)]
-        external = self._external_bases(class_id, set())
-        for method in methods:
-            callee = f"{class_id}.{method.name}"
-            for base_text in external:
-                names, prefixes = FRAMEWORK_BASES.get(base_text, (frozenset(), ()))
-                if method.name in names or (prefixes and method.name.startswith(prefixes)):
-                    self.emit("framework_hook", callee, method.lineno, "high",
-                              f"{base_text}.{method.name}", caller=f"framework:{base_text}")
-                    break
-            for base in self.index.bases(class_id):
-                if base.what == "def":
-                    found = self.index.member(base.id, method.name)
-                    if found is not None and found.what == "def" and found.id != callee:
-                        self.emit("override", callee, method.lineno, "medium",
-                                  "virtual dispatch", caller=found.id)
-
-    def _external_bases(self, class_id: str, seen: set[str]) -> set[str]:
-        """Dotted names of the bases from outside the bricks, through bases of the bricks."""
-        if class_id in seen:
-            return set()
-        seen.add(class_id)
-        out = set()
-        for base in self.index.bases(class_id):
-            if base.what == "def":
-                out |= self._external_bases(base.id, seen)
-            elif base.what == "unknown":
-                out.add(base.id)
-        return out
-
-    # -- dispatch tables
-
-    def _table_targets(self, value: ast.AST) -> list[tuple[str, int]]:
-        elements: list[ast.AST] = []
-        if isinstance(value, ast.Dict):
-            elements = [v for v in value.values]
-        elif isinstance(value, (ast.List, ast.Tuple, ast.Set)):
-            elements = list(value.elts)
-        elif isinstance(value, ast.Call) and _call_name(value) in {"dict", "MappingProxyType"}:
-            elements = [k.value for k in value.keywords]
-            if value.args:
-                elements.extend(self._table_elements(value.args[0]))
-        out = []
-        for element in elements:
-            if isinstance(element, (ast.Tuple, ast.List)):  # (name, function) pairs
-                inner = element.elts
-            else:
-                inner = [element]
-            for item in inner:
-                ref = self.resolve(item) if isinstance(item, (ast.Name, ast.Attribute)) else None
-                if ref is not None and ref.what == "def" and ref.def_kind in {"function", "method"}:
-                    out.append((ref.id, getattr(item, "lineno", 0)))
-                    self.consumed.add(id(item))
-        return out
-
-    def _table_elements(self, node: ast.AST) -> list[ast.AST]:
-        if isinstance(node, ast.Dict):
-            return list(node.values)
-        if isinstance(node, (ast.List, ast.Tuple)):
-            return list(node.elts)
-        return []
-
-    def _table(self, target: ast.AST, value: ast.AST) -> None:
-        if not isinstance(value, (ast.Dict, ast.List, ast.Tuple, ast.Set, ast.Call)):
-            return
-        targets = self._table_targets(value)
-        if not targets:
-            return
-        if self.scope.kind in {"module", "class"} and isinstance(target, ast.Name):
-            name = target.id if self.scope.kind == "module" else f"{self.scope.qual}.{target.id}"
-            if self.collect_tables:
-                self.module.tables[name] = targets
-            return
-        if not self.collect_tables:  # a table built inside a function is used by that function
-            for callee, line in targets:
-                self.emit("dispatch", callee, line, "medium", "local table")
-
-    def _read_table(self, ref: Ref, node: ast.AST) -> None:
-        module_name, _, name = ref.id.partition(":")
-        module = self.index.find_module(module_name, self.module)
-        for callee, _ in (module.tables.get(name, []) if module else []):
-            self.emit("dispatch", callee, node.lineno, "medium", f"table {name}")
-
-    # -- calls and references
-
-    def visit_Call(self, node: ast.Call) -> None:
-        self.consumed.add(id(node.func))
-        name = _call_name(node)
-        func_text = self.text(node.func) or name
-        line = node.lineno
-        if name == "getattr" and isinstance(node.func, ast.Name) and len(node.args) >= 2:
-            self._getattr(node)
-        elif name in {"import_module", "__import__"}:
-            self._import_module(node)
-        elif name in {"entry_points", "select"} and not self.collect_tables:
-            group = next((k.value for k in node.keywords if k.arg == "group"), None)
-            if group is not None:
-                value = _const_str(group)
-                if value is None and isinstance(group, ast.Name):
-                    value = self.module.constants.get(group.id)
-                    if value is None and (ref := self.resolve(group)) is not None and ref.what == "unknown":
-                        owner = self.index.find_module(ref.id.partition(":")[0])
-                        value = owner.constants.get(ref.id.partition(":")[2]) if owner else None
-                self.emit("plugin_loader", f"entrypoint:{value or '?'}", line,
-                          "high" if value else "low", func_text, resolved=value is not None)
-        kind = self._call_kind(node, name, func_text)
-        for position, arg in enumerate(node.args):
-            if name == "getattr" and position == 0:
-                continue
-            self._callable_value(arg, kind, func_text, line)
-        for keyword in node.keywords:
-            kw_kind = kind
-            if kind == "callable_arg" and keyword.arg and CALLABLE_KEYWORDS.match(keyword.arg):
-                kw_kind = "callback" if keyword.arg.startswith(("on_", "callback")) else "higher_order"
-            if name in THREAD_CLASSES and keyword.arg in {"target", "initializer"}:
-                kw_kind = "executor"
-            self._callable_value(keyword.value, kw_kind, f"{func_text}({keyword.arg}=)" if keyword.arg
-                                 else func_text, line)
-        self.visit(node.func)
-        for arg in node.args:
-            self.visit(arg)
-        for keyword in node.keywords:
-            self.visit(keyword.value)
-
-    def _call_kind(self, node: ast.Call, name: str, func_text: str) -> str:
-        receiver = dotted(node.func.value) if isinstance(node.func, ast.Attribute) else None
-        if name in CALLBACK_CALLS:
-            if name == "register" and not isinstance(node.func, ast.Attribute):
-                return "callable_arg"
-            return "callback"
-        if name in EXECUTOR_CALLS:
-            return "executor"
-        if name in {"map", "starmap", "apply", "imap"} and receiver and EXECUTOR_RECEIVER.search(
-                receiver.rpartition(".")[2]):
-            return "executor"
-        if name in THREAD_CLASSES:
-            return "callable_arg"
-        if name in HIGHER_ORDER_CALLS:
-            return "higher_order"
-        return "callable_arg"
-
-    def _callable_value(self, node: ast.AST, kind: str, via: str, line: int, depth: int = 0) -> None:
-        if depth > 3:
-            return
-        strong = kind in {"callback", "executor", "higher_order"}
-        if isinstance(node, (ast.Name, ast.Attribute)):
-            ref = self.resolve(node)
-            if ref is not None and ref.what == "def":
-                if self._is_property(ref):
-                    self.consumed.add(id(node))
-                    self.emit("property", ref.id, line, "high", "attribute read")
-                elif ref.def_kind in {"function", "method"} or (strong and ref.def_kind == "class"):
-                    self.consumed.add(id(node))
-                    confidence = "high" if strong else "medium"
-                    self.emit(kind, ref.id, line, confidence, via)
-            elif strong and isinstance(node, ast.Attribute) and ref is None and (
-                    isinstance(node.value, ast.Name) and node.value.id in self.scope.self_names):
-                self.emit(kind, f"{self.scope.self_names[node.value.id]}.{node.attr}", line, "low",
-                          via, resolved=False)
-        elif isinstance(node, ast.Lambda) and strong:
-            for inner in ast.walk(node.body):
-                if isinstance(inner, ast.Call):
-                    lambda_scope = Scope("function", self.scope.qual, {}, set(_params(node)),
-                                         dict(self.scope.self_names), self.scope, self.scope.class_id)
-                    ref = self.index.expr(inner.func, self.module, lambda_scope)
-                    if ref is not None and ref.what == "def":
-                        self.consumed.add(id(inner.func))
-                        self.emit(kind, ref.id, line, "high", f"{via} (lambda)")
-        elif isinstance(node, ast.Call) and _call_name(node) in {"partial", "partialmethod"} and node.args:
-            self._callable_value(node.args[0], kind if strong else "higher_order", f"{via} (partial)",
-                                 line, depth + 1)
-        elif isinstance(node, (ast.List, ast.Tuple, ast.Set)) and strong:
-            for element in node.elts:
-                self._callable_value(element, kind, via, line, depth + 1)
-
-    def _getattr(self, node: ast.Call) -> None:
-        owner_node, attr_node = node.args[0], node.args[1]
-        owner = self.resolve(owner_node)
-        if owner is None and isinstance(owner_node, ast.Name) and owner_node.id in self.scope.self_names:
-            owner = Ref("def", self.scope.self_names[owner_node.id], "class")
-        if owner is None or owner.what not in {"module", "def"}:
-            return
-        if owner.what == "def" and owner.def_kind != "class":
-            return
-        line = node.lineno
-        name = _const_str(attr_node)
-        if name is not None:
-            ref = self.index.attribute(owner, name, self.module)
-            if ref is not None and ref.what == "def":  # else a data attribute: no call
-                self.emit("getattr", ref.id, line, "high", "getattr")
-            return
-        prefix = ""
-        if isinstance(attr_node, ast.JoinedStr) and attr_node.values:
-            prefix = _const_str(attr_node.values[0]) or ""
-        elif isinstance(attr_node, ast.BinOp) and isinstance(attr_node.op, ast.Add):
-            prefix = _const_str(attr_node.left) or ""
-        candidates = self._members(owner)
-        matched = [c for c in candidates if prefix and c.rpartition(":")[2].rpartition(".")[2].startswith(prefix)]
-        if matched:
-            for callee in matched:
-                self.emit("getattr", callee, line, "medium", f"getattr prefix {prefix!r}")
-        else:
-            wildcard = f"{owner.id}.*" if owner.what == "def" else f"{owner.id}:*"
-            self.emit("getattr", wildcard, line, "low", "getattr (computed name)", resolved=False)
-
-    def _members(self, owner: Ref) -> list[str]:
-        if owner.what == "module":
-            module = self.index.find_module(owner.id, self.module)
-            if module is None:
-                return []
-            return [f"{module.name}:{q}" for q, k in module.defs.items() if "." not in q and k != "class"]
-        out: list[str] = []
-        seen: set[str] = set()
-        todo = [owner.id]
-        while todo:
-            class_id = todo.pop()
-            if class_id in seen:
-                continue
-            seen.add(class_id)
-            module_name, _, qual = class_id.partition(":")
-            module = self.index.find_module(module_name)
-            if module is None:
-                continue
-            for q, k in module.defs.items():
-                if k == "method" and q.rpartition(".")[0] == qual:
-                    out.append(f"{module.name}:{q}")
-            todo.extend(b.id for b in self.index.bases(class_id) if b.what == "def")
-        return out
-
-    def _import_module(self, node: ast.Call) -> None:
-        if not node.args:
-            return
-        name = _const_str(node.args[0])
-        line = node.lineno
-        if name is None:
-            self.emit("import_module", "dynamic-import:*", line, "low", _call_name(node), resolved=False)
-            return
-        if node.keywords or len(node.args) > 1:
-            package = next((_const_str(a) for a in node.args[1:2]), None)
-            if name.startswith(".") and package:
-                name = package + name if name != "." else package
-        module = self.index.find_module(name, self.module)
-        if module is not None:
-            self.emit("import_module", f"{module.name}:<module>", line, "high", _call_name(node))
-
-    def visit_Constant(self, node: ast.Constant) -> None:
-        if isinstance(node.value, str) and id(node) not in self.docstrings:
-            match = HOOK_STRING.match(node.value)
-            if match:
-                ref = _hook_target(self.index, match.group(1), match.group(2))
-                if ref is not None:
-                    self.emit("import_string", ref, node.lineno, "high",
-                              f"hook string in {self.caller}", caller="dynamic-import:*")
-
-    def _reference(self, node: ast.Name | ast.Attribute) -> None:
-        if id(node) in self.consumed or not isinstance(node.ctx, ast.Load):
-            return
-        ref = self.resolve(node)
-        if ref is None:
-            target = self.index.unique_properties.get(node.attr) if isinstance(node, ast.Attribute) else None
-            if target is not None and (self.caller, target) not in self.by_name_seen:
-                self.by_name_seen.add((self.caller, target))  # one such guess per caller is enough
-                self.emit("property", target, node.lineno, "low",
-                          f"attribute .{node.attr} (receiver type unknown; only property of that name)")
-            return
-        if ref.what == "table":
-            self.consumed.add(id(node))
-            self._read_table(ref, node)
-            return
-        if ref.what != "def" or ref.def_kind not in {"function", "method"}:
-            return
-        self.consumed.add(id(node))
-        if self._is_property(ref):
-            self.emit("property", ref.id, node.lineno, "high", "attribute read")
-        else:
-            self.emit("reference", ref.id, node.lineno, "medium", "reference")
-
-    def _is_property(self, ref: Ref) -> bool:
-        module_name, _, qual = ref.id.partition(":")
-        module = self.index.find_module(module_name, self.module)
-        return module is not None and qual in module.properties
-
-    def visit_Name(self, node: ast.Name) -> None:
-        self._reference(node)
-
-    def visit_Attribute(self, node: ast.Attribute) -> None:
-        self._reference(node)
-        self.visit(node.value)
-
-
-def _hook_target(index: Index, module_name: str, attr: str) -> str | None:
-    module = index.find_module(module_name)
-    if module is None:
-        return None
-    first, _, rest = attr.partition(".")
-    ref = index.symbol(module.name, first)
-    if ref is None or ref.what != "def":
-        return None
-    if rest:
-        found = index.member(ref.id, rest) if ref.def_kind == "class" else None
-        return found.id if found is not None and found.what == "def" else None
-    return ref.id
-
-
-# ------------------------------------------------------------------------------- pytest fixtures
-
-
-def fixture_edges(index: Index, modules: list[Module]) -> list[Edge]:
-    """Link each test and fixture to the fixtures it names as parameters (and ``usefixtures``)."""
-    fixtures: dict[tuple[str, str], dict[str, str]] = defaultdict(dict)
-    """(brick, folder) -> fixture name -> node id, for conftest.py files."""
-    in_file: dict[int, dict[str, str]] = {}
-    for module in modules:
-        if not PYTEST_FILE.match(Path(module.rel).name):
-            continue
-        own: dict[str, str] = {}
-        for qual, node in module.def_nodes.items():
-            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) or _nested_in_function(module, qual):
-                continue
-            for decorator in node.decorator_list:
-                text = _decorator_text(decorator)
-                if text in {"pytest.fixture", "fixture"}:
-                    name = node.name
-                    if isinstance(decorator, ast.Call):
-                        name = next((_const_str(k.value) for k in decorator.keywords
-                                     if k.arg == "name"), None) or name
-                    own[name] = f"{module.name}:{qual}"
-        in_file[id(module)] = own
-        if Path(module.rel).name == "conftest.py":
-            fixtures[(module.brick, str(Path(module.rel).parent))].update(own)
-    edges = []
-    for module in modules:
-        if id(module) not in in_file:
-            continue
-        visible: dict[str, str] = {}
-        folder = Path(module.rel).parent
-        chain = [folder, *folder.parents]
-        for directory in reversed(chain):
-            visible.update(fixtures.get((module.brick, str(directory)), {}))
-        visible.update(in_file[id(module)])
-        for qual, node in module.def_nodes.items():
-            if _nested_in_function(module, qual):
-                continue
-            caller = f"{module.name}:{qual}"
-            names = [] if isinstance(node, ast.ClassDef) else [(p, node.lineno) for p in _params(node)]
-            for decorator in node.decorator_list:
-                if isinstance(decorator, ast.Call) and _decorator_text(decorator).endswith("usefixtures"):
-                    names.extend((v, decorator.lineno) for a in decorator.args
-                                 if (v := _const_str(a)) is not None)
-            for name, line in names:
-                target = visible.get(name)
-                if target is not None and target != caller:
-                    edges.append(Edge(module.brick, caller, target, "fixture", module.site(line),
-                                      "high", f"parameter {name}"))
-    return edges
-
-
-# ------------------------------------------------------------------------------- entry points
-
-
-def _entry_line(text: str, needle: str) -> int:
-    for number, line in enumerate(text.splitlines(), start=1):
-        if needle in line:
-            return number
-    return 1
-
-
-def _entry_target(index: Index, target: str) -> tuple[str, bool]:
-    module_name, _, attr = target.strip().partition(":")
-    attr = attr.split("[")[0].strip()
-    module_name = module_name.strip()
-    if not attr:
-        module = index.find_module(module_name)
-        return (f"{module.name}:<module>", True) if module else (f"{module_name}:<module>", False)
-    found = _hook_target(index, module_name, attr)
-    return (found, True) if found else (f"{module_name}:{attr}", False)
-
-
-def entry_point_edges(index: Index, root: Path, brick: str) -> list[Edge]:
-    """Edges ``entrypoint:<group>`` -> target for each declared script or entry point."""
-    declared: list[tuple[str, str, str, str, int]] = []  # group, name, target, file, line
-    pyproject = root / "pyproject.toml"
-    if pyproject.is_file():
-        text = pyproject.read_text(encoding="utf-8")
-        try:
-            project = tomllib.loads(text).get("project", {})
-        except tomllib.TOMLDecodeError:
-            project = {}
-        groups = {"console_scripts": project.get("scripts", {}),
-                  "gui_scripts": project.get("gui-scripts", {}),
-                  **project.get("entry-points", {})}
-        for group, entries in groups.items():
-            for name, target in (entries or {}).items():
-                declared.append((group, name, target, "pyproject.toml",
-                                 _entry_line(text, f"{name} = \"{target}\"")))
-    setup = root / "setup.py"
-    if setup.is_file():
-        text = setup.read_text(encoding="utf-8")
-        try:
-            tree = ast.parse(text)
-        except SyntaxError:
-            tree = ast.Module(body=[], type_ignores=[])
-        for node in ast.walk(tree):
-            if isinstance(node, ast.keyword) and node.arg == "entry_points" and isinstance(node.value, ast.Dict):
-                for key, value in zip(node.value.keys, node.value.values):
-                    group = _const_str(key) if key is not None else None
-                    items = value.elts if isinstance(value, (ast.List, ast.Tuple)) else [value]
-                    for item in items:
-                        spec = _const_str(item)
-                        if group and spec and "=" in spec:
-                            name, _, target = spec.partition("=")
-                            declared.append((group, name.strip(), target.strip(), "setup.py", item.lineno))
-    edges = []
-    for group, name, target, filename, line in declared:
-        callee, resolved = _entry_target(index, target)
-        edges.append(Edge(brick, f"entrypoint:{group}", callee, "entry_point", f"{filename}:{line}",
-                          "high" if resolved else "low", name, resolved))
-    return edges
-
-
-def data_hook_edges(index: Index, root: Path, brick: str, packages: list[Path]) -> list[Edge]:
-    """``"module:function"`` strings in the JSON package data (provider declarations, hooks)."""
-    edges = []
-    for package in packages:
-        for path in _iter_files(package, (".json",)):
-            rel = path.relative_to(root).as_posix()
-            try:
-                text = path.read_text(encoding="utf-8")
-            except (OSError, UnicodeDecodeError):
-                continue
-            for number, line in enumerate(text.splitlines(), start=1):
-                for value in re.findall(r'"([^"\\]+)"', line):
-                    match = HOOK_STRING.match(value)
-                    if match and (target := _hook_target(index, match.group(1), match.group(2))):
-                        edges.append(Edge(brick, "dynamic-import:*", target, "import_string",
-                                          f"{rel}:{number}", "high", f"hook string in {rel}"))
-    return edges
-
-
-# ------------------------------------------------------------------------------- driver
-
-
-def dedupe(edges: Iterable[Edge]) -> list[Edge]:
-    """One edge per (brick, caller, callee, site): the strongest kind (``PRIORITY``) wins."""
-    best: dict[tuple[str, str, str, str], Edge] = {}
-    for edge in edges:
-        key = (edge.brick, edge.caller, edge.callee, edge.site)
-        if key not in best or PRIORITY[edge.kind] < PRIORITY[best[key].kind]:
-            best[key] = edge
-    return sorted(best.values(), key=lambda e: (e.brick, e.site.split(":")[0], _line_of(e.site),
-                                                e.caller, e.callee, e.kind))
-
-
-def _gr2_ids(edge: Edge, outside: dict[tuple[str, str], str]) -> Edge:
-    """Name nodes outside a package ``Brick/path:qualname`` (resolution used dotted paths)."""
-
-    def node(nid: str) -> str:
-        module, sep, qual = nid.rpartition(":")
-        key = outside.get((edge.brick, module))
-        return f"{key}{sep}{qual}" if key and sep else nid
-
-    caller, callee = node(edge.caller), node(edge.callee)
-    if (caller, callee) == (edge.caller, edge.callee):
-        return edge
-    return Edge(edge.brick, caller, callee, edge.kind, edge.site, edge.confidence, edge.via, edge.resolved)
-
-
-def _line_of(site: str) -> int:
-    tail = site.rpartition(":")[2]
-    return int(tail) if tail.isdigit() else 0
-
-
-def find_edges(roots: list[Path]) -> tuple[list[Edge], dict[str, list[str]], dict[str, set[str]]]:
-    """All dynamic edges of the bricks; also the unparsable files and each brick's package folders."""
-    read = [read_brick(root) for root in roots]
-    index = Index(module for _, modules, _ in read for module in modules)
-    edges: list[Edge] = []
-    for module in index.modules:  # pass 1: module- and class-level dispatch tables
-        Finder(index, module, edges, collect_tables=True).collect()
-    for module in index.modules:  # pass 2: edges
-        Finder(index, module, edges, collect_tables=False).visit(module.tree)
-    for root, (brick, modules, _) in zip(roots, read):
-        edges.extend(fixture_edges(index, modules))
-        edges.extend(entry_point_edges(index, root, brick))
-        edges.extend(data_hook_edges(index, root, brick, package_dirs(root)))
-    outside = {(m.brick, m.name): f"{m.brick}/{m.rel}" for m in index.modules if not m.in_package}
-    edges = [_gr2_ids(edge, outside) for edge in edges]
-    failed = {brick: bad for brick, _, bad in read}
-    package_files = {brick: {p.relative_to(root).as_posix() + "/" for p in package_dirs(root)}
-                     for root, (brick, _, _) in zip(roots, read)}
-    return dedupe(edges), failed, package_files
-
-
-def in_package(edge: Edge, package_files: dict[str, set[str]]) -> bool:
-    """Is the edge's site inside one of the brick's package folders (``src/pkg/``)?"""
-    return any(edge.site.startswith(prefix) for prefix in package_files.get(edge.brick, set()))
-
-
-def markdown(edges: list[Edge], package_files: dict[str, set[str]], failed: dict[str, list[str]],
-             examples: int = 3) -> str:
-    bricks = sorted({e.brick for e in edges} | set(package_files))
-    kinds = [k for k in PRIORITY if any(e.kind == k for e in edges)]
-    out = ["# Dynamic edges per brick", "",
-           "Counts of edges by kind; `pkg` counts only edges whose site is in the brick's package "
-           "(tests, tools, notebooks and `app/` excluded).", ""]
-    out.append("| kind | " + " | ".join(bricks) + " | total |")
-    out.append("|---|" + "---:|" * (len(bricks) + 1))
-    for kind in kinds:
-        cells = []
-        for brick in bricks:
-            all_ = sum(1 for e in edges if e.brick == brick and e.kind == kind)
-            pkg = sum(1 for e in edges if e.brick == brick and e.kind == kind and in_package(e, package_files))
-            cells.append(f"{all_} ({pkg} pkg)" if all_ else "0")
-        out.append(f"| {kind} | " + " | ".join(cells) + f" | {sum(1 for e in edges if e.kind == kind)} |")
-    totals = [sum(1 for e in edges if e.brick == b) for b in bricks]
-    out.append("| **all** | " + " | ".join(str(t) for t in totals) + f" | {len(edges)} |")
-    unresolved = [sum(1 for e in edges if e.brick == b and not e.resolved) for b in bricks]
-    out.append("| unresolved | " + " | ".join(str(u) for u in unresolved)
-               + f" | {sum(unresolved)} |")
-    out += ["", "## Examples (package code first)", ""]
-    for brick in bricks:
-        out += [f"### {brick}", ""]
-        for kind in kinds:
-            chosen = sorted((e for e in edges if e.brick == brick and e.kind == kind),
-                            key=lambda e: (not in_package(e, package_files), not e.resolved))[:examples]
-            for edge in chosen:
-                out.append(f"- `{edge.kind}` `{edge.caller}` → `{edge.callee}` ({edge.via}; "
-                           f"`{edge.site}`, {edge.confidence})")
-        if failed.get(brick):
-            out.append(f"- not parsed: {', '.join(failed[brick])}")
-        out.append("")
-    return "\n".join(out)
-
-
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("bricks", nargs="+", type=Path, help="checkout folders of the bricks")
-    parser.add_argument("--format", choices=["jsonl", "json", "markdown"], default="jsonl")
-    parser.add_argument("--package-only", action="store_true",
-                        help="keep only edges whose site is in a brick's package")
-    parser.add_argument("--out", type=Path, help="write here instead of standard output")
-    args = parser.parse_args(argv)
-    try:
-        edges, failed, package_files = find_edges(args.bricks)
-    except UsageError as error:
-        print(f"dynamic_edges: {error}", file=sys.stderr)
-        return 2
-    if args.package_only:
-        edges = [e for e in edges if in_package(e, package_files)]
-    if args.format == "jsonl":
-        text = "".join(json.dumps(asdict(e)) + "\n" for e in edges)
-    elif args.format == "json":
-        text = json.dumps({"format": FORMAT, "version": VERSION, "kinds": KINDS,
-                           "unparsed": failed, "edges": [asdict(e) for e in edges]}, indent=1) + "\n"
-    else:
-        text = markdown(edges, package_files, failed) + "\n"
-    if args.out:
-        args.out.write_text(text, encoding="utf-8")
-    else:
-        sys.stdout.write(text)
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+def read_data(tree, files: dict[str, str]) -> dict:
+    """The declaration files and JSON package data of one brick."""
+    def text(rel: str) -> str:
+        return tree.read(rel, files[rel]).decode("utf-8", "replace")
+
+    return {"projects": {rel: text(rel) for rel in ("pyproject.toml", "setup.py") if rel in files},
+            "files": {rel: (files[rel], text(rel)) for rel in files if rel.startswith("src/")
+                      and rel.endswith(".json")}}
+
+
+def edge_rows(graph) -> list[dict]:
+    """Every dynamic edge and every labelled static one, as flat rows (the ``--full-json`` list)."""
+    rows = []
+    for origin, table in (("dynamic", graph.dynamic), ("static", graph.mechanisms)):
+        for src, found in table.items():
+            node = graph.nodes[src]
+            for dst, e in found.items():
+                rows.append({"brick": node.brick, "caller": src, "callee": dst, "origin": origin, "kind": e.kind,
+                             "confidence": e.confidence, "via": e.via, "site": f"{node.file}:{e.line}"})
+    return sorted(rows, key=lambda r: (r["brick"], r["caller"], r["callee"]))

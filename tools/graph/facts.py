@@ -569,12 +569,13 @@ class FactCache:
         if folder is not None:
             folder.mkdir(parents=True, exist_ok=True)
 
-    def _key(self, blob: str, module: str, is_package: bool) -> str:
-        tag = hashlib.sha1(f"{FACTS_VERSION}|{module}|{int(is_package)}".encode()).hexdigest()[:10]
+    def _key(self, blob: str, module: str, is_package: bool, version) -> str:
+        tag = hashlib.sha1(f"{version}|{module}|{int(is_package)}".encode()).hexdigest()[:10]
         return f"{blob}-{tag}"
 
-    def get(self, blob: str, module: str, is_package: bool, read) -> dict:
-        key = self._key(blob, module, is_package)
+    def get(self, blob: str, module: str, is_package: bool, read, facts_of=None, version=FACTS_VERSION) -> dict:
+        """The facts of one blob; ``facts_of`` (default :func:`file_facts`) and its ``version`` name which."""
+        key = self._key(blob, module, is_package, version)
         if key in self.memory:
             self.hits += 1
             return self.memory[key]
@@ -593,7 +594,7 @@ class FactCache:
             text = data.decode("utf-8")
         except UnicodeDecodeError:
             text = ""
-        facts = file_facts(text, module, is_package)
+        facts = (facts_of or file_facts)(text, module, is_package)
         self.memory[key] = facts
         if path is not None:
             path.parent.mkdir(parents=True, exist_ok=True)

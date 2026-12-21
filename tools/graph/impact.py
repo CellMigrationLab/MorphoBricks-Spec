@@ -14,15 +14,23 @@ from collections import deque
 from pathlib import PurePosixPath
 
 from .build import Graph
+from .dynamic_edges import PREFIX
 
 FOLLOW = ("call", "load", "init")
+"""The static kinds followed; the edges ``--dynamic`` added (``dynamic:<kind>``) are always followed."""
+AREAS = ("src", "tests", "tools", "notebooks", "docs", "scripts", "benchmarks", "examples", "other")
+
+
+def _followed(kind: str, follow=FOLLOW) -> bool:
+    return kind in follow or kind.startswith(PREFIX)
 
 
 def changed_scopes(base: Graph, head: Graph, brick: str, areas=("src",)) -> dict[str, str]:
     """Scope id -> why it counts as changed (``modified``, ``added``, ``removed``, ``data file X``).
 
     Constants of documentation modules (``Graph.is_doc``: glossaries, catalogues) are left out: they
-    describe outputs, they do not compute them.
+    describe outputs, they do not compute them. ``areas`` (``--areas``) says which folders' scopes count:
+    the package by default; with ``tests``, ``tools`` or ``notebooks`` a change there is a change too.
     """
     out: dict[str, str] = {}
     for nid, node in head.nodes.items():
@@ -40,7 +48,7 @@ def changed_scopes(base: Graph, head: Graph, brick: str, areas=("src",)) -> dict
     new_data = head.data_files.get(brick, {})
     packages = {n.file.split("/")[0] for n in head.nodes.values() if n.brick == brick and n.area == "src"}
     for rel in sorted(set(old_data) | set(new_data)):
-        if old_data.get(rel) == new_data.get(rel) or rel.split("/")[0] not in packages | {"src"}:
+        if old_data.get(rel) == new_data.get(rel) or rel.split("/")[0] not in packages | {"src", *areas}:
             continue
         name = PurePosixPath(rel).name
         for nid, node in head.nodes.items():
@@ -50,8 +58,12 @@ def changed_scopes(base: Graph, head: Graph, brick: str, areas=("src",)) -> dict
     return out
 
 
-def affected(graph: Graph, seeds, max_depth: int | None = None, follow=FOLLOW) -> dict[str, int]:
-    """Scope id -> distance from the nearest changed scope (0 for the changed ones)."""
+def affected(graph: Graph, seeds, max_depth: int | None = None, follow=FOLLOW,
+             steps: dict[str, tuple[str, str]] | None = None) -> dict[str, int]:
+    """Scope id -> distance from the nearest changed scope (0 for the changed ones).
+
+    ``steps``, when given, receives for each scope reached the scope it reaches a change through, and the
+    kind of that edge."""
     callers = graph.callers()
     dist: dict[str, int] = {}
     queue: deque[str] = deque()
@@ -64,8 +76,10 @@ def affected(graph: Graph, seeds, max_depth: int | None = None, follow=FOLLOW) -
         if max_depth is not None and dist[nid] >= max_depth:
             continue
         for caller, kind in callers.get(nid, {}).items():
-            if kind in follow and caller not in dist:
+            if caller not in dist and _followed(kind, follow):
                 dist[caller] = dist[nid] + 1
+                if steps is not None:
+                    steps[caller] = (nid, kind)
                 queue.append(caller)
     return dist
 
@@ -102,7 +116,7 @@ def producers_closure(graph: Graph, producers, max_depth: int | None = None) -> 
         if max_depth is not None and dist[nid] >= max_depth:
             continue
         for callee, kind in graph.edges.get(nid, {}).items():
-            if kind in FOLLOW and callee not in dist:
+            if callee not in dist and _followed(kind):
                 dist[callee] = dist[nid] + 1
                 queue.append(callee)
     return dist
