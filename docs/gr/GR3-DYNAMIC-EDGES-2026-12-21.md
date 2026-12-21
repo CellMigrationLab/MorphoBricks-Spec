@@ -29,7 +29,7 @@ One JSON object per edge (`jsonl`: one per line):
 | field | meaning |
 |---|---|
 | `brick` | the brick whose file holds the site |
-| `caller`, `callee` | node ids `module:qualname`; `module` is the import name inside a package (unique across bricks), the dotted relative path elsewhere (`tests.test_api`, unique with `brick`) or the notebook path; `qualname` as Python's `__qualname__` (`Class.method`, `outer.<locals>.inner`); module-level code is `<module>` |
+| `caller`, `callee` | GR2's node ids `module:qualname`: `module` is the import name inside a package and `Brick/relative/path.py` (or `.ipynb`) for any other file; `qualname` is the dotted path of definitions (`Class.method`, `outer.inner`); module-level code is `<module>` |
 | `kind` | the mechanism (table below) |
 | `site` | `path:line` relative to the brick root (`x.ipynb:cell3:12` in notebooks) |
 | `confidence` | `high`: called by that mechanism whenever the site runs; `medium`: a heuristic (dispatch table, override, callable passed to an unknown function); `low`: a guess (unresolved callee, `module:*` wildcard, property matched by name only) |
@@ -42,8 +42,7 @@ computed name), `framework:<name>` (`framework:pytest`, `framework:python-data-m
 `framework:logging.Handler`, `framework:torch.nn.Module`, `framework:module-attribute`). One site gives one
 edge per callee: when two rules match, the stronger kind is kept (`PRIORITY`).
 
-**How GR2 merges.** Add every edge as a call edge `caller → callee`, keyed by `brick` + node id for files
-outside packages; add the synthetic nodes as roots (or, for impact, as pass-through nodes). The plugin
+**How GR2 merges.** Add every edge as an edge `caller → callee` of GR2's graph (same node ids); add the synthetic nodes as roots (or, for impact, as pass-through nodes). The plugin
 chain then needs no special case: `plugin_loader` edges go from the function that calls
 `entry_points(group=G)` to `entrypoint:G`, and `entry_point` edges go from `entrypoint:G` to each brick's
 declared target, so `morphofeature.<loader> → entrypoint:morphofeature.providers →
@@ -52,9 +51,18 @@ fiberfeatures.morphofeature_provider:create_provider` is an ordinary path. Hook 
 `fiberfeatures.morphofeature_checks:check_call` (from `morphofeature_provider.json`). For dead-code use,
 keep `low` out or count it separately; for impact, keep all.
 
-GR2's branch (`claude/gr2-impact-graph`) did not exist on the remote while this was written (checked
-several times on 21 December), so this format could not be aligned with it; the fields above are the
-proposal. If GR2 picks other node ids, only `caller`/`callee` need mapping: both sides use `module:qualname`.
+**Alignment with GR2** (branch `claude/gr2-impact-graph`, commit 218f0d4, read when it appeared on
+21 December; none of its files are touched here). The node ids are GR2's (`tools/graph/build.py`): same
+`module:qualname`, `Brick/path:qualname` outside packages, nested functions as `outer.inner`, `<module>`
+for module code, folder name as brick. GR2's edges are `src -> dst -> kind` with kinds `call`, `load` (a
+name used as a value) and `init`. Its `load` edges already reach many callbacks and table entries but as
+*reads*; GR3 gives the same pairs a mechanism and a confidence (`callback`, `executor`, `dispatch` ... are
+strong references, as GR2's section "What GR3 (dynamic edges) must add", item 2, asks), and adds the edges
+GR2 cannot see: `getattr`, hook strings, entry points and their loaders, fixtures, tests as roots, `@property`
+reads, overrides, framework hooks, dunders beyond `INIT_METHODS`, decorator application. To merge: for each
+GR3 edge whose `caller` and `callee` are GR2 nodes, set `edges[caller][callee] = kind` unless GR2 already has
+`call`; add the synthetic nodes. GR2's items 1 (typing the remaining weak references), 4 (names built at run
+time beyond f-string prefixes) and 5–6 (value-level truth, precision) are not done here.
 
 ## Kinds
 
@@ -130,6 +138,16 @@ Kinds of the incoming edges of those 377 (a function can have several): property
 The rest is either dead code or one of the blind spots below (mostly properties read on values of unknown
 type whose name is too common to match safely, and methods reached only through duck typing).
 
+**Checked against GR2's graph.** GR2's builder (`tools/impact_graph.py graph --full-json`, commit 218f0d4)
+was run on the same nine checkouts. Every endpoint of a GR3 edge that is not a synthetic node or an unresolved
+text is a GR2 node: 37 514 of 37 514. Of the 27 573 GR3 edges, GR2 already has 3 396 pairs as `load` (a name
+used as a value) and 345 as `call`; GR3 gives those a mechanism and a confidence. The other 23 832 pairs are
+new to GR2: 16 990 `root` and 4 173 `fixture` (test entries), and 2 669 in package and tool code, by kind:
+`dispatch` 881 (GR2 reaches table *constants*; GR3 links the reader to each entry), `property` 509, `dunder` 345,
+`reference` 215, `callable_arg` 159, `override` 158, `getattr` 110, `import_module` 89, `higher_order` 77,
+`decorator` 50, `import_string` 24, `framework_hook` 23, `entry_point` 17, `plugin_loader` 7, `callback` 3,
+`executor` 2.
+
 **Hand check.** 30 random package edges of the heuristic kinds (`callable_arg`, `reference`, `dispatch`,
 `higher_order`, `getattr`, `decorator`, `override`) were read against the source: all 30 were real
 references; the `getattr` wildcards (`getattr(self, name)` over dataclass fields) are correct but tell
@@ -172,7 +190,8 @@ property and no other member of the bricks are kept now (930 edges).
 
 ## What is not done (rest of GR3)
 
-The runtime trace for preprocessing, MorphoFeature and MorphoCoverage; reading type hints to resolve the
+Reading the tool's edges inside GR2's `Graph` (a `--dynamic EDGES.jsonl` option of `tools/impact_graph.py`,
+GR2's file, left to that branch); the runtime trace for preprocessing, MorphoFeature and MorphoCoverage; reading type hints to resolve the
 "unknown" receivers; resolving documented code through its imports; and the GR3 done criterion ("unknown"
 under 5% per brick, hand check of each dead list) — that needs GR2's graph to measure. This module is the
 static half GR2 can merge now.

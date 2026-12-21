@@ -19,10 +19,10 @@ Edge format (one JSON object per edge; ``--format jsonl`` writes one per line)::
      "resolved": true}
 
 - ``caller`` / ``callee`` are node ids ``module:qualname``. ``module`` is the import name for a
-  file inside the brick's package (globally unique) and the dotted path relative to the brick root
-  for any other file (``tests.test_api``, ``tools.check``; unique only together with ``brick``).
-  ``qualname`` follows Python's ``__qualname__`` (``Class.method``, ``outer.<locals>.inner``);
-  module-level code is ``<module>``. A few synthetic nodes stand for callers outside the code:
+  file inside the brick's package (globally unique) and ``Brick/relative/path.py`` for any other
+  file (``MorphoFeature/tests/test_api.py``, ``fiberfeatures/notebooks/x.ipynb``).
+  ``qualname`` is the dotted path of definitions (``Class.method``, ``outer.inner`` for a nested
+  function); module-level code is ``<module>``. These are GR2's node ids (``tools/graph/build.py``). A few synthetic nodes stand for callers outside the code:
   ``entrypoint:<group>`` (a plugin or script group, for example ``entrypoint:morphofeature.providers``
   or ``entrypoint:console_scripts``), ``dynamic-import:*`` (any ``import_module`` of a computed
   name: ``"module:function"`` hook strings are reached from here) and ``framework:<name>``
@@ -37,8 +37,8 @@ Edge format (one JSON object per edge; ``--format jsonl`` writes one per line)::
   attribute chosen at run time), or it was matched by name only (a property read on a value of
   unknown type, when only one property of the bricks has that name).
 
-How GR2 merges: add each edge as a call edge ``caller -> callee`` (keyed by ``brick`` + node id
-outside packages), adding the synthetic nodes as roots. ``plugin_loader`` edges link the function
+How GR2 merges: add each edge as an edge ``caller -> callee`` of GR2's graph (same node ids),
+adding the synthetic nodes as roots. ``plugin_loader`` edges link the function
 that calls ``entry_points(group=G)`` to ``entrypoint:G``, and ``entry_point`` edges link
 ``entrypoint:G`` to each brick's declared target, so a cross-brick path such as
 "MorphoFeature's provider loader -> fiberfeatures.morphofeature_provider:create_provider" appears
@@ -374,10 +374,15 @@ def _body_defs(body: list[ast.stmt]) -> Iterator[ast.FunctionDef | ast.AsyncFunc
             yield from _body_defs(stmt.body)
 
 
+def _nested_in_function(module: "Module", qual: str) -> bool:
+    parent = qual.rpartition(".")[0]
+    return bool(parent) and module.defs.get(parent) in {"function", "method"}
+
+
 def _child_qual(parent_qual: str, parent_is_function: bool, name: str) -> str:
     if not parent_qual:
         return name
-    return f"{parent_qual}.<locals>.{name}" if parent_is_function else f"{parent_qual}.{name}"
+    return f"{parent_qual}.{name}"  # GR2's naming: nested functions as ``outer.inner``
 
 
 def _decorator_text(node: ast.expr) -> str:
@@ -1248,7 +1253,7 @@ def fixture_edges(index: Index, modules: list[Module]) -> list[Edge]:
             continue
         own: dict[str, str] = {}
         for qual, node in module.def_nodes.items():
-            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) or "<locals>" in qual:
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) or _nested_in_function(module, qual):
                 continue
             for decorator in node.decorator_list:
                 text = _decorator_text(decorator)
@@ -1272,7 +1277,7 @@ def fixture_edges(index: Index, modules: list[Module]) -> list[Edge]:
             visible.update(fixtures.get((module.brick, str(directory)), {}))
         visible.update(in_file[id(module)])
         for qual, node in module.def_nodes.items():
-            if "<locals>" in qual:
+            if _nested_in_function(module, qual):
                 continue
             caller = f"{module.name}:{qual}"
             names = [] if isinstance(node, ast.ClassDef) else [(p, node.lineno) for p in _params(node)]
@@ -1384,6 +1389,20 @@ def dedupe(edges: Iterable[Edge]) -> list[Edge]:
                                                 e.caller, e.callee, e.kind))
 
 
+def _gr2_ids(edge: Edge, outside: dict[tuple[str, str], str]) -> Edge:
+    """Name nodes outside a package ``Brick/path:qualname`` (resolution used dotted paths)."""
+
+    def node(nid: str) -> str:
+        module, sep, qual = nid.rpartition(":")
+        key = outside.get((edge.brick, module))
+        return f"{key}{sep}{qual}" if key and sep else nid
+
+    caller, callee = node(edge.caller), node(edge.callee)
+    if (caller, callee) == (edge.caller, edge.callee):
+        return edge
+    return Edge(edge.brick, caller, callee, edge.kind, edge.site, edge.confidence, edge.via, edge.resolved)
+
+
 def _line_of(site: str) -> int:
     tail = site.rpartition(":")[2]
     return int(tail) if tail.isdigit() else 0
@@ -1402,6 +1421,8 @@ def find_edges(roots: list[Path]) -> tuple[list[Edge], dict[str, list[str]], dic
         edges.extend(fixture_edges(index, modules))
         edges.extend(entry_point_edges(index, root, brick))
         edges.extend(data_hook_edges(index, root, brick, package_dirs(root)))
+    outside = {(m.brick, m.name): f"{m.brick}/{m.rel}" for m in index.modules if not m.in_package}
+    edges = [_gr2_ids(edge, outside) for edge in edges]
     failed = {brick: bad for brick, _, bad in read}
     package_files = {brick: {p.relative_to(root).as_posix() + "/" for p in package_dirs(root)}
                      for root, (brick, _, _) in zip(roots, read)}

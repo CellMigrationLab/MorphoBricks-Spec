@@ -466,7 +466,7 @@ class Callbacks(Fixture):
         self.assertEqual(edge.site, "src/plugin/ui.py:42")
         self.assertIn("lambda", self.assertEdge("callback", init, "plugin.ui:Panel._moved").via)
         self.assertEdge("callback", init, "plugin.ui:Panel._after")
-        self.assertEdge("callback", init, "plugin.ui:Panel.__init__.<locals>.choose")
+        self.assertEdge("callback", init, "plugin.ui:Panel.__init__.choose")
 
     def test_callback_into_another_brick_through_a_re_export(self):
         self.assertEdge("callback", "plugin.registry:cross", "host.cli:main", "high")
@@ -507,8 +507,8 @@ class Dispatch(Fixture):
 
     def test_local_and_class_tables(self):
         caller = "plugin.tables:local_dispatch"
-        self.assertEdge("dispatch", caller, f"{caller}.<locals>._a")
-        self.assertEdge("dispatch", caller, f"{caller}.<locals>._b")
+        self.assertEdge("dispatch", caller, f"{caller}._a")
+        self.assertEdge("dispatch", caller, f"{caller}._b")
         self.assertEdge("dispatch", "plugin.tables:Shapes.area", "plugin.tables:_square")
 
 
@@ -594,18 +594,18 @@ class Classes(Fixture):
 
 class Pytest(Fixture):
     def test_fixtures_by_parameter_name_and_usefixtures(self):
-        test = "tests.test_plugin:test_uses"
-        self.assertEdge("fixture", test, "tests.conftest:checker", "high")
-        self.assertEdge("fixture", test, "tests.test_plugin:local")
-        self.assertEdge("fixture", test, "tests.conftest:_renamed_fixture")
-        self.assertEdge("fixture", "tests.test_plugin:local", "tests.conftest:checker")
-        self.assertEdge("fixture", "tests.test_plugin:TestGroup", "tests.conftest:checker")
+        test = "plugin/tests/test_plugin.py:test_uses"
+        self.assertEdge("fixture", test, "plugin/tests/conftest.py:checker", "high")
+        self.assertEdge("fixture", test, "plugin/tests/test_plugin.py:local")
+        self.assertEdge("fixture", test, "plugin/tests/conftest.py:_renamed_fixture")
+        self.assertEdge("fixture", "plugin/tests/test_plugin.py:local", "plugin/tests/conftest.py:checker")
+        self.assertEdge("fixture", "plugin/tests/test_plugin.py:TestGroup", "plugin/tests/conftest.py:checker")
 
     def test_tests_and_hooks_are_roots(self):
-        self.assertEdge("root", "framework:pytest", "tests.test_plugin:test_uses")
-        self.assertEdge("root", "framework:pytest", "tests.test_plugin:TestGroup.test_method")
-        self.assertNoEdge("tests.test_plugin:TestGroup.helper", "framework:pytest")
-        self.assertEdge("framework_hook", "framework:pytest", "tests.conftest:pytest_configure")
+        self.assertEdge("root", "framework:pytest", "plugin/tests/test_plugin.py:test_uses")
+        self.assertEdge("root", "framework:pytest", "plugin/tests/test_plugin.py:TestGroup.test_method")
+        self.assertNoEdge("plugin/tests/test_plugin.py:TestGroup.helper", "framework:pytest")
+        self.assertEdge("framework_hook", "framework:pytest", "plugin/tests/conftest.py:pytest_configure")
 
 
 class Negatives(Fixture):
@@ -625,7 +625,7 @@ class Negatives(Fixture):
 
 class Notebooks(Fixture):
     def test_notebook_sites_name_the_cell(self):
-        edge = self.assertEdge("higher_order", "notebooks/demo.ipynb:<module>", "plugin.ui:_work")
+        edge = self.assertEdge("higher_order", "plugin/notebooks/demo.ipynb:<module>", "plugin.ui:_work")
         self.assertEqual(edge.site, "notebooks/demo.ipynb:cell3:2")
 
     def test_indented_magic_and_broken_cell(self):
