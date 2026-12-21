@@ -130,7 +130,7 @@ One line per ADR section whose rule is superseded, trimmed or restated by the re
 
 Read these headers as follows (the register rows are the truth):
 
-- ADR 0009 (L7, L75) "not implemented": consumer manifests and route rows shipped 20 Dec (Z6) and consumer discovery was fixed in v0.11.1; the prerequisites P-1 to P-3 are tracked in MAN-045 and CAL-024.
+- ADR 0009 (L7, L75) "not implemented": consumer manifests and route rows shipped 20 Dec (Z6) and consumer discovery was fixed in v0.11.1; the prerequisites P-1 to P-3 are met (MAN-045, CAL-024).
 - ADR 0010 (L6-L7) "draft #617, not merged": the validated calibration record and run-manifest v6 have shipped (VC15 scope note).
 - ADR 0012 (l5-6) "Not implemented": the v0.10.0 wave shipped; its release order is now REL-015.
 - ADR 0013 (l5-6) "next minor after v0.10.0": all six bricks moved in the v0.10.0 release (16 Dec amendment, l86).

@@ -2,7 +2,7 @@
 
 The register is the **single place for the rules in force** in MorphoBricks. The ADRs in `docs/adr/` are the frozen archive of the reasons: they are not edited when a rule changes, and agents read the register, not the ADRs; an ADR is opened only for the reasoning behind a row.
 
-Built on 21 Dec 2026 from the 17 ADRs at Spec `9612e51` and every owner answer of 18-21 Dec (including the clean-up answers R1-R21 of 21 Dec afternoon). It is contract text, so the owner merges it.
+Built on 21 Dec 2026 from the 17 ADRs at Spec `9612e51` and every owner answer of 18-21 Dec (including the clean-up answers R1-R21 of 21 Dec afternoon). It is contract text; under owner answer P1 (21 Dec) Claude may merge it after an independent review says MERGE and the Spec tests pass.
 
 ## Files
 
@@ -67,6 +67,11 @@ Reading rules: the owner's newer answer wins over ADR text; where a row says "in
 - R8 ADR 0016 parts accepted: DOC-005, DOC-006, DOC-007, DOC-010, DOC-011, DOC-019, DOC-020.
 - R9 context_bounds in preprocessing: CAL-022. R10 window_histograms.csv by CellPatcher: RUN-058. R11 EW11 trimmed: NRM-036, NRM-040. R12 BM15 identity: MSK-066.
 - R13 MorphoFeature manifest ships, snapshot by file hash: MAN-028. R14 one code-identity rule: MSK-066, RUN-031, RUN-036. R15 tag check: DOC-029, REL-012. R16 inactive gates count as run: DOC-018. R17 P-1 to P-3 met, historical: MAN-045, CAL-024. R18 D-B migration policy dropped: DOC-033, DOC-034. R19 reason codes in the registry: COD-028. R20 tiled route trimmed: MSK-065, MSK-074. R21 pyarrow check as one queued script: REL-009.
+- P1 (21 Dec) Claude merges Spec drafts #144-#148 after independent review MERGE + Spec tests: GAT-046. P2 WAVE1 tags after full validation, P3 re-pins and their local-gate merges: REL-014, REL-013, GAT-042. P4 Claude may push the OpticalFlow3D re-pin branch and open the PR: GAT-041.
 - Applied without asking: see the rows citing "applied without asking" in Source.
+
+## Open rows and open questions
+
+[`OPEN-QUESTIONS.md`](OPEN-QUESTIONS.md) has no pending question: all were answered on 21 Dec (R13-R19) and applied. The rows with status `open` (12 of them) are undecided or unbuilt items (for example a later PP2 question, the time-lapse mask layout), not questions waiting on this PR; they bind nothing. The file also lists a few cost candidates for a later batch.
 
 Input: 677 draft rows (256 + 197 + 118 + 106). Output: 625 register rows; the difference is rows merged into another row (same rule stated twice, or an owner answer restating an ADR rule). Every input ID appears in exactly one `Was` cell.
