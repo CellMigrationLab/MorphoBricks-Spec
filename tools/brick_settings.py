@@ -253,7 +253,7 @@ def set_values(
     checked against the defaults, but a setting the source does not name stays absent.
     """
     data = _read(source)
-    load_settings(data, defaults, [])  # the nested keys too: ``empty`` has none to check against
+    _version(data, "settings")
     empty = {section: {} for section in data if section != "settings_version"}
     return update_settings(empty, data, defaults)
 

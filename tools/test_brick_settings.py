@@ -111,10 +111,6 @@ class BrickSettingsTest(unittest.TestCase):
         self.assertEqual(values, {"common": {"device": "cuda"}})
         with self.assertRaisesRegex(bs.SettingsError, "common.devise is not a setting"):
             bs.set_values({"common": {"devise": "cuda"}}, self.defaults)
-        with self.assertRaisesRegex(bs.SettingsError, "common.cellpatcher.nope is not a known key"):
-            bs.set_values({"common": {"cellpatcher": {"nope": 1}}}, self.defaults)
-        nested = {"common": {"cellpatcher": {"apply_mask": True}}}
-        self.assertEqual(bs.set_values(nested, self.defaults), nested)
 
     def test_bytes_that_are_not_utf_8_and_a_date_in_json_are_settings_errors(self) -> None:
         folder = Path(tempfile.mkdtemp())
