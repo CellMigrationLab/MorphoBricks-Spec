@@ -600,6 +600,44 @@ class TestHistory(Base):
         self.assertIn("`home.api:measure.inner` (modified)", out.getvalue())
         self.assertIn("User: ", out.getvalue())
 
+    def test_cli_impact_starts_at_the_merge_base_and_lists_removed_outputs(self):
+        repo = self.repo
+        git(repo, "checkout", "-q", "-b", "topic")
+        api = repo / "src/home/api.py"
+        api.write_text(api.read_text().replace('"area": inner(v), ', ""))
+        (repo / "src/home/tables.py").write_text("def write_table(path, rows):\n    return None\n")
+        git(repo, "commit", "-q", "-am", "drop a column")
+        git(repo, "checkout", "-q", "main")
+        write_tree(repo, {"src/home/later.py": 'def later():\n    return {"later_key": 1}\n'})
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", "main moves on")
+        git(repo, "checkout", "-q", "topic")
+        for extra in ([], ["--head", "topic"]):
+            js = self.tmp / "i.json"
+            out = io.StringIO()
+            with redirect_stdout(out), redirect_stderr(io.StringIO()):
+                self.assertEqual(impact_graph.main(["impact", str(repo), "--base", "main", "--json", str(js), *extra]), 0)
+            data = json.loads(js.read_text())
+            self.assertEqual(data["changed"], {"home.api:measure": "modified", "home.tables:write_table": "modified"})
+            self.assertEqual(data["outputs_removed"], {"file:features.csv": ["home.tables:write_table"],
+                                                       "key:area": ["home.api:measure", "home.tables:write_table"],
+                                                       "key:perimeter": ["home.tables:write_table"]})
+            # both columns are still in the definition register, which writes nothing
+            self.assertIn("- `key:perimeter` (was: `home.tables:write_table`)", out.getvalue())
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(impact_graph.main(["impact", str(repo), "--base", "no-such-rev"]), 2)
+
+    def test_removed_scope_reaches_its_callers(self):
+        repo = self.repo
+        api = repo / "src/home/api.py"
+        api.write_text(api.read_text().replace("    def helper(self):\n        return self.scale\n", ""))
+        js = self.tmp / "i.json"
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            self.assertEqual(impact_graph.main(["impact", str(repo), "--base", "main", "--json", str(js)]), 0)
+        data = json.loads(js.read_text())
+        self.assertEqual(data["changed"], {"home.api:Settings": "modified", "home.api:Settings.helper": "removed"})
+        self.assertEqual(data["affected"]["home.api:Settings.doubled"], 0)
+
     def test_cli_validate_warns_on_unknown_prs(self):
         err = io.StringIO()
         with redirect_stderr(err), redirect_stdout(io.StringIO()):

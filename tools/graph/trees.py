@@ -19,6 +19,14 @@ def _skipped(path: str) -> bool:
     return any(part in SKIP_DIRS for part in path.split("/")[:-1])
 
 
+def merge_base(repo: Path, base: str, head: str) -> str:
+    """The commit ``head`` left ``base`` at: ``base`` itself when it is an ancestor of ``head``."""
+    done = subprocess.run(["git", "-C", str(repo), "merge-base", base, head], capture_output=True, text=True)
+    if done.returncode:
+        raise SystemExit(f"{repo}: no merge base of {base!r} and {head!r}. {done.stderr.strip()}".strip())
+    return done.stdout.strip()
+
+
 class WorkTree:
     """The files of a folder as they are on disk."""
 

@@ -74,6 +74,10 @@ def impact_markdown(result: dict, limit: int = 60) -> str:
              f"outputs affected: {len(result['outputs'])}.", "", "## Changed", ""]
     for nid, why in sorted(result["changed"].items()):
         lines.append(f"- `{nid}` ({why})")
+    if result.get("outputs_removed"):
+        lines += ["", "## Outputs no longer written by any scope", ""]
+        lines += [f"- `{key}` (was: {', '.join(f'`{p}`' for p in prods[:3])})"
+                  for key, prods in result["outputs_removed"].items()]
     lines += ["", "## Outputs affected (nearest first)", "", "| Output | Brick | Distance | Nearest producers |",
               "|---|---|---|---|"]
     for key, entry in sorted(result["outputs"].items(), key=lambda kv: (kv[1]["distance"], kv[0]))[:limit]:

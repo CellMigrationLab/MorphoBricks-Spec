@@ -83,6 +83,12 @@ def affected_outputs(graph: Graph, dist: dict[str, int], outputs: dict | None = 
     return out
 
 
+def writers(graph: Graph, outputs: dict) -> dict[str, list[str]]:
+    """``kind:name`` -> the scopes that write it. The definition register names a feature, it writes nothing."""
+    found = {k: sorted(p for p in v["producers"] if not graph.is_register(p)) for k, v in outputs.items()}
+    return {k: scopes for k, scopes in found.items() if scopes}
+
+
 def producers_closure(graph: Graph, producers, max_depth: int | None = None) -> dict[str, int]:
     """The scopes an output's producers reach (their callees...): where a change can come from."""
     dist: dict[str, int] = {}

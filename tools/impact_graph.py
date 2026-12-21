@@ -36,8 +36,8 @@ from graph import history, report  # noqa: E402
 from graph import build as build_mod  # noqa: E402
 from graph.build import build  # noqa: E402
 from graph.facts import FactCache  # noqa: E402
-from graph.impact import affected, affected_outputs, changed_scopes  # noqa: E402
-from graph.trees import GitTree, WorkTree  # noqa: E402
+from graph.impact import affected, affected_outputs, changed_scopes, writers  # noqa: E402
+from graph.trees import GitTree, WorkTree, merge_base  # noqa: E402
 
 
 def _cache(arg: str | None) -> FactCache:
@@ -88,7 +88,9 @@ def cmd_impact(args) -> int:
     cache = _cache(args.cache)
     repo = Path(args.brick)
     others = [WorkTree(Path(d)) for d in args.with_]
-    base_tree, head_tree = GitTree(repo, args.base), (GitTree(repo, args.head) if args.head else WorkTree(repo))
+    # from the merge base, so what ``--base origin/main`` gained since the branch left it is not "removed"
+    base_tree = GitTree(repo, merge_base(repo, args.base, args.head or "HEAD"))
+    head_tree = GitTree(repo, args.head) if args.head else WorkTree(repo)
     doc = _doc_modules(args.doc_modules)
     base = build([base_tree, *others], cache, doc)
     head = build([head_tree, *others], cache, doc)
@@ -98,11 +100,15 @@ def cmd_impact(args) -> int:
     callers = base.callers()
     seeds += [c for n, why in changes.items() if why == "removed" for c in callers.get(n, {}) if c in head.nodes]
     dist = affected(head, seeds, args.depth)
-    outs = affected_outputs(head, dist)
+    head_outputs = head.outputs()
+    outs = affected_outputs(head, dist, head_outputs)
+    before, after = writers(base, base.outputs()), writers(head, head_outputs)
+    gone = {k: before[k] for k in sorted(before) if k not in after}
     result = {"brick": brick, "base": base_tree.label, "head": head_tree.label, "changed": changes,
               "affected_count": len(dist),
               "affected_by_brick": dict(Counter(head.nodes[n].brick for n in dist)),
-              "affected": dict(sorted(dist.items(), key=lambda kv: (kv[1], kv[0]))), "outputs": outs}
+              "affected": dict(sorted(dist.items(), key=lambda kv: (kv[1], kv[0]))), "outputs": outs,
+              "outputs_removed": gone}
     if args.json:
         Path(args.json).write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     _write(args.markdown, report.impact_markdown(result))
@@ -168,7 +174,7 @@ def main(argv: list[str] | None = None) -> int:
 
     i = sub.add_parser("impact", help="what BASE..HEAD of one brick affects")
     i.add_argument("brick")
-    i.add_argument("--base", required=True)
+    i.add_argument("--base", required=True, help="compared from its merge base with the head (as a pull request is)")
     i.add_argument("--head", help="default: the working tree")
     i.add_argument("--with", dest="with_", nargs="*", default=[], help="other bricks (working trees)")
     i.add_argument("--depth", type=int, default=None, help="caller steps to follow (default: all)")
