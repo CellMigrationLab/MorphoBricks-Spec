@@ -3,7 +3,10 @@
 - **Status:** **Accepted** (owner decision of 6 December 2026). Proposed on 2 December 2026, following the owner
   decisions of that day that recorded how the v0.10.0 wave placed each entry's keys ([ADR 0011 amendment of 2 December
   2026](0011-brick-settings.md#amendment-of-2-december-2026-as-built-in-v0100)). **Effective at each brick's next minor
-  after v0.10.0**; v0.10.0 ships as that amendment records. Its two questions were answered by the owner on
+  after v0.10.0**; v0.10.0 ships as that amendment records. *Amended 21 Dec 2026 (stale status line, owner
+  answers of 21 Dec afternoon): "next minor after v0.10.0" is superseded by the [amendment of 16 December
+  2026](#amendment-of-16-december-2026-the-placements-of-this-release): all six bricks move their keys
+  together, each in its release of the coordinated release.* Its two questions were answered by the owner on
   2 December 2026 ([owner answers](#owner-answers-of-2-december-2026)): the name is `entry`, and the shared keys go in
   `[common]`. [ADR 0014](0014-single-route.md) G12 checks the shared keys' section.
   Amended on 16 December 2026 by the owner decisions of that day ([amendment](#amendment-of-16-december-2026-the-placements-of-this-release)):

@@ -33,6 +33,9 @@
   the supported set of BM10 becomes `{5}` in that wave, checked the same way, and F13 then reads
   (a) 4, (b) 6, (c) 5, with the cache entry written under version 5; when AR12 and ADR 0010 are
   implemented in one wave, version 4 is never released and (a) also covers 3.
+- **Amended** on 21 December 2026, owner answer R1: BM10's exact supported set is superseded by "any
+  resolver contract version at or above the consumer's minimum within the same major", versions numbered
+  MAJOR.MINOR ([resolver version check](#resolver-version-check-bm10)).
 - **Amendment accepted** on 13 December 2026 (owner decision in chat, with all seven owner-question recommendations;
   drafted on 12 December 2026; **accepted, not yet implemented**, preprocessing roadmap B4): a [tiled exact route for derived region masks](#amendment-of-12-december-2026-accepted-13-december-2026-a-tiled-exact-route-for-derived-region-masks-bm15)
   (TM1-TM11), so that the H&E tissue mask of a whole slide is computed through execution windows with a result
@@ -68,7 +71,7 @@ the difference is a defect to report.
 | BM7 | The region checker is normalization's `check_region`; any `ndarray` subclass except a masked array, returning a plain boolean array. | [BM7](#decisions), [region checker](#region-checker-contract-bm3-bm7) | amended by the owner's clarification of 16 November 2026 (status list above; no behaviour change) |
 | BM8 | One undefined reason, `empty_region`; a `RegionEstimate` in normalization, never NaN. | [BM8](#decisions), [vocabulary](#undefined-reason-vocabulary-bm8), [region estimates](#region-estimates-in-normalization-bm3-bm8) | in force |
 | BM9 | Fixed codes and messages, one constructor each, propagated unchanged. | [BM9](#decisions), [refusal table](#refusal-codes-and-messages), [construction and propagation](#construction-and-propagation) | in force |
-| BM10 | Each consumer accepts an exact set of resolver versions, checked before any read, output or reuse: `{3}` as implemented today; `{5}` from the wave that ships ADR 0002 AR12 with ADR 0010 (version 4 is never released); contract-3 records stay readable but are not reused. | [BM10](#decisions), [resolver version check](#resolver-version-check-bm10), F13 in [fixtures](#conformance-fixtures); [ADR 0002 version 5](0002-shared-request-resolver.md#resolver-contract-version-5-volumes-adr-0010); [ADR 0010 VZ37](0010-experiment-v1-volumes.md#owner-answers-of-2-december-2026-on-the-draft-implementation-vz30-vz35-recorded-accepted) | amended by ADR 0002 AR12 (17 November 2026), owner decision 13 (1 December 2026) and ADR 0010 (VZ37: version 4 never released) |
+| BM10 | Each consumer accepts an exact set of resolver versions, checked before any read, output or reuse: `{3}` as implemented today; `{5}` from the wave that ships ADR 0002 AR12 with ADR 0010 (version 4 is never released); contract-3 records stay readable but are not reused. | [BM10](#decisions), [resolver version check](#resolver-version-check-bm10), F13 in [fixtures](#conformance-fixtures); [ADR 0002 version 5](0002-shared-request-resolver.md#resolver-contract-version-5-volumes-adr-0010); [ADR 0010 VZ37](0010-experiment-v1-volumes.md#owner-answers-of-2-december-2026-on-the-draft-implementation-vz30-vz35-recorded-accepted) | amended by ADR 0002 AR12 (17 November 2026), owner decision 13 (1 December 2026) and ADR 0010 (VZ37: version 4 never released); *amended 21 Dec 2026, owner answer R1: the exact set is superseded by "at or above the minimum within the same major" ([BM10](#resolver-version-check-bm10))* |
 | BM11 | A `binary` file is integer or boolean and holds {0, v} for one v > 0 over the whole file; refused at the mask step otherwise. | [BM11](#decisions), [`experiment-v1.md`](../experiment-v1.md) §4.5, §4.5b, §8 | in force |
 | BM12 | Explicit, recorded conversion helpers write new mask files with a lineage line. | [BM12](#decisions), [the conversion helpers](#the-conversion-helpers-bm12) | in force |
 | BM13 | CellPatcher's notebook shows the recorded conversion read-only. | [BM13](#decisions) | in force |
@@ -329,6 +332,16 @@ No brick calls `label_binary` on a file run; `read_objects`, the mask step's pie
 `binary_to_instances` helper (BM12) and the tests do.
 
 ## Resolver version check (BM10)
+
+*Amended 21 Dec 2026, owner answer R1 (resolver compatibility):* the exact-set rule (`{3}`, `{4}`, `{5}`) is
+**superseded**. A consumer accepts any resolver contract version **at or above its minimum within the same
+contract major**, and refuses every other version with `RESOLVER_VERSION_UNSUPPORTED`, at the same point as
+below (before any pixel read, output, record, cache lookup or reuse); a cached result is reused only when its
+recorded version passes the same test. From now on resolver contract versions are numbered **MAJOR.MINOR**:
+preprocessing raises the major only for a breaking change and the minor otherwise. The integer versions
+released so far read as majors (version 5 is 5.0); version 4 was never released (ADR 0010 VZ37). One shared
+helper does the check, and each brick adopts it at its next re-pin, in place of its exact
+`SUPPORTED_RESOLVER_VERSIONS` set.
 
 Every consumer that calls `resolve_request` (CellPatcher, MorphoRelate, fiberfeatures, MorphoFeature)
 holds a constant `SUPPORTED_RESOLVER_VERSIONS = frozenset({3})` (`frozenset({4})` from resolver
