@@ -80,3 +80,12 @@ Gate jobs read on 8 December 2026: preprocessing (`integration/v0.10.1`) and Mor
 their gates on 3.11. normalization's `gates` job runs on 3.12 (`29b26b8`). At that commit its gates
 report 0 findings on 3.11, 3.12 and 3.13 alike, so the verdict is unchanged, but the job should move
 to 3.11 at its next re-pin. The private bricks' workflows were not read.
+
+## The changelog tool
+
+The shared changelog tool `tools/changelog.py` has its own pin, `tools/changelog.PIN`, written by
+[`tools/vendor_changelog.py`](../tools/vendor_changelog.py) ([vendoring.md](vendoring.md#the-changelog-tool-one-tool-its-own-pin)).
+No brick vendors it yet (21 December 2026); add a row when a brick's adoption pull request merges.
+
+| Brick | `main` | PR |
+|---|---|---|

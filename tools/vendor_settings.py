@@ -57,24 +57,25 @@ def parse_pin(text: str) -> dict[str, str]:
     return out
 
 
-def vendor(spec: Path, root: Path, package: str, commit: str) -> tuple[Path, str]:
-    """Write the module and its PIN into ``root``; return the module's path and the blob ID."""
+def vendor_file(spec: Path, commit: str, source: str, module: Path, pin: Path, render) -> str:
+    """Copy ``source`` at ``commit`` to ``module`` and write ``pin`` with ``render(sha, blob)``.
+
+    Shared by every single-file vendor tool (``vendor_changelog.py`` too); return the blob ID.
+    """
     sha = resolve_commit(spec, commit)
-    data = _git(spec, "show", f"{sha}:{SOURCE}")
+    data = _git(spec, "show", f"{sha}:{source}")
     blob = git_blob_id(data)
-    if blob != _git(spec, "rev-parse", f"{sha}:{SOURCE}").decode("ascii").strip():
+    if blob != _git(spec, "rev-parse", f"{sha}:{source}").decode("ascii").strip():
         raise VendorError("the bytes read do not hash to the Spec's blob ID")
-    module, pin = destination(root, package)
     if not module.parent.is_dir():
-        raise VendorError(f"{module.parent} is not a package folder of the brick")
+        raise VendorError(f"{module.parent} is not a folder of the brick")
     module.write_bytes(data)
-    pin.write_bytes(render_pin(sha, blob).encode("utf-8"))
-    return module, blob
+    pin.write_bytes(render(sha, blob).encode("utf-8"))
+    return blob
 
 
-def check(spec: Path, root: Path, package: str) -> list[str]:
-    """Return every difference between the brick's copy, its PIN and the Spec."""
-    module, pin = destination(root, package)
+def check_file(spec: Path, source: str, module: Path, pin: Path, render) -> list[str]:
+    """Return every difference between a vendored file, its PIN and ``source`` in the Spec."""
     if not module.is_file() or not pin.is_file():
         return [f"missing {module.name} or {pin.name} in {module.parent}"]
     fields = parse_pin(pin.read_text(encoding="utf-8"))
@@ -84,14 +85,27 @@ def check(spec: Path, root: Path, package: str) -> list[str]:
         problems.append(f"{module.name} differs from the blob its PIN records")
     try:
         sha = resolve_commit(spec, fields.get("commit", ""))
-        expected = _git(spec, "rev-parse", f"{sha}:{SOURCE}").decode("ascii").strip()
+        expected = _git(spec, "rev-parse", f"{sha}:{source}").decode("ascii").strip()
     except VendorError as error:
         return [*problems, f"the pinned commit is not in the Spec checkout: {error}"]
     if expected != fields.get("blob"):
-        problems.append(f"the PIN's blob is not the Spec's {SOURCE} at {sha}")
-    if pin.read_text(encoding="utf-8") != render_pin(sha, expected):
-        problems.append(f"{pin.name} is not what vendor_settings.py writes")
+        problems.append(f"the PIN's blob is not the Spec's {source} at {sha}")
+    if pin.read_text(encoding="utf-8") != render(sha, expected):
+        problems.append(f"{pin.name} is not what the Spec's vendor tool writes")
     return problems
+
+
+def vendor(spec: Path, root: Path, package: str, commit: str) -> tuple[Path, str]:
+    """Write the module and its PIN into ``root``; return the module's path and the blob ID."""
+    module, pin = destination(root, package)
+    if not module.parent.is_dir():
+        raise VendorError(f"{module.parent} is not a package folder of the brick")
+    return module, vendor_file(spec, commit, SOURCE, module, pin, render_pin)
+
+
+def check(spec: Path, root: Path, package: str) -> list[str]:
+    """Return every difference between the brick's copy, its PIN and the Spec."""
+    return check_file(spec, SOURCE, *destination(root, package), render_pin)
 
 
 def main(argv: list[str] | None = None) -> int:
