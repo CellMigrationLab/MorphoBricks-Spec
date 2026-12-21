@@ -14,6 +14,12 @@
   border rule per run through MorphoFeature (FP9).
   Amended on 19 December 2026 by an owner decision ([release order](#amendment-19-december-2026-owner-morphocoverage-releases-before-fiberfeatures)):
   MorphoCoverage is released before fiberfeatures, not last.
+  *Amended 21 Dec 2026, owner answers of 21 Dec midday ([release mechanics](#amendment-21-december-2026-owner-release-mechanics)):*
+  pins name tags directly, each brick is tagged when its re-pin passes the local gate, one package ledger,
+  Stable 2 defined by it, no W0-W5 names, and MorphoFeature waits for fiberfeatures only if it pins it.
+  *Stale status line (owner answers of 21 Dec afternoon):* "Not implemented" above is out of date: the brick
+  PRs of the wave are merged on the bricks' `main` branches. Answer 5 is given: the 27-FOV dataset is the testkit's
+  `formin_subset27/` (run by `gate.py e2e`).
 - **Amends:** [ADR 0004](0004-execution-windows.md) EW7 (the `run` scope's fits belong to the bricks that own their
   data, FP2, FP3, FP5); nothing else normative of experiment-v1 or ADRs 0001–0006 or 0008; it adds one item to ADR 0011's migration
   row 2 (CellPatcher's `exclude_border` → `keep_border_objects`, FP9). It is the companion of the
@@ -297,7 +303,7 @@ model forward pass) may differ by thread count.
    ([ADR 0008](0008-plane-histograms-v6.md)), which every brick, preprocessing v0.10.0 included, pins (amended 1 December 2026, owner
    decision 9, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279))*; then preprocessing **v0.10.0**, then CellPatcher, then MorphoObjects, MorphoEmbed, MorphoRelate and fiberfeatures, then
    MorphoFeature, then MorphoCoverage *(MorphoCoverage moved: [amendment of 19 December 2026](#amendment-19-december-2026-owner-morphocoverage-releases-before-fiberfeatures))*. Each brick replaces its commit pin by the tag in its release commit
-   (in its `pyproject.toml` or `setup.py`).
+   (in its `pyproject.toml` or `setup.py`). *(Pins superseded on 21 Dec 2026: [release mechanics](#amendment-21-december-2026-owner-release-mechanics).)*
 
 ## Modelling choices for the owner's review
 
@@ -346,8 +352,30 @@ model forward pass) may differ by thread count.
 - **New order of step 6.** The normalization release implementing histogram schema 6, then preprocessing **v0.10.0**, then
   CellPatcher, then MorphoObjects, MorphoEmbed and MorphoRelate, then **MorphoCoverage v0.4.0**, then fiberfeatures, then
   MorphoFeature. Each brick still replaces its commit pin by the tag in its release commit, so fiberfeatures pins the
-  MorphoCoverage tag.
+  MorphoCoverage tag. *(Superseded on 21 Dec 2026: pins name tags directly, and MorphoFeature follows fiberfeatures
+  only if it pins it; [release mechanics](#amendment-21-december-2026-owner-release-mechanics).)*
 - **Does not change.** Which bricks are released and the order of all others among themselves; MorphoFeature still follows
   fiberfeatures; the direction of the dependency (fiberfeatures on MorphoCoverage, never the reverse); S8's rule that the
   owning brick exports the function as public API under its own API-change rules; steps 1-5; FP1-FP9, the acceptance tests
   and the release gates. No fixture, golden or validator changes.
+
+## Amendment (21 December 2026, owner): release mechanics
+
+*Amended 21 Dec 2026, owner answers of 21 Dec midday (decisions review: release order, "pin tags directly",
+G2 trailers) and afternoon (R2). It changes how pins and tags move in step 6 of the
+[order of the PRs](#order-of-the-prs-one-wave-d3) and in the
+[amendment of 19 December 2026](#amendment-19-december-2026-owner-morphocoverage-releases-before-fiberfeatures).*
+
+- **Pins name tags directly.** A brick pins an upstream brick by its tag; there is no commit pin swapped for the
+  tag later. A brick re-pins only after the upstream tag exists.
+- **Tag each brick when its re-pin passes the local gate** ([ADR 0014](0014-single-route.md) G1 as amended
+  21 December 2026), not in one coordinated wave.
+- **One package ledger.** The release schedule is one table: brick, tag, pins. **Stable 2** is the set of rows
+  at the preprocessing Stable 2 tag. The names W0-W5 are dropped.
+- **MorphoFeature waits for fiberfeatures only if it pins fiberfeatures.** This replaces "MorphoFeature still
+  follows fiberfeatures" in the amendment of 19 December 2026.
+- **Owner-decision trailers** ([ADR 0014](0014-single-route.md) G2) are needed only when a change alters a
+  computed result or a refusal (R2).
+- **Does not change.** A brick is still tagged after every brick it pins; MorphoCoverage before fiberfeatures,
+  since fiberfeatures pins it; FP1-FP9, the acceptance tests and the release gates. No fixture, golden or
+  validator changes.
