@@ -352,3 +352,7 @@ Dated evidence, not current status: the [feasibility audit](docs/audits/rfc1-fea
 (its addendum wins where they differ), the [consumer audit](docs/audits/s01-consumer-audit-2026-11-06.md),
 the [LabChronicle lessons](docs/audits/labchronicle-lessons-2026-11-06.md) and the
 [matrix audit](docs/audits/matrix-audit-2026-11-07.md), reproducible with the audit tools.
+
+## Licence
+
+MIT — see [LICENSE](LICENSE). The bricks vendor this repository's `tools/` and `fixtures/` under the same licence.

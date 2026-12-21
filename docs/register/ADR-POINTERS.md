@@ -1,7 +1,6 @@
 # ADR pointers
 
-One line per ADR section whose rule is superseded, trimmed or restated by the register: `ADR NNNN section (line) -> register ID`. The ADR files are the frozen archive of reasons and are **not edited** in this PR; read the register row instead of the ADR text for these sections. Lines are those of the ADRs at Spec `9612e51`.
-
+One line per ADR section whose rule is superseded, trimmed or restated by the register: `ADR NNNN section (line) -> register ID`. The ADR files are the archive of reasons; since 21 Dec 2026 many of these sections also carry a dated amendment note. Read the register row instead of the ADR text for these sections. Lines are those of the ADRs at Spec `9612e51`.
 
 ### ADR 0001
 
@@ -14,7 +13,7 @@ One line per ADR section whose rule is superseded, trimmed or restated by the re
 - ADR 0001 dec 12 (histogram representation by benchmark) (L119) -> NRM-012
 - ADR 0001 RC1 (undescribed RGB runs keep working) (L358) -> RES-003
 - ADR 0001 dec 4 (heterogeneous layouts refused until Stage 3) (L104-108) -> EXP-006 (stale text; per-unit lists of one image type are processed)
-- ADR 0001 L30-33, 0002 L45-48, 0003 L35-38, 0004 L41-44, 0005 L55-58 (Rules in force tables) -> DOC-030 (tables replaced by a pointer to the register)
+- ADR 0001 L30-33, 0002 L45-48, 0003 L35-38, 0004 L41-44, 0005 L55-58 (Rules in force tables) -> DOC-030 (the rule says replaced; the tables are still in the ADRs, pending the owner's decision; ADRs 0007 and 0009 too)
 
 ### ADR 0002
 
@@ -45,6 +44,7 @@ One line per ADR section whose rule is superseded, trimmed or restated by the re
 - ADR 0005 BM10 and BM9 table (supported resolver set {3}, {4}) (L29-35, L145, L331-350, L454) -> RES-020 (R1)
 - ADR 0005 BM15 code identity from the installed RECORD; pixel_size in the retry comparator (L654, L688-740) -> MSK-066 (R12)
 - ADR 0005 TM5 (context_bounds recomputed in preprocessing) (L975) -> CAL-022 (R9: this is the one implementation)
+- ADR 0005 TM1-TM10 tiled route (L971-980) -> MSK-065 (R20)
 
 ### ADR 0007
 
@@ -54,35 +54,18 @@ One line per ADR section whose rule is superseded, trimmed or restated by the re
 - ADR 0007 RE13 / R4 (one release wave, release order) (L164, L888-896) -> REL-015 (historical, wave shipped)
 - ADR 0007 T2 (Parquet needs pyarrow, refused with install line) (L1113-1116) -> OPT-008 (pyarrow arrives through preprocessing)
 - ADR 0007 reuse requires the recorded resolver version in the supported set (L522-523) -> RES-020 (R1)
+- ADR 0007 entry code identity from the installed RECORD (L458-484, L467-470) -> RUN-031, MSK-066 (R14)
 
 ### ADR 0008
 
 - ADR 0008 PQ9 / EW11 table keeps its CSV and sparse counts grammar (L66, L124-132) -> NRM-036 (R11)
+- ADR 0008 release gate: two pyarrow versions (L136-151) -> REL-009 (R21: one queued script at releases)
 
 ### ADR 0009
 
 - ADR 0009 O10 / P72 / modelling choice 17 (requires_calibration refuses pixels) (L219, L403, L1509, L1667) -> CAL-008, CAL-017 (a section_by brick meets a pixel statement through its pixels section (B1))
 - ADR 0009 P-1, P-2, P-3 prerequisites (L233-286) -> MAN-018, CAL-008 (met, historical (R17))
 - ADR 0009 P-4 and runtime snapshot verification (L287-316) -> MAN-028 (R13: ships, snapshot by file hash)
-
-### ADR 0005
-
-- ADR 0005 TM1-TM10 tiled route (L971-980) -> MSK-065 (R20)
-
-### ADR 0007
-
-- ADR 0007 entry code identity from the installed RECORD (L458-484, L467-470) -> RUN-031, MSK-066 (R14)
-
-### ADR 0008
-
-- ADR 0008 release gate: two pyarrow versions (L136-151) -> REL-009 (R21: one queued script at releases)
-
-### ADR 0016
-
-- ADR 0016 D-B migration policy (l60-66) -> DOC-008 (R18 dropped)
-
-### ADR 0009
-
 - ADR 0009 consumer-discovery hardening (meta_path proofs, dir_fd reads, RECORD grammar, P-4, refconsumer P41-P130) (L287-316, L580-721, L725-808, L825-839, L1407-1410) -> MAN-044 (R4)
 - ADR 0009 runtime guard uses "its own" code (L1206-1252) -> MAN-026 (one code via check_consumer (D2))
 
@@ -121,6 +104,7 @@ One line per ADR section whose rule is superseded, trimmed or restated by the re
 
 ### ADR 0016
 
+- ADR 0016 D-B migration policy (l60-66) -> DOC-008 (R18 dropped)
 - ADR 0016 S1 (Upcoming release line) (l92) -> DOC-029 (R7)
 - ADR 0016 S8 (owner reviews each real-data figure) (l101) -> DOC-028 (R6)
 - ADR 0016 Migration (each docs migration owner-reviewed) (l184-190) -> DOC-026 (R6)
@@ -131,7 +115,7 @@ One line per ADR section whose rule is superseded, trimmed or restated by the re
 Read these headers as follows (the register rows are the truth):
 
 - ADR 0009 (L7, L75) "not implemented": consumer manifests and route rows shipped 20 Dec (Z6) and consumer discovery was fixed in v0.11.1; the prerequisites P-1 to P-3 are met (MAN-045, CAL-024).
-- ADR 0010 (L6-L7) "draft #617, not merged": the validated calibration record and run-manifest v6 have shipped (VC15 scope note).
+- ADR 0010 (L6-L7) "draft #617, not merged": the validated calibration record and run-manifest version 7 have shipped (RUN-054).
 - ADR 0012 (l5-6) "Not implemented": the v0.10.0 wave shipped; its release order is now REL-015.
 - ADR 0013 (l5-6) "next minor after v0.10.0": all six bricks moved in the v0.10.0 release (16 Dec amendment, l86).
 - ADR 0016 (l3) "Proposed": D-B layout and S1 to S11 were already in force; D-A, D-C, D-D, D-F and D-G were accepted on 21 Dec (R8), so no part is only proposed.
