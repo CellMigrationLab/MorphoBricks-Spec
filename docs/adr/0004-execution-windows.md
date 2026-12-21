@@ -38,8 +38,6 @@
 
 ## Rules in force (consolidated 6 December 2026)
 
-*Since 21 Dec 2026 the rules in force are in the [decision register](../register/README.md) (DOC-030). The table below is kept as it stood.*
-
 A reading aid, added on 6 December 2026 (owner decision on the external audit's §2.2). It says
 which text rules each decision today; it decides nothing. The decision text below is unchanged and
 remains the record; where this table and that text seem to differ, the text the table points to
