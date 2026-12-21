@@ -239,6 +239,18 @@ class TestFacts(unittest.TestCase):
     def test_syntax_error_gives_empty_facts(self):
         self.assertEqual(file_facts("def (:\n", "m")["scopes"], [])
 
+    def test_large_code_files_are_hashed(self):
+        import graph.trees as trees
+        root = write_tree(Path(tempfile.mkdtemp()), {"src/p/big.py": "X = 1\n" * 10, "src/p/big.bin": "x" * 50})
+        try:
+            old, trees.MAX_HASHED_BYTES = trees.MAX_HASHED_BYTES, 10
+            files = WorkTree(root).files()
+        finally:
+            trees.MAX_HASHED_BYTES = old
+            shutil.rmtree(root, ignore_errors=True)
+        self.assertEqual(files["src/p/big.py"], blob_id(b"X = 1\n" * 10))
+        self.assertEqual(files["src/p/big.bin"], "size:50")
+
     def test_cache_by_blob(self):
         folder = Path(tempfile.mkdtemp())
         try:
@@ -307,11 +319,68 @@ class TestGraph(Base):
         self.assertNotIn("key:from_test", out)
         self.assertFalse(any(p.startswith("Home/tests") for v in out.values() for p in v["producers"]))
 
+    def test_documentation_constants_are_not_producers(self):
+        write_tree(self.home, {
+            "src/home/glossary.py": 'GLOSSARY = {"area": "the area", "E_GLOSSED": "a code"}\n',
+            "src/home/feature_catalogue.py": 'FEATURES = ("perimeter", "catalogued")\nE_ONLY = "E_CATALOGUED"\n',
+            "src/home/describe.py": """\
+                import csv
+
+                from .glossary import GLOSSARY
+                from .feature_catalogue import E_ONLY, FEATURES
+
+
+                def describe(name, fh):
+                    csv.DictWriter(fh, fieldnames=list(FEATURES)).writerow({})
+                    return GLOSSARY[name], E_ONLY
+                """,
+        })
+        g = self.graph()
+        self.assertTrue(g.is_doc("home.glossary:GLOSSARY"))
+        self.assertFalse(g.is_doc("home.codes:BAD_INPUT"))
+        out = g.outputs()
+        self.assertNotIn("code:E_GLOSSED", out)
+        self.assertNotIn("key:catalogued", out)  # written as a header, but from a catalogue
+        self.assertNotIn("code:E_CATALOGUED", out)
+        self.assertFalse(any(p.startswith(("home.glossary", "home.feature_catalogue"))
+                             for v in out.values() for p in v["producers"]))
+        # with no documentation modules, the old (circular) reading comes back
+        kept = build([WorkTree(self.home)], FactCache(), doc_modules=None).outputs()
+        self.assertIn("home.glossary:GLOSSARY", kept["key:area"]["producers"])
+        self.assertIn("home.describe:describe", kept["key:catalogued"]["producers"])
+        self.assertIn("home.describe:describe", kept["code:E_CATALOGUED"]["producers"])
+        self.assertNotIn("home.glossary:GLOSSARY", out["key:area"]["producers"])
+
+    def test_declaration_sets_are_not_outputs(self):
+        write_tree(self.home, {"src/home/checks.py": """\
+            PHYSICAL_CODES = frozenset({"R_UNIT_NOT_FOUND", "R_OTHER"})
+            ENTRY_KEYS = ("matching", "patches")
+
+
+            def physical_check(code):
+                return code in PHYSICAL_CODES
+
+
+            def entry_of(d):
+                return {k: d[k] for k in ENTRY_KEYS}
+            """})
+        out = self.graph().outputs()
+        self.assertNotIn("code:R_UNIT_NOT_FOUND", out)  # a set it tests against, not a code it raises
+        self.assertNotIn("key:matching", out)  # read keys, not a header it writes
+        self.assertNotIn("key:patches", out)
+
+    def test_unresolved_and_cross_brick_counts(self):
+        stats = self.graph().ref_stats
+        # User's 11 references into Home: 6 through imports, 5 through a typed local, parameter,
+        # attribute or return annotation (``s.doubled()``, ``self.now.helper()``, ...)
+        self.assertEqual((stats["User"]["cross-brick"], stats["User"]["internal"]), (11, 2))
+        self.assertEqual(stats["Home"]["cross-brick"], 0)  # Home imports nothing from User
+
     def test_cli_graph(self):
         md = self.tmp / "g.md"
         js = self.tmp / "g.json"
         with redirect_stderr(io.StringIO()):
-            code = impact_graph.main(["graph", str(self.home), str(self.user), "--no-cache",
+            code = impact_graph.main(["graph", str(self.home), str(self.user),
                                       "--markdown", str(md), "--json", str(js)])
         self.assertEqual(code, 0)
         data = json.loads(js.read_text())
@@ -320,7 +389,7 @@ class TestGraph(Base):
 
     def test_cli_unusable_input(self):
         with redirect_stderr(io.StringIO()):
-            self.assertEqual(impact_graph.main(["graph", str(self.tmp / "missing"), "--no-cache"]), 2)
+            self.assertEqual(impact_graph.main(["graph", str(self.tmp / "missing")]), 2)
 
 
 class TestImpact(Base):
@@ -358,6 +427,12 @@ class TestImpact(Base):
         changes = changed_scopes(base, head, "Home")
         self.assertEqual(changes, {"home.codes:BAD_INPUT": "modified"})
         self.assertIn("code:HOME_INPUT_BAD", affected_outputs(head, affected(head, changes)))
+
+    def test_documentation_change_seeds_nothing(self):
+        write_tree(self.home, {"src/home/glossary.py": 'GLOSSARY = {"area": "the area"}\n'})
+        base = self.graph()
+        write_tree(self.home, {"src/home/glossary.py": 'GLOSSARY = {"area": "the area, in px"}\n'})
+        self.assertEqual(changed_scopes(base, self.graph(), "Home"), {})
 
     def test_data_file_change(self):
         base = self.graph()
@@ -405,12 +480,12 @@ class TestHistory(Base):
         self.repo = repo
 
     def test_merged_prs_and_truth(self):
-        prs = history.merged_prs(self.repo)
+        prs = history.merged_prs(self.repo, "main")
         self.assertEqual([p["pr"] for p in prs], [7])
         t = history.truth(self.repo, prs[0]["base"], prs[0]["head"])
         self.assertEqual(t["changed"], ["area"])
         self.assertEqual(t["universe"], ["area", "perimeter", "stat_q10"])  # "run/path" is data, not a name
-        self.assertEqual(history.candidates(self.repo), prs)
+        self.assertEqual(history.candidates(self.repo, branch="main"), prs)
 
     def test_git_tree_reads_a_revision(self):
         tree = GitTree(self.repo, "main~1")
@@ -420,7 +495,7 @@ class TestHistory(Base):
         tree.close()
 
     def test_validate_pr(self):
-        pr = history.merged_prs(self.repo)[0]
+        pr = history.merged_prs(self.repo, "main")[0]
         result = history.validate_pr(self.repo, pr, FactCache(), "Home")
         d0, d1 = result["depths"]["0"], result["depths"]["1"]
         # the register's record seeds nothing; the rest of its module (UNIT) is code and does
@@ -433,14 +508,28 @@ class TestHistory(Base):
     def test_cli_validate_and_impact(self):
         md = self.tmp / "v.md"
         with redirect_stderr(io.StringIO()):
-            self.assertEqual(impact_graph.main(["validate", str(self.repo), "--no-cache", "--markdown", str(md)]), 0)
+            self.assertEqual(impact_graph.main(["validate", str(self.repo), "--branch", "main", "--markdown", str(md)]), 0)
         self.assertIn("| Home | #7 |", md.read_text())
         out = io.StringIO()
         with redirect_stdout(out), redirect_stderr(io.StringIO()):
             self.assertEqual(impact_graph.main(["impact", str(self.repo), "--base", "main~1", "--head", "main",
-                                                "--with", str(self.user), "--no-cache"]), 0)
+                                                "--with", str(self.user)]), 0)
         self.assertIn("`home.api:measure.inner` (modified)", out.getvalue())
         self.assertIn("User: ", out.getvalue())
+
+    def test_cli_validate_warns_on_unknown_prs(self):
+        err = io.StringIO()
+        with redirect_stderr(err), redirect_stdout(io.StringIO()):
+            code = impact_graph.main(["validate", str(self.repo), "--branch", "main", "--prs", "Home:7,Home:99,Nope:1"])
+        self.assertEqual(code, 0)
+        self.assertIn("Home #99 is not a merge", err.getvalue())
+        self.assertIn("brick 'Nope'", err.getvalue())
+        self.assertNotIn("Home #7 is not", err.getvalue())
+
+    def test_default_branch_is_the_remote(self):
+        self.assertEqual(history.DEFAULT_BRANCH, "origin/main")
+        with self.assertRaises(subprocess.CalledProcessError):  # no remote here: no silent local fallback
+            history.merged_prs(self.repo)
 
     def test_matching(self):
         self.assertEqual(history.covered(["nematic_bend"], ["nematic_bend_q10", "nematic_bendx", "nematic_bend"]),
@@ -457,10 +546,10 @@ class TestHistory(Base):
     def test_a_squashed_commit_is_not_a_merge(self):
         (self.repo / "src/home/codes.py").write_text("BAD_INPUT = 'X'\n")
         git(self.repo, "commit", "-q", "-am", "Merge pull request #8 from org/squashed")
-        self.assertEqual([p["pr"] for p in history.merged_prs(self.repo)], [7])
+        self.assertEqual([p["pr"] for p in history.merged_prs(self.repo, "main")], [7])
 
     def test_truth_kinds(self):
-        pr = history.merged_prs(self.repo)[0]
+        pr = history.merged_prs(self.repo, "main")[0]
         self.assertEqual(history.truth(self.repo, pr["base"], pr["head"], ("csv",))["changed"], ["area"])
         only_registers = history.truth(self.repo, pr["base"], pr["head"], ("registers",))
         self.assertEqual(only_registers["universe"], ["area", "perimeter"])

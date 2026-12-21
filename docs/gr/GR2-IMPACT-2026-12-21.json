@@ -1,5 +1,5 @@
 {
- "cross_brick_edges": 3426,
+ "cross_brick_edges": 3430,
  "generated_by": "python tools/impact_graph.py graph|validate (see docs/gr/GR2-IMPACT-2026-12-21.md)",
  "graph": {
   "CellPatcher": {
@@ -9,9 +9,9 @@
    "files": 227,
    "functions": 3064,
    "outputs": {
-    "code": 24,
+    "code": 21,
     "file": 5,
-    "key": 156
+    "key": 152
    },
    "refs": {
     "cross-brick": 576,
@@ -23,7 +23,7 @@
     "weak (a method of that name exists)": 3452,
     "weak (no such method in the bricks)": 4001
    },
-   "revision": "6e60b9771bb5",
+   "revision": "3268069898c4",
    "scopes": 4193,
    "src_scopes": 888,
    "unresolved_share": 0.3
@@ -35,9 +35,9 @@
    "files": 631,
    "functions": 8868,
    "outputs": {
-    "code": 18,
+    "code": 11,
     "file": 34,
-    "key": 1179
+    "key": 1152
    },
    "refs": {
     "cross-brick": 4,
@@ -63,7 +63,7 @@
    "outputs": {
     "code": 4,
     "file": 7,
-    "key": 381
+    "key": 370
    },
    "refs": {
     "cross-brick": 128,
@@ -87,9 +87,9 @@
    "files": 342,
    "functions": 4158,
    "outputs": {
-    "code": 21,
+    "code": 13,
     "file": 29,
-    "key": 420
+    "key": 376
    },
    "refs": {
     "cross-brick": 540,
@@ -115,7 +115,7 @@
    "outputs": {
     "code": 1,
     "file": 6,
-    "key": 166
+    "key": 159
    },
    "refs": {
     "cross-brick": 277,
@@ -139,9 +139,8 @@
    "files": 489,
    "functions": 5908,
    "outputs": {
-    "code": 8,
     "file": 3,
-    "key": 370
+    "key": 343
    },
    "refs": {
     "cross-brick": 450,
@@ -165,9 +164,9 @@
    "files": 271,
    "functions": 3754,
    "outputs": {
-    "code": 34,
+    "code": 29,
     "file": 8,
-    "key": 737
+    "key": 698
    },
    "refs": {
     "cross-brick": 892,
@@ -192,7 +191,7 @@
    "functions": 1882,
    "outputs": {
     "code": 7,
-    "key": 93
+    "key": 84
    },
    "refs": {
     "external": 9377,
@@ -209,100 +208,100 @@
    "unresolved_share": 0.314
   },
   "morphobricks-preprocessing": {
-   "classes": 765,
-   "cross_brick_edges_out": 573,
-   "edges": 44311,
-   "files": 1089,
-   "functions": 14656,
+   "classes": 766,
+   "cross_brick_edges_out": 577,
+   "edges": 44437,
+   "files": 1093,
+   "functions": 14691,
    "outputs": {
-    "code": 297,
+    "code": 290,
     "file": 15,
-    "key": 785
+    "key": 746
    },
    "refs": {
-    "cross-brick": 577,
-    "external": 48374,
-    "internal": 44526,
-    "local": 58555,
-    "unknown": 1411,
-    "weak": 41312,
-    "weak (a method of that name exists)": 22192,
-    "weak (no such method in the bricks)": 19120
+    "cross-brick": 581,
+    "external": 48452,
+    "internal": 44653,
+    "local": 58617,
+    "unknown": 1414,
+    "weak": 41353,
+    "weak (a method of that name exists)": 22215,
+    "weak (no such method in the bricks)": 19138
    },
-   "revision": "e1d9b45a6349",
-   "scopes": 19684,
-   "src_scopes": 7905,
-   "unresolved_share": 0.344
+   "revision": "57533f2d4062",
+   "scopes": 19735,
+   "src_scopes": 7930,
+   "unresolved_share": 0.343
   }
  },
  "outputs_by_kind": {
-  "code": 358,
+  "code": 351,
   "file": 93,
-  "key": 3172
+  "key": 3068
  },
  "validation": {
   "aggregate": {
    "0": {
-    "fn": 2467,
-    "fp": 1010,
-    "precision_macro": 0.548,
-    "precision_micro": 0.374,
-    "prs_with_any_hit": 34,
-    "prs_with_full_recall": 10,
-    "recall_macro": 0.401,
-    "recall_micro": 0.197,
-    "tp": 604
+    "fn": 2743,
+    "fp": 487,
+    "precision_macro": 0.584,
+    "precision_micro": 0.402,
+    "prs_with_any_hit": 24,
+    "prs_with_full_recall": 4,
+    "recall_macro": 0.242,
+    "recall_micro": 0.107,
+    "tp": 328
    },
    "1": {
-    "fn": 2279,
-    "fp": 1525,
-    "precision_macro": 0.549,
-    "precision_micro": 0.342,
-    "prs_with_any_hit": 39,
-    "prs_with_full_recall": 11,
-    "recall_macro": 0.457,
-    "recall_micro": 0.258,
-    "tp": 792
+    "fn": 2641,
+    "fp": 642,
+    "precision_macro": 0.582,
+    "precision_micro": 0.401,
+    "prs_with_any_hit": 31,
+    "prs_with_full_recall": 5,
+    "recall_macro": 0.296,
+    "recall_micro": 0.14,
+    "tp": 430
    },
    "2": {
-    "fn": 2258,
-    "fp": 1616,
-    "precision_macro": 0.54,
-    "precision_micro": 0.335,
-    "prs_with_any_hit": 40,
-    "prs_with_full_recall": 11,
-    "recall_macro": 0.486,
-    "recall_micro": 0.265,
-    "tp": 813
+    "fn": 2599,
+    "fp": 752,
+    "precision_macro": 0.538,
+    "precision_micro": 0.386,
+    "prs_with_any_hit": 34,
+    "prs_with_full_recall": 6,
+    "recall_macro": 0.351,
+    "recall_micro": 0.154,
+    "tp": 472
    },
    "3": {
-    "fn": 2257,
-    "fp": 1660,
-    "precision_macro": 0.549,
-    "precision_micro": 0.329,
-    "prs_with_any_hit": 41,
-    "prs_with_full_recall": 11,
-    "recall_macro": 0.488,
-    "recall_micro": 0.265,
-    "tp": 814
+    "fn": 2594,
+    "fp": 806,
+    "precision_macro": 0.531,
+    "precision_micro": 0.372,
+    "prs_with_any_hit": 34,
+    "prs_with_full_recall": 6,
+    "recall_macro": 0.352,
+    "recall_micro": 0.155,
+    "tp": 477
    },
    "all": {
-    "fn": 2253,
-    "fp": 1673,
-    "precision_macro": 0.556,
-    "precision_micro": 0.328,
-    "prs_with_any_hit": 42,
-    "prs_with_full_recall": 11,
-    "recall_macro": 0.496,
-    "recall_micro": 0.266,
-    "tp": 818
+    "fn": 2587,
+    "fp": 823,
+    "precision_macro": 0.562,
+    "precision_micro": 0.37,
+    "prs_with_any_hit": 37,
+    "prs_with_full_recall": 6,
+    "recall_macro": 0.363,
+    "recall_micro": 0.158,
+    "tp": 484
    },
    "localization": {
-    "changed": 7689,
-    "found": 2310,
-    "prs": 100,
-    "prs_with_a_changed_scope_found": 42,
-    "recall_micro": 0.3
+    "changed": 7468,
+    "found": 1611,
+    "prs": 99,
+    "prs_with_a_changed_scope_found": 37,
+    "recall_micro": 0.216
    }
   },
   "pull_requests": [
@@ -311,73 +310,130 @@
     "brick": "fiberfeatures",
     "changed_by_reason": {
      "added": 1,
-     "modified": 7
+     "modified": 5
     },
-    "changed_scopes": 8,
+    "changed_scopes": 6,
     "depths": {
      "0": {
-      "affected_scopes": 8,
-      "fn": 0,
-      "fp": 91,
-      "missed": [],
-      "precision": 0.18,
-      "predicted_in_universe": 111,
-      "predicted_outputs": 31,
-      "recall": 1.0,
-      "tp": 20
+      "affected_scopes": 6,
+      "fn": 20,
+      "fp": 0,
+      "missed": [
+       "nematic_bend_mean",
+       "nematic_bend_q10",
+       "nematic_bend_q50",
+       "nematic_bend_q90",
+       "nematic_bend_std",
+       "nematic_combined_bend_mean",
+       "nematic_combined_bend_q10",
+       "nematic_combined_bend_q50",
+       "nematic_combined_bend_q90",
+       "nematic_combined_bend_std",
+       "nematic_combined_splay_mean",
+       "nematic_combined_splay_q10"
+      ],
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 4,
+      "recall": 0.0,
+      "tp": 0
      },
      "1": {
-      "affected_scopes": 25,
-      "fn": 0,
-      "fp": 92,
-      "missed": [],
-      "precision": 0.179,
-      "predicted_in_universe": 112,
-      "predicted_outputs": 59,
-      "recall": 1.0,
-      "tp": 20
+      "affected_scopes": 14,
+      "fn": 10,
+      "fp": 5,
+      "missed": [
+       "nematic_combined_bend_mean",
+       "nematic_combined_bend_q10",
+       "nematic_combined_bend_q50",
+       "nematic_combined_bend_q90",
+       "nematic_combined_bend_std",
+       "nematic_combined_splay_mean",
+       "nematic_combined_splay_q10",
+       "nematic_combined_splay_q50",
+       "nematic_combined_splay_q90",
+       "nematic_combined_splay_std"
+      ],
+      "precision": 0.667,
+      "predicted_in_universe": 15,
+      "predicted_outputs": 15,
+      "recall": 0.5,
+      "tp": 10
      },
      "2": {
-      "affected_scopes": 75,
-      "fn": 0,
-      "fp": 96,
-      "missed": [],
-      "precision": 0.172,
-      "predicted_in_universe": 116,
-      "predicted_outputs": 180,
-      "recall": 1.0,
-      "tp": 20
+      "affected_scopes": 29,
+      "fn": 10,
+      "fp": 5,
+      "missed": [
+       "nematic_combined_bend_mean",
+       "nematic_combined_bend_q10",
+       "nematic_combined_bend_q50",
+       "nematic_combined_bend_q90",
+       "nematic_combined_bend_std",
+       "nematic_combined_splay_mean",
+       "nematic_combined_splay_q10",
+       "nematic_combined_splay_q50",
+       "nematic_combined_splay_q90",
+       "nematic_combined_splay_std"
+      ],
+      "precision": 0.667,
+      "predicted_in_universe": 15,
+      "predicted_outputs": 44,
+      "recall": 0.5,
+      "tp": 10
      },
      "3": {
-      "affected_scopes": 152,
-      "fn": 0,
-      "fp": 96,
-      "missed": [],
-      "precision": 0.172,
-      "predicted_in_universe": 116,
-      "predicted_outputs": 217,
-      "recall": 1.0,
-      "tp": 20
+      "affected_scopes": 48,
+      "fn": 10,
+      "fp": 10,
+      "missed": [
+       "nematic_combined_bend_mean",
+       "nematic_combined_bend_q10",
+       "nematic_combined_bend_q50",
+       "nematic_combined_bend_q90",
+       "nematic_combined_bend_std",
+       "nematic_combined_splay_mean",
+       "nematic_combined_splay_q10",
+       "nematic_combined_splay_q50",
+       "nematic_combined_splay_q90",
+       "nematic_combined_splay_std"
+      ],
+      "precision": 0.5,
+      "predicted_in_universe": 20,
+      "predicted_outputs": 63,
+      "recall": 0.5,
+      "tp": 10
      },
      "all": {
-      "affected_scopes": 1016,
-      "fn": 0,
-      "fp": 96,
-      "missed": [],
-      "precision": 0.172,
-      "predicted_in_universe": 116,
-      "predicted_outputs": 286,
-      "recall": 1.0,
-      "tp": 20
+      "affected_scopes": 892,
+      "fn": 10,
+      "fp": 15,
+      "missed": [
+       "nematic_combined_bend_mean",
+       "nematic_combined_bend_q10",
+       "nematic_combined_bend_q50",
+       "nematic_combined_bend_q90",
+       "nematic_combined_bend_std",
+       "nematic_combined_splay_mean",
+       "nematic_combined_splay_q10",
+       "nematic_combined_splay_q50",
+       "nematic_combined_splay_q90",
+       "nematic_combined_splay_std"
+      ],
+      "precision": 0.4,
+      "predicted_in_universe": 25,
+      "predicted_outputs": 126,
+      "recall": 0.5,
+      "tp": 10
      }
     },
     "head": "eb402bc986",
     "localization": {
-     "changed": 8,
-     "found": 4,
-     "producers": 12,
-     "reach": 116,
-     "recall": 0.5
+     "changed": 6,
+     "found": 2,
+     "producers": 5,
+     "reach": 26,
+     "recall": 0.333
     },
     "pr": 365,
     "truth_changed": 20,
@@ -422,7 +478,7 @@
      "1": {
       "affected_scopes": 125,
       "fn": 118,
-      "fp": 24,
+      "fp": 13,
       "missed": [
        "analysis_mask_id",
        "bundle_dominant_fraction",
@@ -437,16 +493,16 @@
        "bundle_map_q90",
        "bundle_map_std"
       ],
-      "precision": 0.333,
-      "predicted_in_universe": 36,
-      "predicted_outputs": 66,
+      "precision": 0.48,
+      "predicted_in_universe": 25,
+      "predicted_outputs": 53,
       "recall": 0.092,
       "tp": 12
      },
      "2": {
       "affected_scopes": 432,
       "fn": 118,
-      "fp": 24,
+      "fp": 13,
       "missed": [
        "analysis_mask_id",
        "bundle_dominant_fraction",
@@ -461,16 +517,16 @@
        "bundle_map_q90",
        "bundle_map_std"
       ],
-      "precision": 0.333,
-      "predicted_in_universe": 36,
-      "predicted_outputs": 74,
+      "precision": 0.48,
+      "predicted_in_universe": 25,
+      "predicted_outputs": 61,
       "recall": 0.092,
       "tp": 12
      },
      "3": {
       "affected_scopes": 497,
       "fn": 118,
-      "fp": 24,
+      "fp": 13,
       "missed": [
        "analysis_mask_id",
        "bundle_dominant_fraction",
@@ -485,16 +541,16 @@
        "bundle_map_q90",
        "bundle_map_std"
       ],
-      "precision": 0.333,
-      "predicted_in_universe": 36,
-      "predicted_outputs": 75,
+      "precision": 0.48,
+      "predicted_in_universe": 25,
+      "predicted_outputs": 62,
       "recall": 0.092,
       "tp": 12
      },
      "all": {
       "affected_scopes": 556,
       "fn": 118,
-      "fp": 24,
+      "fp": 13,
       "missed": [
        "analysis_mask_id",
        "bundle_dominant_fraction",
@@ -509,9 +565,9 @@
        "bundle_map_q90",
        "bundle_map_std"
       ],
-      "precision": 0.333,
-      "predicted_in_universe": 36,
-      "predicted_outputs": 75,
+      "precision": 0.48,
+      "predicted_in_universe": 25,
+      "predicted_outputs": 62,
       "recall": 0.092,
       "tp": 12
      }
@@ -520,8 +576,8 @@
     "localization": {
      "changed": 15,
      "found": 11,
-     "producers": 93,
-     "reach": 1152,
+     "producers": 56,
+     "reach": 1078,
      "recall": 0.733
     },
     "pr": 364,
@@ -556,73 +612,138 @@
     "brick": "fiberfeatures",
     "changed_by_reason": {
      "added": 11,
-     "modified": 22
+     "modified": 18
     },
-    "changed_scopes": 33,
+    "changed_scopes": 29,
     "depths": {
      "0": {
-      "affected_scopes": 33,
-      "fn": 0,
-      "fp": 86,
-      "missed": [],
-      "precision": 0.225,
-      "predicted_in_universe": 111,
-      "predicted_outputs": 47,
-      "recall": 1.0,
-      "tp": 25
+      "affected_scopes": 29,
+      "fn": 15,
+      "fp": 16,
+      "missed": [
+       "nematic_combined_bend_mean",
+       "nematic_combined_bend_q10",
+       "nematic_combined_bend_q50",
+       "nematic_combined_bend_q90",
+       "nematic_combined_bend_std",
+       "nematic_combined_order_mean",
+       "nematic_combined_order_q10",
+       "nematic_combined_order_q50",
+       "nematic_combined_order_q90",
+       "nematic_combined_order_std",
+       "nematic_combined_splay_mean",
+       "nematic_combined_splay_q10"
+      ],
+      "precision": 0.385,
+      "predicted_in_universe": 26,
+      "predicted_outputs": 27,
+      "recall": 0.4,
+      "tp": 10
      },
      "1": {
-      "affected_scopes": 288,
-      "fn": 0,
-      "fp": 87,
-      "missed": [],
-      "precision": 0.223,
-      "predicted_in_universe": 112,
-      "predicted_outputs": 102,
-      "recall": 1.0,
-      "tp": 25
+      "affected_scopes": 274,
+      "fn": 15,
+      "fp": 16,
+      "missed": [
+       "nematic_combined_bend_mean",
+       "nematic_combined_bend_q10",
+       "nematic_combined_bend_q50",
+       "nematic_combined_bend_q90",
+       "nematic_combined_bend_std",
+       "nematic_combined_order_mean",
+       "nematic_combined_order_q10",
+       "nematic_combined_order_q50",
+       "nematic_combined_order_q90",
+       "nematic_combined_order_std",
+       "nematic_combined_splay_mean",
+       "nematic_combined_splay_q10"
+      ],
+      "precision": 0.385,
+      "predicted_in_universe": 26,
+      "predicted_outputs": 51,
+      "recall": 0.4,
+      "tp": 10
      },
      "2": {
-      "affected_scopes": 622,
-      "fn": 0,
-      "fp": 91,
-      "missed": [],
-      "precision": 0.216,
-      "predicted_in_universe": 116,
-      "predicted_outputs": 242,
-      "recall": 1.0,
-      "tp": 25
+      "affected_scopes": 578,
+      "fn": 15,
+      "fp": 21,
+      "missed": [
+       "nematic_combined_bend_mean",
+       "nematic_combined_bend_q10",
+       "nematic_combined_bend_q50",
+       "nematic_combined_bend_q90",
+       "nematic_combined_bend_std",
+       "nematic_combined_order_mean",
+       "nematic_combined_order_q10",
+       "nematic_combined_order_q50",
+       "nematic_combined_order_q90",
+       "nematic_combined_order_std",
+       "nematic_combined_splay_mean",
+       "nematic_combined_splay_q10"
+      ],
+      "precision": 0.323,
+      "predicted_in_universe": 31,
+      "predicted_outputs": 104,
+      "recall": 0.4,
+      "tp": 10
      },
      "3": {
-      "affected_scopes": 795,
-      "fn": 0,
-      "fp": 91,
-      "missed": [],
-      "precision": 0.216,
-      "predicted_in_universe": 116,
-      "predicted_outputs": 280,
-      "recall": 1.0,
-      "tp": 25
+      "affected_scopes": 682,
+      "fn": 15,
+      "fp": 25,
+      "missed": [
+       "nematic_combined_bend_mean",
+       "nematic_combined_bend_q10",
+       "nematic_combined_bend_q50",
+       "nematic_combined_bend_q90",
+       "nematic_combined_bend_std",
+       "nematic_combined_order_mean",
+       "nematic_combined_order_q10",
+       "nematic_combined_order_q50",
+       "nematic_combined_order_q90",
+       "nematic_combined_order_std",
+       "nematic_combined_splay_mean",
+       "nematic_combined_splay_q10"
+      ],
+      "precision": 0.286,
+      "predicted_in_universe": 35,
+      "predicted_outputs": 139,
+      "recall": 0.4,
+      "tp": 10
      },
      "all": {
-      "affected_scopes": 1154,
-      "fn": 0,
-      "fp": 91,
-      "missed": [],
-      "precision": 0.216,
-      "predicted_in_universe": 116,
-      "predicted_outputs": 296,
-      "recall": 1.0,
-      "tp": 25
+      "affected_scopes": 929,
+      "fn": 15,
+      "fp": 25,
+      "missed": [
+       "nematic_combined_bend_mean",
+       "nematic_combined_bend_q10",
+       "nematic_combined_bend_q50",
+       "nematic_combined_bend_q90",
+       "nematic_combined_bend_std",
+       "nematic_combined_order_mean",
+       "nematic_combined_order_q10",
+       "nematic_combined_order_q50",
+       "nematic_combined_order_q90",
+       "nematic_combined_order_std",
+       "nematic_combined_splay_mean",
+       "nematic_combined_splay_q10"
+      ],
+      "precision": 0.286,
+      "predicted_in_universe": 35,
+      "predicted_outputs": 156,
+      "recall": 0.4,
+      "tp": 10
      }
     },
     "head": "19a0c3098d",
     "localization": {
-     "changed": 33,
-     "found": 12,
-     "producers": 12,
-     "reach": 115,
-     "recall": 0.364
+     "changed": 29,
+     "found": 8,
+     "producers": 5,
+     "reach": 25,
+     "recall": 0.276
     },
     "pr": 357,
     "truth_changed": 25,
@@ -636,138 +757,138 @@
     "brick": "fiberfeatures",
     "changed_by_reason": {
      "added": 8,
-     "modified": 5
+     "modified": 4
     },
-    "changed_scopes": 13,
+    "changed_scopes": 12,
     "depths": {
      "0": {
-      "affected_scopes": 13,
-      "fn": 13,
-      "fp": 26,
+      "affected_scopes": 12,
+      "fn": 79,
+      "fp": 1,
       "missed": [
        "bundle_dominant_fraction",
+       "bundle_evidence_mean",
+       "bundle_evidence_q90",
+       "bundle_evidence_std",
+       "bundle_map_mean",
+       "bundle_map_q10",
+       "bundle_map_q50",
+       "bundle_map_q90",
+       "bundle_map_std",
        "bundle_mesh_ratio_mean",
        "center_bundle_mean",
-       "center_mesh_mean",
-       "center_persistence_mean",
-       "high_curvature_fraction",
-       "mesh_dominant_fraction",
-       "periphery_bundle_mean",
-       "periphery_center_bundle_diff",
-       "periphery_center_mesh_diff",
-       "periphery_mesh_mean",
-       "periphery_persistence_mean"
+       "center_mesh_mean"
       ],
-      "precision": 0.748,
-      "predicted_in_universe": 103,
-      "predicted_outputs": 38,
-      "recall": 0.856,
-      "tp": 77
+      "precision": 0.917,
+      "predicted_in_universe": 12,
+      "predicted_outputs": 12,
+      "recall": 0.122,
+      "tp": 11
      },
      "1": {
-      "affected_scopes": 38,
-      "fn": 13,
-      "fp": 26,
+      "affected_scopes": 28,
+      "fn": 79,
+      "fp": 1,
       "missed": [
        "bundle_dominant_fraction",
+       "bundle_evidence_mean",
+       "bundle_evidence_q90",
+       "bundle_evidence_std",
+       "bundle_map_mean",
+       "bundle_map_q10",
+       "bundle_map_q50",
+       "bundle_map_q90",
+       "bundle_map_std",
        "bundle_mesh_ratio_mean",
        "center_bundle_mean",
-       "center_mesh_mean",
-       "center_persistence_mean",
-       "high_curvature_fraction",
-       "mesh_dominant_fraction",
-       "periphery_bundle_mean",
-       "periphery_center_bundle_diff",
-       "periphery_center_mesh_diff",
-       "periphery_mesh_mean",
-       "periphery_persistence_mean"
+       "center_mesh_mean"
       ],
-      "precision": 0.748,
-      "predicted_in_universe": 103,
-      "predicted_outputs": 69,
-      "recall": 0.856,
-      "tp": 77
+      "precision": 0.917,
+      "predicted_in_universe": 12,
+      "predicted_outputs": 31,
+      "recall": 0.122,
+      "tp": 11
      },
      "2": {
-      "affected_scopes": 290,
-      "fn": 13,
-      "fp": 40,
+      "affected_scopes": 251,
+      "fn": 79,
+      "fp": 3,
       "missed": [
        "bundle_dominant_fraction",
+       "bundle_evidence_mean",
+       "bundle_evidence_q90",
+       "bundle_evidence_std",
+       "bundle_map_mean",
+       "bundle_map_q10",
+       "bundle_map_q50",
+       "bundle_map_q90",
+       "bundle_map_std",
        "bundle_mesh_ratio_mean",
        "center_bundle_mean",
-       "center_mesh_mean",
-       "center_persistence_mean",
-       "high_curvature_fraction",
-       "mesh_dominant_fraction",
-       "periphery_bundle_mean",
-       "periphery_center_bundle_diff",
-       "periphery_center_mesh_diff",
-       "periphery_mesh_mean",
-       "periphery_persistence_mean"
+       "center_mesh_mean"
       ],
-      "precision": 0.658,
-      "predicted_in_universe": 117,
-      "predicted_outputs": 191,
-      "recall": 0.856,
-      "tp": 77
+      "precision": 0.786,
+      "predicted_in_universe": 14,
+      "predicted_outputs": 54,
+      "recall": 0.122,
+      "tp": 11
      },
      "3": {
-      "affected_scopes": 608,
-      "fn": 13,
-      "fp": 40,
+      "affected_scopes": 523,
+      "fn": 74,
+      "fp": 4,
       "missed": [
        "bundle_dominant_fraction",
+       "bundle_evidence_mean",
+       "bundle_evidence_q90",
+       "bundle_evidence_std",
+       "bundle_map_mean",
+       "bundle_map_q10",
+       "bundle_map_q50",
+       "bundle_map_q90",
+       "bundle_map_std",
        "bundle_mesh_ratio_mean",
        "center_bundle_mean",
-       "center_mesh_mean",
-       "center_persistence_mean",
-       "high_curvature_fraction",
-       "mesh_dominant_fraction",
-       "periphery_bundle_mean",
-       "periphery_center_bundle_diff",
-       "periphery_center_mesh_diff",
-       "periphery_mesh_mean",
-       "periphery_persistence_mean"
+       "center_mesh_mean"
       ],
-      "precision": 0.658,
-      "predicted_in_universe": 117,
-      "predicted_outputs": 231,
-      "recall": 0.856,
-      "tp": 77
+      "precision": 0.8,
+      "predicted_in_universe": 20,
+      "predicted_outputs": 71,
+      "recall": 0.178,
+      "tp": 16
      },
      "all": {
-      "affected_scopes": 992,
-      "fn": 13,
-      "fp": 40,
+      "affected_scopes": 861,
+      "fn": 74,
+      "fp": 4,
       "missed": [
        "bundle_dominant_fraction",
+       "bundle_evidence_mean",
+       "bundle_evidence_q90",
+       "bundle_evidence_std",
+       "bundle_map_mean",
+       "bundle_map_q10",
+       "bundle_map_q50",
+       "bundle_map_q90",
+       "bundle_map_std",
        "bundle_mesh_ratio_mean",
        "center_bundle_mean",
-       "center_mesh_mean",
-       "center_persistence_mean",
-       "high_curvature_fraction",
-       "mesh_dominant_fraction",
-       "periphery_bundle_mean",
-       "periphery_center_bundle_diff",
-       "periphery_center_mesh_diff",
-       "periphery_mesh_mean",
-       "periphery_persistence_mean"
+       "center_mesh_mean"
       ],
-      "precision": 0.658,
-      "predicted_in_universe": 117,
-      "predicted_outputs": 266,
-      "recall": 0.856,
-      "tp": 77
+      "precision": 0.8,
+      "predicted_in_universe": 20,
+      "predicted_outputs": 105,
+      "recall": 0.178,
+      "tp": 16
      }
     },
     "head": "170d5d1502",
     "localization": {
-     "changed": 13,
-     "found": 8,
-     "producers": 30,
-     "reach": 512,
-     "recall": 0.615
+     "changed": 12,
+     "found": 5,
+     "producers": 18,
+     "reach": 501,
+     "recall": 0.417
     },
     "pr": 356,
     "truth_changed": 90,
@@ -781,69 +902,69 @@
     "base": "66b95a1794",
     "brick": "fiberfeatures",
     "changed_by_reason": {
-     "modified": 4
+     "modified": 2
     },
-    "changed_scopes": 4,
+    "changed_scopes": 2,
     "depths": {
      "0": {
-      "affected_scopes": 4,
+      "affected_scopes": 2,
       "fn": 0,
-      "fp": 10,
+      "fp": 0,
       "missed": [],
-      "precision": 0.0,
-      "predicted_in_universe": 10,
-      "predicted_outputs": 20,
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 8,
       "recall": null,
       "tp": 0
      },
      "1": {
-      "affected_scopes": 34,
+      "affected_scopes": 27,
       "fn": 0,
-      "fp": 120,
+      "fp": 0,
       "missed": [],
-      "precision": 0.0,
-      "predicted_in_universe": 120,
-      "predicted_outputs": 54,
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 11,
       "recall": null,
       "tp": 0
      },
      "2": {
-      "affected_scopes": 78,
+      "affected_scopes": 39,
       "fn": 0,
-      "fp": 129,
+      "fp": 20,
       "missed": [],
       "precision": 0.0,
-      "predicted_in_universe": 129,
-      "predicted_outputs": 169,
+      "predicted_in_universe": 20,
+      "predicted_outputs": 46,
       "recall": null,
       "tp": 0
      },
      "3": {
-      "affected_scopes": 159,
+      "affected_scopes": 56,
       "fn": 0,
-      "fp": 137,
+      "fp": 28,
       "missed": [],
       "precision": 0.0,
-      "predicted_in_universe": 137,
-      "predicted_outputs": 210,
+      "predicted_in_universe": 28,
+      "predicted_outputs": 105,
       "recall": null,
       "tp": 0
      },
      "all": {
-      "affected_scopes": 847,
+      "affected_scopes": 606,
       "fn": 0,
-      "fp": 137,
+      "fp": 28,
       "missed": [],
       "precision": 0.0,
-      "predicted_in_universe": 137,
-      "predicted_outputs": 269,
+      "predicted_in_universe": 28,
+      "predicted_outputs": 136,
       "recall": null,
       "tp": 0
      }
     },
     "head": "1df137fbb7",
     "localization": {
-     "changed": 4,
+     "changed": 2,
      "found": 0,
      "producers": 0,
      "reach": 0,
@@ -858,17 +979,17 @@
     "base": "3890cc1cc4",
     "brick": "fiberfeatures",
     "changed_by_reason": {
-     "added": 63,
+     "added": 55,
      "data file": 6,
-     "modified": 55,
+     "modified": 52,
      "removed": 5
     },
-    "changed_scopes": 129,
+    "changed_scopes": 118,
     "depths": {
      "0": {
-      "affected_scopes": 126,
-      "fn": 47,
-      "fp": 115,
+      "affected_scopes": 115,
+      "fn": 63,
+      "fp": 60,
       "missed": [
        "analytic_peak",
        "axis",
@@ -883,16 +1004,16 @@
        "delta_deg",
        "difference_deg"
       ],
-      "precision": 0.161,
-      "predicted_in_universe": 137,
-      "predicted_outputs": 200,
-      "recall": 0.319,
-      "tp": 22
+      "precision": 0.091,
+      "predicted_in_universe": 66,
+      "predicted_outputs": 106,
+      "recall": 0.087,
+      "tp": 6
      },
      "1": {
-      "affected_scopes": 646,
-      "fn": 42,
-      "fp": 123,
+      "affected_scopes": 633,
+      "fn": 58,
+      "fp": 73,
       "missed": [
        "analytic_peak",
        "axis",
@@ -907,16 +1028,16 @@
        "delta_deg",
        "difference_deg"
       ],
-      "precision": 0.18,
-      "predicted_in_universe": 150,
-      "predicted_outputs": 331,
-      "recall": 0.391,
-      "tp": 27
+      "precision": 0.131,
+      "predicted_in_universe": 84,
+      "predicted_outputs": 253,
+      "recall": 0.159,
+      "tp": 11
      },
      "2": {
-      "affected_scopes": 1100,
-      "fn": 39,
-      "fp": 123,
+      "affected_scopes": 1089,
+      "fn": 54,
+      "fp": 73,
       "missed": [
        "analytic_peak",
        "axis",
@@ -931,16 +1052,16 @@
        "delta_deg",
        "difference_deg"
       ],
-      "precision": 0.196,
-      "predicted_in_universe": 153,
-      "predicted_outputs": 396,
-      "recall": 0.435,
-      "tp": 30
+      "precision": 0.17,
+      "predicted_in_universe": 88,
+      "predicted_outputs": 327,
+      "recall": 0.217,
+      "tp": 15
      },
      "3": {
-      "affected_scopes": 1260,
-      "fn": 39,
-      "fp": 123,
+      "affected_scopes": 1251,
+      "fn": 54,
+      "fp": 73,
       "missed": [
        "analytic_peak",
        "axis",
@@ -955,16 +1076,16 @@
        "delta_deg",
        "difference_deg"
       ],
-      "precision": 0.196,
-      "predicted_in_universe": 153,
-      "predicted_outputs": 398,
-      "recall": 0.435,
-      "tp": 30
+      "precision": 0.17,
+      "predicted_in_universe": 88,
+      "predicted_outputs": 329,
+      "recall": 0.217,
+      "tp": 15
      },
      "all": {
-      "affected_scopes": 1396,
-      "fn": 39,
-      "fp": 123,
+      "affected_scopes": 1387,
+      "fn": 54,
+      "fp": 73,
       "missed": [
        "analytic_peak",
        "axis",
@@ -979,20 +1100,20 @@
        "delta_deg",
        "difference_deg"
       ],
-      "precision": 0.196,
-      "predicted_in_universe": 153,
-      "predicted_outputs": 406,
-      "recall": 0.435,
-      "tp": 30
+      "precision": 0.17,
+      "predicted_in_universe": 88,
+      "predicted_outputs": 337,
+      "recall": 0.217,
+      "tp": 15
      }
     },
     "head": "73ee92b3ee",
     "localization": {
-     "changed": 118,
-     "found": 74,
-     "producers": 37,
-     "reach": 569,
-     "recall": 0.627
+     "changed": 107,
+     "found": 52,
+     "producers": 24,
+     "reach": 473,
+     "recall": 0.486
     },
     "pr": 333,
     "truth_changed": 69,
@@ -1012,76 +1133,76 @@
     "base": "d26cd56778",
     "brick": "fiberfeatures",
     "changed_by_reason": {
-     "added": 19,
+     "added": 16,
      "data file": 6,
-     "modified": 39,
+     "modified": 36,
      "removed": 1
     },
-    "changed_scopes": 65,
+    "changed_scopes": 59,
     "depths": {
      "0": {
-      "affected_scopes": 64,
+      "affected_scopes": 58,
       "fn": 0,
-      "fp": 105,
+      "fp": 50,
       "missed": [],
-      "precision": 0.087,
-      "predicted_in_universe": 115,
-      "predicted_outputs": 153,
+      "precision": 0.167,
+      "predicted_in_universe": 60,
+      "predicted_outputs": 134,
       "recall": 1.0,
       "tp": 10
      },
      "1": {
-      "affected_scopes": 554,
+      "affected_scopes": 542,
       "fn": 0,
-      "fp": 113,
+      "fp": 58,
       "missed": [],
-      "precision": 0.081,
-      "predicted_in_universe": 123,
-      "predicted_outputs": 310,
+      "precision": 0.147,
+      "predicted_in_universe": 68,
+      "predicted_outputs": 242,
       "recall": 1.0,
       "tp": 10
      },
      "2": {
-      "affected_scopes": 965,
+      "affected_scopes": 939,
       "fn": 0,
-      "fp": 113,
+      "fp": 63,
       "missed": [],
-      "precision": 0.081,
-      "predicted_in_universe": 123,
-      "predicted_outputs": 360,
+      "precision": 0.137,
+      "predicted_in_universe": 73,
+      "predicted_outputs": 297,
       "recall": 1.0,
       "tp": 10
      },
      "3": {
-      "affected_scopes": 1129,
+      "affected_scopes": 1092,
       "fn": 0,
-      "fp": 113,
+      "fp": 63,
       "missed": [],
-      "precision": 0.081,
-      "predicted_in_universe": 123,
-      "predicted_outputs": 377,
+      "precision": 0.137,
+      "predicted_in_universe": 73,
+      "predicted_outputs": 305,
       "recall": 1.0,
       "tp": 10
      },
      "all": {
-      "affected_scopes": 1271,
+      "affected_scopes": 1240,
       "fn": 0,
-      "fp": 113,
+      "fp": 63,
       "missed": [],
-      "precision": 0.081,
-      "predicted_in_universe": 123,
-      "predicted_outputs": 385,
+      "precision": 0.137,
+      "predicted_in_universe": 73,
+      "predicted_outputs": 313,
       "recall": 1.0,
       "tp": 10
      }
     },
     "head": "3890cc1cc4",
     "localization": {
-     "changed": 58,
-     "found": 18,
-     "producers": 8,
-     "reach": 99,
-     "recall": 0.31
+     "changed": 52,
+     "found": 7,
+     "producers": 3,
+     "reach": 37,
+     "recall": 0.135
     },
     "pr": 331,
     "truth_changed": 10,
@@ -1094,69 +1215,69 @@
     "base": "2aba5fed4c",
     "brick": "fiberfeatures",
     "changed_by_reason": {
-     "modified": 3
+     "modified": 1
     },
-    "changed_scopes": 3,
+    "changed_scopes": 1,
     "depths": {
      "0": {
-      "affected_scopes": 3,
+      "affected_scopes": 1,
       "fn": 0,
-      "fp": 10,
+      "fp": 0,
       "missed": [],
-      "precision": 0.0,
-      "predicted_in_universe": 10,
-      "predicted_outputs": 19,
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 8,
       "recall": null,
       "tp": 0
      },
      "1": {
-      "affected_scopes": 26,
+      "affected_scopes": 19,
       "fn": 0,
-      "fp": 95,
+      "fp": 0,
       "missed": [],
-      "precision": 0.0,
-      "predicted_in_universe": 95,
-      "predicted_outputs": 45,
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 8,
       "recall": null,
       "tp": 0
      },
      "2": {
-      "affected_scopes": 63,
+      "affected_scopes": 26,
       "fn": 0,
-      "fp": 104,
+      "fp": 15,
       "missed": [],
       "precision": 0.0,
-      "predicted_in_universe": 104,
-      "predicted_outputs": 148,
+      "predicted_in_universe": 15,
+      "predicted_outputs": 28,
       "recall": null,
       "tp": 0
      },
      "3": {
-      "affected_scopes": 148,
+      "affected_scopes": 36,
       "fn": 0,
-      "fp": 112,
+      "fp": 23,
       "missed": [],
       "precision": 0.0,
-      "predicted_in_universe": 112,
-      "predicted_outputs": 183,
+      "predicted_in_universe": 23,
+      "predicted_outputs": 82,
       "recall": null,
       "tp": 0
      },
      "all": {
-      "affected_scopes": 700,
+      "affected_scopes": 483,
       "fn": 0,
-      "fp": 112,
+      "fp": 28,
       "missed": [],
       "precision": 0.0,
-      "predicted_in_universe": 112,
-      "predicted_outputs": 257,
+      "predicted_in_universe": 28,
+      "predicted_outputs": 130,
       "recall": null,
       "tp": 0
      }
     },
     "head": "fa78484f12",
     "localization": {
-     "changed": 3,
+     "changed": 1,
      "found": 0,
      "producers": 0,
      "reach": 0,
@@ -1178,67 +1299,112 @@
     "depths": {
      "0": {
       "affected_scopes": 15,
-      "fn": 0,
+      "fn": 8,
       "fp": 0,
-      "missed": [],
-      "precision": 1.0,
-      "predicted_in_universe": 8,
-      "predicted_outputs": 19,
-      "recall": 1.0,
-      "tp": 8
+      "missed": [
+       "biological_repeat",
+       "channel_id",
+       "condition",
+       "condition_id",
+       "position_id",
+       "repeat_group",
+       "technical_repeat",
+       "technical_repeat_id"
+      ],
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 11,
+      "recall": 0.0,
+      "tp": 0
      },
      "1": {
       "affected_scopes": 27,
-      "fn": 0,
+      "fn": 8,
       "fp": 0,
-      "missed": [],
-      "precision": 1.0,
-      "predicted_in_universe": 8,
-      "predicted_outputs": 26,
-      "recall": 1.0,
-      "tp": 8
+      "missed": [
+       "biological_repeat",
+       "channel_id",
+       "condition",
+       "condition_id",
+       "position_id",
+       "repeat_group",
+       "technical_repeat",
+       "technical_repeat_id"
+      ],
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 18,
+      "recall": 0.0,
+      "tp": 0
      },
      "2": {
       "affected_scopes": 72,
-      "fn": 0,
+      "fn": 8,
       "fp": 0,
-      "missed": [],
-      "precision": 1.0,
-      "predicted_in_universe": 8,
-      "predicted_outputs": 26,
-      "recall": 1.0,
-      "tp": 8
+      "missed": [
+       "biological_repeat",
+       "channel_id",
+       "condition",
+       "condition_id",
+       "position_id",
+       "repeat_group",
+       "technical_repeat",
+       "technical_repeat_id"
+      ],
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 18,
+      "recall": 0.0,
+      "tp": 0
      },
      "3": {
       "affected_scopes": 110,
-      "fn": 0,
+      "fn": 8,
       "fp": 0,
-      "missed": [],
-      "precision": 1.0,
-      "predicted_in_universe": 8,
-      "predicted_outputs": 26,
-      "recall": 1.0,
-      "tp": 8
+      "missed": [
+       "biological_repeat",
+       "channel_id",
+       "condition",
+       "condition_id",
+       "position_id",
+       "repeat_group",
+       "technical_repeat",
+       "technical_repeat_id"
+      ],
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 18,
+      "recall": 0.0,
+      "tp": 0
      },
      "all": {
       "affected_scopes": 137,
-      "fn": 0,
+      "fn": 8,
       "fp": 0,
-      "missed": [],
-      "precision": 1.0,
-      "predicted_in_universe": 8,
-      "predicted_outputs": 26,
-      "recall": 1.0,
-      "tp": 8
+      "missed": [
+       "biological_repeat",
+       "channel_id",
+       "condition",
+       "condition_id",
+       "position_id",
+       "repeat_group",
+       "technical_repeat",
+       "technical_repeat_id"
+      ],
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 18,
+      "recall": 0.0,
+      "tp": 0
      }
     },
     "head": "aa2e392020",
     "localization": {
      "changed": 15,
-     "found": 8,
-     "producers": 29,
-     "reach": 543,
-     "recall": 0.533
+     "found": 0,
+     "producers": 16,
+     "reach": 474,
+     "recall": 0.0
     },
     "pr": 314,
     "truth_changed": 8,
@@ -1258,73 +1424,103 @@
     "base": "3269efc78a",
     "brick": "fiberfeatures",
     "changed_by_reason": {
-     "modified": 2
+     "modified": 1
     },
-    "changed_scopes": 2,
+    "changed_scopes": 1,
     "depths": {
      "0": {
-      "affected_scopes": 2,
-      "fn": 0,
-      "fp": 81,
-      "missed": [],
-      "precision": 0.058,
-      "predicted_in_universe": 86,
-      "predicted_outputs": 28,
-      "recall": 1.0,
-      "tp": 5
+      "affected_scopes": 1,
+      "fn": 5,
+      "fp": 0,
+      "missed": [
+       "bundle_map_mean",
+       "bundle_map_q10",
+       "bundle_map_q50",
+       "bundle_map_q90",
+       "bundle_map_std"
+      ],
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 0,
+      "recall": 0.0,
+      "tp": 0
      },
      "1": {
-      "affected_scopes": 16,
-      "fn": 0,
-      "fp": 82,
-      "missed": [],
-      "precision": 0.057,
-      "predicted_in_universe": 87,
-      "predicted_outputs": 34,
-      "recall": 1.0,
-      "tp": 5
+      "affected_scopes": 6,
+      "fn": 5,
+      "fp": 0,
+      "missed": [
+       "bundle_map_mean",
+       "bundle_map_q10",
+       "bundle_map_q50",
+       "bundle_map_q90",
+       "bundle_map_std"
+      ],
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 0,
+      "recall": 0.0,
+      "tp": 0
      },
      "2": {
-      "affected_scopes": 47,
-      "fn": 0,
-      "fp": 86,
-      "missed": [],
-      "precision": 0.055,
-      "predicted_in_universe": 91,
-      "predicted_outputs": 125,
-      "recall": 1.0,
-      "tp": 5
+      "affected_scopes": 7,
+      "fn": 5,
+      "fp": 0,
+      "missed": [
+       "bundle_map_mean",
+       "bundle_map_q10",
+       "bundle_map_q50",
+       "bundle_map_q90",
+       "bundle_map_std"
+      ],
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 0,
+      "recall": 0.0,
+      "tp": 0
      },
      "3": {
-      "affected_scopes": 104,
-      "fn": 0,
-      "fp": 86,
-      "missed": [],
-      "precision": 0.055,
-      "predicted_in_universe": 91,
-      "predicted_outputs": 151,
-      "recall": 1.0,
-      "tp": 5
+      "affected_scopes": 7,
+      "fn": 5,
+      "fp": 0,
+      "missed": [
+       "bundle_map_mean",
+       "bundle_map_q10",
+       "bundle_map_q50",
+       "bundle_map_q90",
+       "bundle_map_std"
+      ],
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 0,
+      "recall": 0.0,
+      "tp": 0
      },
      "all": {
-      "affected_scopes": 252,
-      "fn": 0,
-      "fp": 86,
-      "missed": [],
-      "precision": 0.055,
-      "predicted_in_universe": 91,
-      "predicted_outputs": 187,
-      "recall": 1.0,
-      "tp": 5
+      "affected_scopes": 7,
+      "fn": 5,
+      "fp": 0,
+      "missed": [
+       "bundle_map_mean",
+       "bundle_map_q10",
+       "bundle_map_q50",
+       "bundle_map_q90",
+       "bundle_map_std"
+      ],
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 0,
+      "recall": 0.0,
+      "tp": 0
      }
     },
     "head": "ad0441d0fd",
     "localization": {
-     "changed": 2,
-     "found": 1,
-     "producers": 11,
-     "reach": 69,
-     "recall": 0.5
+     "changed": 1,
+     "found": 0,
+     "producers": 4,
+     "reach": 4,
+     "recall": 0.0
     },
     "pr": 297,
     "truth_changed": 5,
@@ -1337,73 +1533,79 @@
     "base": "d8613fee6c",
     "brick": "fiberfeatures",
     "changed_by_reason": {
-     "modified": 6
+     "modified": 3
     },
-    "changed_scopes": 6,
+    "changed_scopes": 3,
     "depths": {
      "0": {
-      "affected_scopes": 6,
-      "fn": 0,
-      "fp": 8,
-      "missed": [],
-      "precision": 0.2,
-      "predicted_in_universe": 10,
-      "predicted_outputs": 19,
-      "recall": 1.0,
-      "tp": 2
+      "affected_scopes": 3,
+      "fn": 2,
+      "fp": 0,
+      "missed": [
+       "nematic_alignment_length",
+       "nematic_alignment_length_censored"
+      ],
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 8,
+      "recall": 0.0,
+      "tp": 0
      },
      "1": {
-      "affected_scopes": 28,
-      "fn": 0,
-      "fp": 93,
-      "missed": [],
-      "precision": 0.021,
-      "predicted_in_universe": 95,
-      "predicted_outputs": 51,
-      "recall": 1.0,
-      "tp": 2
+      "affected_scopes": 19,
+      "fn": 2,
+      "fp": 0,
+      "missed": [
+       "nematic_alignment_length",
+       "nematic_alignment_length_censored"
+      ],
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 8,
+      "recall": 0.0,
+      "tp": 0
      },
      "2": {
-      "affected_scopes": 70,
+      "affected_scopes": 31,
       "fn": 0,
-      "fp": 102,
+      "fp": 18,
       "missed": [],
-      "precision": 0.019,
-      "predicted_in_universe": 104,
-      "predicted_outputs": 165,
+      "precision": 0.1,
+      "predicted_in_universe": 20,
+      "predicted_outputs": 45,
       "recall": 1.0,
       "tp": 2
      },
      "3": {
-      "affected_scopes": 156,
+      "affected_scopes": 50,
       "fn": 0,
-      "fp": 110,
+      "fp": 26,
       "missed": [],
-      "precision": 0.018,
-      "predicted_in_universe": 112,
-      "predicted_outputs": 210,
+      "precision": 0.071,
+      "predicted_in_universe": 28,
+      "predicted_outputs": 104,
       "recall": 1.0,
       "tp": 2
      },
      "all": {
-      "affected_scopes": 671,
+      "affected_scopes": 475,
       "fn": 0,
-      "fp": 110,
+      "fp": 26,
       "missed": [],
-      "precision": 0.018,
-      "predicted_in_universe": 112,
-      "predicted_outputs": 259,
+      "precision": 0.071,
+      "predicted_in_universe": 28,
+      "predicted_outputs": 132,
       "recall": 1.0,
       "tp": 2
      }
     },
     "head": "f9094101f0",
     "localization": {
-     "changed": 6,
-     "found": 3,
-     "producers": 6,
-     "reach": 64,
-     "recall": 0.5
+     "changed": 3,
+     "found": 1,
+     "producers": 2,
+     "reach": 38,
+     "recall": 0.333
     },
     "pr": 294,
     "truth_changed": 2,
@@ -1416,116 +1618,141 @@
     "base": "c1546dd03b",
     "brick": "fiberfeatures",
     "changed_by_reason": {
-     "added": 23,
+     "added": 12,
      "data file": 3,
-     "modified": 32,
-     "removed": 3
+     "modified": 14,
+     "removed": 1
     },
-    "changed_scopes": 61,
+    "changed_scopes": 30,
     "depths": {
      "0": {
-      "affected_scopes": 62,
-      "fn": 7,
+      "affected_scopes": 29,
+      "fn": 113,
       "fp": 0,
       "missed": [
-       "high_bundle_fraction",
-       "high_curvature_fraction",
-       "high_mesh_fraction",
-       "high_persistence_fraction",
-       "isotropic_dominant_fraction",
-       "junction_dominant_fraction",
-       "transition_dominant_fraction"
+       "bundle_dominant_fraction",
+       "bundle_evidence_mean",
+       "bundle_evidence_q10",
+       "bundle_evidence_q50",
+       "bundle_evidence_q90",
+       "bundle_evidence_std",
+       "bundle_map_mean",
+       "bundle_map_q10",
+       "bundle_map_q50",
+       "bundle_map_q90",
+       "bundle_map_std",
+       "bundle_mesh_ratio_mean"
       ],
-      "precision": 1.0,
-      "predicted_in_universe": 106,
-      "predicted_outputs": 104,
-      "recall": 0.938,
-      "tp": 106
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 6,
+      "recall": 0.0,
+      "tp": 0
      },
      "1": {
-      "affected_scopes": 139,
-      "fn": 7,
+      "affected_scopes": 56,
+      "fn": 104,
       "fp": 0,
       "missed": [
-       "high_bundle_fraction",
-       "high_curvature_fraction",
-       "high_mesh_fraction",
-       "high_persistence_fraction",
-       "isotropic_dominant_fraction",
-       "junction_dominant_fraction",
-       "transition_dominant_fraction"
+       "bundle_dominant_fraction",
+       "bundle_evidence_mean",
+       "bundle_evidence_q10",
+       "bundle_evidence_q50",
+       "bundle_evidence_q90",
+       "bundle_evidence_std",
+       "bundle_map_mean",
+       "bundle_map_q10",
+       "bundle_map_q50",
+       "bundle_map_q90",
+       "bundle_map_std",
+       "bundle_mesh_ratio_mean"
       ],
       "precision": 1.0,
-      "predicted_in_universe": 106,
-      "predicted_outputs": 143,
-      "recall": 0.938,
-      "tp": 106
+      "predicted_in_universe": 9,
+      "predicted_outputs": 39,
+      "recall": 0.08,
+      "tp": 9
      },
      "2": {
-      "affected_scopes": 185,
-      "fn": 7,
+      "affected_scopes": 107,
+      "fn": 104,
       "fp": 0,
       "missed": [
-       "high_bundle_fraction",
-       "high_curvature_fraction",
-       "high_mesh_fraction",
-       "high_persistence_fraction",
-       "isotropic_dominant_fraction",
-       "junction_dominant_fraction",
-       "transition_dominant_fraction"
+       "bundle_dominant_fraction",
+       "bundle_evidence_mean",
+       "bundle_evidence_q10",
+       "bundle_evidence_q50",
+       "bundle_evidence_q90",
+       "bundle_evidence_std",
+       "bundle_map_mean",
+       "bundle_map_q10",
+       "bundle_map_q50",
+       "bundle_map_q90",
+       "bundle_map_std",
+       "bundle_mesh_ratio_mean"
       ],
       "precision": 1.0,
-      "predicted_in_universe": 106,
-      "predicted_outputs": 201,
-      "recall": 0.938,
-      "tp": 106
+      "predicted_in_universe": 9,
+      "predicted_outputs": 58,
+      "recall": 0.08,
+      "tp": 9
      },
      "3": {
-      "affected_scopes": 238,
-      "fn": 7,
+      "affected_scopes": 157,
+      "fn": 104,
       "fp": 0,
       "missed": [
-       "high_bundle_fraction",
-       "high_curvature_fraction",
-       "high_mesh_fraction",
-       "high_persistence_fraction",
-       "isotropic_dominant_fraction",
-       "junction_dominant_fraction",
-       "transition_dominant_fraction"
+       "bundle_dominant_fraction",
+       "bundle_evidence_mean",
+       "bundle_evidence_q10",
+       "bundle_evidence_q50",
+       "bundle_evidence_q90",
+       "bundle_evidence_std",
+       "bundle_map_mean",
+       "bundle_map_q10",
+       "bundle_map_q50",
+       "bundle_map_q90",
+       "bundle_map_std",
+       "bundle_mesh_ratio_mean"
       ],
       "precision": 1.0,
-      "predicted_in_universe": 106,
-      "predicted_outputs": 222,
-      "recall": 0.938,
-      "tp": 106
+      "predicted_in_universe": 9,
+      "predicted_outputs": 69,
+      "recall": 0.08,
+      "tp": 9
      },
      "all": {
-      "affected_scopes": 500,
-      "fn": 7,
+      "affected_scopes": 360,
+      "fn": 104,
       "fp": 0,
       "missed": [
-       "high_bundle_fraction",
-       "high_curvature_fraction",
-       "high_mesh_fraction",
-       "high_persistence_fraction",
-       "isotropic_dominant_fraction",
-       "junction_dominant_fraction",
-       "transition_dominant_fraction"
+       "bundle_dominant_fraction",
+       "bundle_evidence_mean",
+       "bundle_evidence_q10",
+       "bundle_evidence_q50",
+       "bundle_evidence_q90",
+       "bundle_evidence_std",
+       "bundle_map_mean",
+       "bundle_map_q10",
+       "bundle_map_q50",
+       "bundle_map_q90",
+       "bundle_map_std",
+       "bundle_mesh_ratio_mean"
       ],
       "precision": 1.0,
-      "predicted_in_universe": 106,
-      "predicted_outputs": 233,
-      "recall": 0.938,
-      "tp": 106
+      "predicted_in_universe": 9,
+      "predicted_outputs": 76,
+      "recall": 0.08,
+      "tp": 9
      }
     },
     "head": "10d54e88ab",
     "localization": {
-     "changed": 55,
-     "found": 36,
-     "producers": 45,
-     "reach": 508,
-     "recall": 0.655
+     "changed": 26,
+     "found": 7,
+     "producers": 27,
+     "reach": 460,
+     "recall": 0.269
     },
     "pr": 293,
     "truth_changed": 113,
@@ -1548,55 +1775,55 @@
      "0": {
       "affected_scopes": 72,
       "fn": 0,
-      "fp": 45,
+      "fp": 36,
       "missed": [],
-      "precision": 0.022,
-      "predicted_in_universe": 46,
-      "predicted_outputs": 111,
+      "precision": 0.027,
+      "predicted_in_universe": 37,
+      "predicted_outputs": 109,
       "recall": 1.0,
       "tp": 1
      },
      "1": {
       "affected_scopes": 288,
       "fn": 0,
-      "fp": 45,
+      "fp": 36,
       "missed": [],
-      "precision": 0.022,
-      "predicted_in_universe": 46,
-      "predicted_outputs": 143,
+      "precision": 0.027,
+      "predicted_in_universe": 37,
+      "predicted_outputs": 131,
       "recall": 1.0,
       "tp": 1
      },
      "2": {
       "affected_scopes": 403,
       "fn": 0,
-      "fp": 45,
+      "fp": 36,
       "missed": [],
-      "precision": 0.022,
-      "predicted_in_universe": 46,
-      "predicted_outputs": 147,
+      "precision": 0.027,
+      "predicted_in_universe": 37,
+      "predicted_outputs": 136,
       "recall": 1.0,
       "tp": 1
      },
      "3": {
       "affected_scopes": 469,
       "fn": 0,
-      "fp": 45,
+      "fp": 36,
       "missed": [],
-      "precision": 0.022,
-      "predicted_in_universe": 46,
-      "predicted_outputs": 147,
+      "precision": 0.027,
+      "predicted_in_universe": 37,
+      "predicted_outputs": 136,
       "recall": 1.0,
       "tp": 1
      },
      "all": {
       "affected_scopes": 538,
       "fn": 0,
-      "fp": 45,
+      "fp": 36,
       "missed": [],
-      "precision": 0.022,
-      "predicted_in_universe": 46,
-      "predicted_outputs": 147,
+      "precision": 0.027,
+      "predicted_in_universe": 37,
+      "predicted_outputs": 136,
       "recall": 1.0,
       "tp": 1
      }
@@ -1604,10 +1831,10 @@
     "head": "790143faf0",
     "localization": {
      "changed": 59,
-     "found": 1,
-     "producers": 9,
-     "reach": 166,
-     "recall": 0.017
+     "found": 5,
+     "producers": 7,
+     "reach": 110,
+     "recall": 0.085
     },
     "pr": 273,
     "truth_changed": 1,
@@ -1645,13 +1872,13 @@
     "changed_by_reason": {
      "added": 246,
      "data file": 2,
-     "modified": 36,
+     "modified": 35,
      "removed": 6
     },
-    "changed_scopes": 290,
+    "changed_scopes": 289,
     "depths": {
      "0": {
-      "affected_scopes": 284,
+      "affected_scopes": 283,
       "fn": 3,
       "fp": 0,
       "missed": [
@@ -1661,12 +1888,12 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 23,
-      "predicted_outputs": 186,
+      "predicted_outputs": 180,
       "recall": 0.885,
       "tp": 23
      },
      "1": {
-      "affected_scopes": 635,
+      "affected_scopes": 630,
       "fn": 3,
       "fp": 0,
       "missed": [
@@ -1676,12 +1903,12 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 23,
-      "predicted_outputs": 196,
+      "predicted_outputs": 188,
       "recall": 0.885,
       "tp": 23
      },
      "2": {
-      "affected_scopes": 879,
+      "affected_scopes": 860,
       "fn": 3,
       "fp": 0,
       "missed": [
@@ -1691,12 +1918,12 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 23,
-      "predicted_outputs": 246,
+      "predicted_outputs": 218,
       "recall": 0.885,
       "tp": 23
      },
      "3": {
-      "affected_scopes": 987,
+      "affected_scopes": 955,
       "fn": 3,
       "fp": 0,
       "missed": [
@@ -1706,12 +1933,12 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 23,
-      "predicted_outputs": 258,
+      "predicted_outputs": 219,
       "recall": 0.885,
       "tp": 23
      },
      "all": {
-      "affected_scopes": 1034,
+      "affected_scopes": 985,
       "fn": 3,
       "fp": 0,
       "missed": [
@@ -1721,18 +1948,18 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 23,
-      "predicted_outputs": 265,
+      "predicted_outputs": 219,
       "recall": 0.885,
       "tp": 23
      }
     },
     "head": "9a43bb3a95",
     "localization": {
-     "changed": 282,
-     "found": 137,
-     "producers": 60,
-     "reach": 912,
-     "recall": 0.486
+     "changed": 281,
+     "found": 136,
+     "producers": 41,
+     "reach": 857,
+     "recall": 0.484
     },
     "pr": 257,
     "truth_changed": 26,
@@ -1757,7 +1984,7 @@
     "depths": {
      "0": {
       "affected_scopes": 77,
-      "fn": 161,
+      "fn": 164,
       "fp": 0,
       "missed": [
        "analysis_mask_id",
@@ -1774,91 +2001,115 @@
        "bundle_evidence_q50"
       ],
       "precision": 1.0,
-      "predicted_in_universe": 39,
-      "predicted_outputs": 104,
-      "recall": 0.195,
-      "tp": 39
+      "predicted_in_universe": 36,
+      "predicted_outputs": 102,
+      "recall": 0.18,
+      "tp": 36
      },
      "1": {
       "affected_scopes": 483,
-      "fn": 6,
+      "fn": 111,
       "fp": 0,
       "missed": [
-       "c",
-       "pixel_category_category_1_fraction",
-       "pixel_category_category_2_fraction",
-       "pixel_category_no_ridge_fraction",
-       "pixel_category_undefined_alignment_fraction",
-       "t"
+       "biological_repeat",
+       "bundle_evidence_mean",
+       "bundle_evidence_q10",
+       "bundle_evidence_q50",
+       "bundle_evidence_q90",
+       "bundle_evidence_std",
+       "bundle_map_mean",
+       "bundle_map_q10",
+       "bundle_map_q50",
+       "bundle_map_q90",
+       "bundle_map_std",
+       "c"
       ],
       "precision": 1.0,
-      "predicted_in_universe": 194,
-      "predicted_outputs": 257,
-      "recall": 0.97,
-      "tp": 194
+      "predicted_in_universe": 89,
+      "predicted_outputs": 198,
+      "recall": 0.445,
+      "tp": 89
      },
      "2": {
       "affected_scopes": 689,
-      "fn": 6,
+      "fn": 96,
       "fp": 0,
       "missed": [
-       "c",
-       "pixel_category_category_1_fraction",
-       "pixel_category_category_2_fraction",
-       "pixel_category_no_ridge_fraction",
-       "pixel_category_undefined_alignment_fraction",
-       "t"
+       "biological_repeat",
+       "bundle_evidence_mean",
+       "bundle_evidence_q10",
+       "bundle_evidence_q50",
+       "bundle_evidence_q90",
+       "bundle_evidence_std",
+       "bundle_map_mean",
+       "bundle_map_q10",
+       "bundle_map_q50",
+       "bundle_map_q90",
+       "bundle_map_std",
+       "c"
       ],
       "precision": 1.0,
-      "predicted_in_universe": 194,
-      "predicted_outputs": 307,
-      "recall": 0.97,
-      "tp": 194
+      "predicted_in_universe": 104,
+      "predicted_outputs": 259,
+      "recall": 0.52,
+      "tp": 104
      },
      "3": {
       "affected_scopes": 791,
-      "fn": 6,
+      "fn": 96,
       "fp": 0,
       "missed": [
-       "c",
-       "pixel_category_category_1_fraction",
-       "pixel_category_category_2_fraction",
-       "pixel_category_no_ridge_fraction",
-       "pixel_category_undefined_alignment_fraction",
-       "t"
+       "biological_repeat",
+       "bundle_evidence_mean",
+       "bundle_evidence_q10",
+       "bundle_evidence_q50",
+       "bundle_evidence_q90",
+       "bundle_evidence_std",
+       "bundle_map_mean",
+       "bundle_map_q10",
+       "bundle_map_q50",
+       "bundle_map_q90",
+       "bundle_map_std",
+       "c"
       ],
       "precision": 1.0,
-      "predicted_in_universe": 194,
-      "predicted_outputs": 328,
-      "recall": 0.97,
-      "tp": 194
+      "predicted_in_universe": 104,
+      "predicted_outputs": 280,
+      "recall": 0.52,
+      "tp": 104
      },
      "all": {
       "affected_scopes": 881,
-      "fn": 6,
+      "fn": 96,
       "fp": 0,
       "missed": [
-       "c",
-       "pixel_category_category_1_fraction",
-       "pixel_category_category_2_fraction",
-       "pixel_category_no_ridge_fraction",
-       "pixel_category_undefined_alignment_fraction",
-       "t"
+       "biological_repeat",
+       "bundle_evidence_mean",
+       "bundle_evidence_q10",
+       "bundle_evidence_q50",
+       "bundle_evidence_q90",
+       "bundle_evidence_std",
+       "bundle_map_mean",
+       "bundle_map_q10",
+       "bundle_map_q50",
+       "bundle_map_q90",
+       "bundle_map_std",
+       "c"
       ],
       "precision": 1.0,
-      "predicted_in_universe": 194,
-      "predicted_outputs": 336,
-      "recall": 0.97,
-      "tp": 194
+      "predicted_in_universe": 104,
+      "predicted_outputs": 288,
+      "recall": 0.52,
+      "tp": 104
      }
     },
     "head": "6babeeaeb9",
     "localization": {
      "changed": 75,
-     "found": 55,
-     "producers": 94,
-     "reach": 760,
-     "recall": 0.733
+     "found": 54,
+     "producers": 60,
+     "reach": 706,
+     "recall": 0.72
     },
     "pr": 241,
     "truth_changed": 200,
@@ -1888,74 +2139,92 @@
    {
     "base": "3378a5aca6",
     "brick": "fiberfeatures",
-    "changed_by_reason": {
-     "modified": 4
-    },
-    "changed_scopes": 4,
+    "changed_by_reason": {},
+    "changed_scopes": 0,
     "depths": {
      "0": {
-      "affected_scopes": 4,
-      "fn": 0,
-      "fp": 7,
-      "missed": [],
-      "precision": 0.3,
-      "predicted_in_universe": 10,
-      "predicted_outputs": 11,
-      "recall": 1.0,
-      "tp": 3
+      "affected_scopes": 0,
+      "fn": 3,
+      "fp": 0,
+      "missed": [
+       "channel_colocalized_alignment",
+       "channel_neighborhood_alignment",
+       "nematic_order"
+      ],
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 0,
+      "recall": 0.0,
+      "tp": 0
      },
      "1": {
-      "affected_scopes": 8,
-      "fn": 0,
-      "fp": 7,
-      "missed": [],
-      "precision": 0.3,
-      "predicted_in_universe": 10,
-      "predicted_outputs": 16,
-      "recall": 1.0,
-      "tp": 3
+      "affected_scopes": 0,
+      "fn": 3,
+      "fp": 0,
+      "missed": [
+       "channel_colocalized_alignment",
+       "channel_neighborhood_alignment",
+       "nematic_order"
+      ],
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 0,
+      "recall": 0.0,
+      "tp": 0
      },
      "2": {
-      "affected_scopes": 27,
-      "fn": 0,
-      "fp": 7,
-      "missed": [],
-      "precision": 0.3,
-      "predicted_in_universe": 10,
-      "predicted_outputs": 101,
-      "recall": 1.0,
-      "tp": 3
+      "affected_scopes": 0,
+      "fn": 3,
+      "fp": 0,
+      "missed": [
+       "channel_colocalized_alignment",
+       "channel_neighborhood_alignment",
+       "nematic_order"
+      ],
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 0,
+      "recall": 0.0,
+      "tp": 0
      },
      "3": {
-      "affected_scopes": 66,
-      "fn": 0,
-      "fp": 7,
-      "missed": [],
-      "precision": 0.3,
-      "predicted_in_universe": 10,
-      "predicted_outputs": 114,
-      "recall": 1.0,
-      "tp": 3
+      "affected_scopes": 0,
+      "fn": 3,
+      "fp": 0,
+      "missed": [
+       "channel_colocalized_alignment",
+       "channel_neighborhood_alignment",
+       "nematic_order"
+      ],
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 0,
+      "recall": 0.0,
+      "tp": 0
      },
      "all": {
-      "affected_scopes": 226,
-      "fn": 0,
-      "fp": 12,
-      "missed": [],
-      "precision": 0.2,
-      "predicted_in_universe": 15,
-      "predicted_outputs": 157,
-      "recall": 1.0,
-      "tp": 3
+      "affected_scopes": 0,
+      "fn": 3,
+      "fp": 0,
+      "missed": [
+       "channel_colocalized_alignment",
+       "channel_neighborhood_alignment",
+       "nematic_order"
+      ],
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 0,
+      "recall": 0.0,
+      "tp": 0
      }
     },
     "head": "729bb6815f",
     "localization": {
-     "changed": 4,
-     "found": 1,
-     "producers": 14,
-     "reach": 172,
-     "recall": 0.25
+     "changed": 0,
+     "found": 0,
+     "producers": 7,
+     "reach": 105,
+     "recall": null
     },
     "pr": 199,
     "truth_changed": 3,
@@ -1968,16 +2237,16 @@
     "base": "abb0d542cc",
     "brick": "fiberfeatures",
     "changed_by_reason": {
-     "added": 23,
+     "added": 22,
      "modified": 21,
      "removed": 9
     },
-    "changed_scopes": 53,
+    "changed_scopes": 52,
     "depths": {
      "0": {
-      "affected_scopes": 52,
+      "affected_scopes": 51,
       "fn": 8,
-      "fp": 2,
+      "fp": 0,
       "missed": [
        "pixel_category_bundles_fraction",
        "pixel_category_coarse_weak_fraction",
@@ -1988,16 +2257,16 @@
        "pixel_category_pores_fraction",
        "pixel_category_undefined_alignment_fraction"
       ],
-      "precision": 0.0,
-      "predicted_in_universe": 2,
-      "predicted_outputs": 32,
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 29,
       "recall": 0.0,
       "tp": 0
      },
      "1": {
-      "affected_scopes": 112,
+      "affected_scopes": 111,
       "fn": 8,
-      "fp": 140,
+      "fp": 48,
       "missed": [
        "pixel_category_bundles_fraction",
        "pixel_category_coarse_weak_fraction",
@@ -2009,15 +2278,15 @@
        "pixel_category_undefined_alignment_fraction"
       ],
       "precision": 0.0,
-      "predicted_in_universe": 140,
-      "predicted_outputs": 183,
+      "predicted_in_universe": 48,
+      "predicted_outputs": 144,
       "recall": 0.0,
       "tp": 0
      },
      "2": {
-      "affected_scopes": 345,
+      "affected_scopes": 344,
       "fn": 8,
-      "fp": 140,
+      "fp": 53,
       "missed": [
        "pixel_category_bundles_fraction",
        "pixel_category_coarse_weak_fraction",
@@ -2029,15 +2298,15 @@
        "pixel_category_undefined_alignment_fraction"
       ],
       "precision": 0.0,
-      "predicted_in_universe": 140,
-      "predicted_outputs": 218,
+      "predicted_in_universe": 53,
+      "predicted_outputs": 179,
       "recall": 0.0,
       "tp": 0
      },
      "3": {
-      "affected_scopes": 399,
+      "affected_scopes": 398,
       "fn": 8,
-      "fp": 140,
+      "fp": 53,
       "missed": [
        "pixel_category_bundles_fraction",
        "pixel_category_coarse_weak_fraction",
@@ -2049,15 +2318,15 @@
        "pixel_category_undefined_alignment_fraction"
       ],
       "precision": 0.0,
-      "predicted_in_universe": 140,
-      "predicted_outputs": 226,
+      "predicted_in_universe": 53,
+      "predicted_outputs": 187,
       "recall": 0.0,
       "tp": 0
      },
      "all": {
-      "affected_scopes": 414,
+      "affected_scopes": 413,
       "fn": 8,
-      "fp": 140,
+      "fp": 53,
       "missed": [
        "pixel_category_bundles_fraction",
        "pixel_category_coarse_weak_fraction",
@@ -2069,15 +2338,15 @@
        "pixel_category_undefined_alignment_fraction"
       ],
       "precision": 0.0,
-      "predicted_in_universe": 140,
-      "predicted_outputs": 227,
+      "predicted_in_universe": 53,
+      "predicted_outputs": 188,
       "recall": 0.0,
       "tp": 0
      }
     },
     "head": "ab104c65c6",
     "localization": {
-     "changed": 44,
+     "changed": 43,
      "found": 0,
      "producers": 0,
      "reach": 0,
@@ -2096,74 +2365,74 @@
     "brick": "fiberfeatures",
     "changed_by_reason": {
      "added": 31,
-     "modified": 26,
+     "modified": 25,
      "removed": 3
     },
-    "changed_scopes": 60,
+    "changed_scopes": 59,
     "depths": {
      "0": {
-      "affected_scopes": 58,
+      "affected_scopes": 57,
       "fn": 0,
-      "fp": 104,
+      "fp": 24,
       "missed": [],
-      "precision": 0.01,
-      "predicted_in_universe": 105,
-      "predicted_outputs": 123,
+      "precision": 0.04,
+      "predicted_in_universe": 25,
+      "predicted_outputs": 94,
       "recall": 1.0,
       "tp": 1
      },
      "1": {
-      "affected_scopes": 294,
+      "affected_scopes": 291,
       "fn": 0,
-      "fp": 112,
+      "fp": 37,
       "missed": [],
-      "precision": 0.009,
-      "predicted_in_universe": 113,
-      "predicted_outputs": 260,
+      "precision": 0.026,
+      "predicted_in_universe": 38,
+      "predicted_outputs": 203,
       "recall": 1.0,
       "tp": 1
      },
      "2": {
-      "affected_scopes": 386,
+      "affected_scopes": 381,
       "fn": 0,
-      "fp": 112,
+      "fp": 37,
       "missed": [],
-      "precision": 0.009,
-      "predicted_in_universe": 113,
-      "predicted_outputs": 286,
+      "precision": 0.026,
+      "predicted_in_universe": 38,
+      "predicted_outputs": 227,
       "recall": 1.0,
       "tp": 1
      },
      "3": {
-      "affected_scopes": 424,
+      "affected_scopes": 409,
       "fn": 0,
-      "fp": 112,
+      "fp": 37,
       "missed": [],
-      "precision": 0.009,
-      "predicted_in_universe": 113,
-      "predicted_outputs": 305,
+      "precision": 0.026,
+      "predicted_in_universe": 38,
+      "predicted_outputs": 246,
       "recall": 1.0,
       "tp": 1
      },
      "all": {
-      "affected_scopes": 472,
+      "affected_scopes": 447,
       "fn": 0,
-      "fp": 112,
+      "fp": 37,
       "missed": [],
-      "precision": 0.009,
-      "predicted_in_universe": 113,
-      "predicted_outputs": 312,
+      "precision": 0.026,
+      "predicted_in_universe": 38,
+      "predicted_outputs": 253,
       "recall": 1.0,
       "tp": 1
      }
     },
     "head": "14ffe80e4a",
     "localization": {
-     "changed": 57,
+     "changed": 56,
      "found": 7,
-     "producers": 3,
-     "reach": 24,
-     "recall": 0.123
+     "producers": 2,
+     "reach": 23,
+     "recall": 0.125
     },
     "pr": 117,
     "truth_changed": 1,
@@ -2189,7 +2458,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 32,
+      "predicted_outputs": 27,
       "recall": null,
       "tp": 0
      },
@@ -2200,7 +2469,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 83,
+      "predicted_outputs": 34,
       "recall": null,
       "tp": 0
      },
@@ -2211,7 +2480,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 83,
+      "predicted_outputs": 34,
       "recall": null,
       "tp": 0
      },
@@ -2222,7 +2491,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 90,
+      "predicted_outputs": 41,
       "recall": null,
       "tp": 0
      },
@@ -2233,7 +2502,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 97,
+      "predicted_outputs": 48,
       "recall": null,
       "tp": 0
      }
@@ -2268,7 +2537,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 43,
+      "predicted_outputs": 34,
       "recall": null,
       "tp": 0
      },
@@ -2279,7 +2548,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 78,
+      "predicted_outputs": 69,
       "recall": null,
       "tp": 0
      },
@@ -2290,7 +2559,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 78,
+      "predicted_outputs": 69,
       "recall": null,
       "tp": 0
      },
@@ -2301,7 +2570,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 78,
+      "predicted_outputs": 69,
       "recall": null,
       "tp": 0
      },
@@ -2312,7 +2581,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 78,
+      "predicted_outputs": 69,
       "recall": null,
       "tp": 0
      }
@@ -2346,7 +2615,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 57,
+      "predicted_outputs": 53,
       "recall": null,
       "tp": 0
      },
@@ -2357,7 +2626,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 70,
+      "predicted_outputs": 66,
       "recall": null,
       "tp": 0
      },
@@ -2368,7 +2637,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 105,
+      "predicted_outputs": 99,
       "recall": null,
       "tp": 0
      },
@@ -2379,7 +2648,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 115,
+      "predicted_outputs": 109,
       "recall": null,
       "tp": 0
      },
@@ -2390,7 +2659,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 127,
+      "predicted_outputs": 121,
       "recall": null,
       "tp": 0
      }
@@ -2435,7 +2704,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 52,
+      "predicted_outputs": 50,
       "recall": null,
       "tp": 0
      },
@@ -2446,7 +2715,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 59,
+      "predicted_outputs": 57,
       "recall": null,
       "tp": 0
      },
@@ -2457,7 +2726,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 62,
+      "predicted_outputs": 60,
       "recall": null,
       "tp": 0
      },
@@ -2468,7 +2737,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 67,
+      "predicted_outputs": 65,
       "recall": null,
       "tp": 0
      }
@@ -2514,7 +2783,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 65,
+      "predicted_outputs": 61,
       "recall": null,
       "tp": 0
      },
@@ -2525,7 +2794,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 65,
+      "predicted_outputs": 61,
       "recall": null,
       "tp": 0
      },
@@ -2536,7 +2805,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 66,
+      "predicted_outputs": 62,
       "recall": null,
       "tp": 0
      },
@@ -2547,7 +2816,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 67,
+      "predicted_outputs": 62,
       "recall": null,
       "tp": 0
      }
@@ -2855,7 +3124,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 13,
-      "predicted_outputs": 30,
+      "predicted_outputs": 26,
       "recall": 0.024,
       "tp": 13
      },
@@ -2879,7 +3148,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 13,
-      "predicted_outputs": 30,
+      "predicted_outputs": 26,
       "recall": 0.024,
       "tp": 13
      },
@@ -2903,7 +3172,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 13,
-      "predicted_outputs": 30,
+      "predicted_outputs": 26,
       "recall": 0.024,
       "tp": 13
      },
@@ -2927,7 +3196,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 13,
-      "predicted_outputs": 30,
+      "predicted_outputs": 26,
       "recall": 0.024,
       "tp": 13
      }
@@ -2936,8 +3205,8 @@
     "localization": {
      "changed": 92,
      "found": 5,
-     "producers": 4,
-     "reach": 43,
+     "producers": 3,
+     "reach": 41,
      "recall": 0.054
     },
     "pr": 125,
@@ -3196,132 +3465,132 @@
     "depths": {
      "0": {
       "affected_scopes": 8,
-      "fn": 520,
+      "fn": 532,
       "fp": 0,
       "missed": [
+       "bin_count",
        "binning_max",
        "binning_min",
+       "biological_repeat",
+       "bit_depth",
        "c",
+       "condition",
+       "dtype",
        "histogram_bin_00000",
        "histogram_bin_00001",
        "histogram_bin_00002",
-       "histogram_bin_00003",
-       "histogram_bin_00004",
-       "histogram_bin_00005",
-       "histogram_bin_00006",
-       "histogram_bin_00007",
-       "histogram_bin_00008"
+       "histogram_bin_00003"
       ],
-      "precision": 1.0,
-      "predicted_in_universe": 12,
-      "predicted_outputs": 13,
-      "recall": 0.023,
-      "tp": 12
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 0,
+      "recall": 0.0,
+      "tp": 0
      },
      "1": {
       "affected_scopes": 88,
-      "fn": 520,
+      "fn": 532,
       "fp": 0,
       "missed": [
+       "bin_count",
        "binning_max",
        "binning_min",
+       "biological_repeat",
+       "bit_depth",
        "c",
+       "condition",
+       "dtype",
        "histogram_bin_00000",
        "histogram_bin_00001",
        "histogram_bin_00002",
-       "histogram_bin_00003",
-       "histogram_bin_00004",
-       "histogram_bin_00005",
-       "histogram_bin_00006",
-       "histogram_bin_00007",
-       "histogram_bin_00008"
+       "histogram_bin_00003"
       ],
-      "precision": 1.0,
-      "predicted_in_universe": 12,
-      "predicted_outputs": 14,
-      "recall": 0.023,
-      "tp": 12
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 1,
+      "recall": 0.0,
+      "tp": 0
      },
      "2": {
       "affected_scopes": 193,
-      "fn": 520,
+      "fn": 532,
       "fp": 0,
       "missed": [
+       "bin_count",
        "binning_max",
        "binning_min",
+       "biological_repeat",
+       "bit_depth",
        "c",
+       "condition",
+       "dtype",
        "histogram_bin_00000",
        "histogram_bin_00001",
        "histogram_bin_00002",
-       "histogram_bin_00003",
-       "histogram_bin_00004",
-       "histogram_bin_00005",
-       "histogram_bin_00006",
-       "histogram_bin_00007",
-       "histogram_bin_00008"
+       "histogram_bin_00003"
       ],
-      "precision": 1.0,
-      "predicted_in_universe": 12,
-      "predicted_outputs": 14,
-      "recall": 0.023,
-      "tp": 12
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 1,
+      "recall": 0.0,
+      "tp": 0
      },
      "3": {
       "affected_scopes": 221,
-      "fn": 520,
+      "fn": 532,
       "fp": 0,
       "missed": [
+       "bin_count",
        "binning_max",
        "binning_min",
+       "biological_repeat",
+       "bit_depth",
        "c",
+       "condition",
+       "dtype",
        "histogram_bin_00000",
        "histogram_bin_00001",
        "histogram_bin_00002",
-       "histogram_bin_00003",
-       "histogram_bin_00004",
-       "histogram_bin_00005",
-       "histogram_bin_00006",
-       "histogram_bin_00007",
-       "histogram_bin_00008"
+       "histogram_bin_00003"
       ],
-      "precision": 1.0,
-      "predicted_in_universe": 12,
-      "predicted_outputs": 14,
-      "recall": 0.023,
-      "tp": 12
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 1,
+      "recall": 0.0,
+      "tp": 0
      },
      "all": {
       "affected_scopes": 227,
-      "fn": 520,
+      "fn": 532,
       "fp": 0,
       "missed": [
+       "bin_count",
        "binning_max",
        "binning_min",
+       "biological_repeat",
+       "bit_depth",
        "c",
+       "condition",
+       "dtype",
        "histogram_bin_00000",
        "histogram_bin_00001",
        "histogram_bin_00002",
-       "histogram_bin_00003",
-       "histogram_bin_00004",
-       "histogram_bin_00005",
-       "histogram_bin_00006",
-       "histogram_bin_00007",
-       "histogram_bin_00008"
+       "histogram_bin_00003"
       ],
-      "precision": 1.0,
-      "predicted_in_universe": 12,
-      "predicted_outputs": 14,
-      "recall": 0.023,
-      "tp": 12
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 1,
+      "recall": 0.0,
+      "tp": 0
      }
     },
     "head": "bbd9b6bd88",
     "localization": {
      "changed": 8,
-     "found": 8,
-     "producers": 5,
-     "reach": 61,
-     "recall": 1.0
+     "found": 0,
+     "producers": 1,
+     "reach": 5,
+     "recall": 0.0
     },
     "pr": 88,
     "truth_changed": 532,
@@ -3343,132 +3612,132 @@
     "depths": {
      "0": {
       "affected_scopes": 42,
-      "fn": 520,
+      "fn": 532,
       "fp": 0,
       "missed": [
+       "bin_count",
        "binning_max",
        "binning_min",
+       "biological_repeat",
+       "bit_depth",
        "c",
+       "condition",
+       "dtype",
        "histogram_bin_00000",
        "histogram_bin_00001",
        "histogram_bin_00002",
-       "histogram_bin_00003",
-       "histogram_bin_00004",
-       "histogram_bin_00005",
-       "histogram_bin_00006",
-       "histogram_bin_00007",
-       "histogram_bin_00008"
+       "histogram_bin_00003"
       ],
-      "precision": 1.0,
-      "predicted_in_universe": 12,
-      "predicted_outputs": 18,
-      "recall": 0.023,
-      "tp": 12
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 5,
+      "recall": 0.0,
+      "tp": 0
      },
      "1": {
       "affected_scopes": 109,
-      "fn": 520,
+      "fn": 532,
       "fp": 0,
       "missed": [
+       "bin_count",
        "binning_max",
        "binning_min",
+       "biological_repeat",
+       "bit_depth",
        "c",
+       "condition",
+       "dtype",
        "histogram_bin_00000",
        "histogram_bin_00001",
        "histogram_bin_00002",
-       "histogram_bin_00003",
-       "histogram_bin_00004",
-       "histogram_bin_00005",
-       "histogram_bin_00006",
-       "histogram_bin_00007",
-       "histogram_bin_00008"
+       "histogram_bin_00003"
       ],
-      "precision": 1.0,
-      "predicted_in_universe": 12,
-      "predicted_outputs": 18,
-      "recall": 0.023,
-      "tp": 12
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 5,
+      "recall": 0.0,
+      "tp": 0
      },
      "2": {
       "affected_scopes": 137,
-      "fn": 520,
+      "fn": 532,
       "fp": 0,
       "missed": [
+       "bin_count",
        "binning_max",
        "binning_min",
+       "biological_repeat",
+       "bit_depth",
        "c",
+       "condition",
+       "dtype",
        "histogram_bin_00000",
        "histogram_bin_00001",
        "histogram_bin_00002",
-       "histogram_bin_00003",
-       "histogram_bin_00004",
-       "histogram_bin_00005",
-       "histogram_bin_00006",
-       "histogram_bin_00007",
-       "histogram_bin_00008"
+       "histogram_bin_00003"
       ],
-      "precision": 1.0,
-      "predicted_in_universe": 12,
-      "predicted_outputs": 18,
-      "recall": 0.023,
-      "tp": 12
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 5,
+      "recall": 0.0,
+      "tp": 0
      },
      "3": {
       "affected_scopes": 142,
-      "fn": 520,
+      "fn": 532,
       "fp": 0,
       "missed": [
+       "bin_count",
        "binning_max",
        "binning_min",
+       "biological_repeat",
+       "bit_depth",
        "c",
+       "condition",
+       "dtype",
        "histogram_bin_00000",
        "histogram_bin_00001",
        "histogram_bin_00002",
-       "histogram_bin_00003",
-       "histogram_bin_00004",
-       "histogram_bin_00005",
-       "histogram_bin_00006",
-       "histogram_bin_00007",
-       "histogram_bin_00008"
+       "histogram_bin_00003"
       ],
-      "precision": 1.0,
-      "predicted_in_universe": 12,
-      "predicted_outputs": 18,
-      "recall": 0.023,
-      "tp": 12
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 5,
+      "recall": 0.0,
+      "tp": 0
      },
      "all": {
       "affected_scopes": 142,
-      "fn": 520,
+      "fn": 532,
       "fp": 0,
       "missed": [
+       "bin_count",
        "binning_max",
        "binning_min",
+       "biological_repeat",
+       "bit_depth",
        "c",
+       "condition",
+       "dtype",
        "histogram_bin_00000",
        "histogram_bin_00001",
        "histogram_bin_00002",
-       "histogram_bin_00003",
-       "histogram_bin_00004",
-       "histogram_bin_00005",
-       "histogram_bin_00006",
-       "histogram_bin_00007",
-       "histogram_bin_00008"
+       "histogram_bin_00003"
       ],
-      "precision": 1.0,
-      "predicted_in_universe": 12,
-      "predicted_outputs": 18,
-      "recall": 0.023,
-      "tp": 12
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 5,
+      "recall": 0.0,
+      "tp": 0
      }
     },
     "head": "0e53e67626",
     "localization": {
      "changed": 42,
-     "found": 22,
-     "producers": 3,
-     "reach": 35,
-     "recall": 0.524
+     "found": 0,
+     "producers": 0,
+     "reach": 0,
+     "recall": 0.0
     },
     "pr": 8,
     "truth_changed": 532,
@@ -3496,7 +3765,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 72,
+      "predicted_outputs": 64,
       "recall": null,
       "tp": 0
      },
@@ -3507,7 +3776,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 85,
+      "predicted_outputs": 77,
       "recall": null,
       "tp": 0
      },
@@ -3518,7 +3787,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 94,
+      "predicted_outputs": 86,
       "recall": null,
       "tp": 0
      },
@@ -3529,7 +3798,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 95,
+      "predicted_outputs": 87,
       "recall": null,
       "tp": 0
      },
@@ -3540,7 +3809,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 95,
+      "predicted_outputs": 87,
       "recall": null,
       "tp": 0
      }
@@ -3653,7 +3922,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 7,
+      "predicted_outputs": 4,
       "recall": null,
       "tp": 0
      },
@@ -3664,7 +3933,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 17,
+      "predicted_outputs": 15,
       "recall": null,
       "tp": 0
      },
@@ -3675,7 +3944,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 25,
+      "predicted_outputs": 23,
       "recall": null,
       "tp": 0
      },
@@ -3686,7 +3955,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 26,
+      "predicted_outputs": 24,
       "recall": null,
       "tp": 0
      },
@@ -3697,7 +3966,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 27,
+      "predicted_outputs": 25,
       "recall": null,
       "tp": 0
      }
@@ -3732,7 +4001,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 23,
+      "predicted_outputs": 20,
       "recall": null,
       "tp": 0
      },
@@ -3743,7 +4012,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 62,
+      "predicted_outputs": 59,
       "recall": null,
       "tp": 0
      },
@@ -3754,7 +4023,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 85,
+      "predicted_outputs": 80,
       "recall": null,
       "tp": 0
      },
@@ -3765,7 +4034,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 85,
+      "predicted_outputs": 80,
       "recall": null,
       "tp": 0
      },
@@ -3776,7 +4045,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 85,
+      "predicted_outputs": 80,
       "recall": null,
       "tp": 0
      }
@@ -3811,7 +4080,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 3,
+      "predicted_outputs": 0,
       "recall": null,
       "tp": 0
      },
@@ -3822,7 +4091,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 26,
+      "predicted_outputs": 23,
       "recall": null,
       "tp": 0
      },
@@ -3833,7 +4102,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 49,
+      "predicted_outputs": 46,
       "recall": null,
       "tp": 0
      },
@@ -3844,7 +4113,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 63,
+      "predicted_outputs": 60,
       "recall": null,
       "tp": 0
      },
@@ -3855,7 +4124,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 64,
+      "predicted_outputs": 61,
       "recall": null,
       "tp": 0
      }
@@ -3878,14 +4147,13 @@
     "brick": "MorphoEmbed",
     "changed_by_reason": {
      "added": 93,
-     "data file": 1,
-     "modified": 50,
+     "modified": 48,
      "removed": 16
     },
-    "changed_scopes": 160,
+    "changed_scopes": 157,
     "depths": {
      "0": {
-      "affected_scopes": 151,
+      "affected_scopes": 148,
       "fn": 8,
       "fp": 1,
       "missed": [
@@ -3900,12 +4168,12 @@
       ],
       "precision": 0.8,
       "predicted_in_universe": 5,
-      "predicted_outputs": 155,
+      "predicted_outputs": 137,
       "recall": 0.333,
       "tp": 4
      },
      "1": {
-      "affected_scopes": 324,
+      "affected_scopes": 319,
       "fn": 8,
       "fp": 1,
       "missed": [
@@ -3920,12 +4188,12 @@
       ],
       "precision": 0.8,
       "predicted_in_universe": 5,
-      "predicted_outputs": 239,
+      "predicted_outputs": 226,
       "recall": 0.333,
       "tp": 4
      },
      "2": {
-      "affected_scopes": 475,
+      "affected_scopes": 472,
       "fn": 8,
       "fp": 1,
       "missed": [
@@ -3940,12 +4208,12 @@
       ],
       "precision": 0.8,
       "predicted_in_universe": 5,
-      "predicted_outputs": 241,
+      "predicted_outputs": 228,
       "recall": 0.333,
       "tp": 4
      },
      "3": {
-      "affected_scopes": 489,
+      "affected_scopes": 486,
       "fn": 8,
       "fp": 1,
       "missed": [
@@ -3960,12 +4228,12 @@
       ],
       "precision": 0.8,
       "predicted_in_universe": 5,
-      "predicted_outputs": 241,
+      "predicted_outputs": 228,
       "recall": 0.333,
       "tp": 4
      },
      "all": {
-      "affected_scopes": 498,
+      "affected_scopes": 495,
       "fn": 8,
       "fp": 1,
       "missed": [
@@ -3980,14 +4248,14 @@
       ],
       "precision": 0.8,
       "predicted_in_universe": 5,
-      "predicted_outputs": 241,
+      "predicted_outputs": 228,
       "recall": 0.333,
       "tp": 4
      }
     },
     "head": "cf9c76909e",
     "localization": {
-     "changed": 143,
+     "changed": 141,
      "found": 1,
      "producers": 3,
      "reach": 7,
@@ -4004,14 +4272,13 @@
     "base": "d87467e695",
     "brick": "MorphoEmbed",
     "changed_by_reason": {
-     "added": 30,
-     "data file": 1,
-     "modified": 19
+     "added": 29,
+     "modified": 18
     },
-    "changed_scopes": 50,
+    "changed_scopes": 47,
     "depths": {
      "0": {
-      "affected_scopes": 50,
+      "affected_scopes": 47,
       "fn": 2,
       "fp": 0,
       "missed": [
@@ -4020,12 +4287,12 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 44,
+      "predicted_outputs": 20,
       "recall": 0.0,
       "tp": 0
      },
      "1": {
-      "affected_scopes": 156,
+      "affected_scopes": 152,
       "fn": 2,
       "fp": 0,
       "missed": [
@@ -4034,12 +4301,12 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 96,
+      "predicted_outputs": 86,
       "recall": 0.0,
       "tp": 0
      },
      "2": {
-      "affected_scopes": 277,
+      "affected_scopes": 275,
       "fn": 1,
       "fp": 0,
       "missed": [
@@ -4047,12 +4314,12 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 1,
-      "predicted_outputs": 162,
+      "predicted_outputs": 152,
       "recall": 0.5,
       "tp": 1
      },
      "3": {
-      "affected_scopes": 305,
+      "affected_scopes": 303,
       "fn": 1,
       "fp": 0,
       "missed": [
@@ -4060,12 +4327,12 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 1,
-      "predicted_outputs": 188,
+      "predicted_outputs": 170,
       "recall": 0.5,
       "tp": 1
      },
      "all": {
-      "affected_scopes": 376,
+      "affected_scopes": 374,
       "fn": 1,
       "fp": 0,
       "missed": [
@@ -4073,18 +4340,18 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 1,
-      "predicted_outputs": 203,
+      "predicted_outputs": 187,
       "recall": 0.5,
       "tp": 1
      }
     },
     "head": "9a08457ff7",
     "localization": {
-     "changed": 49,
+     "changed": 47,
      "found": 13,
      "producers": 4,
      "reach": 73,
-     "recall": 0.265
+     "recall": 0.277
     },
     "pr": 79,
     "truth_changed": 2,
@@ -4098,13 +4365,12 @@
     "brick": "MorphoEmbed",
     "changed_by_reason": {
      "added": 16,
-     "data file": 1,
-     "modified": 14
+     "modified": 12
     },
-    "changed_scopes": 31,
+    "changed_scopes": 28,
     "depths": {
      "0": {
-      "affected_scopes": 31,
+      "affected_scopes": 28,
       "fn": 1,
       "fp": 0,
       "missed": [
@@ -4112,12 +4378,12 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 55,
+      "predicted_outputs": 46,
       "recall": 0.0,
       "tp": 0
      },
      "1": {
-      "affected_scopes": 123,
+      "affected_scopes": 118,
       "fn": 1,
       "fp": 0,
       "missed": [
@@ -4125,12 +4391,12 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 87,
+      "predicted_outputs": 81,
       "recall": 0.0,
       "tp": 0
      },
      "2": {
-      "affected_scopes": 238,
+      "affected_scopes": 235,
       "fn": 1,
       "fp": 0,
       "missed": [
@@ -4138,12 +4404,12 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 154,
+      "predicted_outputs": 148,
       "recall": 0.0,
       "tp": 0
      },
      "3": {
-      "affected_scopes": 267,
+      "affected_scopes": 264,
       "fn": 1,
       "fp": 0,
       "missed": [
@@ -4151,12 +4417,12 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 181,
+      "predicted_outputs": 167,
       "recall": 0.0,
       "tp": 0
      },
      "all": {
-      "affected_scopes": 340,
+      "affected_scopes": 337,
       "fn": 1,
       "fp": 0,
       "missed": [
@@ -4164,14 +4430,14 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 196,
+      "predicted_outputs": 184,
       "recall": 0.0,
       "tp": 0
      }
     },
     "head": "d87467e695",
     "localization": {
-     "changed": 30,
+     "changed": 28,
      "found": 0,
      "producers": 0,
      "reach": 0,
@@ -4236,7 +4502,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 27,
+      "predicted_outputs": 10,
       "recall": 0.0,
       "tp": 0
      },
@@ -4260,7 +4526,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 29,
+      "predicted_outputs": 12,
       "recall": 0.0,
       "tp": 0
      },
@@ -4284,7 +4550,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 38,
+      "predicted_outputs": 21,
       "recall": 0.0,
       "tp": 0
      },
@@ -4308,7 +4574,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 74,
+      "predicted_outputs": 60,
       "recall": 0.0,
       "tp": 0
      }
@@ -4333,14 +4599,13 @@
     "brick": "MorphoEmbed",
     "changed_by_reason": {
      "added": 66,
-     "data file": 1,
-     "modified": 28,
+     "modified": 26,
      "removed": 2
     },
-    "changed_scopes": 97,
+    "changed_scopes": 94,
     "depths": {
      "0": {
-      "affected_scopes": 96,
+      "affected_scopes": 93,
       "fn": 86,
       "fp": 0,
       "missed": [
@@ -4359,12 +4624,12 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 127,
+      "predicted_outputs": 122,
       "recall": 0.0,
       "tp": 0
      },
      "1": {
-      "affected_scopes": 168,
+      "affected_scopes": 165,
       "fn": 86,
       "fp": 0,
       "missed": [
@@ -4383,12 +4648,12 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 135,
+      "predicted_outputs": 130,
       "recall": 0.0,
       "tp": 0
      },
      "2": {
-      "affected_scopes": 212,
+      "affected_scopes": 209,
       "fn": 86,
       "fp": 0,
       "missed": [
@@ -4407,12 +4672,12 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 149,
+      "predicted_outputs": 144,
       "recall": 0.0,
       "tp": 0
      },
      "3": {
-      "affected_scopes": 225,
+      "affected_scopes": 222,
       "fn": 86,
       "fp": 0,
       "missed": [
@@ -4431,12 +4696,12 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 158,
+      "predicted_outputs": 145,
       "recall": 0.0,
       "tp": 0
      },
      "all": {
-      "affected_scopes": 235,
+      "affected_scopes": 232,
       "fn": 86,
       "fp": 0,
       "missed": [
@@ -4455,14 +4720,14 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 159,
+      "predicted_outputs": 146,
       "recall": 0.0,
       "tp": 0
      }
     },
     "head": "6ccfec67f2",
     "localization": {
-     "changed": 94,
+     "changed": 92,
      "found": 0,
      "producers": 0,
      "reach": 0,
@@ -4494,7 +4759,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 109,
+      "predicted_outputs": 100,
       "recall": 0.0,
       "tp": 0
      },
@@ -4508,7 +4773,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 113,
+      "predicted_outputs": 107,
       "recall": 0.0,
       "tp": 0
      },
@@ -4522,7 +4787,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 113,
+      "predicted_outputs": 107,
       "recall": 0.0,
       "tp": 0
      },
@@ -4536,7 +4801,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 113,
+      "predicted_outputs": 107,
       "recall": 0.0,
       "tp": 0
      },
@@ -4550,7 +4815,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 113,
+      "predicted_outputs": 107,
       "recall": 0.0,
       "tp": 0
      }
@@ -4695,7 +4960,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 50,
+      "predicted_outputs": 49,
       "recall": 0.0,
       "tp": 0
      }
@@ -4744,7 +5009,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 16,
-      "predicted_outputs": 78,
+      "predicted_outputs": 77,
       "recall": 0.364,
       "tp": 16
      },
@@ -4768,7 +5033,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 16,
-      "predicted_outputs": 89,
+      "predicted_outputs": 85,
       "recall": 0.364,
       "tp": 16
      },
@@ -4792,7 +5057,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 23,
-      "predicted_outputs": 101,
+      "predicted_outputs": 98,
       "recall": 0.523,
       "tp": 23
      },
@@ -4816,7 +5081,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 23,
-      "predicted_outputs": 101,
+      "predicted_outputs": 98,
       "recall": 0.523,
       "tp": 23
      },
@@ -4840,7 +5105,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 23,
-      "predicted_outputs": 101,
+      "predicted_outputs": 98,
       "recall": 0.523,
       "tp": 23
      }
@@ -4890,76 +5155,84 @@
      },
      "1": {
       "affected_scopes": 75,
-      "fn": 4,
+      "fn": 6,
       "fp": 2,
       "missed": [
        "channel",
        "feature",
+       "label_id",
        "module",
+       "object_set",
        "value"
       ],
-      "precision": 0.905,
-      "predicted_in_universe": 21,
-      "predicted_outputs": 33,
-      "recall": 0.826,
-      "tp": 19
+      "precision": 0.895,
+      "predicted_in_universe": 19,
+      "predicted_outputs": 31,
+      "recall": 0.739,
+      "tp": 17
      },
      "2": {
       "affected_scopes": 120,
-      "fn": 4,
+      "fn": 6,
       "fp": 2,
       "missed": [
        "channel",
        "feature",
+       "label_id",
        "module",
+       "object_set",
        "value"
       ],
-      "precision": 0.905,
-      "predicted_in_universe": 21,
-      "predicted_outputs": 33,
-      "recall": 0.826,
-      "tp": 19
+      "precision": 0.895,
+      "predicted_in_universe": 19,
+      "predicted_outputs": 31,
+      "recall": 0.739,
+      "tp": 17
      },
      "3": {
       "affected_scopes": 142,
-      "fn": 4,
+      "fn": 6,
       "fp": 2,
       "missed": [
        "channel",
        "feature",
+       "label_id",
        "module",
+       "object_set",
        "value"
       ],
-      "precision": 0.905,
-      "predicted_in_universe": 21,
-      "predicted_outputs": 33,
-      "recall": 0.826,
-      "tp": 19
+      "precision": 0.895,
+      "predicted_in_universe": 19,
+      "predicted_outputs": 31,
+      "recall": 0.739,
+      "tp": 17
      },
      "all": {
       "affected_scopes": 156,
-      "fn": 4,
+      "fn": 6,
       "fp": 2,
       "missed": [
        "channel",
        "feature",
+       "label_id",
        "module",
+       "object_set",
        "value"
       ],
-      "precision": 0.905,
-      "predicted_in_universe": 21,
-      "predicted_outputs": 33,
-      "recall": 0.826,
-      "tp": 19
+      "precision": 0.895,
+      "predicted_in_universe": 19,
+      "predicted_outputs": 31,
+      "recall": 0.739,
+      "tp": 17
      }
     },
     "head": "b1483f6e87",
     "localization": {
      "changed": 58,
-     "found": 53,
-     "producers": 9,
-     "reach": 224,
-     "recall": 0.914
+     "found": 28,
+     "producers": 7,
+     "reach": 66,
+     "recall": 0.483
     },
     "pr": 8,
     "truth_changed": 23,
@@ -4982,19 +5255,20 @@
     "depths": {
      "0": {
       "affected_scopes": 116,
-      "fn": 4,
+      "fn": 5,
       "fp": 3,
       "missed": [
        "channel",
        "feature",
+       "label_id",
        "module",
        "value"
       ],
-      "precision": 0.889,
-      "predicted_in_universe": 27,
-      "predicted_outputs": 57,
-      "recall": 0.857,
-      "tp": 24
+      "precision": 0.885,
+      "predicted_in_universe": 26,
+      "predicted_outputs": 47,
+      "recall": 0.821,
+      "tp": 23
      },
      "1": {
       "affected_scopes": 169,
@@ -5007,7 +5281,7 @@
       ],
       "precision": 0.893,
       "predicted_in_universe": 28,
-      "predicted_outputs": 74,
+      "predicted_outputs": 71,
       "recall": 0.893,
       "tp": 25
      },
@@ -5022,7 +5296,7 @@
       ],
       "precision": 0.893,
       "predicted_in_universe": 28,
-      "predicted_outputs": 74,
+      "predicted_outputs": 71,
       "recall": 0.893,
       "tp": 25
      },
@@ -5037,7 +5311,7 @@
       ],
       "precision": 0.893,
       "predicted_in_universe": 28,
-      "predicted_outputs": 74,
+      "predicted_outputs": 71,
       "recall": 0.893,
       "tp": 25
      },
@@ -5052,7 +5326,7 @@
       ],
       "precision": 0.893,
       "predicted_in_universe": 28,
-      "predicted_outputs": 74,
+      "predicted_outputs": 71,
       "recall": 0.893,
       "tp": 25
      }
@@ -5060,10 +5334,10 @@
     "head": "dde9a860f3",
     "localization": {
      "changed": 107,
-     "found": 95,
-     "producers": 11,
-     "reach": 178,
-     "recall": 0.888
+     "found": 57,
+     "producers": 9,
+     "reach": 79,
+     "recall": 0.533
     },
     "pr": 5,
     "truth_changed": 28,
@@ -5095,7 +5369,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 6,
-      "predicted_outputs": 54,
+      "predicted_outputs": 47,
       "recall": 0.545,
       "tp": 6
      },
@@ -5112,7 +5386,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 6,
-      "predicted_outputs": 54,
+      "predicted_outputs": 47,
       "recall": 0.545,
       "tp": 6
      },
@@ -5129,7 +5403,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 6,
-      "predicted_outputs": 54,
+      "predicted_outputs": 47,
       "recall": 0.545,
       "tp": 6
      },
@@ -5146,7 +5420,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 6,
-      "predicted_outputs": 54,
+      "predicted_outputs": 47,
       "recall": 0.545,
       "tp": 6
      },
@@ -5163,7 +5437,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 6,
-      "predicted_outputs": 54,
+      "predicted_outputs": 47,
       "recall": 0.545,
       "tp": 6
      }
@@ -5171,10 +5445,10 @@
     "head": "ac6948a065",
     "localization": {
      "changed": 122,
-     "found": 101,
-     "producers": 6,
-     "reach": 102,
-     "recall": 0.828
+     "found": 46,
+     "producers": 4,
+     "reach": 47,
+     "recall": 0.377
     },
     "pr": 2,
     "truth_changed": 11,
@@ -5277,7 +5551,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 13,
+      "predicted_outputs": 3,
       "recall": null,
       "tp": 0
      },
@@ -5288,7 +5562,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 13,
+      "predicted_outputs": 3,
       "recall": null,
       "tp": 0
      },
@@ -5299,7 +5573,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 13,
+      "predicted_outputs": 3,
       "recall": null,
       "tp": 0
      },
@@ -5310,7 +5584,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 13,
+      "predicted_outputs": 3,
       "recall": null,
       "tp": 0
      },
@@ -5321,7 +5595,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 13,
+      "predicted_outputs": 3,
       "recall": null,
       "tp": 0
      }
@@ -5378,7 +5652,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 65,
+      "predicted_outputs": 51,
       "recall": null,
       "tp": 0
      },
@@ -5389,7 +5663,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 119,
+      "predicted_outputs": 87,
       "recall": null,
       "tp": 0
      },
@@ -5400,7 +5674,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 119,
+      "predicted_outputs": 87,
       "recall": null,
       "tp": 0
      }
@@ -5423,13 +5697,13 @@
     "brick": "MorphoRelate",
     "changed_by_reason": {
      "added": 11,
-     "modified": 37,
+     "modified": 3,
      "removed": 3
     },
-    "changed_scopes": 51,
+    "changed_scopes": 17,
     "depths": {
      "0": {
-      "affected_scopes": 52,
+      "affected_scopes": 18,
       "fn": 0,
       "fp": 0,
       "missed": [],
@@ -5440,35 +5714,35 @@
       "tp": 0
      },
      "1": {
-      "affected_scopes": 103,
+      "affected_scopes": 63,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 129,
+      "predicted_outputs": 116,
       "recall": null,
       "tp": 0
      },
      "2": {
-      "affected_scopes": 126,
+      "affected_scopes": 84,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 145,
+      "predicted_outputs": 132,
       "recall": null,
       "tp": 0
      },
      "3": {
-      "affected_scopes": 211,
+      "affected_scopes": 141,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 146,
+      "predicted_outputs": 133,
       "recall": null,
       "tp": 0
      },
@@ -5479,14 +5753,14 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 182,
+      "predicted_outputs": 169,
       "recall": null,
       "tp": 0
      }
     },
     "head": "d6deeb1223",
     "localization": {
-     "changed": 48,
+     "changed": 14,
      "found": 0,
      "producers": 0,
      "reach": 0,
@@ -5520,7 +5794,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 59,
+      "predicted_outputs": 58,
       "recall": 0.0,
       "tp": 0
      },
@@ -5537,7 +5811,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 68,
+      "predicted_outputs": 58,
       "recall": 0.0,
       "tp": 0
      },
@@ -5554,7 +5828,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 69,
+      "predicted_outputs": 59,
       "recall": 0.0,
       "tp": 0
      },
@@ -5571,7 +5845,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 69,
+      "predicted_outputs": 59,
       "recall": 0.0,
       "tp": 0
      },
@@ -5587,7 +5861,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 1,
-      "predicted_outputs": 87,
+      "predicted_outputs": 77,
       "recall": 0.2,
       "tp": 1
      }
@@ -5596,8 +5870,8 @@
     "localization": {
      "changed": 74,
      "found": 67,
-     "producers": 13,
-     "reach": 1370,
+     "producers": 9,
+     "reach": 1360,
      "recall": 0.905
     },
     "pr": 218,
@@ -5612,13 +5886,13 @@
     "brick": "MorphoRelate",
     "changed_by_reason": {
      "added": 9,
-     "modified": 8,
+     "modified": 5,
      "removed": 1
     },
-    "changed_scopes": 18,
+    "changed_scopes": 15,
     "depths": {
      "0": {
-      "affected_scopes": 19,
+      "affected_scopes": 16,
       "fn": 1,
       "fp": 0,
       "missed": [
@@ -5631,57 +5905,57 @@
       "tp": 0
      },
      "1": {
-      "affected_scopes": 65,
+      "affected_scopes": 59,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": 1.0,
       "predicted_in_universe": 1,
-      "predicted_outputs": 94,
+      "predicted_outputs": 84,
       "recall": 1.0,
       "tp": 1
      },
      "2": {
-      "affected_scopes": 99,
+      "affected_scopes": 91,
       "fn": 0,
       "fp": 1,
       "missed": [],
       "precision": 0.5,
       "predicted_in_universe": 2,
-      "predicted_outputs": 123,
+      "predicted_outputs": 110,
       "recall": 1.0,
       "tp": 1
      },
      "3": {
-      "affected_scopes": 164,
+      "affected_scopes": 125,
       "fn": 0,
       "fp": 1,
       "missed": [],
       "precision": 0.5,
       "predicted_in_universe": 2,
-      "predicted_outputs": 126,
+      "predicted_outputs": 115,
       "recall": 1.0,
       "tp": 1
      },
      "all": {
-      "affected_scopes": 804,
+      "affected_scopes": 593,
       "fn": 0,
       "fp": 1,
       "missed": [],
       "precision": 0.5,
       "predicted_in_universe": 2,
-      "predicted_outputs": 144,
+      "predicted_outputs": 132,
       "recall": 1.0,
       "tp": 1
      }
     },
     "head": "7427420696",
     "localization": {
-     "changed": 17,
-     "found": 4,
-     "producers": 5,
-     "reach": 421,
-     "recall": 0.235
+     "changed": 14,
+     "found": 1,
+     "producers": 4,
+     "reach": 418,
+     "recall": 0.071
     },
     "pr": 214,
     "truth_changed": 1,
@@ -5709,7 +5983,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 76,
+      "predicted_outputs": 63,
       "recall": 0.0,
       "tp": 0
      },
@@ -5722,7 +5996,7 @@
       ],
       "precision": 0.0,
       "predicted_in_universe": 1,
-      "predicted_outputs": 116,
+      "predicted_outputs": 99,
       "recall": 0.0,
       "tp": 0
      },
@@ -5735,7 +6009,7 @@
       ],
       "precision": 0.0,
       "predicted_in_universe": 1,
-      "predicted_outputs": 159,
+      "predicted_outputs": 131,
       "recall": 0.0,
       "tp": 0
      },
@@ -5748,7 +6022,7 @@
       ],
       "precision": 0.0,
       "predicted_in_universe": 1,
-      "predicted_outputs": 160,
+      "predicted_outputs": 132,
       "recall": 0.0,
       "tp": 0
      },
@@ -5761,7 +6035,7 @@
       ],
       "precision": 0.0,
       "predicted_in_universe": 1,
-      "predicted_outputs": 160,
+      "predicted_outputs": 132,
       "recall": 0.0,
       "tp": 0
      }
@@ -5786,69 +6060,69 @@
     "brick": "MorphoRelate",
     "changed_by_reason": {
      "added": 33,
-     "modified": 7
+     "modified": 6
     },
-    "changed_scopes": 40,
+    "changed_scopes": 39,
     "depths": {
      "0": {
-      "affected_scopes": 40,
+      "affected_scopes": 39,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 96,
+      "predicted_outputs": 92,
       "recall": null,
       "tp": 0
      },
      "1": {
-      "affected_scopes": 257,
+      "affected_scopes": 255,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 143,
+      "predicted_outputs": 130,
       "recall": null,
       "tp": 0
      },
      "2": {
-      "affected_scopes": 535,
+      "affected_scopes": 532,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 172,
+      "predicted_outputs": 155,
       "recall": null,
       "tp": 0
      },
      "3": {
-      "affected_scopes": 676,
+      "affected_scopes": 645,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 172,
+      "predicted_outputs": 156,
       "recall": null,
       "tp": 0
      },
      "all": {
-      "affected_scopes": 1331,
+      "affected_scopes": 1111,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 172,
+      "predicted_outputs": 156,
       "recall": null,
       "tp": 0
      }
     },
     "head": "fcd6217e86",
     "localization": {
-     "changed": 40,
+     "changed": 39,
      "found": 0,
      "producers": 0,
      "reach": 0,
@@ -5942,69 +6216,69 @@
     "brick": "MorphoRelate",
     "changed_by_reason": {
      "added": 18,
-     "modified": 23
+     "modified": 22
     },
-    "changed_scopes": 41,
+    "changed_scopes": 40,
     "depths": {
      "0": {
-      "affected_scopes": 41,
+      "affected_scopes": 40,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 53,
+      "predicted_outputs": 39,
       "recall": null,
       "tp": 0
      },
      "1": {
-      "affected_scopes": 258,
+      "affected_scopes": 256,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 69,
+      "predicted_outputs": 47,
       "recall": null,
       "tp": 0
      },
      "2": {
-      "affected_scopes": 606,
+      "affected_scopes": 605,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 87,
+      "predicted_outputs": 61,
       "recall": null,
       "tp": 0
      },
      "3": {
-      "affected_scopes": 795,
+      "affected_scopes": 794,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 87,
+      "predicted_outputs": 61,
       "recall": null,
       "tp": 0
      },
      "all": {
-      "affected_scopes": 826,
+      "affected_scopes": 825,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 87,
+      "predicted_outputs": 61,
       "recall": null,
       "tp": 0
      }
     },
     "head": "4072f81c07",
     "localization": {
-     "changed": 41,
+     "changed": 40,
      "found": 0,
      "producers": 0,
      "reach": 0,
@@ -6043,7 +6317,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 80,
+      "predicted_outputs": 62,
       "recall": null,
       "tp": 0
      },
@@ -6054,7 +6328,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 123,
+      "predicted_outputs": 87,
       "recall": null,
       "tp": 0
      },
@@ -6065,7 +6339,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 123,
+      "predicted_outputs": 87,
       "recall": null,
       "tp": 0
      },
@@ -6076,7 +6350,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 123,
+      "predicted_outputs": 87,
       "recall": null,
       "tp": 0
      }
@@ -6099,12 +6373,12 @@
     "brick": "MorphoRelate",
     "changed_by_reason": {
      "added": 89,
-     "modified": 32
+     "modified": 6
     },
-    "changed_scopes": 121,
+    "changed_scopes": 95,
     "depths": {
      "0": {
-      "affected_scopes": 121,
+      "affected_scopes": 95,
       "fn": 0,
       "fp": 0,
       "missed": [],
@@ -6115,53 +6389,53 @@
       "tp": 0
      },
      "1": {
-      "affected_scopes": 206,
+      "affected_scopes": 200,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 139,
+      "predicted_outputs": 126,
       "recall": null,
       "tp": 0
      },
      "2": {
-      "affected_scopes": 226,
+      "affected_scopes": 221,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 142,
+      "predicted_outputs": 129,
       "recall": null,
       "tp": 0
      },
      "3": {
-      "affected_scopes": 292,
+      "affected_scopes": 265,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 142,
+      "predicted_outputs": 129,
       "recall": null,
       "tp": 0
      },
      "all": {
-      "affected_scopes": 781,
+      "affected_scopes": 778,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 145,
+      "predicted_outputs": 133,
       "recall": null,
       "tp": 0
      }
     },
     "head": "977382bb42",
     "localization": {
-     "changed": 121,
+     "changed": 95,
      "found": 0,
      "producers": 0,
      "reach": 0,
@@ -6176,14 +6450,14 @@
     "base": "772ddd2772",
     "brick": "MorphoRelate",
     "changed_by_reason": {
-     "added": 21,
-     "modified": 17,
+     "added": 18,
+     "modified": 11,
      "removed": 2
     },
-    "changed_scopes": 40,
+    "changed_scopes": 31,
     "depths": {
      "0": {
-      "affected_scopes": 39,
+      "affected_scopes": 30,
       "fn": 43,
       "fp": 0,
       "missed": [
@@ -6202,13 +6476,13 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 76,
+      "predicted_outputs": 71,
       "recall": 0.0,
       "tp": 0
      },
      "1": {
-      "affected_scopes": 227,
-      "fn": 40,
+      "affected_scopes": 206,
+      "fn": 41,
       "fp": 0,
       "missed": [
        "analysis",
@@ -6222,17 +6496,17 @@
        "family",
        "feature",
        "kept",
-       "keys"
+       "key"
       ],
       "precision": 1.0,
-      "predicted_in_universe": 3,
-      "predicted_outputs": 116,
-      "recall": 0.07,
-      "tp": 3
+      "predicted_in_universe": 2,
+      "predicted_outputs": 101,
+      "recall": 0.047,
+      "tp": 2
      },
      "2": {
-      "affected_scopes": 553,
-      "fn": 36,
+      "affected_scopes": 517,
+      "fn": 37,
       "fp": 0,
       "missed": [
        "analysis",
@@ -6242,21 +6516,21 @@
        "cluster_size",
        "column",
        "dataset",
+       "feature",
        "kept",
        "keys",
        "max_undefined_rate",
-       "median_undefined_rate",
-       "metric"
+       "median_undefined_rate"
       ],
       "precision": 1.0,
-      "predicted_in_universe": 7,
-      "predicted_outputs": 171,
-      "recall": 0.163,
-      "tp": 7
+      "predicted_in_universe": 6,
+      "predicted_outputs": 145,
+      "recall": 0.14,
+      "tp": 6
      },
      "3": {
-      "affected_scopes": 784,
-      "fn": 36,
+      "affected_scopes": 740,
+      "fn": 37,
       "fp": 0,
       "missed": [
        "analysis",
@@ -6266,20 +6540,20 @@
        "cluster_size",
        "column",
        "dataset",
+       "feature",
        "kept",
        "keys",
        "max_undefined_rate",
-       "median_undefined_rate",
-       "metric"
+       "median_undefined_rate"
       ],
       "precision": 1.0,
-      "predicted_in_universe": 7,
-      "predicted_outputs": 171,
-      "recall": 0.163,
-      "tp": 7
+      "predicted_in_universe": 6,
+      "predicted_outputs": 145,
+      "recall": 0.14,
+      "tp": 6
      },
      "all": {
-      "affected_scopes": 965,
+      "affected_scopes": 856,
       "fn": 36,
       "fp": 0,
       "missed": [
@@ -6298,18 +6572,18 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 7,
-      "predicted_outputs": 171,
+      "predicted_outputs": 148,
       "recall": 0.163,
       "tp": 7
      }
     },
     "head": "d5d1b841b8",
     "localization": {
-     "changed": 38,
-     "found": 37,
-     "producers": 35,
-     "reach": 927,
-     "recall": 0.974
+     "changed": 29,
+     "found": 28,
+     "producers": 18,
+     "reach": 854,
+     "recall": 0.966
     },
     "pr": 168,
     "truth_changed": 43,
@@ -6332,14 +6606,14 @@
     "base": "ad7471a7bb",
     "brick": "MorphoRelate",
     "changed_by_reason": {
-     "added": 60,
-     "modified": 17,
+     "added": 55,
+     "modified": 15,
      "removed": 2
     },
-    "changed_scopes": 79,
+    "changed_scopes": 72,
     "depths": {
      "0": {
-      "affected_scopes": 77,
+      "affected_scopes": 70,
       "fn": 11,
       "fp": 0,
       "missed": [
@@ -6362,13 +6636,14 @@
       "tp": 0
      },
      "1": {
-      "affected_scopes": 328,
-      "fn": 8,
+      "affected_scopes": 312,
+      "fn": 9,
       "fp": 0,
       "missed": [
        "column",
        "dataset",
        "feature",
+       "key",
        "mode",
        "module",
        "object_set",
@@ -6376,13 +6651,13 @@
        "variant"
       ],
       "precision": 1.0,
-      "predicted_in_universe": 3,
-      "predicted_outputs": 128,
-      "recall": 0.273,
-      "tp": 3
+      "predicted_in_universe": 2,
+      "predicted_outputs": 118,
+      "recall": 0.182,
+      "tp": 2
      },
      "2": {
-      "affected_scopes": 651,
+      "affected_scopes": 641,
       "fn": 8,
       "fp": 0,
       "missed": [
@@ -6397,12 +6672,12 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 3,
-      "predicted_outputs": 177,
+      "predicted_outputs": 159,
       "recall": 0.273,
       "tp": 3
      },
      "3": {
-      "affected_scopes": 860,
+      "affected_scopes": 854,
       "fn": 8,
       "fp": 0,
       "missed": [
@@ -6417,12 +6692,12 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 3,
-      "predicted_outputs": 177,
+      "predicted_outputs": 159,
       "recall": 0.273,
       "tp": 3
      },
      "all": {
-      "affected_scopes": 1132,
+      "affected_scopes": 1128,
       "fn": 8,
       "fp": 0,
       "missed": [
@@ -6437,18 +6712,18 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 3,
-      "predicted_outputs": 188,
+      "predicted_outputs": 170,
       "recall": 0.273,
       "tp": 3
      }
     },
     "head": "739b07182c",
     "localization": {
-     "changed": 77,
-     "found": 58,
-     "producers": 31,
-     "reach": 904,
-     "recall": 0.753
+     "changed": 70,
+     "found": 52,
+     "producers": 14,
+     "reach": 831,
+     "recall": 0.743
     },
     "pr": 167,
     "truth_changed": 11,
@@ -6462,14 +6737,14 @@
     "base": "8f5983624b",
     "brick": "MorphoRelate",
     "changed_by_reason": {
-     "added": 20,
-     "modified": 30,
+     "added": 17,
+     "modified": 19,
      "removed": 7
     },
-    "changed_scopes": 57,
+    "changed_scopes": 43,
     "depths": {
      "0": {
-      "affected_scopes": 50,
+      "affected_scopes": 37,
       "fn": 11,
       "fp": 0,
       "missed": [
@@ -6487,12 +6762,12 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 66,
+      "predicted_outputs": 65,
       "recall": 0.0,
       "tp": 0
      },
      "1": {
-      "affected_scopes": 222,
+      "affected_scopes": 204,
       "fn": 8,
       "fp": 1,
       "missed": [
@@ -6507,12 +6782,12 @@
       ],
       "precision": 0.75,
       "predicted_in_universe": 4,
-      "predicted_outputs": 129,
+      "predicted_outputs": 122,
       "recall": 0.273,
       "tp": 3
      },
      "2": {
-      "affected_scopes": 541,
+      "affected_scopes": 501,
       "fn": 8,
       "fp": 1,
       "missed": [
@@ -6527,12 +6802,12 @@
       ],
       "precision": 0.75,
       "predicted_in_universe": 4,
-      "predicted_outputs": 162,
+      "predicted_outputs": 140,
       "recall": 0.273,
       "tp": 3
      },
      "3": {
-      "affected_scopes": 747,
+      "affected_scopes": 696,
       "fn": 8,
       "fp": 1,
       "missed": [
@@ -6547,12 +6822,12 @@
       ],
       "precision": 0.75,
       "predicted_in_universe": 4,
-      "predicted_outputs": 162,
+      "predicted_outputs": 140,
       "recall": 0.273,
       "tp": 3
      },
      "all": {
-      "affected_scopes": 958,
+      "affected_scopes": 840,
       "fn": 8,
       "fp": 1,
       "missed": [
@@ -6567,18 +6842,18 @@
       ],
       "precision": 0.75,
       "predicted_in_universe": 4,
-      "predicted_outputs": 162,
+      "predicted_outputs": 143,
       "recall": 0.273,
       "tp": 3
      }
     },
     "head": "ad7471a7bb",
     "localization": {
-     "changed": 50,
-     "found": 24,
-     "producers": 12,
-     "reach": 367,
-     "recall": 0.48
+     "changed": 36,
+     "found": 13,
+     "producers": 5,
+     "reach": 335,
+     "recall": 0.361
     },
     "pr": 166,
     "truth_changed": 11,
@@ -6596,15 +6871,15 @@
     "base": "fe64624c59",
     "brick": "MorphoRelate",
     "changed_by_reason": {
-     "added": 18,
-     "modified": 14,
-     "removed": 8
+     "added": 14,
+     "modified": 8,
+     "removed": 4
     },
-    "changed_scopes": 40,
+    "changed_scopes": 26,
     "depths": {
      "0": {
-      "affected_scopes": 46,
-      "fn": 26,
+      "affected_scopes": 37,
+      "fn": 27,
       "fp": 0,
       "missed": [
        "assessed",
@@ -6615,20 +6890,20 @@
        "columns",
        "family",
        "kept",
+       "key",
        "max_undefined_rate",
        "median_undefined_rate",
-       "min_abs_rho_in_each_field",
-       "min_abs_rho_pooled"
+       "min_abs_rho_in_each_field"
       ],
-      "precision": 1.0,
-      "predicted_in_universe": 1,
-      "predicted_outputs": 67,
-      "recall": 0.037,
-      "tp": 1
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 54,
+      "recall": 0.0,
+      "tp": 0
      },
      "1": {
-      "affected_scopes": 190,
-      "fn": 26,
+      "affected_scopes": 178,
+      "fn": 27,
       "fp": 1,
       "missed": [
        "assessed",
@@ -6639,19 +6914,19 @@
        "columns",
        "family",
        "kept",
+       "key",
        "max_undefined_rate",
        "median_undefined_rate",
-       "min_abs_rho_in_each_field",
-       "min_abs_rho_pooled"
+       "min_abs_rho_in_each_field"
       ],
-      "precision": 0.5,
-      "predicted_in_universe": 2,
-      "predicted_outputs": 90,
-      "recall": 0.037,
-      "tp": 1
+      "precision": 0.0,
+      "predicted_in_universe": 1,
+      "predicted_outputs": 80,
+      "recall": 0.0,
+      "tp": 0
      },
      "2": {
-      "affected_scopes": 285,
+      "affected_scopes": 252,
       "fn": 24,
       "fp": 8,
       "missed": [
@@ -6670,12 +6945,12 @@
       ],
       "precision": 0.273,
       "predicted_in_universe": 11,
-      "predicted_outputs": 121,
+      "predicted_outputs": 108,
       "recall": 0.111,
       "tp": 3
      },
      "3": {
-      "affected_scopes": 339,
+      "affected_scopes": 296,
       "fn": 24,
       "fp": 8,
       "missed": [
@@ -6694,12 +6969,12 @@
       ],
       "precision": 0.273,
       "predicted_in_universe": 11,
-      "predicted_outputs": 123,
+      "predicted_outputs": 112,
       "recall": 0.111,
       "tp": 3
      },
      "all": {
-      "affected_scopes": 673,
+      "affected_scopes": 630,
       "fn": 24,
       "fp": 8,
       "missed": [
@@ -6718,18 +6993,18 @@
       ],
       "precision": 0.273,
       "predicted_in_universe": 11,
-      "predicted_outputs": 125,
+      "predicted_outputs": 113,
       "recall": 0.111,
       "tp": 3
      }
     },
     "head": "8f5983624b",
     "localization": {
-     "changed": 32,
-     "found": 25,
-     "producers": 5,
-     "reach": 207,
-     "recall": 0.781
+     "changed": 22,
+     "found": 6,
+     "producers": 2,
+     "reach": 191,
+     "recall": 0.273
     },
     "pr": 165,
     "truth_changed": 27,
@@ -6757,70 +7032,70 @@
     "brick": "MorphoRelate",
     "changed_by_reason": {
      "added": 15,
-     "modified": 40,
+     "modified": 23,
      "removed": 4
     },
-    "changed_scopes": 59,
+    "changed_scopes": 42,
     "depths": {
      "0": {
-      "affected_scopes": 55,
+      "affected_scopes": 38,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 117,
+      "predicted_outputs": 95,
       "recall": null,
       "tp": 0
      },
      "1": {
-      "affected_scopes": 226,
+      "affected_scopes": 206,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 142,
+      "predicted_outputs": 123,
       "recall": null,
       "tp": 0
      },
      "2": {
-      "affected_scopes": 365,
+      "affected_scopes": 344,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 171,
+      "predicted_outputs": 151,
       "recall": null,
       "tp": 0
      },
      "3": {
-      "affected_scopes": 546,
+      "affected_scopes": 506,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 171,
+      "predicted_outputs": 151,
       "recall": null,
       "tp": 0
      },
      "all": {
-      "affected_scopes": 817,
+      "affected_scopes": 713,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 174,
+      "predicted_outputs": 156,
       "recall": null,
       "tp": 0
      }
     },
     "head": "db7e951ff5",
     "localization": {
-     "changed": 55,
+     "changed": 38,
      "found": 0,
      "producers": 0,
      "reach": 0,
@@ -6835,11 +7110,34 @@
     "base": "20b6c37dab",
     "brick": "MorphoRelate",
     "changed_by_reason": {
-     "modified": 7
+     "modified": 1
     },
-    "changed_scopes": 7,
+    "changed_scopes": 1,
     "depths": {
      "0": {
+      "affected_scopes": 1,
+      "fn": 11,
+      "fp": 0,
+      "missed": [
+       "column",
+       "dataset",
+       "feature",
+       "key",
+       "label_id",
+       "mode",
+       "module",
+       "object_set",
+       "reason",
+       "value",
+       "variant"
+      ],
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 0,
+      "recall": 0.0,
+      "tp": 0
+     },
+     "1": {
       "affected_scopes": 7,
       "fn": 11,
       "fp": 0,
@@ -6862,7 +7160,7 @@
       "recall": 0.0,
       "tp": 0
      },
-     "1": {
+     "2": {
       "affected_scopes": 8,
       "fn": 11,
       "fp": 0,
@@ -6885,7 +7183,7 @@
       "recall": 0.0,
       "tp": 0
      },
-     "2": {
+     "3": {
       "affected_scopes": 10,
       "fn": 11,
       "fp": 0,
@@ -6908,28 +7206,6 @@
       "recall": 0.0,
       "tp": 0
      },
-     "3": {
-      "affected_scopes": 37,
-      "fn": 10,
-      "fp": 0,
-      "missed": [
-       "column",
-       "dataset",
-       "feature",
-       "key",
-       "label_id",
-       "mode",
-       "module",
-       "object_set",
-       "value",
-       "variant"
-      ],
-      "precision": 1.0,
-      "predicted_in_universe": 1,
-      "predicted_outputs": 21,
-      "recall": 0.091,
-      "tp": 1
-     },
      "all": {
       "affected_scopes": 560,
       "fn": 8,
@@ -6946,17 +7222,17 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 3,
-      "predicted_outputs": 115,
+      "predicted_outputs": 59,
       "recall": 0.273,
       "tp": 3
      }
     },
     "head": "2ac2978370",
     "localization": {
-     "changed": 7,
-     "found": 7,
-     "producers": 29,
-     "reach": 827,
+     "changed": 1,
+     "found": 1,
+     "producers": 14,
+     "reach": 772,
      "recall": 1.0
     },
     "pr": 159,
@@ -6972,14 +7248,14 @@
     "base": "016ed73403",
     "brick": "MorphoRelate",
     "changed_by_reason": {
-     "added": 16,
-     "modified": 29,
+     "added": 14,
+     "modified": 21,
      "removed": 1
     },
-    "changed_scopes": 46,
+    "changed_scopes": 36,
     "depths": {
      "0": {
-      "affected_scopes": 45,
+      "affected_scopes": 35,
       "fn": 0,
       "fp": 0,
       "missed": [],
@@ -6990,53 +7266,53 @@
       "tp": 0
      },
      "1": {
-      "affected_scopes": 219,
+      "affected_scopes": 194,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 107,
+      "predicted_outputs": 90,
       "recall": null,
       "tp": 0
      },
      "2": {
-      "affected_scopes": 546,
+      "affected_scopes": 514,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 168,
+      "predicted_outputs": 146,
       "recall": null,
       "tp": 0
      },
      "3": {
-      "affected_scopes": 795,
+      "affected_scopes": 759,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 168,
+      "predicted_outputs": 146,
       "recall": null,
       "tp": 0
      },
      "all": {
-      "affected_scopes": 867,
+      "affected_scopes": 802,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 168,
+      "predicted_outputs": 146,
       "recall": null,
       "tp": 0
      }
     },
     "head": "20b6c37dab",
     "localization": {
-     "changed": 45,
+     "changed": 35,
      "found": 0,
      "producers": 0,
      "reach": 0,
@@ -7085,7 +7361,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 72,
+      "predicted_outputs": 62,
       "recall": null,
       "tp": 0
      },
@@ -7096,7 +7372,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 72,
+      "predicted_outputs": 62,
       "recall": null,
       "tp": 0
      },
@@ -7107,7 +7383,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 121,
+      "predicted_outputs": 62,
       "recall": null,
       "tp": 0
      }
@@ -7142,7 +7418,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 123,
+      "predicted_outputs": 97,
       "recall": null,
       "tp": 0
      },
@@ -7153,7 +7429,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 157,
+      "predicted_outputs": 132,
       "recall": null,
       "tp": 0
      },
@@ -7164,7 +7440,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 191,
+      "predicted_outputs": 172,
       "recall": null,
       "tp": 0
      },
@@ -7175,7 +7451,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 207,
+      "predicted_outputs": 189,
       "recall": null,
       "tp": 0
      },
@@ -7186,7 +7462,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 209,
+      "predicted_outputs": 192,
       "recall": null,
       "tp": 0
      }
@@ -7221,7 +7497,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 70,
+      "predicted_outputs": 68,
       "recall": null,
       "tp": 0
      },
@@ -7232,7 +7508,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 103,
+      "predicted_outputs": 98,
       "recall": null,
       "tp": 0
      },
@@ -7243,7 +7519,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 121,
+      "predicted_outputs": 116,
       "recall": null,
       "tp": 0
      },
@@ -7254,7 +7530,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 124,
+      "predicted_outputs": 119,
       "recall": null,
       "tp": 0
      },
@@ -7265,7 +7541,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 124,
+      "predicted_outputs": 119,
       "recall": null,
       "tp": 0
      }
@@ -7300,7 +7576,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 18,
+      "predicted_outputs": 15,
       "recall": null,
       "tp": 0
      },
@@ -7311,7 +7587,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 34,
+      "predicted_outputs": 31,
       "recall": null,
       "tp": 0
      },
@@ -7322,7 +7598,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 71,
+      "predicted_outputs": 62,
       "recall": null,
       "tp": 0
      },
@@ -7333,7 +7609,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 88,
+      "predicted_outputs": 79,
       "recall": null,
       "tp": 0
      },
@@ -7344,7 +7620,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 109,
+      "predicted_outputs": 100,
       "recall": null,
       "tp": 0
      }
@@ -7457,7 +7733,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 145,
+      "predicted_outputs": 119,
       "recall": null,
       "tp": 0
      },
@@ -7468,7 +7744,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 205,
+      "predicted_outputs": 184,
       "recall": null,
       "tp": 0
      },
@@ -7479,7 +7755,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 227,
+      "predicted_outputs": 208,
       "recall": null,
       "tp": 0
      },
@@ -7490,7 +7766,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 227,
+      "predicted_outputs": 208,
       "recall": null,
       "tp": 0
      },
@@ -7501,7 +7777,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 230,
+      "predicted_outputs": 211,
       "recall": null,
       "tp": 0
      }
@@ -7557,7 +7833,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 38,
+      "predicted_outputs": 31,
       "recall": null,
       "tp": 0
      },
@@ -7568,7 +7844,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 65,
+      "predicted_outputs": 50,
       "recall": null,
       "tp": 0
      },
@@ -7579,7 +7855,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 106,
+      "predicted_outputs": 95,
       "recall": null,
       "tp": 0
      }
@@ -7614,7 +7890,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 37,
+      "predicted_outputs": 28,
       "recall": null,
       "tp": 0
      },
@@ -7625,7 +7901,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 67,
+      "predicted_outputs": 58,
       "recall": null,
       "tp": 0
      },
@@ -7636,7 +7912,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 82,
+      "predicted_outputs": 73,
       "recall": null,
       "tp": 0
      },
@@ -7647,7 +7923,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 127,
+      "predicted_outputs": 118,
       "recall": null,
       "tp": 0
      },
@@ -7658,7 +7934,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 127,
+      "predicted_outputs": 118,
       "recall": null,
       "tp": 0
      }
@@ -7693,7 +7969,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 63,
+      "predicted_outputs": 53,
       "recall": null,
       "tp": 0
      },
@@ -7704,7 +7980,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 103,
+      "predicted_outputs": 99,
       "recall": null,
       "tp": 0
      },
@@ -7715,7 +7991,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 137,
+      "predicted_outputs": 133,
       "recall": null,
       "tp": 0
      },
@@ -7726,7 +8002,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 137,
+      "predicted_outputs": 133,
       "recall": null,
       "tp": 0
      },
@@ -7737,7 +8013,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 137,
+      "predicted_outputs": 133,
       "recall": null,
       "tp": 0
      }
@@ -7783,7 +8059,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 113,
+      "predicted_outputs": 84,
       "recall": null,
       "tp": 0
      },
@@ -7794,7 +8070,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 129,
+      "predicted_outputs": 96,
       "recall": null,
       "tp": 0
      },
@@ -7805,7 +8081,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 131,
+      "predicted_outputs": 98,
       "recall": null,
       "tp": 0
      },
@@ -7816,7 +8092,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 179,
+      "predicted_outputs": 152,
       "recall": null,
       "tp": 0
      }
@@ -7851,7 +8127,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 9,
+      "predicted_outputs": 3,
       "recall": null,
       "tp": 0
      },
@@ -7862,7 +8138,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 17,
+      "predicted_outputs": 11,
       "recall": null,
       "tp": 0
      },
@@ -7873,7 +8149,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 17,
+      "predicted_outputs": 11,
       "recall": null,
       "tp": 0
      },
@@ -7884,7 +8160,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 22,
+      "predicted_outputs": 16,
       "recall": null,
       "tp": 0
      },
@@ -7895,7 +8171,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 22,
+      "predicted_outputs": 16,
       "recall": null,
       "tp": 0
      }
@@ -8006,7 +8282,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 27,
+      "predicted_outputs": 13,
       "recall": null,
       "tp": 0
      },
@@ -8017,7 +8293,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 27,
+      "predicted_outputs": 13,
       "recall": null,
       "tp": 0
      },
@@ -8028,7 +8304,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 27,
+      "predicted_outputs": 13,
       "recall": null,
       "tp": 0
      },
@@ -8039,7 +8315,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 27,
+      "predicted_outputs": 13,
       "recall": null,
       "tp": 0
      },
@@ -8050,7 +8326,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 27,
+      "predicted_outputs": 13,
       "recall": null,
       "tp": 0
      }
@@ -8193,7 +8469,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 1,
-      "predicted_outputs": 320,
+      "predicted_outputs": 318,
       "recall": 0.077,
       "tp": 1
      }
@@ -8201,10 +8477,10 @@
     "head": "d47bce4354",
     "localization": {
      "changed": 21,
-     "found": 20,
-     "producers": 3,
-     "reach": 183,
-     "recall": 0.952
+     "found": 8,
+     "producers": 2,
+     "reach": 22,
+     "recall": 0.381
     },
     "pr": 735,
     "truth_changed": 13,
@@ -8218,12 +8494,12 @@
     "brick": "MorphoCoverage",
     "changed_by_reason": {
      "added": 9,
-     "modified": 9
+     "modified": 8
     },
-    "changed_scopes": 18,
+    "changed_scopes": 17,
     "depths": {
      "0": {
-      "affected_scopes": 18,
+      "affected_scopes": 17,
       "fn": 0,
       "fp": 0,
       "missed": [],
@@ -8234,7 +8510,7 @@
       "tp": 0
      },
      "1": {
-      "affected_scopes": 202,
+      "affected_scopes": 194,
       "fn": 0,
       "fp": 0,
       "missed": [],
@@ -8245,7 +8521,7 @@
       "tp": 0
      },
      "2": {
-      "affected_scopes": 264,
+      "affected_scopes": 255,
       "fn": 0,
       "fp": 0,
       "missed": [],
@@ -8256,7 +8532,7 @@
       "tp": 0
      },
      "3": {
-      "affected_scopes": 286,
+      "affected_scopes": 276,
       "fn": 0,
       "fp": 0,
       "missed": [],
@@ -8267,20 +8543,20 @@
       "tp": 0
      },
      "all": {
-      "affected_scopes": 1829,
+      "affected_scopes": 1811,
       "fn": 0,
       "fp": 0,
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 339,
+      "predicted_outputs": 324,
       "recall": null,
       "tp": 0
      }
     },
     "head": "037b60b563",
     "localization": {
-     "changed": 18,
+     "changed": 17,
      "found": 0,
      "producers": 0,
      "reach": 0,
@@ -8319,7 +8595,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 98,
+      "predicted_outputs": 96,
       "recall": null,
       "tp": 0
      },
@@ -8330,7 +8606,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 189,
+      "predicted_outputs": 187,
       "recall": null,
       "tp": 0
      },
@@ -8341,7 +8617,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 252,
+      "predicted_outputs": 250,
       "recall": null,
       "tp": 0
      },
@@ -8352,7 +8628,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 349,
+      "predicted_outputs": 347,
       "recall": null,
       "tp": 0
      }
@@ -8387,7 +8663,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 115,
+      "predicted_outputs": 108,
       "recall": null,
       "tp": 0
      },
@@ -8398,7 +8674,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 204,
+      "predicted_outputs": 202,
       "recall": null,
       "tp": 0
      },
@@ -8409,7 +8685,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 277,
+      "predicted_outputs": 275,
       "recall": null,
       "tp": 0
      },
@@ -8420,7 +8696,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 321,
+      "predicted_outputs": 319,
       "recall": null,
       "tp": 0
      },
@@ -8431,7 +8707,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 353,
+      "predicted_outputs": 351,
       "recall": null,
       "tp": 0
      }
@@ -8465,7 +8741,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 42,
+      "predicted_outputs": 39,
       "recall": null,
       "tp": 0
      },
@@ -8476,7 +8752,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 99,
+      "predicted_outputs": 96,
       "recall": null,
       "tp": 0
      },
@@ -8487,7 +8763,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 214,
+      "predicted_outputs": 192,
       "recall": null,
       "tp": 0
      },
@@ -8498,7 +8774,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 321,
+      "predicted_outputs": 306,
       "recall": null,
       "tp": 0
      },
@@ -8509,7 +8785,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 344,
+      "predicted_outputs": 330,
       "recall": null,
       "tp": 0
      }
@@ -8588,7 +8864,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 166,
+      "predicted_outputs": 164,
       "recall": null,
       "tp": 0
      }
@@ -8645,7 +8921,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 257,
+      "predicted_outputs": 255,
       "recall": null,
       "tp": 0
      },
@@ -8656,7 +8932,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 329,
+      "predicted_outputs": 327,
       "recall": null,
       "tp": 0
      },
@@ -8667,7 +8943,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 398,
+      "predicted_outputs": 396,
       "recall": null,
       "tp": 0
      }
@@ -8714,7 +8990,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 2,
-      "predicted_outputs": 40,
+      "predicted_outputs": 39,
       "recall": 0.125,
       "tp": 2
      },
@@ -8738,7 +9014,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 2,
-      "predicted_outputs": 47,
+      "predicted_outputs": 46,
       "recall": 0.125,
       "tp": 2
      },
@@ -8762,7 +9038,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 2,
-      "predicted_outputs": 47,
+      "predicted_outputs": 46,
       "recall": 0.125,
       "tp": 2
      },
@@ -8786,7 +9062,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 2,
-      "predicted_outputs": 47,
+      "predicted_outputs": 46,
       "recall": 0.125,
       "tp": 2
      },
@@ -8810,7 +9086,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 2,
-      "predicted_outputs": 47,
+      "predicted_outputs": 46,
       "recall": 0.125,
       "tp": 2
      }
@@ -8819,8 +9095,8 @@
     "localization": {
      "changed": 39,
      "found": 2,
-     "producers": 167,
-     "reach": 1754,
+     "producers": 135,
+     "reach": 1589,
      "recall": 0.051
     },
     "pr": 632,
@@ -8850,7 +9126,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 44,
+      "predicted_outputs": 40,
       "recall": null,
       "tp": 0
      },
@@ -8861,7 +9137,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 154,
+      "predicted_outputs": 150,
       "recall": null,
       "tp": 0
      },
@@ -8872,7 +9148,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 197,
+      "predicted_outputs": 194,
       "recall": null,
       "tp": 0
      },
@@ -8883,7 +9159,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 212,
+      "predicted_outputs": 209,
       "recall": null,
       "tp": 0
      },
@@ -8894,7 +9170,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 214,
+      "predicted_outputs": 211,
       "recall": null,
       "tp": 0
      }
@@ -8929,7 +9205,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 139,
+      "predicted_outputs": 131,
       "recall": null,
       "tp": 0
      },
@@ -8940,7 +9216,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 160,
+      "predicted_outputs": 152,
       "recall": null,
       "tp": 0
      },
@@ -8951,7 +9227,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 177,
+      "predicted_outputs": 169,
       "recall": null,
       "tp": 0
      },
@@ -8962,7 +9238,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 180,
+      "predicted_outputs": 172,
       "recall": null,
       "tp": 0
      },
@@ -8973,7 +9249,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 188,
+      "predicted_outputs": 180,
       "recall": null,
       "tp": 0
      }
@@ -9018,7 +9294,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 89,
+      "predicted_outputs": 87,
       "recall": null,
       "tp": 0
      },
@@ -9029,7 +9305,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 94,
+      "predicted_outputs": 92,
       "recall": null,
       "tp": 0
      },
@@ -9040,7 +9316,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 102,
+      "predicted_outputs": 100,
       "recall": null,
       "tp": 0
      },
@@ -9051,7 +9327,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 116,
+      "predicted_outputs": 114,
       "recall": null,
       "tp": 0
      }
@@ -9082,72 +9358,72 @@
      "0": {
       "affected_scopes": 84,
       "fn": 3,
-      "fp": 7,
+      "fp": 4,
       "missed": [
        "answer",
        "null_rate",
        "uninformative"
       ],
-      "precision": 0.125,
-      "predicted_in_universe": 8,
-      "predicted_outputs": 18,
+      "precision": 0.2,
+      "predicted_in_universe": 5,
+      "predicted_outputs": 15,
       "recall": 0.25,
       "tp": 1
      },
      "1": {
       "affected_scopes": 235,
       "fn": 3,
-      "fp": 12,
+      "fp": 9,
       "missed": [
        "answer",
        "null_rate",
        "uninformative"
       ],
-      "precision": 0.077,
-      "predicted_in_universe": 13,
-      "predicted_outputs": 92,
+      "precision": 0.1,
+      "predicted_in_universe": 10,
+      "predicted_outputs": 89,
       "recall": 0.25,
       "tp": 1
      },
      "2": {
       "affected_scopes": 515,
       "fn": 2,
-      "fp": 23,
+      "fp": 21,
       "missed": [
        "null_rate",
        "uninformative"
       ],
-      "precision": 0.08,
-      "predicted_in_universe": 25,
-      "predicted_outputs": 203,
+      "precision": 0.087,
+      "predicted_in_universe": 23,
+      "predicted_outputs": 201,
       "recall": 0.5,
       "tp": 2
      },
      "3": {
       "affected_scopes": 816,
       "fn": 2,
-      "fp": 39,
+      "fp": 36,
       "missed": [
        "null_rate",
        "uninformative"
       ],
-      "precision": 0.049,
-      "predicted_in_universe": 41,
-      "predicted_outputs": 285,
+      "precision": 0.053,
+      "predicted_in_universe": 38,
+      "predicted_outputs": 282,
       "recall": 0.5,
       "tp": 2
      },
      "all": {
       "affected_scopes": 1468,
       "fn": 2,
-      "fp": 40,
+      "fp": 37,
       "missed": [
        "null_rate",
        "uninformative"
       ],
-      "precision": 0.048,
-      "predicted_in_universe": 42,
-      "predicted_outputs": 329,
+      "precision": 0.051,
+      "predicted_in_universe": 39,
+      "predicted_outputs": 326,
       "recall": 0.5,
       "tp": 2
      }
@@ -9174,18 +9450,42 @@
     "brick": "MorphoCoverage",
     "changed_by_reason": {
      "added": 166,
-     "modified": 228,
+     "modified": 226,
      "removed": 26
     },
-    "changed_scopes": 420,
+    "changed_scopes": 418,
     "depths": {
      "0": {
-      "affected_scopes": 406,
-      "fn": 15,
+      "affected_scopes": 404,
+      "fn": 16,
       "fp": 39,
       "missed": [
        "answer",
        "area",
+       "biological_repeat",
+       "d0",
+       "d1",
+       "d2",
+       "d3",
+       "d4",
+       "d5",
+       "d6",
+       "d7",
+       "ecc"
+      ],
+      "precision": 0.278,
+      "predicted_in_universe": 54,
+      "predicted_outputs": 408,
+      "recall": 0.484,
+      "tp": 15
+     },
+     "1": {
+      "affected_scopes": 1432,
+      "fn": 15,
+      "fp": 40,
+      "missed": [
+       "area",
+       "biological_repeat",
        "d0",
        "d1",
        "d2",
@@ -9197,38 +9497,14 @@
        "ecc",
        "image_file"
       ],
-      "precision": 0.291,
-      "predicted_in_universe": 55,
-      "predicted_outputs": 413,
+      "precision": 0.286,
+      "predicted_in_universe": 56,
+      "predicted_outputs": 509,
       "recall": 0.516,
       "tp": 16
      },
-     "1": {
-      "affected_scopes": 1440,
-      "fn": 14,
-      "fp": 40,
-      "missed": [
-       "area",
-       "d0",
-       "d1",
-       "d2",
-       "d3",
-       "d4",
-       "d5",
-       "d6",
-       "d7",
-       "ecc",
-       "image_file",
-       "intensity_mean"
-      ],
-      "precision": 0.298,
-      "predicted_in_universe": 57,
-      "predicted_outputs": 518,
-      "recall": 0.548,
-      "tp": 17
-     },
      "2": {
-      "affected_scopes": 1992,
+      "affected_scopes": 1983,
       "fn": 14,
       "fp": 42,
       "missed": [
@@ -9247,12 +9523,12 @@
       ],
       "precision": 0.288,
       "predicted_in_universe": 59,
-      "predicted_outputs": 625,
+      "predicted_outputs": 620,
       "recall": 0.548,
       "tp": 17
      },
      "3": {
-      "affected_scopes": 2419,
+      "affected_scopes": 2409,
       "fn": 14,
       "fp": 43,
       "missed": [
@@ -9271,12 +9547,12 @@
       ],
       "precision": 0.283,
       "predicted_in_universe": 60,
-      "predicted_outputs": 685,
+      "predicted_outputs": 680,
       "recall": 0.548,
       "tp": 17
      },
      "all": {
-      "affected_scopes": 2673,
+      "affected_scopes": 2662,
       "fn": 14,
       "fp": 43,
       "missed": [
@@ -9295,18 +9571,18 @@
       ],
       "precision": 0.283,
       "predicted_in_universe": 60,
-      "predicted_outputs": 697,
+      "predicted_outputs": 692,
       "recall": 0.548,
       "tp": 17
      }
     },
     "head": "265193f4c1",
     "localization": {
-     "changed": 394,
-     "found": 287,
-     "producers": 121,
-     "reach": 2232,
-     "recall": 0.728
+     "changed": 392,
+     "found": 94,
+     "producers": 88,
+     "reach": 1291,
+     "recall": 0.24
     },
     "pr": 380,
     "truth_changed": 31,
@@ -9335,45 +9611,45 @@
     "brick": "MorphoCoverage",
     "changed_by_reason": {
      "added": 91,
-     "modified": 94,
+     "modified": 93,
      "removed": 12
     },
-    "changed_scopes": 197,
+    "changed_scopes": 196,
     "depths": {
      "0": {
-      "affected_scopes": 193,
+      "affected_scopes": 192,
       "fn": 4,
-      "fp": 43,
+      "fp": 34,
       "missed": [
        "dataset",
        "name",
        "scope",
        "statistic"
       ],
-      "precision": 0.065,
-      "predicted_in_universe": 46,
-      "predicted_outputs": 308,
+      "precision": 0.081,
+      "predicted_in_universe": 37,
+      "predicted_outputs": 298,
       "recall": 0.429,
       "tp": 3
      },
      "1": {
-      "affected_scopes": 808,
+      "affected_scopes": 802,
       "fn": 4,
-      "fp": 49,
+      "fp": 48,
       "missed": [
        "dataset",
        "name",
        "scope",
        "statistic"
       ],
-      "precision": 0.058,
-      "predicted_in_universe": 52,
+      "precision": 0.059,
+      "predicted_in_universe": 51,
       "predicted_outputs": 394,
       "recall": 0.429,
       "tp": 3
      },
      "2": {
-      "affected_scopes": 1199,
+      "affected_scopes": 1192,
       "fn": 2,
       "fp": 49,
       "missed": [
@@ -9382,12 +9658,12 @@
       ],
       "precision": 0.093,
       "predicted_in_universe": 54,
-      "predicted_outputs": 456,
+      "predicted_outputs": 458,
       "recall": 0.714,
       "tp": 5
      },
      "3": {
-      "affected_scopes": 1403,
+      "affected_scopes": 1395,
       "fn": 2,
       "fp": 49,
       "missed": [
@@ -9396,12 +9672,12 @@
       ],
       "precision": 0.093,
       "predicted_in_universe": 54,
-      "predicted_outputs": 468,
+      "predicted_outputs": 470,
       "recall": 0.714,
       "tp": 5
      },
      "all": {
-      "affected_scopes": 1465,
+      "affected_scopes": 1454,
       "fn": 2,
       "fp": 49,
       "missed": [
@@ -9410,18 +9686,18 @@
       ],
       "precision": 0.093,
       "predicted_in_universe": 54,
-      "predicted_outputs": 468,
+      "predicted_outputs": 470,
       "recall": 0.714,
       "tp": 5
      }
     },
     "head": "4b0c921867",
     "localization": {
-     "changed": 185,
-     "found": 49,
-     "producers": 64,
-     "reach": 1077,
-     "recall": 0.265
+     "changed": 184,
+     "found": 48,
+     "producers": 62,
+     "reach": 1070,
+     "recall": 0.261
     },
     "pr": 379,
     "truth_changed": 7,
@@ -9437,15 +9713,15 @@
     "brick": "MorphoCoverage",
     "changed_by_reason": {
      "added": 318,
-     "modified": 223,
+     "modified": 222,
      "removed": 35
     },
-    "changed_scopes": 576,
+    "changed_scopes": 575,
     "depths": {
      "0": {
-      "affected_scopes": 572,
+      "affected_scopes": 571,
       "fn": 42,
-      "fp": 33,
+      "fp": 27,
       "missed": [
        "answer",
        "area",
@@ -9460,16 +9736,16 @@
        "d4",
        "d5"
       ],
-      "precision": 0.441,
-      "predicted_in_universe": 59,
-      "predicted_outputs": 442,
+      "precision": 0.491,
+      "predicted_in_universe": 53,
+      "predicted_outputs": 433,
       "recall": 0.382,
       "tp": 26
      },
      "1": {
-      "affected_scopes": 1394,
+      "affected_scopes": 1388,
       "fn": 41,
-      "fp": 33,
+      "fp": 27,
       "missed": [
        "answer",
        "area",
@@ -9484,16 +9760,16 @@
        "d4",
        "d5"
       ],
-      "precision": 0.45,
-      "predicted_in_universe": 60,
-      "predicted_outputs": 469,
+      "precision": 0.5,
+      "predicted_in_universe": 54,
+      "predicted_outputs": 460,
       "recall": 0.397,
       "tp": 27
      },
      "2": {
-      "affected_scopes": 1959,
+      "affected_scopes": 1952,
       "fn": 40,
-      "fp": 41,
+      "fp": 35,
       "missed": [
        "area",
        "batch",
@@ -9508,16 +9784,16 @@
        "d5",
        "d6"
       ],
-      "precision": 0.406,
-      "predicted_in_universe": 69,
-      "predicted_outputs": 614,
+      "precision": 0.444,
+      "predicted_in_universe": 63,
+      "predicted_outputs": 610,
       "recall": 0.412,
       "tp": 28
      },
      "3": {
-      "affected_scopes": 2340,
+      "affected_scopes": 2332,
       "fn": 40,
-      "fp": 43,
+      "fp": 39,
       "missed": [
        "area",
        "batch",
@@ -9532,16 +9808,16 @@
        "d5",
        "d6"
       ],
-      "precision": 0.394,
-      "predicted_in_universe": 71,
-      "predicted_outputs": 668,
+      "precision": 0.418,
+      "predicted_in_universe": 67,
+      "predicted_outputs": 665,
       "recall": 0.412,
       "tp": 28
      },
      "all": {
-      "affected_scopes": 2546,
+      "affected_scopes": 2535,
       "fn": 40,
-      "fp": 43,
+      "fp": 39,
       "missed": [
        "area",
        "batch",
@@ -9556,20 +9832,20 @@
        "d5",
        "d6"
       ],
-      "precision": 0.394,
-      "predicted_in_universe": 71,
-      "predicted_outputs": 669,
+      "precision": 0.418,
+      "predicted_in_universe": 67,
+      "predicted_outputs": 666,
       "recall": 0.412,
       "tp": 28
      }
     },
     "head": "ceaa4d3daf",
     "localization": {
-     "changed": 541,
-     "found": 404,
-     "producers": 175,
-     "reach": 2141,
-     "recall": 0.747
+     "changed": 540,
+     "found": 293,
+     "producers": 146,
+     "reach": 1898,
+     "recall": 0.543
     },
     "pr": 378,
     "truth_changed": 68,
@@ -9726,13 +10002,13 @@
     "brick": "MorphoCoverage",
     "changed_by_reason": {
      "added": 271,
-     "modified": 176,
+     "modified": 174,
      "removed": 24
     },
-    "changed_scopes": 471,
+    "changed_scopes": 469,
     "depths": {
      "0": {
-      "affected_scopes": 472,
+      "affected_scopes": 470,
       "fn": 6,
       "fp": 0,
       "missed": [
@@ -9745,12 +10021,12 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 4,
-      "predicted_outputs": 483,
+      "predicted_outputs": 472,
       "recall": 0.4,
       "tp": 4
      },
      "1": {
-      "affected_scopes": 1117,
+      "affected_scopes": 1109,
       "fn": 6,
       "fp": 0,
       "missed": [
@@ -9763,12 +10039,12 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 4,
-      "predicted_outputs": 516,
+      "predicted_outputs": 505,
       "recall": 0.4,
       "tp": 4
      },
      "2": {
-      "affected_scopes": 1424,
+      "affected_scopes": 1415,
       "fn": 6,
       "fp": 0,
       "missed": [
@@ -9781,12 +10057,12 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 4,
-      "predicted_outputs": 521,
+      "predicted_outputs": 510,
       "recall": 0.4,
       "tp": 4
      },
      "3": {
-      "affected_scopes": 1654,
+      "affected_scopes": 1644,
       "fn": 6,
       "fp": 0,
       "missed": [
@@ -9799,12 +10075,12 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 4,
-      "predicted_outputs": 608,
+      "predicted_outputs": 600,
       "recall": 0.4,
       "tp": 4
      },
      "all": {
-      "affected_scopes": 2202,
+      "affected_scopes": 2190,
       "fn": 6,
       "fp": 0,
       "missed": [
@@ -9817,18 +10093,18 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 4,
-      "predicted_outputs": 618,
+      "predicted_outputs": 610,
       "recall": 0.4,
       "tp": 4
      }
     },
     "head": "4a3a1f5ae4",
     "localization": {
-     "changed": 447,
+     "changed": 445,
      "found": 134,
      "producers": 16,
      "reach": 664,
-     "recall": 0.3
+     "recall": 0.301
     },
     "pr": 376,
     "truth_changed": 10,
@@ -9848,10 +10124,12 @@
     "depths": {
      "0": {
       "affected_scopes": 17,
-      "fn": 36,
+      "fn": 39,
       "fp": 0,
       "missed": [
+       "biological_repeat",
        "bundle_evidence_mean",
+       "condition",
        "entropy_mean",
        "image_file",
        "image_path",
@@ -9860,22 +10138,22 @@
        "mask_file",
        "nematic_order",
        "patch_area_px",
-       "patch_center_x",
-       "patch_center_y",
-       "patch_clipped_fraction"
+       "patch_center_x"
       ],
-      "precision": 1.0,
-      "predicted_in_universe": 3,
-      "predicted_outputs": 50,
-      "recall": 0.077,
-      "tp": 3
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 45,
+      "recall": 0.0,
+      "tp": 0
      },
      "1": {
       "affected_scopes": 59,
-      "fn": 36,
+      "fn": 39,
       "fp": 0,
       "missed": [
+       "biological_repeat",
        "bundle_evidence_mean",
+       "condition",
        "entropy_mean",
        "image_file",
        "image_path",
@@ -9884,22 +10162,22 @@
        "mask_file",
        "nematic_order",
        "patch_area_px",
-       "patch_center_x",
-       "patch_center_y",
-       "patch_clipped_fraction"
+       "patch_center_x"
       ],
-      "precision": 1.0,
-      "predicted_in_universe": 3,
-      "predicted_outputs": 97,
-      "recall": 0.077,
-      "tp": 3
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 92,
+      "recall": 0.0,
+      "tp": 0
      },
      "2": {
       "affected_scopes": 124,
-      "fn": 36,
+      "fn": 39,
       "fp": 0,
       "missed": [
+       "biological_repeat",
        "bundle_evidence_mean",
+       "condition",
        "entropy_mean",
        "image_file",
        "image_path",
@@ -9908,26 +10186,48 @@
        "mask_file",
        "nematic_order",
        "patch_area_px",
-       "patch_center_x",
-       "patch_center_y",
-       "patch_clipped_fraction"
+       "patch_center_x"
       ],
-      "precision": 1.0,
-      "predicted_in_universe": 3,
-      "predicted_outputs": 130,
-      "recall": 0.077,
-      "tp": 3
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 125,
+      "recall": 0.0,
+      "tp": 0
      },
      "3": {
       "affected_scopes": 233,
-      "fn": 36,
+      "fn": 39,
       "fp": 0,
       "missed": [
+       "biological_repeat",
        "bundle_evidence_mean",
+       "condition",
        "entropy_mean",
        "image_file",
        "image_path",
        "labels_file",
+       "linearity_mean",
+       "mask_file",
+       "nematic_order",
+       "patch_area_px",
+       "patch_center_x"
+      ],
+      "precision": null,
+      "predicted_in_universe": 0,
+      "predicted_outputs": 134,
+      "recall": 0.0,
+      "tp": 0
+     },
+     "all": {
+      "affected_scopes": 1167,
+      "fn": 37,
+      "fp": 0,
+      "missed": [
+       "biological_repeat",
+       "bundle_evidence_mean",
+       "entropy_mean",
+       "image_file",
+       "image_path",
        "linearity_mean",
        "mask_file",
        "nematic_order",
@@ -9937,43 +10237,19 @@
        "patch_clipped_fraction"
       ],
       "precision": 1.0,
-      "predicted_in_universe": 3,
-      "predicted_outputs": 139,
-      "recall": 0.077,
-      "tp": 3
-     },
-     "all": {
-      "affected_scopes": 1167,
-      "fn": 35,
-      "fp": 0,
-      "missed": [
-       "bundle_evidence_mean",
-       "entropy_mean",
-       "image_file",
-       "image_path",
-       "linearity_mean",
-       "mask_file",
-       "nematic_order",
-       "patch_area_px",
-       "patch_center_x",
-       "patch_center_y",
-       "patch_clipped_fraction",
-       "patch_coverage"
-      ],
-      "precision": 1.0,
-      "predicted_in_universe": 4,
-      "predicted_outputs": 394,
-      "recall": 0.103,
-      "tp": 4
+      "predicted_in_universe": 2,
+      "predicted_outputs": 387,
+      "recall": 0.051,
+      "tp": 2
      }
     },
     "head": "e88fd9e555",
     "localization": {
      "changed": 17,
-     "found": 6,
-     "producers": 52,
-     "reach": 1369,
-     "recall": 0.353
+     "found": 4,
+     "producers": 29,
+     "reach": 562,
+     "recall": 0.235
     },
     "pr": 66,
     "truth_changed": 39,
@@ -9994,12 +10270,36 @@
     "depths": {
      "0": {
       "affected_scopes": 216,
-      "fn": 24,
-      "fp": 84,
+      "fn": 25,
+      "fp": 83,
       "missed": [
        "balanced",
        "balanced_norm",
+       "biological_repeat",
        "cells",
+       "d_pooled",
+       "d_pooled_norm",
+       "delta",
+       "hboot",
+       "k_approx",
+       "k_balanced",
+       "lmm_t",
+       "lmm_z"
+      ],
+      "precision": 0.135,
+      "predicted_in_universe": 96,
+      "predicted_outputs": 274,
+      "recall": 0.342,
+      "tp": 13
+     },
+     "1": {
+      "affected_scopes": 840,
+      "fn": 24,
+      "fp": 110,
+      "missed": [
+       "balanced",
+       "balanced_norm",
+       "biological_repeat",
        "d_pooled",
        "d_pooled_norm",
        "delta",
@@ -10010,43 +10310,20 @@
        "lmm_z",
        "paired_t"
       ],
-      "precision": 0.143,
-      "predicted_in_universe": 98,
-      "predicted_outputs": 282,
+      "precision": 0.113,
+      "predicted_in_universe": 124,
+      "predicted_outputs": 358,
       "recall": 0.368,
       "tp": 14
      },
-     "1": {
-      "affected_scopes": 840,
-      "fn": 23,
-      "fp": 110,
-      "missed": [
-       "balanced",
-       "balanced_norm",
-       "d_pooled",
-       "d_pooled_norm",
-       "delta",
-       "hboot",
-       "k_approx",
-       "k_balanced",
-       "lmm_t",
-       "lmm_z",
-       "paired_t",
-       "paired_t_ratio"
-      ],
-      "precision": 0.12,
-      "predicted_in_universe": 125,
-      "predicted_outputs": 363,
-      "recall": 0.395,
-      "tp": 15
-     },
      "2": {
       "affected_scopes": 1300,
-      "fn": 23,
+      "fn": 24,
       "fp": 118,
       "missed": [
        "balanced",
        "balanced_norm",
+       "biological_repeat",
        "d_pooled",
        "d_pooled_norm",
        "delta",
@@ -10055,22 +10332,22 @@
        "k_balanced",
        "lmm_t",
        "lmm_z",
-       "paired_t",
-       "paired_t_ratio"
+       "paired_t"
       ],
-      "precision": 0.113,
-      "predicted_in_universe": 133,
-      "predicted_outputs": 387,
-      "recall": 0.395,
-      "tp": 15
+      "precision": 0.106,
+      "predicted_in_universe": 132,
+      "predicted_outputs": 382,
+      "recall": 0.368,
+      "tp": 14
      },
      "3": {
       "affected_scopes": 1493,
-      "fn": 23,
-      "fp": 119,
+      "fn": 24,
+      "fp": 118,
       "missed": [
        "balanced",
        "balanced_norm",
+       "biological_repeat",
        "d_pooled",
        "d_pooled_norm",
        "delta",
@@ -10079,22 +10356,22 @@
        "k_balanced",
        "lmm_t",
        "lmm_z",
-       "paired_t",
-       "paired_t_ratio"
+       "paired_t"
       ],
-      "precision": 0.112,
-      "predicted_in_universe": 134,
-      "predicted_outputs": 392,
-      "recall": 0.395,
-      "tp": 15
+      "precision": 0.106,
+      "predicted_in_universe": 132,
+      "predicted_outputs": 384,
+      "recall": 0.368,
+      "tp": 14
      },
      "all": {
       "affected_scopes": 1540,
-      "fn": 23,
-      "fp": 119,
+      "fn": 24,
+      "fp": 118,
       "missed": [
        "balanced",
        "balanced_norm",
+       "biological_repeat",
        "d_pooled",
        "d_pooled_norm",
        "delta",
@@ -10103,23 +10380,22 @@
        "k_balanced",
        "lmm_t",
        "lmm_z",
-       "paired_t",
-       "paired_t_ratio"
+       "paired_t"
       ],
-      "precision": 0.112,
-      "predicted_in_universe": 134,
-      "predicted_outputs": 395,
-      "recall": 0.395,
-      "tp": 15
+      "precision": 0.106,
+      "predicted_in_universe": 132,
+      "predicted_outputs": 387,
+      "recall": 0.368,
+      "tp": 14
      }
     },
     "head": "405f162b25",
     "localization": {
      "changed": 211,
-     "found": 184,
-     "producers": 70,
-     "reach": 1281,
-     "recall": 0.872
+     "found": 96,
+     "producers": 53,
+     "reach": 629,
+     "recall": 0.455
     },
     "pr": 53,
     "truth_changed": 38,
@@ -10165,55 +10441,55 @@
      "0": {
       "affected_scopes": 542,
       "fn": 0,
-      "fp": 19,
+      "fp": 18,
       "missed": [],
-      "precision": 0.136,
-      "predicted_in_universe": 22,
-      "predicted_outputs": 297,
+      "precision": 0.143,
+      "predicted_in_universe": 21,
+      "predicted_outputs": 288,
       "recall": 1.0,
       "tp": 3
      },
      "1": {
       "affected_scopes": 1053,
       "fn": 0,
-      "fp": 19,
+      "fp": 18,
       "missed": [],
-      "precision": 0.136,
-      "predicted_in_universe": 22,
-      "predicted_outputs": 386,
+      "precision": 0.143,
+      "predicted_in_universe": 21,
+      "predicted_outputs": 377,
       "recall": 1.0,
       "tp": 3
      },
      "2": {
       "affected_scopes": 1458,
       "fn": 0,
-      "fp": 19,
+      "fp": 18,
       "missed": [],
-      "precision": 0.136,
-      "predicted_in_universe": 22,
-      "predicted_outputs": 416,
+      "precision": 0.143,
+      "predicted_in_universe": 21,
+      "predicted_outputs": 407,
       "recall": 1.0,
       "tp": 3
      },
      "3": {
       "affected_scopes": 1652,
       "fn": 0,
-      "fp": 19,
+      "fp": 18,
       "missed": [],
-      "precision": 0.136,
-      "predicted_in_universe": 22,
-      "predicted_outputs": 417,
+      "precision": 0.143,
+      "predicted_in_universe": 21,
+      "predicted_outputs": 408,
       "recall": 1.0,
       "tp": 3
      },
      "all": {
       "affected_scopes": 1753,
       "fn": 0,
-      "fp": 20,
+      "fp": 18,
       "missed": [],
-      "precision": 0.13,
-      "predicted_in_universe": 23,
-      "predicted_outputs": 429,
+      "precision": 0.143,
+      "predicted_in_universe": 21,
+      "predicted_outputs": 411,
       "recall": 1.0,
       "tp": 3
      }
@@ -10246,7 +10522,7 @@
     "depths": {
      "0": {
       "affected_scopes": 411,
-      "fn": 12,
+      "fn": 13,
       "fp": 89,
       "missed": [
        "IQR",
@@ -10256,21 +10532,21 @@
        "development_effort",
        "development_risk",
        "held_out_setting",
+       "image_file",
        "judged_new",
        "not_judged",
        "stage_x_um",
-       "stage_y_um",
-       "sustained_apparent"
+       "stage_y_um"
       ],
-      "precision": 0.486,
-      "predicted_in_universe": 173,
-      "predicted_outputs": 377,
-      "recall": 0.875,
-      "tp": 84
+      "precision": 0.483,
+      "predicted_in_universe": 172,
+      "predicted_outputs": 367,
+      "recall": 0.865,
+      "tp": 83
      },
      "1": {
       "affected_scopes": 891,
-      "fn": 12,
+      "fn": 13,
       "fp": 94,
       "missed": [
        "IQR",
@@ -10280,21 +10556,21 @@
        "development_effort",
        "development_risk",
        "held_out_setting",
+       "image_file",
        "judged_new",
        "not_judged",
        "stage_x_um",
-       "stage_y_um",
-       "sustained_apparent"
+       "stage_y_um"
       ],
-      "precision": 0.472,
-      "predicted_in_universe": 178,
-      "predicted_outputs": 422,
-      "recall": 0.875,
-      "tp": 84
+      "precision": 0.469,
+      "predicted_in_universe": 177,
+      "predicted_outputs": 412,
+      "recall": 0.865,
+      "tp": 83
      },
      "2": {
       "affected_scopes": 1259,
-      "fn": 12,
+      "fn": 13,
       "fp": 95,
       "missed": [
        "IQR",
@@ -10304,21 +10580,21 @@
        "development_effort",
        "development_risk",
        "held_out_setting",
+       "image_file",
        "judged_new",
        "not_judged",
        "stage_x_um",
-       "stage_y_um",
-       "sustained_apparent"
+       "stage_y_um"
       ],
-      "precision": 0.469,
-      "predicted_in_universe": 179,
-      "predicted_outputs": 442,
-      "recall": 0.875,
-      "tp": 84
+      "precision": 0.466,
+      "predicted_in_universe": 178,
+      "predicted_outputs": 432,
+      "recall": 0.865,
+      "tp": 83
      },
      "3": {
       "affected_scopes": 1505,
-      "fn": 12,
+      "fn": 13,
       "fp": 95,
       "missed": [
        "IQR",
@@ -10328,21 +10604,21 @@
        "development_effort",
        "development_risk",
        "held_out_setting",
+       "image_file",
        "judged_new",
        "not_judged",
        "stage_x_um",
-       "stage_y_um",
-       "sustained_apparent"
+       "stage_y_um"
       ],
-      "precision": 0.469,
-      "predicted_in_universe": 179,
-      "predicted_outputs": 467,
-      "recall": 0.875,
-      "tp": 84
+      "precision": 0.466,
+      "predicted_in_universe": 178,
+      "predicted_outputs": 457,
+      "recall": 0.865,
+      "tp": 83
      },
      "all": {
       "affected_scopes": 1600,
-      "fn": 12,
+      "fn": 13,
       "fp": 101,
       "missed": [
        "IQR",
@@ -10352,26 +10628,26 @@
        "development_effort",
        "development_risk",
        "held_out_setting",
+       "image_file",
        "judged_new",
        "not_judged",
        "stage_x_um",
-       "stage_y_um",
-       "sustained_apparent"
+       "stage_y_um"
       ],
-      "precision": 0.454,
-      "predicted_in_universe": 185,
-      "predicted_outputs": 477,
-      "recall": 0.875,
-      "tp": 84
+      "precision": 0.451,
+      "predicted_in_universe": 184,
+      "predicted_outputs": 467,
+      "recall": 0.865,
+      "tp": 83
      }
     },
     "head": "ddb56a1734",
     "localization": {
      "changed": 381,
-     "found": 272,
-     "producers": 114,
-     "reach": 1014,
-     "recall": 0.714
+     "found": 263,
+     "producers": 96,
+     "reach": 989,
+     "recall": 0.69
     },
     "pr": 51,
     "truth_changed": 96,
@@ -10406,6 +10682,200 @@
     ],
     "universe": 206
    }
-  ]
+  ],
+  "sensitivity": {
+   "doc_modules_kept (--doc-modules '')": {
+    "0": {
+     "fn": 2514,
+     "fp": 897,
+     "precision_macro": 0.497,
+     "precision_micro": 0.383,
+     "prs_with_any_hit": 29,
+     "prs_with_full_recall": 9,
+     "recall_macro": 0.374,
+     "recall_micro": 0.181,
+     "tp": 557
+    },
+    "1": {
+     "fn": 2431,
+     "fp": 1042,
+     "precision_macro": 0.5,
+     "precision_micro": 0.38,
+     "prs_with_any_hit": 34,
+     "prs_with_full_recall": 10,
+     "recall_macro": 0.416,
+     "recall_micro": 0.208,
+     "tp": 640
+    },
+    "2": {
+     "fn": 2391,
+     "fp": 1142,
+     "precision_macro": 0.502,
+     "precision_micro": 0.373,
+     "prs_with_any_hit": 36,
+     "prs_with_full_recall": 10,
+     "recall_macro": 0.45,
+     "recall_micro": 0.221,
+     "tp": 680
+    },
+    "3": {
+     "fn": 2390,
+     "fp": 1187,
+     "precision_macro": 0.512,
+     "precision_micro": 0.365,
+     "prs_with_any_hit": 37,
+     "prs_with_full_recall": 10,
+     "recall_macro": 0.452,
+     "recall_micro": 0.222,
+     "tp": 681
+    },
+    "all": {
+     "fn": 2384,
+     "fp": 1204,
+     "precision_macro": 0.532,
+     "precision_micro": 0.363,
+     "prs_with_any_hit": 39,
+     "prs_with_full_recall": 10,
+     "recall_macro": 0.461,
+     "recall_micro": 0.224,
+     "tp": 687
+    },
+    "localization": {
+     "changed": 7689,
+     "found": 1699,
+     "prs": 100,
+     "prs_with_a_changed_scope_found": 39,
+     "recall_micro": 0.221
+    }
+   },
+   "first_version_rules (glossaries kept, constant keys by name suffix)": {
+    "0": {
+     "fn": 2467,
+     "fp": 1010,
+     "precision_macro": 0.548,
+     "precision_micro": 0.374,
+     "prs_with_any_hit": 34,
+     "prs_with_full_recall": 10,
+     "recall_macro": 0.401,
+     "recall_micro": 0.197,
+     "tp": 604
+    },
+    "1": {
+     "fn": 2279,
+     "fp": 1525,
+     "precision_macro": 0.549,
+     "precision_micro": 0.342,
+     "prs_with_any_hit": 39,
+     "prs_with_full_recall": 11,
+     "recall_macro": 0.457,
+     "recall_micro": 0.258,
+     "tp": 792
+    },
+    "2": {
+     "fn": 2258,
+     "fp": 1616,
+     "precision_macro": 0.54,
+     "precision_micro": 0.335,
+     "prs_with_any_hit": 40,
+     "prs_with_full_recall": 11,
+     "recall_macro": 0.486,
+     "recall_micro": 0.265,
+     "tp": 813
+    },
+    "3": {
+     "fn": 2257,
+     "fp": 1660,
+     "precision_macro": 0.549,
+     "precision_micro": 0.329,
+     "prs_with_any_hit": 41,
+     "prs_with_full_recall": 11,
+     "recall_macro": 0.488,
+     "recall_micro": 0.265,
+     "tp": 814
+    },
+    "all": {
+     "fn": 2253,
+     "fp": 1673,
+     "precision_macro": 0.556,
+     "precision_micro": 0.328,
+     "prs_with_any_hit": 42,
+     "prs_with_full_recall": 11,
+     "recall_macro": 0.496,
+     "recall_micro": 0.266,
+     "tp": 818
+    },
+    "localization": {
+     "changed": 7689,
+     "found": 2310,
+     "prs": 100,
+     "prs_with_a_changed_scope_found": 42,
+     "recall_micro": 0.3
+    }
+   },
+   "truth_with_golden_json (--truth registers,csv,json)": {
+    "0": {
+     "fn": 4051,
+     "fp": 585,
+     "precision_macro": 0.555,
+     "precision_micro": 0.442,
+     "prs_with_any_hit": 42,
+     "prs_with_full_recall": 5,
+     "recall_macro": 0.171,
+     "recall_micro": 0.103,
+     "tp": 464
+    },
+    "1": {
+     "fn": 3909,
+     "fp": 787,
+     "precision_macro": 0.524,
+     "precision_micro": 0.435,
+     "prs_with_any_hit": 50,
+     "prs_with_full_recall": 6,
+     "recall_macro": 0.207,
+     "recall_micro": 0.134,
+     "tp": 606
+    },
+    "2": {
+     "fn": 3835,
+     "fp": 923,
+     "precision_macro": 0.514,
+     "precision_micro": 0.424,
+     "prs_with_any_hit": 55,
+     "prs_with_full_recall": 7,
+     "recall_macro": 0.242,
+     "recall_micro": 0.151,
+     "tp": 680
+    },
+    "3": {
+     "fn": 3805,
+     "fp": 987,
+     "precision_macro": 0.514,
+     "precision_micro": 0.418,
+     "prs_with_any_hit": 56,
+     "prs_with_full_recall": 7,
+     "recall_macro": 0.247,
+     "recall_micro": 0.157,
+     "tp": 710
+    },
+    "all": {
+     "fn": 3787,
+     "fp": 1024,
+     "precision_macro": 0.528,
+     "precision_micro": 0.416,
+     "prs_with_any_hit": 61,
+     "prs_with_full_recall": 7,
+     "recall_macro": 0.254,
+     "recall_micro": 0.161,
+     "tp": 728
+    },
+    "localization": {
+     "changed": 7468,
+     "found": 2629,
+     "prs": 99,
+     "prs_with_a_changed_scope_found": 61,
+     "recall_micro": 0.352
+    }
+   }
+  }
  }
 }

@@ -2,24 +2,24 @@
 
 | Brick | Revision | Files | Functions + methods | Classes | Scopes in the package | Edges inside | Cross-brick edges out | Unresolved share | Keys | Codes | Files written |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| morphobricks-preprocessing | `e1d9b45a6349` | 1089 | 14656 | 765 | 7905 | 44311 | 573 | 34% | 785 | 297 | 15 |
-| morphobricks-normalization | `906edc790563` | 132 | 1882 | 63 | 688 | 4974 | 0 | 31% | 93 | 7 | 0 |
-| CellPatcher | `6e60b9771bb5` | 227 | 3064 | 101 | 888 | 7720 | 575 | 30% | 156 | 24 | 5 |
-| MorphoEmbed | `8cd5c5d717ba` | 135 | 1504 | 61 | 698 | 4174 | 128 | 28% | 381 | 4 | 7 |
-| MorphoObjects | `f3131149e4f7` | 109 | 1223 | 68 | 506 | 3112 | 276 | 31% | 166 | 1 | 6 |
-| MorphoRelate | `ce2eeba3e7fa` | 489 | 5908 | 227 | 2034 | 16718 | 447 | 27% | 370 | 8 | 3 |
-| MorphoFeature | `b9d775f85ea7` | 342 | 4158 | 269 | 1808 | 12475 | 534 | 28% | 420 | 21 | 29 |
-| fiberfeatures | `eb402bc986e9` | 271 | 3754 | 98 | 1674 | 10818 | 889 | 23% | 737 | 34 | 8 |
-| MorphoCoverage | `96270f0d6a2f` | 631 | 8868 | 338 | 5157 | 25145 | 4 | 30% | 1179 | 18 | 34 |
+| fiberfeatures | `eb402bc986e9` | 271 | 3754 | 98 | 1674 | 10818 | 889 | 23% | 698 | 29 | 8 |
+| morphobricks-preprocessing | `57533f2d4062` | 1093 | 14691 | 766 | 7930 | 44437 | 577 | 34% | 746 | 290 | 15 |
+| morphobricks-normalization | `906edc790563` | 132 | 1882 | 63 | 688 | 4974 | 0 | 31% | 84 | 7 | 0 |
+| CellPatcher | `3268069898c4` | 227 | 3064 | 101 | 888 | 7720 | 575 | 30% | 152 | 21 | 5 |
+| MorphoEmbed | `8cd5c5d717ba` | 135 | 1504 | 61 | 698 | 4174 | 128 | 28% | 370 | 4 | 7 |
+| MorphoObjects | `f3131149e4f7` | 109 | 1223 | 68 | 506 | 3112 | 276 | 31% | 159 | 1 | 6 |
+| MorphoRelate | `ce2eeba3e7fa` | 489 | 5908 | 227 | 2034 | 16718 | 447 | 27% | 343 | 0 | 3 |
+| MorphoFeature | `b9d775f85ea7` | 342 | 4158 | 269 | 1808 | 12475 | 534 | 28% | 376 | 13 | 29 |
+| MorphoCoverage | `96270f0d6a2f` | 631 | 8868 | 338 | 5157 | 25145 | 4 | 30% | 1152 | 11 | 34 |
 
-## Cross-brick edges (3426)
+## Cross-brick edges (3430)
 
 An edge from a scope of the importing brick to a scope of the home brick it reads.
 
 | Importer | Home | Edges |
 |---|---|---|
 | fiberfeatures | morphobricks-preprocessing | 679 |
-| morphobricks-preprocessing | morphobricks-normalization | 560 |
+| morphobricks-preprocessing | morphobricks-normalization | 564 |
 | CellPatcher | morphobricks-preprocessing | 461 |
 | MorphoRelate | morphobricks-preprocessing | 390 |
 | MorphoFeature | morphobricks-preprocessing | 337 |
@@ -79,8 +79,8 @@ By the importer's folder:
 | fiberfeatures | tools | 18 |
 | fiberfeatures | notebooks | 10 |
 | fiberfeatures | docs | 8 |
-| morphobricks-preprocessing | src | 304 |
-| morphobricks-preprocessing | tests | 265 |
+| morphobricks-preprocessing | src | 306 |
+| morphobricks-preprocessing | tests | 267 |
 | morphobricks-preprocessing | tools | 4 |
 
 Most-read scopes across bricks (top 15):
@@ -109,12 +109,12 @@ Most-read scopes across bricks (top 15):
 
 | Brick | internal | cross-brick | external | local | weak, method exists | weak, no such method | unknown |
 |---|---|---|---|---|---|---|---|
-| morphobricks-preprocessing | 44526 | 577 | 48374 | 58555 | 22192 | 19120 | 1411 |
+| fiberfeatures | 10973 | 892 | 18161 | 18626 | 3162 | 3831 | 318 |
+| morphobricks-preprocessing | 44653 | 581 | 48452 | 58617 | 22215 | 19138 | 1414 |
 | morphobricks-normalization | 5047 | 0 | 9377 | 8343 | 2199 | 2185 | 113 |
 | CellPatcher | 7759 | 576 | 11971 | 12793 | 3452 | 4001 | 112 |
 | MorphoEmbed | 4404 | 128 | 7737 | 6946 | 1663 | 2189 | 73 |
 | MorphoObjects | 3183 | 277 | 6652 | 5845 | 1445 | 1531 | 91 |
 | MorphoRelate | 17117 | 450 | 30284 | 26078 | 5926 | 5676 | 434 |
 | MorphoFeature | 12581 | 540 | 20057 | 17994 | 5004 | 4286 | 206 |
-| fiberfeatures | 10973 | 892 | 18161 | 18626 | 3162 | 3831 | 318 |
 | MorphoCoverage | 25549 | 4 | 38931 | 45802 | 10031 | 9950 | 1011 |

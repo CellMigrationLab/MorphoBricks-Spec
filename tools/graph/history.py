@@ -34,7 +34,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from .build import build
+from .build import DOC_MODULES, build
 from .facts import FactCache
 from .impact import affected, affected_outputs, changed_scopes, producers_closure
 from .trees import GitTree
@@ -56,7 +56,11 @@ def show(repo: Path, rev: str, path: str) -> bytes | None:
     return done.stdout if done.returncode == 0 else None
 
 
-def merged_prs(repo: Path, branch: str = "main", limit: int = 200) -> list[dict]:
+DEFAULT_BRANCH = "origin/main"
+"""The remote's ``main``: a local ``main`` may be stale or missing in a fresh clone."""
+
+
+def merged_prs(repo: Path, branch: str = DEFAULT_BRANCH, limit: int = 200) -> list[dict]:
     """First-parent merge commits of ``branch``, newest first."""
     out = []
     for line in git(repo, "log", "--first-parent", f"-{limit}", "--format=%H %P\t%s", branch).splitlines():
@@ -221,12 +225,18 @@ def _ratio(a: int, b: int) -> float | None:
 
 
 def validate_pr(repo: Path, pr: dict, cache: FactCache, name: str | None = None,
-                kinds=DEFAULT_TRUTH) -> dict:
+                kinds=DEFAULT_TRUTH, doc_modules=DOC_MODULES) -> dict:
     t = truth(repo, pr["base"], pr["head"], kinds)
-    base_tree, head_tree = GitTree(repo, pr["base"], name), GitTree(repo, pr["head"], name)
-    base_g, head_g = build([base_tree], cache), build([head_tree], cache)
-    base_tree.close()
-    head_tree.close()
+    base_tree = GitTree(repo, pr["base"], name)
+    try:
+        head_tree = GitTree(repo, pr["head"], name)
+        try:
+            base_g = build([base_tree], cache, doc_modules)
+            head_g = build([head_tree], cache, doc_modules)
+        finally:
+            head_tree.close()
+    finally:
+        base_tree.close()
     brick = head_tree.name
     changes = changed_scopes(base_g, head_g, brick)
     # the register's record is the record of the change, not code that makes it: it seeds nothing
@@ -287,10 +297,10 @@ def _count(values) -> dict[str, int]:
     return out
 
 
-def candidates(repo: Path, limit: int = 200) -> list[dict]:
+def candidates(repo: Path, limit: int = 200, branch: str = DEFAULT_BRANCH) -> list[dict]:
     """Merged pull requests that changed a ``src/`` Python file and recorded a changed output."""
     out = []
-    for pr in merged_prs(repo, limit=limit):
+    for pr in merged_prs(repo, branch, limit):
         names = git(repo, "diff", "--name-only", pr["base"], pr["head"]).splitlines()
         if not any(n.startswith("src/") and n.endswith(".py") for n in names):
             continue

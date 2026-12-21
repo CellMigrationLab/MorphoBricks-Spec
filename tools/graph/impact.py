@@ -19,10 +19,14 @@ FOLLOW = ("call", "load", "init")
 
 
 def changed_scopes(base: Graph, head: Graph, brick: str, areas=("src",)) -> dict[str, str]:
-    """Scope id -> why it counts as changed (``modified``, ``added``, ``removed``, ``data file X``)."""
+    """Scope id -> why it counts as changed (``modified``, ``added``, ``removed``, ``data file X``).
+
+    Constants of documentation modules (``Graph.is_doc``: glossaries, catalogues) are left out: they
+    describe outputs, they do not compute them.
+    """
     out: dict[str, str] = {}
     for nid, node in head.nodes.items():
-        if node.brick != brick or node.area not in areas:
+        if node.brick != brick or node.area not in areas or head.is_doc(nid):
             continue
         old = base.nodes.get(nid)
         if old is None:
@@ -30,7 +34,7 @@ def changed_scopes(base: Graph, head: Graph, brick: str, areas=("src",)) -> dict
         elif old.hash != node.hash:
             out[nid] = "modified"
     for nid, node in base.nodes.items():
-        if node.brick == brick and node.area in areas and nid not in head.nodes:
+        if node.brick == brick and node.area in areas and nid not in head.nodes and not base.is_doc(nid):
             out[nid] = "removed"
     old_data = base.data_files.get(brick, {})
     new_data = head.data_files.get(brick, {})
@@ -40,7 +44,7 @@ def changed_scopes(base: Graph, head: Graph, brick: str, areas=("src",)) -> dict
             continue
         name = PurePosixPath(rel).name
         for nid, node in head.nodes.items():
-            if node.brick == brick and node.area in areas and any(
+            if node.brick == brick and node.area in areas and not head.is_doc(nid) and any(
                     f == name or f.endswith("/" + name) for f in node.files + node.strings):
                 out.setdefault(nid, f"data file {rel}")
     return out

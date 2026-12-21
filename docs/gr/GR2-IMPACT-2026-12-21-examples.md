@@ -71,7 +71,7 @@ Changed scopes: 22; scopes that reach them: 2067 (CellPatcher: 73, MorphoCoverag
 
 # Impact of `8e9ba0cfc418`..`eaa3e081b413` in morphobricks-normalization
 
-Changed scopes: 30; scopes that reach them: 5997 (CellPatcher: 808, MorphoCoverage: 2, MorphoEmbed: 84, MorphoFeature: 560, MorphoObjects: 97, MorphoRelate: 961, fiberfeatures: 659, morphobricks-normalization: 102, morphobricks-preprocessing: 2724); outputs affected: 398.
+Changed scopes: 30; scopes that reach them: 5997 (CellPatcher: 808, MorphoCoverage: 2, MorphoEmbed: 84, MorphoFeature: 560, MorphoObjects: 97, MorphoRelate: 961, fiberfeatures: 659, morphobricks-normalization: 102, morphobricks-preprocessing: 2724); outputs affected: 359.
 
 ## Changed
 
@@ -112,32 +112,25 @@ Changed scopes: 30; scopes that reach them: 5997 (CellPatcher: 808, MorphoCovera
 |---|---|---|---|
 | `code:info` | morphobricks-normalization | 0 | `morphobricks_normalization.check_texts:few_repeats`, `morphobricks_normalization.check_texts:unmeasured_repeats` |
 | `code:warning` | morphobricks-normalization | 0 | `morphobricks_normalization.check_texts:repeat_shift`, `morphobricks_normalization.checks:_outlier` |
-| `key:library_version` | morphobricks-normalization, morphobricks-preprocessing | 0 | `morphobricks_normalization.intensity_settings:IntensityCheckSettings.to_dict`, `morphobricks_normalization.intensity_settings:IntensityCheckSettings.from_dict`, `morphobricks_preprocessing.manifest_closed:normalization_misfit` |
-| `key:min_images` | morphobricks-normalization, morphobricks-preprocessing | 0 | `morphobricks_normalization.intensity_settings:IntensityCheckSettings.to_dict`, `morphobricks_normalization.intensity_settings:IntensityCheckSettings.from_dict`, `morphobricks_preprocessing.manifest_closed:normalization_misfit` |
-| `key:outlier_limit` | morphobricks-normalization, morphobricks-preprocessing | 0 | `morphobricks_normalization.intensity_settings:IntensityCheckSettings.to_dict`, `morphobricks_normalization.intensity_settings:IntensityCheckSettings.from_dict`, `morphobricks_preprocessing.manifest_closed:normalization_misfit` |
-| `key:repeat_fold_limit` | morphobricks-normalization, morphobricks-preprocessing | 0 | `morphobricks_normalization.intensity_settings:IntensityCheckSettings.to_dict`, `morphobricks_normalization.intensity_settings:IntensityCheckSettings.from_dict`, `morphobricks_preprocessing.manifest_closed:normalization_misfit` |
-| `key:saturation_limit` | morphobricks-normalization, morphobricks-preprocessing | 0 | `morphobricks_normalization.intensity_settings:IntensityCheckSettings.to_dict`, `morphobricks_normalization.intensity_settings:IntensityCheckSettings.from_dict`, `morphobricks_preprocessing.manifest_closed:normalization_misfit` |
+| `key:library_version` | morphobricks-normalization | 0 | `morphobricks_normalization.intensity_settings:IntensityCheckSettings.to_dict` |
+| `key:min_images` | morphobricks-normalization, morphobricks-preprocessing | 0 | `morphobricks_normalization.intensity_settings:IntensityCheckSettings.to_dict`, `morphobricks_preprocessing.notebook_prefill:_Prefill._observe_intent` |
+| `key:outlier_limit` | morphobricks-normalization, morphobricks-preprocessing | 0 | `morphobricks_normalization.intensity_settings:IntensityCheckSettings.to_dict`, `morphobricks_preprocessing.notebook_prefill:_Prefill._observe_intent` |
+| `key:repeat_fold_limit` | morphobricks-normalization, morphobricks-preprocessing | 0 | `morphobricks_normalization.intensity_settings:IntensityCheckSettings.to_dict`, `morphobricks_preprocessing.notebook_prefill:_Prefill._observe_intent` |
+| `key:saturation_limit` | morphobricks-normalization, morphobricks-preprocessing | 0 | `morphobricks_normalization.intensity_settings:IntensityCheckSettings.to_dict`, `morphobricks_preprocessing.notebook_prefill:_Prefill._observe_intent` |
 | `key:axes` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict`, `morphobricks_preprocessing.he_tissue_mask:_planned`, `morphobricks_preprocessing.he_tissue_route:_tiled_mask` |
 | `key:axis_mapping` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict` |
 | `key:bin_count` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict`, `morphobricks_preprocessing.settings:run_arguments`, `morphobricks_preprocessing.notebook_run_settings:_RunSettingsFile._widget_settings` |
-| `key:biological_repeat` | fiberfeatures, morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict`, `fiberfeatures.run_reading:_fov_rows`, `fiberfeatures.run_reading:build_metadata_from_run` |
 | `key:calibration_sha256` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict` |
-| `key:central_bins` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest_closed:normalization_misfit` |
-| `key:central_percentiles` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest_closed:normalization_misfit` |
-| `key:channel` | CellPatcher, fiberfeatures, morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest_closed:normalization_misfit`, `fiberfeatures.run_reading:_fov_rows`, `fiberfeatures.run_reading:build_metadata_from_run` |
 | `key:channel_identity` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict` |
 | `key:channels_from_rgb_samples` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict` |
 | `key:checks` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict` |
-| `key:condition` | fiberfeatures, morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict`, `fiberfeatures.batch:analyze_metadata`, `fiberfeatures.run_reading:_fov_rows` |
 | `key:conversion_record_sha256` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict` |
 | `key:dtype` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict`, `morphobricks_preprocessing.he_tissue_mask:_planned`, `morphobricks_preprocessing.he_tissue_route:_tiled_mask` |
 | `key:exclude` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict`, `morphobricks_preprocessing.notebook_prefill:_Prefill._observe_intent`, `morphobricks_preprocessing.notebook_prefill:_Prefill._show_inputs` |
 | `key:experiment_design_sha256` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict` |
 | `key:experiment_root` | CellPatcher, MorphoFeature, MorphoRelate, fiberfeatures, morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict`, `fiberfeatures.entry:_plan`, `morphorelate.entry:_record` |
 | `key:files` | MorphoRelate, morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict`, `morphorelate.io.outputs:_stage` |
-| `key:folder` | MorphoFeature, morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict`, `morphofeature.run_config:run_fovs` |
 | `key:histogram` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict`, `morphobricks_preprocessing.manifest_closed:normalization_misfit` |
-| `key:histogram_range` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest_closed:normalization_misfit`, `morphobricks_preprocessing.notebook_prefill:_Prefill._observe_intent`, `morphobricks_preprocessing.notebook_prefill:_Prefill._recommended_ticked` |
 | `key:histogram_settings` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.settings:run_arguments` |
 | `key:histogram_table_content_sha256` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict` |
 | `key:histogram_table_sha256` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict` |
@@ -148,27 +141,34 @@ Changed scopes: 30; scopes that reach them: 5997 (CellPatcher: 808, MorphoCovera
 | `key:manifest_version` | CellPatcher, morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict`, `cellpatcher.normalization:normalization_inputs`, `morphobricks_preprocessing.testing_folder_states:derive_state` |
 | `key:masks` | MorphoFeature, MorphoRelate, fiberfeatures, morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict`, `fiberfeatures.optimize:optimize_parameters`, `fiberfeatures.windowed_run:analyze_run_in_windows` |
 | `key:memory_limit` | MorphoFeature, morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict`, `morphobricks_preprocessing.settings:run_arguments`, `morphobricks_preprocessing.notebook_prefill:_Prefill._observe_intent` |
-| `key:min_central_bins` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest_closed:normalization_misfit`, `morphobricks_preprocessing.notebook_prefill:_Prefill._recommended_ticked` |
 | `key:missing_as_singleton` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict` |
 | `key:mode` | CellPatcher, morphobricks-preprocessing | 1 | `morphobricks_preprocessing.settings:run_arguments`, `morphobricks_preprocessing.dataset_run:preprocess_dataset`, `morphobricks_preprocessing.notebook_run_settings:_RunSettingsFile._widget_settings` |
 | `key:narrow_histogram_ranges` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict`, `morphobricks_preprocessing.manifest_closed:normalization_misfit` |
-| `key:outside_robust_count` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest_closed:normalization_misfit` |
-| `key:plane_id` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest_closed:normalization_misfit` |
-| `key:relative_path` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest_closed:normalization_misfit` |
-| `key:robust_central_bins` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest_closed:normalization_misfit` |
-| `key:robust_limits` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest_closed:normalization_misfit` |
-| `key:robust_quantiles` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest_closed:normalization_misfit`, `morphobricks_preprocessing.run_request:_check_effective`, `morphobricks_preprocessing.cli_run:_run_request` |
+| `key:robust_quantiles` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.run_request:_check_effective`, `morphobricks_preprocessing.cli_run:_run_request`, `morphobricks_preprocessing.notebook_prefill:_Prefill._observe_intent` |
 | `key:roles` | MorphoRelate, morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict`, `morphorelate.io.outputs:feature_manifest` |
 | `key:schema_version` | CellPatcher, MorphoRelate, morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict`, `cellpatcher.normalization:normalization_inputs`, `morphorelate.io.outputs:feature_manifest` |
 | `key:settings` | MorphoEmbed, MorphoFeature, morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict`, `morphoembed.entry_fits:_extent`, `morphobricks_preprocessing.cli:_STANDALONE` |
 | `key:small_copies` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict` |
 | `key:statistics_artifacts` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict` |
-| `key:technical_repeat` | CellPatcher, fiberfeatures, morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict`, `fiberfeatures.run_reading:_fov_rows`, `fiberfeatures.run_reading:build_metadata_from_run` |
 | `key:verify_content` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict`, `morphobricks_preprocessing.notebook_prefill:_Prefill._observe_intent`, `morphobricks_preprocessing.notebook_prefill:_Prefill._show_inputs` |
 | `key:versions` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict` |
 | `key:written_at` | MorphoRelate, morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict`, `morphorelate.io.outputs:run_record` |
 | `key:z_handling` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict` |
 | `code:normalization_does_not_fit` | morphobricks-preprocessing | 2 | `morphobricks_preprocessing.run.reuse:_normalization_issues` |
 | `file:experiment_design.csv` | MorphoFeature, morphobricks-preprocessing | 2 | `morphobricks_preprocessing.run.outputs:write_generation`, `morphofeature.notebook_handoff:open_handoff` |
+| `file:image_qc.csv` | morphobricks-preprocessing | 2 | `morphobricks_preprocessing.run.outputs:write_generation` |
+| `file:plane_histograms.parquet` | morphobricks-preprocessing | 2 | `morphobricks_preprocessing.run.outputs:write_generation` |
+| `file:run_manifest.json` | MorphoFeature, morphobricks-preprocessing | 2 | `morphobricks_preprocessing.run.outputs:write_generation`, `morphobricks_preprocessing.testing_folder_states:derive_state`, `morphofeature.notebook_handoff:open_handoff` |
+| `key:check` | morphobricks-preprocessing | 2 | `morphobricks_preprocessing.report_page_actions:actions`, `morphobricks_preprocessing.cli:main` |
+| `key:common` | CellPatcher, morphobricks-preprocessing | 2 | `morphobricks_preprocessing.cli_run:_run_request`, `morphobricks_preprocessing.notebook_run_settings:_RunSettingsFile._run_request`, `cellpatcher.notebook_entry:entry_card.run` |
+| `key:histogram_range` | morphobricks-preprocessing | 2 | `morphobricks_preprocessing.notebook_prefill:_Prefill._observe_intent` |
+| `key:know` | morphobricks-preprocessing | 2 | `morphobricks_preprocessing.report_page_actions:actions` |
+| `key:look` | morphobricks-preprocessing | 2 | `morphobricks_preprocessing.report_page_actions:actions` |
+| `key:problem` | CellPatcher, morphobricks-preprocessing | 2 | `morphobricks_preprocessing.report_page_actions:actions`, `cellpatcher.normalization:group_parameters` |
+| `key:scan` | morphobricks-preprocessing | 2 | `morphobricks_preprocessing.report_page_source:_in_parts.reader` |
+| `code:SCALES_MIXED_PIXEL_SIZES` | fiberfeatures | 3 | `fiberfeatures.run_scales:_spacing` |
+| `code:SCALES_OVER_MEMORY` | fiberfeatures | 3 | `fiberfeatures.run_scales:_refuse_over_memory` |
+| `code:The run was not opened with RunInputs.open, so the SHA-256 of the manifest it was read from is unknown: open the run with RunInputs.open. Nothing is segmented or recorded against a run manifest that is not known.` | morphobricks-preprocessing | 3 | `morphobricks_preprocessing.segmentation_cellpose_run:pinned_manifest` |
+| `code:The run was published again since it was opened (its run_manifest.json changed): press Open the run again. Nothing is segmented or recorded against a run other than the one opened.` | morphobricks-preprocessing | 3 | `morphobricks_preprocessing.segmentation_cellpose_run:check_manifest` |
 
-(338 more in the JSON.)
+(299 more in the JSON.)

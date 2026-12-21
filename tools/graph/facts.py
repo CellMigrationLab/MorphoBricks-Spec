@@ -29,7 +29,7 @@ import json
 import re
 from pathlib import Path
 
-FACTS_VERSION = 8
+FACTS_VERSION = 9
 """Bump when the facts change shape or meaning: the cache keys include it."""
 
 KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{1,80}$")
@@ -174,6 +174,7 @@ class _ScopeReader(ast.NodeVisitor):
         self.writes = False
         self.types: dict[str, str] = {}  # local name -> dotted class (``x = K(...)``, ``x: K``)
         self.code_refs: set[str] = set()  # names passed as a code (``warning(LINK_OUTSIDE, ...)``)
+        self.key_refs: set[str] = set()  # constants written as a header (``columns=``, ``fieldnames=``)
         self._parent: dict[ast.AST, ast.AST] = {}
         for node in ast.walk(root):
             for child in ast.iter_child_nodes(node):
@@ -320,12 +321,20 @@ class _ScopeReader(ast.NodeVisitor):
                 s = _string_of(node.args[1])
                 if s and _key_ok(s):
                     self.keys.add(s)
-            for kw in node.keywords:
-                if kw.arg in ("columns", "fieldnames") and isinstance(kw.value, ast.List | ast.Tuple):
-                    for elt in kw.value.elts:
+            header_values = [kw.value for kw in node.keywords if kw.arg in ("columns", "fieldnames")]
+            if last in ("writerow", "reindex") and node.args:
+                header_values.append(node.args[0])
+            for value in header_values:
+                if isinstance(value, ast.List | ast.Tuple):
+                    for elt in value.elts:
                         s = _string_of(elt)
                         if s and _key_ok(s):
                             self.keys.add(s)
+                # a constant written as a header (``columns=list(TABLE_COLUMNS)``) lists keys written
+                for sub in ast.walk(value):
+                    name = _dotted(sub) if isinstance(sub, ast.Name | ast.Attribute) else None
+                    if name and name.rsplit(".", 1)[-1].isupper():
+                        self.key_refs.add(name)
         else:
             self.visit(node.func)
         for a in node.args:
@@ -413,6 +422,7 @@ def _scope_record(qual: str, kind: str, node: ast.AST, reader: _ScopeReader, h: 
         "keys": sorted(reader.keys),
         "codes": sorted(reader.codes),
         "code_refs": sorted(reader.code_refs),
+        "key_refs": sorted(reader.key_refs),
         "files": sorted(reader.files),
         "writes": reader.writes,
     }
@@ -493,15 +503,8 @@ def file_facts(source: str, module: str, is_package: bool = False) -> dict:
     scopes.append(_scope_record("<module>", "module", tree, reader,
                                 hashlib.sha1(ast.dump(body, include_attributes=False).encode())
                                 .hexdigest()[:16]))
-    exports = None
-    for stmt in tree.body:
-        if isinstance(stmt, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "__all__"
-                                                for t in stmt.targets):
-            if isinstance(stmt.value, ast.List | ast.Tuple):
-                exports = [e.value for e in stmt.value.elts if isinstance(e, ast.Constant)]
     return {"version": FACTS_VERSION, "scopes": scopes, "imports": imports, "defs": defs,
-            "classes": classes, "all": exports,
-            "getattr": "__getattr__" in defs}
+            "classes": classes}
 
 
 def _direct_parent_def(root: ast.AST, target: ast.AST) -> bool:

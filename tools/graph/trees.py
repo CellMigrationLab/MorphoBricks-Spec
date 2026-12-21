@@ -9,8 +9,10 @@ from public_imports import SKIP_DIRS  # GR1: the same folders are never read
 
 from .facts import blob_id
 
+READ_SUFFIXES = (".py", ".ipynb")
 MAX_HASHED_BYTES = 5_000_000
-"""A larger working-tree file (an image, a model) is identified by its size, not read."""
+"""A larger working-tree data file (an image, a model) is identified by its size, not read;
+``.py`` and ``.ipynb`` files are always hashed, whatever their size."""
 
 
 def _skipped(path: str) -> bool:
@@ -35,7 +37,10 @@ class WorkTree:
             if rel.startswith(".git/") or _skipped(rel):
                 continue
             size = path.stat().st_size
-            out[rel] = blob_id(path.read_bytes()) if size <= MAX_HASHED_BYTES else f"size:{size}"
+            if rel.endswith(READ_SUFFIXES) or size <= MAX_HASHED_BYTES:  # code is always hashed
+                out[rel] = blob_id(path.read_bytes())
+            else:
+                out[rel] = f"size:{size}"
         return out
 
     def read(self, rel: str, blob: str = "") -> bytes:
@@ -49,7 +54,9 @@ class GitTree:
     """The files of one revision of a git repository (``git ls-tree``; blobs read by id).
 
     In a partial (blob-less) clone the blobs that are needed and missing are fetched in batches
-    first, instead of one lazy fetch per file.
+    first, instead of one lazy fetch per file. **This writes to the brick's own ``.git``**: the
+    fetched blobs are stored in its object database (``git fetch origin <blob ids>``, no ref and no
+    working-tree file changes), exactly as git's own lazy fetch would.
     """
 
     def __init__(self, repo: Path, rev: str, name: str | None = None) -> None:

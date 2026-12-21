@@ -1,8 +1,10 @@
 """GR2: the call graph of the bricks, the outputs each function writes, and what a change affects.
 
 Standard library only; it reads checkouts and git history and never imports or runs a brick.
-Facts are cached per file by git blob id (``--cache``; default ``~/.cache/morphobricks-graph``), so
-a second run, or a run on a nearby revision, re-reads only the files that changed.
+Facts are cached per file by git blob id. With ``--cache FOLDER`` the cache is kept on disk, so a
+second run, or a run on a nearby revision, re-reads only the files that changed; without it nothing
+is written outside the reports asked for. Reading a revision of a blob-less clone fetches its
+missing blobs into that brick's own ``.git`` (as git's lazy fetch would; no ref or file changes).
 
 Commands::
 
@@ -13,7 +15,8 @@ Commands::
     python tools/impact_graph.py impact BRICK_DIR --base REV [--head REV] [--with BRICK_DIR ...] [--depth N]
 
     # validation on merged pull requests that recorded a changed output
-    python tools/impact_graph.py validate BRICK_DIR [...] [--per-brick N] [--prs BRICK:PR,...] [--markdown F] [--json F]
+    python tools/impact_graph.py validate BRICK_DIR [...] [--branch origin/main] [--per-brick N] [--prs BRICK:PR,...]
+        [--markdown F] [--json F]
 
 Report-only (exit 0, or 2 on unusable input). Not a gate: wiring it into a check is GR5 (owner-merged).
 """
@@ -22,7 +25,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -30,17 +33,20 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from graph import history, report  # noqa: E402
+from graph import build as build_mod  # noqa: E402
 from graph.build import build  # noqa: E402
 from graph.facts import FactCache  # noqa: E402
 from graph.impact import affected, affected_outputs, changed_scopes  # noqa: E402
 from graph.trees import GitTree, WorkTree  # noqa: E402
 
 
-def _cache(arg: str | None, off: bool) -> FactCache:
-    if off:
-        return FactCache()
-    folder = Path(arg) if arg else Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "morphobricks-graph"
-    return FactCache(folder)
+def _cache(arg: str | None) -> FactCache:
+    """On disk only when ``--cache`` names a folder; otherwise in memory (nothing is written)."""
+    return FactCache(Path(arg)) if arg else FactCache()
+
+
+def _doc_modules(arg: str):
+    return re.compile(arg) if arg else None
 
 
 def _trees(dirs: list[str], rev: str | None):
@@ -61,7 +67,7 @@ def _write(path: str | None, text: str) -> None:
 
 
 def cmd_graph(args) -> int:
-    cache = _cache(args.cache, args.no_cache)
+    cache = _cache(args.cache)
     graph = build(_trees(args.bricks, args.rev), cache)
     if args.markdown or not args.json:
         _write(args.markdown, report.graph_markdown(graph))
@@ -79,7 +85,7 @@ def cmd_graph(args) -> int:
 
 
 def cmd_impact(args) -> int:
-    cache = _cache(args.cache, args.no_cache)
+    cache = _cache(args.cache)
     repo = Path(args.brick)
     others = [WorkTree(Path(d)) for d in args.with_]
     base_tree, head_tree = GitTree(repo, args.base), (GitTree(repo, args.head) if args.head else WorkTree(repo))
@@ -103,12 +109,18 @@ def cmd_impact(args) -> int:
 
 
 def cmd_validate(args) -> int:
-    cache = _cache(args.cache, args.no_cache)
+    cache = _cache(args.cache)
     chosen: dict[str, set[int]] = {}
     for item in args.prs or []:
         for part in item.split(","):
             brick, _, num = part.partition(":")
+            if not num.isdigit():
+                raise SystemExit(f"--prs {part!r}: expected BRICK:NUMBER")
             chosen.setdefault(brick, set()).add(int(num))
+    names = {Path(d).resolve().name for d in args.bricks}
+    for brick in sorted(set(chosen) - names):
+        print(f"warning: --prs names brick {brick!r}, which is not among the bricks given "
+              f"({', '.join(sorted(names))})", file=sys.stderr)
     results = []
     for d in args.bricks:
         repo = Path(d)
@@ -116,17 +128,21 @@ def cmd_validate(args) -> int:
         if chosen:
             if name not in chosen:
                 continue
-            prs = [p for p in history.merged_prs(repo, limit=args.limit) if p["pr"] in chosen[name]]
+            prs = [p for p in history.merged_prs(repo, args.branch, args.limit) if p["pr"] in chosen[name]]
+            for missing in sorted(chosen[name] - {p["pr"] for p in prs}):
+                print(f"warning: {name} #{missing} is not a merge in the last {args.limit} first-parent "
+                      f"commits of {args.branch}", file=sys.stderr)
         else:
-            prs = history.candidates(repo, args.limit)[: args.per_brick]
+            prs = history.candidates(repo, args.limit, args.branch)[: args.per_brick]
         for pr in prs:
             print(f"{name} #{pr['pr']}", file=sys.stderr)
-            results.append(history.validate_pr(repo, pr, cache, name, tuple(args.truth.split(","))))
+            results.append(history.validate_pr(repo, pr, cache, name, tuple(args.truth.split(",")),
+                                               _doc_modules(args.doc_modules)))
     agg = history.aggregate(results)
     if args.json:
         Path(args.json).write_text(json.dumps({"aggregate": agg, "results": results}, indent=1) + "\n",
                                    encoding="utf-8")
-    _write(args.markdown, report.validation_markdown(results, agg, args.truth))
+    _write(args.markdown, report.validation_markdown(results, agg, args.truth, args.doc_modules))
     return 0
 
 
@@ -135,8 +151,10 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
 
     def common(p):
-        p.add_argument("--cache", help="facts cache folder (default ~/.cache/morphobricks-graph)")
-        p.add_argument("--no-cache", action="store_true", help="keep facts in memory only")
+        p.add_argument("--cache", help="facts cache folder, kept between runs (default: in memory only)")
+        p.add_argument("--doc-modules", default=build_mod.DOC_MODULES.pattern,
+                       help="regex on a module's last name: its constants are documentation (glossaries, "
+                            "catalogues), neither seeds nor producers; '' keeps them (default %(default)r)")
         p.add_argument("--markdown", help="write the Markdown report here (default: standard output)")
         p.add_argument("--json", help="write the JSON report here")
 
@@ -158,7 +176,9 @@ def main(argv: list[str] | None = None) -> int:
 
     v = sub.add_parser("validate", help="validation on merged pull requests")
     v.add_argument("bricks", nargs="+")
-    v.add_argument("--limit", type=int, default=200, help="merge commits of main to look at, per brick")
+    v.add_argument("--branch", default=history.DEFAULT_BRANCH,
+                   help="branch whose merges are read (default %(default)s; run git fetch first)")
+    v.add_argument("--limit", type=int, default=200, help="first-parent commits of --branch to look at, per brick")
     v.add_argument("--per-brick", type=int, default=20, help="newest candidate pull requests per brick")
     v.add_argument("--prs", nargs="*", help="exactly these: BRICK:PR[,BRICK:PR...] (BRICK = folder name)")
     v.add_argument("--truth", default=",".join(history.DEFAULT_TRUTH),

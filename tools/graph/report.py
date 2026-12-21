@@ -84,12 +84,17 @@ def impact_markdown(result: dict, limit: int = 60) -> str:
     return "\n".join(lines) + "\n"
 
 
-def validation_markdown(results: list[dict], agg: dict, kinds: str = "registers,csv") -> str:
+def validation_markdown(results: list[dict], agg: dict, kinds: str = "registers,csv",
+                        doc_modules: str | None = None) -> str:
+    meaning = {"registers": "definition-version changes", "csv": "columns of regenerated golden tables whose values "
+               "changed", "json": "keys of golden JSON whose leaves changed"}
+    said = "; ".join(meaning.get(k, k) for k in kinds.split(","))
     lines = ["# History validation", "",
-             f"{len(results)} merged pull requests. Truth sources: `{kinds}` (definition-version changes, "
-             "columns of regenerated golden tables whose values changed, keys of golden JSON whose leaves changed); "
+             f"{len(results)} merged pull requests. Truth sources: `{kinds}` ({said}); "
              "precision counts predictions inside the universe of names those files hold. Depth = how many caller "
-             "steps from a changed scope. A dash: nothing to count (no truth, or no prediction in the universe).", "",
+             "steps from a changed scope. A dash: nothing to count (no truth, or no prediction in the universe). "
+             + (f"Constants of documentation modules (`{doc_modules}`) are neither seeds nor producers."
+                if doc_modules else "Constants of glossaries and catalogues are kept as seeds and producers."), "",
              "## Totals", "", "| Depth | TP | FP | FN | Precision (micro) | Recall (micro) | Precision (macro) | "
              "Recall (macro) | PRs with every changed output predicted | PRs with any hit |",
              "|---|---|---|---|---|---|---|---|---|---|"]

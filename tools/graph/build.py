@@ -19,17 +19,22 @@ from __future__ import annotations
 import ast
 import builtins
 import json
+import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
+from pathlib import Path
 
-from public_imports import NOT_PACKAGES, _cell_source  # GR1: same package layout, same notebook reading
+from public_imports import cell_source, find_packages  # GR1: same package layout, same notebook reading
 
-from .facts import CODE_RE, FactCache
+from .facts import CODE_RE, FactCache, _key_ok
 
 INIT_METHODS = ("__init__", "__post_init__", "__new__", "__call__")
 BUILTINS = frozenset(dir(builtins))
-KEY_CONSTANT_SUFFIXES = ("COLUMNS", "FIELDS", "KEYS", "HEADER", "HEADERS", "COLUMN_ORDER")
-"""A module constant whose name ends so is a list of written keys: its readers are its producers."""
+DOC_MODULES = re.compile(r"(^|_)(glossary|catalogue|catalog)(_|$)")
+"""Modules whose constants document outputs (glossaries, feature catalogues, definition texts).
+Their constants name every feature they describe, so they would both seed a change and produce the
+very names a definition bump records (a circular hit). They are neither seeds nor producers;
+``--doc-modules`` changes the pattern (an empty pattern keeps them, for a sensitivity run)."""
 
 
 @dataclass
@@ -63,7 +68,8 @@ class Module:
 
 
 class Graph:
-    def __init__(self) -> None:
+    def __init__(self, doc_modules: re.Pattern | None = DOC_MODULES) -> None:
+        self.doc_modules = doc_modules
         self.nodes: dict[str, Node] = {}
         self.edges: dict[str, dict[str, str]] = defaultdict(dict)  # src -> dst -> kind
         self.modules: dict[str, Module] = {}
@@ -74,6 +80,7 @@ class Graph:
         self.data_files: dict[str, dict[str, str]] = {}  # brick -> path -> blob (non-Python files)
         self._methods: dict[str, list[str]] = defaultdict(list)
         self.code_edges: dict[str, set[str]] = defaultdict(set)  # src -> constants it passes as a code
+        self.key_edges: dict[str, set[str]] = defaultdict(set)  # src -> constants it writes as a header
 
     # ------------------------------------------------------------------ building
 
@@ -82,7 +89,7 @@ class Graph:
         name = tree.name
         self.bricks.append(name)
         self.revisions[name] = tree.label
-        packages = _packages(files)
+        packages = {pkg: path.as_posix() for pkg, path in find_packages(Path(""), files).items()}
         wanted = [(rel, blob) for rel, blob in files.items() if rel.endswith((".py", ".ipynb"))]
         tree.prefetch([b for _, b in wanted if b])
         self.data_files[name] = {rel: blob for rel, blob in files.items()
@@ -120,10 +127,11 @@ class Graph:
                         target = f"{mod.key}:{scope['qual']}.{meth}"
                         if target in self.nodes:
                             self.edges[src][target] = "init"
-                for dotted in scope.get("code_refs", []):
-                    outcome, target = self._resolve_ref(mod, scopes, scope, dotted)
-                    if outcome in ("internal", "cross-brick") and self.nodes[target].kind == "constant":
-                        self.code_edges[src].add(target)
+                for refs, into in (("code_refs", self.code_edges), ("key_refs", self.key_edges)):
+                    for dotted in scope.get(refs, []):
+                        outcome, target = self._resolve_ref(mod, scopes, scope, dotted)
+                        if outcome in ("internal", "cross-brick") and self.nodes[target].kind == "constant":
+                            into[src].add(target)
                 for dotted, how in scope["refs"]:
                     outcome, target = self._resolve_ref(mod, scopes, scope, dotted)
                     stats[outcome] += 1
@@ -315,6 +323,14 @@ class Graph:
 
     # ------------------------------------------------------------------ queries
 
+    def is_doc(self, nid: str) -> bool:
+        """A constant of a documentation module (glossary, catalogue): neither a seed nor a producer."""
+        node = self.nodes[nid]
+        if self.doc_modules is None or node.kind != "constant" or node.area != "src":
+            return False
+        module = nid.rsplit(":", 1)[0].rsplit(".", 1)[-1]
+        return bool(self.doc_modules.search(module))
+
     def callers(self) -> dict[str, dict[str, str]]:
         rev: dict[str, dict[str, str]] = defaultdict(dict)
         for src, dsts in self.edges.items():
@@ -336,7 +352,7 @@ class Graph:
                 named[n.qual].update(n.strings)
         out: dict[str, dict] = defaultdict(lambda: {"producers": {}, "brick": "", "bricks": set()})
         for node in self.nodes.values():
-            if node.area != "src":
+            if node.area != "src" or self.is_doc(node.id):
                 continue
             items = [("key", k, "literal") for k in node.keys]
             items += [("code", c, "literal") for c in node.codes]
@@ -344,17 +360,21 @@ class Graph:
             if writes:
                 how = "literal" if node.writes else "literal, written by a callee"
                 items += [("file", f, how) for f in node.files]
-            for dst, kind in self.edges.get(node.id, {}).items():
+            # through a constant the scope reads: only what the scope *writes* with it. A constant
+            # (a declaration such as ``PHYSICAL_CODES = (A, B)``) produces nothing through others.
+            for dst, kind in self.edges.get(node.id, {}).items() if node.kind != "constant" else ():
                 target = self.nodes[dst]
-                if target.kind != "constant" or target.area != "src":
+                if target.kind != "constant" or target.area != "src" or self.is_doc(dst):
                     continue
+                single = len(target.strings) == 1
                 passed_as_code = dst in self.code_edges.get(node.id, ())
+                written_header = dst in self.key_edges.get(node.id, ())
                 for s in target.strings:
-                    if CODE_RE.match(s) or passed_as_code and len(target.strings) == 1:
+                    if single and (CODE_RE.match(s) or passed_as_code):
                         items.append(("code", s, "constant " + target.qual))
                     elif writes and s in target.files:
                         items.append(("file", s, "constant " + target.qual))
-                    elif target.qual.endswith(KEY_CONSTANT_SUFFIXES) and s in _key_like(target):
+                    elif written_header and _key_ok(s):
                         items.append(("key", s, "constant " + target.qual))
             for kind, name, how in items:
                 if node.kind == "constant" and how == "literal" and kind == "code":
@@ -414,27 +434,6 @@ class Graph:
         }
 
 
-def _key_like(node: Node) -> set[str]:
-    from .facts import _key_ok
-
-    return {s for s in node.strings if _key_ok(s)}
-
-
-def _packages(files: dict[str, str]) -> dict[str, str]:
-    """Top-level import package -> folder, as GR1's ``find_packages`` (``src/`` first)."""
-    for base in ("src/", ""):
-        found = {}
-        for rel in files:
-            if not rel.startswith(base) or not rel.endswith("/__init__.py"):
-                continue
-            parts = rel[len(base):].split("/")
-            if len(parts) == 2 and parts[0].isidentifier() and not (base == "" and parts[0] in NOT_PACKAGES):
-                found[parts[0]] = base + parts[0]
-        if found:
-            return found
-    return {}
-
-
 def _module_name(rel: str, packages: dict[str, str]) -> tuple[str | None, bool]:
     if not rel.endswith(".py"):
         return None, False
@@ -470,7 +469,7 @@ def _notebook_source(data: bytes) -> bytes:
     chunks = []
     for cell in cells:
         if isinstance(cell, dict) and cell.get("cell_type") == "code":
-            text = _cell_source(cell)
+            text = cell_source(cell)
             try:
                 ast.parse(text)
             except SyntaxError:
@@ -479,8 +478,8 @@ def _notebook_source(data: bytes) -> bytes:
     return "\n\n".join(chunks).encode("utf-8")
 
 
-def build(trees, cache: FactCache | None = None) -> Graph:
-    graph = Graph()
+def build(trees, cache: FactCache | None = None, doc_modules: re.Pattern | None = DOC_MODULES) -> Graph:
+    graph = Graph(doc_modules)
     cache = cache or FactCache()
     for tree in trees:
         graph.add_brick(tree, cache)

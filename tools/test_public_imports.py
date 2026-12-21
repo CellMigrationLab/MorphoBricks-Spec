@@ -289,5 +289,17 @@ class Reports(Fixture):
             self.assertEqual(public_imports.main([str(self.root / "home"), str(self.root / "copy")]), 2)
 
 
+class FindPackages(unittest.TestCase):
+    def test_a_file_list_follows_the_folder_rule(self):
+        files = ["src/home/__init__.py", "src/home/sub/__init__.py", "src/1bad/__init__.py",
+                 "tests/__init__.py", "home/__init__.py", "README.md"]
+        root = Path("brick")
+        self.assertEqual(public_imports.find_packages(root, files), {"home": root / "src/home"})
+        # no src/ package: the root-level rule, which skips tests/, docs/ and the like
+        self.assertEqual(public_imports.find_packages(root, ["tests/__init__.py", "pkg/__init__.py"]),
+                         {"pkg": root / "pkg"})
+        self.assertEqual(public_imports.find_packages(root, ["README.md"]), {})
+
+
 if __name__ == "__main__":
     unittest.main()
