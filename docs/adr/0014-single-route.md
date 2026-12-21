@@ -111,6 +111,13 @@ stricter tools, never weaker ones.
 **G1. Where the gates run.** Every gate runs in the brick's check command **and** in CI on every pull request, and it
 blocks the merge. A gate that cannot run (a missing tool or file) **fails**; it does not skip. A skipped route or
 equivalence test counts as a failure in CI.
+*Amended 21 Dec 2026 (owner answers of 21 Dec afternoon, text alignment):* where CI cannot run, the venue is
+the **local gate**: an independent review, the brick's full test suite run locally at the pull request's head,
+and its lint and rules (these gates) run locally. The rules are unchanged: every gate must pass, a gate that
+cannot run fails (except a gate inactive until adopted, next note), and a skipped route or equivalence test is a failure.
+*Amended 21 Dec 2026, owner answer R16 (21 Dec afternoon (2)):* a gate that is inactive until a brick adopts it (the D1/D2
+documentation gates, [ADR 0016](0016-federated-documentation.md) S10) counts as run: it exits 0 with a notice. This is the
+only exception to "a gate that cannot run fails". Removing `adopted` is a loosening, which the pull request states.
 
 **G2. Baselines only shrink.** A gate that allows known exceptions reads them from a checked-in baseline:
 
@@ -124,6 +131,12 @@ equivalence test counts as a failure in CI.
   7 December 2026 ``). An item no trailer names is refused; a trailer that names nothing (free text) admits
   nothing (amendment of 7 December 2026, L36);
 - a gate that edits its own baseline in a normal run is refused; regeneration is an explicit command.
+
+*Amended 21 Dec 2026, owner answers C4 (21 Dec midday) and R2 (21 Dec afternoon):* an `Owner-decision:` trailer
+is needed only when a change alters a computed result or a refusal. A change that alters neither (a constant,
+a route-table row, a gate loosening that changes no computed result or refusal) needs no trailer; the pull
+request body states the choice. The gate tool (`tools/gates/gates.py`) follows in its own change; until then
+it still asks for the trailer.
 
 **G3. Register of canonical math.** Each brick keeps a machine-readable register (for example MorphoCoverage's
 `function_index`) of its canonical math: each formula, statistic, edge rule and scientific constant, with its home
