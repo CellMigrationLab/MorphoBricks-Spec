@@ -544,9 +544,12 @@ def replay_settings(
     defaults; never on a file a person edits, and nothing in ``parent`` is written. ``output``
     must not exist yet and is not inside ``parent``, so no run is changed. The settings are the
     recorded ones: only the sections the record or the overrides name, and a setting with a default
-    that neither holds is refused, never given today's default. When both record files exist they
-    must agree. The brick checks that ``parent`` is a complete run; this module reads settings
-    only. Every refusal is a :class:`SetError`.
+    that neither holds is refused, never given today's default. A key inside a setting that is a
+    table is not refused, as it may not apply (``percentiles`` with ``method = "minmax"``): the
+    table is returned as recorded plus the overrides, no default merged in, and the brick resolves
+    it as in any settings file. When both record files exist they must agree. The brick checks
+    that ``parent`` is a complete run; this module reads settings only. Every refusal is a
+    :class:`SetError`.
     """
     parent, output, items = Path(parent).absolute(), Path(output).absolute(), list(items)
     found = [parent / f"{record}{s}" for s in (".toml", ".json")]
@@ -570,8 +573,15 @@ def replay_settings(
         raise SetError([f"{parent}: {found[0].name} and {found[1].name} hold different settings"])
     settings = apply_set(checked, items, defaults)
     changes = parse_set(items)
-    used = [section for section in settings if section != "settings_version"]
-    missing = _left_out(default_settings(defaults, used), [recorded[0], changes])
+    given = [{COMMON: {}}, recorded[0], changes]  # [common] is always there, as when loaded
+    base = default_settings(defaults, [s for s in settings if s != "settings_version"])
+    del base["settings_version"]
+    missing = [
+        f"{section}.{key}"
+        for section, table in base.items()
+        for key in table
+        if not any(key in mapping.get(section, {}) for mapping in given)
+    ]
     if missing:
         names = ", ".join(missing)
         problem = f"the parent run's record {found[0]} does not hold {names}"
@@ -588,18 +598,21 @@ def replay_settings(
         text = json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
     except (TypeError, ValueError) as exc:
         raise SetError([f"the overrides cannot be recorded as JSON: {exc}"]) from exc
-    return Replay(settings, parent, found[0], output, text)
+    return Replay(_as_given(settings, given), parent, found[0], output, text)
 
 
-def _left_out(base: Mapping, given: Iterable[Mapping], where: str = "") -> list[str]:
-    """Return the names in ``base`` that no mapping of ``given`` holds, nested keys included."""
-    out = []
-    for key, value in base.items():
+def _as_given(settings: Mapping, given: Iterable[Mapping]) -> dict:
+    """Return ``settings`` with only the keys, nested ones included, that ``given`` holds.
+
+    ``settings`` is ``given`` merged onto the defaults, so what goes is only what a default added.
+    """
+    out = {}
+    for key, value in settings.items():
         held = [mapping[key] for mapping in given if key in mapping]
-        if not held:
-            out.append(f"{where}{key}")
-        elif all(isinstance(v, Mapping) for v in (value, *held)):
-            out += _left_out(value, held, f"{where}{key}.")
+        if held and isinstance(value, Mapping):
+            out[key] = _as_given(value, [v for v in held if isinstance(v, Mapping)])
+        elif held:
+            out[key] = value
     return out
 
 

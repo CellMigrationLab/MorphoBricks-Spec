@@ -35,7 +35,10 @@ new folder and the one atomic writer (owner answers D1, D3, iu-S2;
 
 **Later on 21 December 2026 (fixes from the external review `ju`):** the module changed after blob `8f4ea7e` (the replay
 checks, `--set` keys and values; no name or signature changed). No brick calls the replay yet,
-so each brick re-vendors with its next pull request; none is needed for this alone.
+so each brick re-vendors with its next pull request; none is needed for this alone. The module now reads a settings
+file with `Path.read_bytes`: a brick test that patches `Path.read_text` must patch `read_bytes` in that pull request
+(morphobricks-preprocessing `tests/test_run_settings_intent.py`: `test_the_settings_file_is_read_once` and
+`test_a_file_replaced_while_it_is_read_is_not_applied_unchecked`).
 
 ## The gates (ADR 0014 S9)
 
