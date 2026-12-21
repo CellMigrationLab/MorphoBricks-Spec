@@ -224,9 +224,12 @@ They take effect in each brick when it re-vendors the module (the WAVE1 re-pin);
   the parent run's checked settings record (`settings_used.toml`, else `settings_used.json`), with the overrides on top,
   into a **new** output folder (an existing one is refused), whose `settings_replay.json` records the parent run, the
   record's name and SHA-256, the `--set` items and the changes they made (`replay_settings`, `write_replay`).
+  The settings are the recorded ones: a setting with a default that neither the record nor `--set` holds is refused
+  by name, never given today's default; two record files must agree; an output inside the parent run is refused.
 - **D3, one atomic writer.** `write_atomic` (text or bytes) and `write_via_temp` (a writer that takes a path, such as
-  Parquet) write a temporary file in the same folder and replace the target; on failure the old file stays and no
-  temporary file remains. A new file gets the process umask mode (`0666` without the umask, as a plain `open()`), not
+  Parquet) write a temporary file in the same folder and replace the target; on a failure to write or replace, the old
+  file stays and no temporary file remains (with `sync`, a failed flush of the folder is raised after the replace, with
+  the new file in place). A new file gets the process umask mode (`0666` without the umask, as a plain `open()`), not
   the temporary file's `0600`; a replaced file keeps its mode. `save_settings` uses it.
 
 ## Conformance

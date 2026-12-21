@@ -57,6 +57,10 @@ The module gains the one strict `--set` parser, the replay of a run's record int
 atomic writer (blob `8f4ea7e`). Each brick re-vendors it in the WAVE1 re-pin and deletes its own `--set` parser
 and atomic writers in the same PR; update its row above then.
 
+**Later on 21 December 2026 (fixes from the external review `ju`):** the module changed after blob `8f4ea7e` (the replay
+checks, `--set` keys and values, `set_values` nested keys; no name or signature changed). No brick calls the replay yet,
+so each brick re-vendors with its next pull request; none is needed for this alone.
+
 ## The gates (ADR 0014 S9)
 
 The shared gates `tools/gates/` have their own pin, `tools/gates.PIN`, written by
