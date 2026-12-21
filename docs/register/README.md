@@ -1,6 +1,6 @@
 # Decision register
 
-The register is the **single place for the rules in force** in MorphoBricks. The ADRs in `docs/adr/` are the frozen archive of the reasons: they are not edited when a rule changes, and agents read the register, not the ADRs; an ADR is opened only for the reasoning behind a row.
+The register is the **single place for the rules in force** in MorphoBricks. The ADRs in `docs/adr/` are the frozen archive of the reasons: their decisions are not rewritten when a rule changes (dated amendment notes and pointers only), and agents read the register, not the ADRs; an ADR is opened only for the reasoning behind a row.
 
 Built on 21 Dec 2026 from the 17 ADRs at Spec `9612e51` and every owner answer of 18-21 Dec (including the clean-up answers R1-R21 of 21 Dec afternoon). It is contract text; under owner answer P1 (21 Dec) Claude may merge it after an independent review says MERGE and the Spec tests pass.
 
@@ -17,7 +17,10 @@ Built on 21 Dec 2026 from the 17 ADRs at Spec `9612e51` and every owner answer o
 - **ID**: category prefix + number, stable from this version on (`CAL-004`). Numbers are not reused.
 - **Was**: the draft IDs from the four group tables (A1 = ADR 0001-0006, A2 = ADR 0007-0011, A3 = ADR 0012-0017, OW = owner answers). Several IDs on one row mean the rows state the same rule and were merged into one; a blank `Was` means a new row created by an owner answer.
 - **Rule**: the rule in one or two lines. Where a row names an exact message text, the generated code registry (COD-028) is authoritative.
-- **Source**: ADR number, section and line (at `9612e51`), or the owner answer and date (`owner 21 Dec, R<n>`; `H:<line>` is the owner-answer handoff file). Merged rows list every source.
+- **Source**: ADR number, section and line (at `9612e51`), or the owner answer and date (`owner 21 Dec, R<n>`; `H:<line>` is the owner-answer handoff file). Merged rows list every source. The handoff files are in MorphoFeature (private); lines are read at these commits, which are on its branch `claude/restart-doc`, not on `main`:
+  - `H:<line>`: `docs/restart/HANDOFF-2026-12-18-CLOUD-QUESTIONS.md` at `1e95af26`;
+  - `H07:<line>`: `docs/restart/HANDOFF-2026-12-07.md` at `00ee4b63`;
+  - `DR` and `DA`: `docs/restart/DECISIONS-REVIEW-2026-12-21.md` and `docs/restart/DUPLICATION-AUDIT-2026-12-21.md` at `1e95af26`.
 - **Superseded by**: the register ID of the winning row (superseded rows only).
 - **Enforced by**: a code symbol or test, where an ADR names one; blank means nothing named is known to enforce it.
 - **Notes**: scope, what is not implemented, what the row replaced.
