@@ -698,6 +698,11 @@ provisional mask file and its lineage line are never overwritten, renamed or rel
 frozen; a call with the frozen rule under the provisional mask's ID is a collision and is
 refused by the retry comparator below.
 
+*Amended 21 Dec 2026, owner answers R12 and R14 (21 Dec afternoon):* BM15's code identity is the package version and the
+commit from `dist-info`, with no per-run `RECORD` re-hash; an editable install is reusable when its commit is clean, and the
+same rule is used everywhere ([ADR 0007](0007-run-folder-entry.md#the-run-record)). `pixel_size` is dropped from the retry key.
+The `record_sha256` and verification rules below are superseded by this.
+
 **Code identity.** For each of the distributions `morphobricks-preprocessing` (the helper) and
 `morphobricks-normalization` (the colour maths), the helper records an object with keys exactly
 `distribution`, `version`, `verified`, `record_sha256`, `vcs_commit` and `reason`, in this order,
@@ -742,7 +747,7 @@ a no-op that returns the existing result, only when (1) the existing line and th
 both have `reusable` `true`; (2) they are equal in every key except `output.content_sha256` and
 `fractions` (the results): `source` in every key, `output` `root`, `mask_id`, `path`, `axes`,
 `shape` and `dtype`, `operation`, `rule`, `rule_sha256`, `code`, `numpy_version`,
-`scikit_image_version`, `scipy_version`, `image_type`, `rgb_header_override`, `pixel_size`,
+`scikit_image_version`, `scipy_version`, `image_type`, `rgb_header_override`, `pixel_size` *(dropped from the key, R12)*,
 `helper`, `helper_version` and `purpose` (`code` in every key: an equal `vcs_commit` with another
 `record_sha256` is another identity); and (3) the existing file's digest equals the line's
 `output.content_sha256`. Anything else is a collision and is refused, never overwritten: a
@@ -938,6 +943,11 @@ Spec ADR 0005 BM15 amendment as a Spec PR for the owner's review, then preproces
 re-route"; preprocessing roadmap item B4 and owner decision 4 of its Stable 2 roadmap). Until the tiled route is implemented,
 BM15 and [derived region masks](#derived-region-masks-bm15) are met by the whole-plane route unchanged, and the helper reads the plane whole. Where this section and an earlier paragraph differ, this
 section rules for the tiled route only; the whole-plane route is unchanged.*
+
+*Amended 21 Dec 2026, owner answer R20 (21 Dec afternoon (2)):* TM1-TM10 are trimmed to intent: the tiled route gives a
+result byte-identical to the whole-plane route or is refused; the route is execution, not identity; the step-by-step halo,
+tile and pass rules are written with the code and its tests when the route is built. TM11 is unchanged.
+*(R9: `context_bounds` is owned by preprocessing; TM5's halo derivation is the one implementation, which CellPatcher imports.)*
 
 - **Base:** MorphoBricks-Spec `main` `4d0b71c`. **Read at:** morphobricks-preprocessing `main` `946867b`
   (`he_tissue_mask.py`, `he_tissue_rule.py`, `mask_lineage.py`, `run_inputs_window.py`, `window_map.py`; design

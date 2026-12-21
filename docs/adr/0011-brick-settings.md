@@ -18,6 +18,9 @@
   keys landed in, what MorphoFeature passes to a provider, MorphoRelate's `[input]`/`[output]` as settings sections
   (row 5), and MorphoFeature's TOML settings file (row 8). A proposal to give the entry keys one section name in the
   next minor is [ADR 0013](0013-one-entry-settings-section.md) (**accepted** 6 December 2026, effective at each brick's next minor).
+  *Amended 21 Dec 2026, owner answers D1 and D3 (21 Dec morning):* `--set` takes strict TOML everywhere (a value that is not
+  TOML is refused with the coded `ENTRY_SETTING_INVALID`, with no `common.` stripping), one implementation in the vendored
+  settings module; atomic writes use one shared helper, and a new file gets the umask mode, not 0600.
 - **Amends:** nothing normative of experiment-v1 or ADRs 0001–0008. It is **consistent with [ADR 0007](0007-run-folder-entry.md)
   RE5/E5**: the entry applies defaults only where the Spec defines one. A default declared under this ADR (manifest or defaults
   file) is documentation, a form hint and the brick's own fallback, and it is **never applied by MorphoFeature**: MorphoFeature

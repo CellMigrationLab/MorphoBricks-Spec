@@ -8,7 +8,8 @@
   of 21 Dec afternoon (stale status line) and R4:* the first pull request is implemented: the file, its
   validator, the choice and the early checks are on preprocessing `main`, released from v0.11.0, with
   `RunInputs.check_consumer` (ADR 0010 VC10), and the bricks ship their manifests. The second, the discovery
-  hardening, is not adopted ([discovery](#discovery-cm1)). What this ADR adds is their
+  hardening, is not adopted as contract (R4; it is implemented in preprocessing, and keeping or removing that
+  code is a follow-up; [discovery](#discovery-cm1)). What this ADR adds is their
   encoding: the file, its fields, how preprocessing finds it, where the check sits in the
   preprocessing flow, the refusal codes, the fixes offered, the record in the run manifest, and the
   interactions with RC1, ADR 0002 AR3, ADR 0005, ADR 0006, ADR 0007 and
@@ -81,7 +82,9 @@ below means accepted and binding on the implementation; nothing here is built ye
 
 *Amended 21 Dec 2026 (owner answers of 21 Dec afternoon, R4):* "not implemented" below is stale for the
 parts the Status names as implemented; the "Discovery rules" row (beyond reading manifests as data) and
-the reference validator of the "Fixtures and conformance" row are not adopted ([discovery](#discovery-cm1)).
+the reference validator of the "Fixtures and conformance" row are not adopted as contract ([discovery](#discovery-cm1));
+the discovery code exists in preprocessing (`consumer_finders.py`, `consumer_files.py`, `consumer_inventory.py`,
+`consumer_check.py`) and is a follow-up to keep or remove.
 
 | Rule | In force as | Where | Status |
 |---|---|---|---|
@@ -93,7 +96,7 @@ the reference validator of the "Fixtures and conformance" row are not adopted ([
 | O1 | No pick: no check, the run records the available consumers | [O1-O8](#owner-answers-of-24-november-2026-o1-o8-recorded-accepted-not-reopened-by-this-adr), [the choice](#the-choice-cm2) | In force, not implemented |
 | O2 | Package and bundled copies of one consumer must be byte-identical, else conflict; the bundle never wins | [O1-O8](#owner-answers-of-24-november-2026-o1-o8-recorded-accepted-not-reopened-by-this-adr), [refusal codes](#refusal-codes) | In force, not implemented |
 | O3 | Nothing is preselected, even with one consumer | [O1-O8](#owner-answers-of-24-november-2026-o1-o8-recorded-accepted-not-reopened-by-this-adr), [the choice](#the-choice-cm2) | In force, not implemented |
-| O4 | MorphoFeature's `rgb_support` is `true` if any installed provider declares it | [O1-O8](#owner-answers-of-24-november-2026-o1-o8-recorded-accepted-not-reopened-by-this-adr), [MorphoFeature's manifest](#morphofeatures-manifest) | In force, not implemented; MorphoFeature ships no manifest before P-4 |
+| O4 | MorphoFeature's `rgb_support` is `true` if any installed provider declares it | [O1-O8](#owner-answers-of-24-november-2026-o1-o8-recorded-accepted-not-reopened-by-this-adr), [MorphoFeature's manifest](#morphofeatures-manifest) | In force, not implemented; *amended 21 Dec 2026, R13: P-4 no longer blocks MorphoFeature's manifest* |
 | O5 | `consumer_check` is provenance only; no consumer reads it in v1 | [O1-O8](#owner-answers-of-24-november-2026-o1-o8-recorded-accepted-not-reopened-by-this-adr), [the record](#the-record-where-it-lives) | In force, not implemented |
 | O6 | Masks are paired before the run, as today | [O1-O8](#owner-answers-of-24-november-2026-o1-o8-recorded-accepted-not-reopened-by-this-adr) | In force (today's order kept) |
 | O7 | The check also blocks `describe --consumer`; *No consumer check* still publishes | [O1-O8](#owner-answers-of-24-november-2026-o1-o8-recorded-accepted-not-reopened-by-this-adr), [the record](#the-record-where-it-lives) | In force, not implemented |
@@ -111,9 +114,9 @@ the reference validator of the "Fixtures and conformance" row are not adopted ([
 | Record | `consumer_check` in the run manifest, two exact forms, in a new run-manifest version; full manifest SHA-256 stays in ADR 0007 reuse identity | [the record](#the-record-where-it-lives) | In force, not implemented; one combined version bump with ADR 0008 and ADR 0010 (ADR 0010 VZ27) |
 | Runtime guards | A consumer refuses every restriction it declares itself, on every route, for the whole run | [runtime guards](#the-consumers-own-runtime-guards-every-declared-restriction-every-route) | In force, not implemented |
 | Interactions | RC1/AR3 meanings, #438 and ADR 0005, ADR 0006, ADR 0007 | [interactions](#interactions) | In force, not implemented; no rule of ADR 0001, 0002 or 0007 amended |
-| MorphoFeature's manifest | Fixed `volume_support = "none"`, derived `rgb_support` with a snapshot, written by MorphoFeature's own command | [MorphoFeature's manifest](#morphofeatures-manifest) | In force, not implemented; shipped only after P-4 |
+| MorphoFeature's manifest | Fixed `volume_support = "none"`, derived `rgb_support` with a snapshot, written by MorphoFeature's own command | [MorphoFeature's manifest](#morphofeatures-manifest) | In force; *amended 21 Dec 2026, R13: ships with MorphoFeature's brick work, P-4 no longer blocks, snapshot verified by file hash* |
 | Modelling choices 1-29 | The encoding choices, accepted as written on 3 December 2026 | [modelling choices](#modelling-choices-for-the-owners-review) | In force, not implemented; 6, 11, 12, 18 and 28 encode O2, O3, O1, O11 and O12 |
-| Fixtures and conformance | `cv*`, `ci*` fixtures and scenarios P41-P58, P71-P72, P101-P130 | [fixtures and conformance](#proposed-fixtures-and-conformance), [conformance plan](../conformance-plan.md) | Proposed, not created (no `fixtures/consumer/`, no `tools/audit/refconsumer.py`) |
+| Fixtures and conformance | `cv*`, `ci*` fixtures and scenarios P41-P58, P71-P72, P101-P130 | [fixtures and conformance](#proposed-fixtures-and-conformance), [conformance plan](../conformance-plan.md) | Proposed, not created (no `fixtures/consumer/`; `tools/audit/refconsumer.py` was never written); not adopted as contract (R4) |
 
 **Implementation prerequisites** (from [prerequisites](#prerequisites-p-1-to-p-4) and the
 Status above):
@@ -226,14 +229,13 @@ declares it needs one.
 | O9 | A consumer that takes explicit planes of a volume but not whole volumes has no `volume_support` value (the boolean's `false` meant "no `Z` > 1 image in any form") | `volume_support` takes **three values**: `none` (no image with `Z` > 1, in any form), `planes` (volumes accepted, read only as the explicit `z_indices` planes the consumer requests, ADR 0010), `volumes` (whole volumes). **CM5 routes accordingly:** a Z run goes only to a consumer declaring `planes` or `volumes`, and to a `planes` consumer only as explicitly requested planes |
 | O10 | A consumer that needs a Z (or X, Y) step cannot declare it: CM4 kept calibration out of v1 | **Calibration needs are added to consumer-manifest v1** (`requires_calibration`, the space axes that must have a step in a length unit). Preprocessing checks them at `describe` and at the hand-off (the run) and refuses early, naming the consumer. **This revises CM4** |
 
-*Amended 21 Dec 2026, owner answer B1 (21 Dec midday: allow declared pixels; the reading of
-[ADR 0010 §I6](0010-experiment-v1-volumes.md#interactions)):* a brick whose manifest declares
-`section_by = "calibration_unit"` satisfies an axis **stated** as `pixels` through its `[pixels]` section: for
-that brick such an axis is supported, not missing, so it does not list it in `requires_calibration`, and
-neither the early check nor its runtime guard refuses it. Only axes whose source is `unknown`, and partly
-calibrated runs (a length mixed with `pixels`), are refused, by its section choice. The brick states the
-units (`pixels` or the length unit) in every output. This revisits the owner answer of 20 December 2026
-(fiberfeatures `requires_calibration = ["x", "y", "z"]`); the `[pixels]` section is reachable again.
+*Amended 21 Dec 2026, owner answer B1 (21 Dec midday), the owner's ruling for **fiberfeatures'** calibration:
+allow declared pixels.* An uncalibrated fiberfeatures run is allowed when the user explicitly chooses pixels, with the
+units (`pixels` or the length unit) stated in every output; only *partly* calibrated runs (a length mixed with `pixels`)
+and axes whose source is `unknown` are refused. fiberfeatures therefore does not list the axis in `requires_calibration`
+and its early check and runtime guard do not refuse it. This revisits the owner answer of 20 December 2026
+(fiberfeatures `requires_calibration = ["x", "y", "z"]`). For other bricks the general `section_by` reading is only
+what [ADR 0010 §I6](0010-experiment-v1-volumes.md#interactions) says.
 
 ### Owner answers of 30 November 2026 (O11, O12; recorded, accepted; not reopened by this ADR)
 
@@ -246,6 +248,15 @@ comment.
 | O12 | Where must early MorphoFeature checking work first? | **Locked environments first**: release environments and LabConstrictor apps whose provider set is fixed when the snapshot is generated and packaged. In an environment changed since, the check is unavailable because the snapshot is stale, and this is documented as a limitation. O2 is not weakened, and installed metadata is never edited ([locked environments](#locked-environments-o12)) |
 
 ### Prerequisites (P-1 to P-4)
+
+*Amended 21 Dec 2026, owner answer R13 (21 Dec afternoon (2)):* MorphoFeature's consumer manifest ships when its brick
+work is done; P-4 no longer blocks it, and its `rgb_support` snapshot is verified by a plain file hash. The text of P-4 and of
+"Until P-4, MorphoFeature ships no consumer manifest" below is superseded.
+
+*Amended 21 Dec 2026, owner answer R17 (21 Dec afternoon (2)):* P-1 and P-3 are **met** and are historical. Checked against
+the shipped code: the extended `pixel_sizes` calibration record (ADR 0010) and run manifest version 7 are in preprocessing
+`main`, and `RunInputs.check_consumer` and the consumer check are on preprocessing `main` from v0.11.0; the consumer
+manifests of the bricks ship. "Until then" wording about P-1 and P-3 below is no longer in effect.
 
 The `volume` and `mixed_volumes` rules are specified now so that manifests are written once, but
 they take effect only when prerequisites P-1 and P-2 below are accepted and implemented (review *at*
@@ -567,11 +578,12 @@ discovery accepts) makes MorphoFeature unavailable as a checked consumer; this f
 
 *Amended 21 Dec 2026, owner answer R4:* of the discovery hardening, only the core rule is adopted:
 **consumer manifests are read as data, never imported** (no package code, entry-point loader or import
-runs to find or read one). The machinery below that was never built is **not adopted** and stays only
-as the record of the reasoning: the `sys.meta_path` proofs ([the metadata reader](#the-metadata-reader-no-finder-runs)),
+runs to find or read one). The machinery below is **not adopted as contract** (it is implemented in preprocessing,
+`consumer_finders.py`, `consumer_files.py`, `consumer_inventory.py` and `consumer_check.py`; keeping or removing that
+code is a follow-up) and the text stays only as the record of the reasoning: the `sys.meta_path` proofs ([the metadata reader](#the-metadata-reader-no-finder-runs)),
 the `dir_fd` reads ([safe file reading](#safe-file-reading)), the `RECORD` grammar
 ([the installed-file inventory](#the-installed-file-inventory-record)) and the reference validator
-`tools/audit/refconsumer.py` with its scenarios P41-P130 ([fixtures and conformance](#proposed-fixtures-and-conformance)).
+`refconsumer.py` (never written) with its scenarios P41-P130 ([fixtures and conformance](#proposed-fixtures-and-conformance)).
 
 Both sources yield **candidates**. A candidate is (external review I7): its **source identity** (a
 package source: normalized distribution, version and the bound path; a bundle: the declared ID and
@@ -1443,8 +1455,8 @@ modified plug-in environments would need another packaging strategy, which is no
 
 ## Proposed fixtures and conformance
 
-*Amended 21 Dec 2026, owner answer R4:* the reference validator `tools/audit/refconsumer.py` and the
-scenarios P41-P130 written for it are not adopted ([discovery](#discovery-cm1)); they stay as the record
+*Amended 21 Dec 2026, owner answer R4:* the reference validator `tools/audit/refconsumer.py` (never written; it exists in no repository) and the
+scenarios P41-P130 written for it are not adopted as contract ([discovery](#discovery-cm1)); they stay as the record
 of the reasoning.
 
 Fixtures (proposed, not created): a new tree `fixtures/consumer/`, checked by a reference validator

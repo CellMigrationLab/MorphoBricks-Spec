@@ -7,8 +7,8 @@
   2 December 2026), not merged: it lands only after ADR 0009's P-2 is implemented in MorphoFeature. *Amended 21 Dec 2026, owner answers of 21 Dec afternoon (stale status line):* draft #617 is not
   merged and is superseded; its record and hand-off parts (run manifest 7 with the extended `pixel_sizes`,
   `checks` and `W_AXIS_UNCALIBRATED`; resolver contract 5 with `z_indices`; `RunInputs.check_consumer`) are on
-  preprocessing `main`, released from v0.11.0. Opening Z-stacks at the description step and the run is
-  preprocessing's Stable 2 work. The owner decisions it encodes
+  preprocessing `main`, released from v0.11.0. What remains for Z-stacks is tracked in the preprocessing
+  roadmap (PP4). The owner decisions it encodes
   (preprocessing#438, owner comments of 23 and 24 November 2026, the order decided for this
   work, and the owner decisions of 26 November 2026) are recorded below as accepted inputs and are not reopened. What this ADR adds is their
   encoding: what a described volume is, its Z calibration, how a volume is recorded in a run,
@@ -766,6 +766,11 @@ acceptance the AR12 reference rules (`tools/fov_scope_spec.py`) and their golden
 `scope_digest` values) are updated in the same Spec PR.
 
 ### Refusals and warnings that change, and their precedence
+
+*Amended 21 Dec 2026, owner answers of 21 Dec midday (one registry generated from the code) and R19 (21 Dec afternoon (2)):*
+the warning codes of this section and the lower-case reason codes (for example `few_repeats_per_arm`, `no_variance`,
+`provider_option_missing`, `missing_repeat_group`) are in the one registry generated from the code, with a gate that every
+code is documented; the hand-written lists of codes are replaced by it.
 
 Refusals block; warnings and recorded reasons are written to the run manifest's `checks` and the run
 report and never block. The table says which each code is.

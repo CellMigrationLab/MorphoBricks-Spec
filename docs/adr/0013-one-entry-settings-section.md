@@ -12,6 +12,8 @@
   Amended on 16 December 2026 by the owner decisions of that day ([amendment](#amendment-of-16-december-2026-the-placements-of-this-release)):
   all six bricks move their keys in this release; `channels` is renamed `channel_ids`; the placements of CellPatcher,
   MorphoEmbed and MorphoCoverage are settled.
+  *Amended 21 Dec 2026, owner answer D1:* `--set` takes strict TOML everywhere, with `ENTRY_SETTING_INVALID` and no `common.`
+  stripping ([ADR 0011](0011-brick-settings.md)); D3 (umask mode for atomic writes) is stated there too.
 - **Amends:** [ADR 0011](0011-brick-settings.md) (the sections of a settings file; "Through MorphoFeature",
   item 2) and [ADR 0007](0007-run-folder-entry.md) (R2's declaration keys, [A1](0007-run-folder-entry.md#a1-where-the-entrys-declaration-lives);
   MorphoFeature's passing rule, [A7](0007-run-folder-entry.md#a7-morphofeature)). No fixture, golden or validator changes

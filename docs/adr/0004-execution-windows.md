@@ -73,7 +73,7 @@ for typed coordinates and globally planned identities **before** any scheduler c
 | EW2 | **Frame record (subset).** A plane analysed by MorphoBricks has a frame `{plane_shape (Y, X), axes_offset (y0, x0) in full-resolution pixels, downsample d}`, with `axes_offset = (0, 0)` and `d = 1` for a whole source at full resolution. Series, level and transform are added by a later amendment. | Inferring the frame from file names, sizes or the open viewer. |
 | EW3 | **Global patch catalogue, persisted, versioned.** Patches are planned once per plane in the plane's frame (CellPatcher), written with a catalogue format version (1). A catalogue of another version is refused, never converted. Adding the series to patch identity bumps the version. | Re-cutting patches per run or per execution tile. |
 | EW4 | **Window record.** A provider called on a window receives, for each patch, the patch's **global** `bounds` (`pixel_edge`, plane frame, identity unchanged) and a window record `{origin, plane_shape, context_bounds, margin_requested, margin_clipped}`. | Local bounds only: the global position would have to be rebuilt for every output and for the bridges. |
-| EW5 | **`context_bounds` belongs to CellPatcher** (pure geometry: patch bounds grown by the margin, clipped at the plane edge, the clipped margin per side recorded). Its arguments are integers; a negative or non-integer margin is refused. | Geometry computed by MorphoFeature or by each provider. |
+| EW5 | **`context_bounds` belongs to CellPatcher** *(superseded 21 Dec 2026, owner answer R9: one implementation, owned by preprocessing; CellPatcher and others import it; [ADR 0005](0005-binary-masks.md) TM5)* (pure geometry: patch bounds grown by the margin, clipped at the plane edge, the clipped margin per side recorded). Its arguments are integers; a negative or non-integer margin is refused. | Geometry computed by MorphoFeature or by each provider. |
 | EW6 | **Margin.** Declared by the provider per axis, in pixels, as a function of the request and the calibration (a hook, not a constant). It covers the provider's exact filter footprint. Support that only pairs pixels inside a region adds no margin. At the true plane edge the provider's existing edge rule applies and the clipped margin is recorded. Inside a plane, nothing is padded. | A truncated margin; padding inside a plane. |
 | EW7 | **Scaling scope vocabulary.** `whole_plane` (today's patch route), `patch_window` (each patch computed on its own window; every percentile from the **patch interior** only; the margin is filter context), and later `run` (fits of design §4.6). The name avoids D67's normalization `scope: patch`. | `per_patch`: confusable with D67. |
 | EW8 | **Column fields.** Every feature column computed under a windowed scope carries `scaling_scope` and, when the provider defines one, `feature_group` (a provider-defined label such as fiberfeatures' `structure`, `amount` or `not_assessed`). Both are recorded in the run's per-column section. Amount features are computed and flagged, not refused (owner decision). | Dropping unknown column fields (today's behaviour). |
@@ -121,6 +121,10 @@ pixels and a plane of shape `(H, W)`:
 A provider declares the smallest window it accepts; a smaller one is refused, never padded.
 
 ## Window histograms (EW11)
+
+*Amended 21 Dec 2026, owner answer R11 (21 Dec afternoon):* EW11 is trimmed to intent: what is measured, its units, the
+schema version 6 Parquet table and its reuse key. The exact numeric rules below are written with the code and its tests when
+it is built.
 
 Owner decisions of 15 November 2026, **not implemented**. Code read for this section:
 morphobricks-normalization `b8aa65b` (`v0.6.1`), morphobricks-preprocessing `1195038`, MorphoFeature
@@ -599,6 +603,9 @@ Python string order, blank when empty, never with a repeated name, and their uni
 5. `no_provider_report`: otherwise.
 
 ### The `window_histograms.csv` table, schema 1 (normalization)
+
+*Amended 21 Dec 2026, owner answer R10:* `window_histograms.csv` is written by CellPatcher in its own export folder (decision 12);
+MorphoFeature only reads it. Where this section says MorphoFeature writes it, that is superseded.
 
 A new table with its own schema, owned by the normalization brick (type, writer, reader), **not an
 extension of `plane_histograms.csv`** (schema 5 has a unique `plane_id` per row, one `bin_count` and

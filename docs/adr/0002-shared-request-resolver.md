@@ -30,6 +30,8 @@
   are superseded; version 4 was never released ([ADR 0005 BM10](0005-binary-masks.md#resolver-version-check-bm10)).
   Contract version 5 (AR12 with ADR 0010) is implemented on preprocessing `main`, released from v0.11.0;
   draft preprocessing#617 is superseded (owner answers of 21 Dec afternoon, stale status line).
+  *Amended 21 Dec 2026, owner answer R19:* the lower-case reason codes are included in the one registry generated from
+  the code ([ADR 0010](0010-experiment-v1-volumes.md#refusals-and-warnings-that-change-and-their-precedence)).
 - **Tracking:** [roadmap §5 Stage 2 and §6](../roadmap.md);
   [conformance plan §4](../conformance-plan.md); [ADR 0001](0001-experiment-description-v1.md)
   (the description and its gates; this ADR changes no rule of it, and AR10 supersedes RC1's
