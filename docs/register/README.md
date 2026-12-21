@@ -2,7 +2,7 @@
 
 The register is the **single place for the rules in force** in MorphoBricks. The ADRs in `docs/adr/` are the frozen archive of the reasons: they are not edited when a rule changes, and agents read the register, not the ADRs; an ADR is opened only for the reasoning behind a row.
 
-Built on 21 Dec 2026 from the 17 ADRs at Spec `9612e51` and every owner answer of 18-21 Dec (including the clean-up answers R1-R12 of 21 Dec afternoon). It is contract text, so the owner merges it.
+Built on 21 Dec 2026 from the 17 ADRs at Spec `9612e51` and every owner answer of 18-21 Dec (including the clean-up answers R1-R21 of 21 Dec afternoon). It is contract text, so the owner merges it.
 
 ## Files
 
@@ -42,30 +42,31 @@ Reading rules: the owner's newer answer wins over ADR text; where a row says "in
 
 | Category | Prefix | Current | Open | Experimental | Superseded | Rows |
 |---|---|---|---|---|---|---|
-| [Consumer manifest](consumer-manifest.md) | MAN | 41 | 4 | 0 | 2 | 47 |
-| [Calibration and pixels](calibration-pixels.md) | CAL | 20 | 3 | 0 | 5 | 28 |
+| [Consumer manifest](consumer-manifest.md) | MAN | 41 | 3 | 0 | 3 | 47 |
+| [Calibration and pixels](calibration-pixels.md) | CAL | 20 | 2 | 0 | 6 | 28 |
 | [Volumes and Z](volumes-z.md) | VOL | 31 | 2 | 0 | 2 | 35 |
 | [Settings and --set](settings-set.md) | SET | 60 | 0 | 0 | 1 | 61 |
-| [Masks and inspection](masks-inspection.md) | MSK | 72 | 3 | 0 | 7 | 82 |
-| [Run folder and manifest](run-folder-manifest.md) | RUN | 67 | 1 | 0 | 2 | 70 |
+| [Masks and inspection](masks-inspection.md) | MSK | 63 | 3 | 0 | 8 | 74 |
+| [Run folder and manifest](run-folder-manifest.md) | RUN | 66 | 1 | 0 | 3 | 70 |
 | [Histograms and normalization](histograms-normalization.md) | NRM | 36 | 0 | 0 | 4 | 40 |
 | [Release and pins](release-pins.md) | REL | 23 | 0 | 0 | 14 | 37 |
 | [Gates and process](gates-process.md) | GAT | 46 | 1 | 0 | 1 | 48 |
 | [Codes and messages](codes-messages.md) | COD | 32 | 0 | 3 | 4 | 39 |
 | [Optimizer and coverage](optimizer-coverage.md) | OPT | 29 | 0 | 3 | 2 | 34 |
-| [Docs](docs.md) | DOC | 32 | 0 | 0 | 4 | 36 |
+| [Docs](docs.md) | DOC | 30 | 0 | 0 | 6 | 36 |
 | [Experiment description and IDs](experiment-ids.md) | EXP | 49 | 0 | 0 | 3 | 52 |
 | [Resolver contract](resolver-contract.md) | RES | 20 | 0 | 0 | 4 | 24 |
-| **Total** | | **558** | **14** | **6** | **55** | **633** |
+| **Total** | | **546** | **12** | **6** | **61** | **625** |
 
 
 ## Owner answers of 21 Dec applied (where to find them)
 
 - R1 resolver version range: RES-020. R2 G2 trailers: GAT-047. R3 gate-PR merges: GAT-046.
-- R4 consumer discovery trimmed: MAN-045, MAN-047. R5 message texts in the code registry: COD-028.
-- R6 batched figure review and mechanical docs PRs: DOC-030, DOC-028. R7 doc rules dropped: DOC-029, DOC-031.
-- R8 ADR 0016 parts accepted: DOC-005, DOC-006, DOC-007, DOC-012, DOC-013, DOC-021, DOC-022.
-- R9 context_bounds in preprocessing: CAL-023. R10 window_histograms.csv by CellPatcher: RUN-059. R11 EW11 trimmed: NRM-036, NRM-040. R12 BM15 identity: MSK-075.
+- R4 consumer discovery trimmed: MAN-044, MAN-047. R5 message texts in the code registry: COD-028.
+- R6 batched figure review and mechanical docs PRs: DOC-028, DOC-026. R7 doc rules dropped: DOC-027, DOC-029.
+- R8 ADR 0016 parts accepted: DOC-005, DOC-006, DOC-007, DOC-010, DOC-011, DOC-019, DOC-020.
+- R9 context_bounds in preprocessing: CAL-022. R10 window_histograms.csv by CellPatcher: RUN-058. R11 EW11 trimmed: NRM-036, NRM-040. R12 BM15 identity: MSK-066.
+- R13 MorphoFeature manifest ships, snapshot by file hash: MAN-028. R14 one code-identity rule: MSK-066, RUN-031, RUN-036. R15 tag check: DOC-029, REL-012. R16 inactive gates count as run: DOC-018. R17 P-1 to P-3 met, historical: MAN-045, CAL-024. R18 D-B migration policy dropped: DOC-033, DOC-034. R19 reason codes in the registry: COD-028. R20 tiled route trimmed: MSK-065, MSK-074. R21 pyarrow check as one queued script: REL-009.
 - Applied without asking: see the rows citing "applied without asking" in Source.
 
-Input: 677 draft rows (256 + 197 + 118 + 106). Output: 633 register rows; the difference is rows merged into another row (same rule stated twice, or an owner answer restating an ADR rule). Every input ID appears in exactly one `Was` cell.
+Input: 677 draft rows (256 + 197 + 118 + 106). Output: 625 register rows; the difference is rows merged into another row (same rule stated twice, or an owner answer restating an ADR rule). Every input ID appears in exactly one `Was` cell.

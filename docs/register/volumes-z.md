@@ -37,7 +37,7 @@ Rules in force for this category. Read `README.md` first for the columns and sta
 | VOL-029 | VOL-OW-05 | Z check picture "nearest plane with a label" uses the union of all masks. | current | H:151 (20 Dec ~17:40, il-Q1) |  |  |  |
 | VOL-030 | VOL-OW-06 | Z checks read check images only; mask planes checked when used. | current | H:151 (20 Dec ~17:40, il-Q4) |  |  |  |
 | VOL-031 | VOL-OW-07 | fiberfeatures `mixed_volume_support = false`. | open | H:118 (PP3 Q2, default) |  |  | Never answered; default false. |
-| VOL-032 | VOL-OW-08 | Bricks declare channels, RGB, time-lapses allowed where none guards them for a whole run. | open | H:119 (PP3 Q3, default) |  |  | Never answered; partly overtaken by MAN-033/04 (RGB). |
+| VOL-032 | VOL-OW-08 | Bricks declare channels, RGB, time-lapses allowed where none guards them for a whole run. | open | H:119 (PP3 Q3, default) |  |  | Never answered; partly overtaken by MAN-032/04 (RGB). |
 | VOL-033 | VOL-OW-09 | Time-lapse mask: plane count and "labels not linked across time points" go in the entry `message`; `record_version` stays 1. | current | H:30, H:49 (19 Dec morning) |  |  | #757 author choices 2–4 not separately answered (merged, independent review agreed). |
 
 ### Superseded

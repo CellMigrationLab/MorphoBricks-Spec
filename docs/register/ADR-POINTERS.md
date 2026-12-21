@@ -14,7 +14,7 @@ One line per ADR section whose rule is superseded, trimmed or restated by the re
 - ADR 0001 dec 12 (histogram representation by benchmark) (L119) -> NRM-012
 - ADR 0001 RC1 (undescribed RGB runs keep working) (L358) -> RES-003
 - ADR 0001 dec 4 (heterogeneous layouts refused until Stage 3) (L104-108) -> EXP-006 (stale text; per-unit lists of one image type are processed)
-- ADR 0001 L30-33, 0002 L45-48, 0003 L35-38, 0004 L41-44, 0005 L55-58 (Rules in force tables) -> DOC-032 (tables replaced by a pointer to the register)
+- ADR 0001 L30-33, 0002 L45-48, 0003 L35-38, 0004 L41-44, 0005 L55-58 (Rules in force tables) -> DOC-030 (tables replaced by a pointer to the register)
 
 ### ADR 0002
 
@@ -34,22 +34,22 @@ One line per ADR section whose rule is superseded, trimmed or restated by the re
 
 ### ADR 0004
 
-- ADR 0004 EW5 (context_bounds belongs to CellPatcher) (L76) -> CAL-023 (R9)
+- ADR 0004 EW5 (context_bounds belongs to CellPatcher) (L76) -> CAL-022 (R9)
 - ADR 0004 EW9 heading (device operational, not identity) (L80) -> RUN-014
-- ADR 0004 MorphoFeature writes window_histograms.csv (L135, L605) -> RUN-059 (R10)
+- ADR 0004 MorphoFeature writes window_histograms.csv (L135, L605) -> RUN-058 (R10)
 - ADR 0004 EW11 (window histograms, exact numeric rules) (L123-839) -> NRM-036 (R11; EW11 text still says plane_histograms.csv schema 5 (L603-604, L719, L809): the reference is the v6 Parquet table)
 - ADR 0004 EW7-M3 and step-2 record (empty_sample constant output) (L432-434, L748, L856) -> NRM-005, MSK-016 (empty region gives undefined values; empty percentile sample for a fit refuses)
 
 ### ADR 0005
 
 - ADR 0005 BM10 and BM9 table (supported resolver set {3}, {4}) (L29-35, L145, L331-350, L454) -> RES-020 (R1)
-- ADR 0005 BM15 code identity from the installed RECORD; pixel_size in the retry comparator (L654, L688-740) -> MSK-075 (R12)
-- ADR 0005 TM5 (context_bounds recomputed in preprocessing) (L975) -> CAL-023 (R9: this is the one implementation)
+- ADR 0005 BM15 code identity from the installed RECORD; pixel_size in the retry comparator (L654, L688-740) -> MSK-066 (R12)
+- ADR 0005 TM5 (context_bounds recomputed in preprocessing) (L975) -> CAL-022 (R9: this is the one implementation)
 
 ### ADR 0007
 
 - ADR 0007 MorphoCoverage has no MorphoBricks dependency; hand-copied ENTRY_* texts; E8 import scan (L566, L577-594, L684, L1196) -> REL-022 (owner D5)
-- ADR 0007 E3 / R1 (entry output equals the existing route) (L679, L800-802) -> RUN-043 (baseline against removed routes dropped)
+- ADR 0007 E3 / R1 (entry output equals the existing route) (L679, L800-802) -> RUN-042 (baseline against removed routes dropped)
 - ADR 0007 message-text tables (RUN_FOLDER_*, ENTRY_*) (L288-305, L359-369) -> COD-028 (R5)
 - ADR 0007 RE13 / R4 (one release wave, release order) (L164, L888-896) -> REL-015 (historical, wave shipped)
 - ADR 0007 T2 (Parquet needs pyarrow, refused with install line) (L1113-1116) -> OPT-008 (pyarrow arrives through preprocessing)
@@ -61,17 +61,37 @@ One line per ADR section whose rule is superseded, trimmed or restated by the re
 
 ### ADR 0009
 
-- ADR 0009 O10 / P72 / modelling choice 17 (requires_calibration refuses pixels) (L219, L403, L1509, L1667) -> CAL-008, CAL-018 (a section_by brick meets a pixel statement through its pixels section (B1))
-- ADR 0009 P-1, P-2, P-3 prerequisites (L233-286) -> MAN-021, CAL-009 (status unverified, see OPEN-QUESTIONS)
-- ADR 0009 consumer-discovery hardening (meta_path proofs, dir_fd reads, RECORD grammar, P-4, refconsumer P41-P130) (L287-316, L580-721, L725-808, L825-839, L1407-1410) -> MAN-045 (R4)
-- ADR 0009 runtime guard uses "its own" code (L1206-1252) -> MAN-027 (one code via check_consumer (D2))
+- ADR 0009 O10 / P72 / modelling choice 17 (requires_calibration refuses pixels) (L219, L403, L1509, L1667) -> CAL-008, CAL-017 (a section_by brick meets a pixel statement through its pixels section (B1))
+- ADR 0009 P-1, P-2, P-3 prerequisites (L233-286) -> MAN-018, CAL-008 (met, historical (R17))
+- ADR 0009 P-4 and runtime snapshot verification (L287-316) -> MAN-028 (R13: ships, snapshot by file hash)
+
+### ADR 0005
+
+- ADR 0005 TM1-TM10 tiled route (L971-980) -> MSK-065 (R20)
+
+### ADR 0007
+
+- ADR 0007 entry code identity from the installed RECORD (L458-484, L467-470) -> RUN-031, MSK-066 (R14)
+
+### ADR 0008
+
+- ADR 0008 release gate: two pyarrow versions (L136-151) -> REL-009 (R21: one queued script at releases)
+
+### ADR 0016
+
+- ADR 0016 D-B migration policy (l60-66) -> DOC-008 (R18 dropped)
+
+### ADR 0009
+
+- ADR 0009 consumer-discovery hardening (meta_path proofs, dir_fd reads, RECORD grammar, P-4, refconsumer P41-P130) (L287-316, L580-721, L725-808, L825-839, L1407-1410) -> MAN-044 (R4)
+- ADR 0009 runtime guard uses "its own" code (L1206-1252) -> MAN-026 (one code via check_consumer (D2))
 
 ### ADR 0010
 
 - ADR 0010 VZ37, VC16, L834-842 (exactly {5}) (L255, L746-750, L834-842) -> VOL-023, RES-020 (R1)
 - ADR 0010 section 8 (hand-written warning-code registry) -> COD-028 (R5)
-- ADR 0010 VC10 (never collapse recorded sizes; no square-pixel text) (L685-689) -> CAL-017 (square-pixel tolerance (D4, B2))
-- ADR 0010 I6 (declared pixels select the pixels section) (L905-913) -> CAL-018 (in force; ADR 0009 O10 note pending)
+- ADR 0010 VC10 (never collapse recorded sizes; no square-pixel text) (L685-689) -> CAL-016 (square-pixel tolerance (D4, B2))
+- ADR 0010 I6 (declared pixels select the pixels section) (L905-913) -> CAL-017 (in force; ADR 0009 O10 note pending)
 
 ### ADR 0011
 
@@ -85,7 +105,7 @@ One line per ADR section whose rule is superseded, trimmed or restated by the re
 - ADR 0012 pin merged commit, swap for the tag (l284-300, l348-349) -> REL-013 (C3: pin tags directly)
 - ADR 0012 release order (as amended 19 Dec, #141) (l296-300, l346-351) -> REL-015 (tag when the re-pin passes the local gate)
 - ADR 0012 FP5 vs ADR 0013 per-request override (l107) -> SET-057 (reading stated in the row)
-- ADR 0012 FP4 / catalogue and window_histograms.csv (l9-12, l106) -> RUN-059 (R10)
+- ADR 0012 FP4 / catalogue and window_histograms.csv (l9-12, l106) -> RUN-058 (R10)
 
 ### ADR 0013
 
@@ -97,20 +117,20 @@ One line per ADR section whose rule is superseded, trimmed or restated by the re
 - ADR 0014 G2 (Owner-decision trailer for every loosening) (l115-126, l243-245) -> GAT-047 (R2)
 - ADR 0014 S9 (merge of a gate-changing Spec PR is the owner's decision) (l234-235) -> GAT-046 (R3)
 - ADR 0014 G13 (defined by an accepted ADR) (l284) -> COD-028 (generated code registry)
-- ADR 0014 AGENTS.md lists gate commands and missing gates (l191) -> DOC-029 (R7)
+- ADR 0014 AGENTS.md lists gate commands and missing gates (l191) -> DOC-027 (R7)
 
 ### ADR 0016
 
-- ADR 0016 S1 (Upcoming release line) (l92) -> DOC-031 (R7)
-- ADR 0016 S8 (owner reviews each real-data figure) (l101) -> DOC-030 (R6)
-- ADR 0016 Migration (each docs migration owner-reviewed) (l184-190) -> DOC-028 (R6)
-- ADR 0016 D-A, D-C, D-D, D-F, D-G (proposed) (l24-42, l70-84, l122-180) -> DOC-005, DOC-006, DOC-007, DOC-012, DOC-013, DOC-021, DOC-022 (accepted 21 Dec, R8)
+- ADR 0016 S1 (Upcoming release line) (l92) -> DOC-029 (R7)
+- ADR 0016 S8 (owner reviews each real-data figure) (l101) -> DOC-028 (R6)
+- ADR 0016 Migration (each docs migration owner-reviewed) (l184-190) -> DOC-026 (R6)
+- ADR 0016 D-A, D-C, D-D, D-F, D-G (proposed) (l24-42, l70-84, l122-180) -> DOC-005, DOC-006, DOC-007, DOC-010, DOC-011, DOC-019, DOC-020 (accepted 21 Dec, R8)
 
 ### Stale status lines in ADR headers
 
 Read these headers as follows (the register rows are the truth):
 
-- ADR 0009 (L7, L75) "not implemented": consumer manifests and route rows shipped 20 Dec (Z6) and consumer discovery was fixed in v0.11.1; the prerequisites P-1 to P-3 are tracked in MAN-021 and CAL-009.
+- ADR 0009 (L7, L75) "not implemented": consumer manifests and route rows shipped 20 Dec (Z6) and consumer discovery was fixed in v0.11.1; the prerequisites P-1 to P-3 are tracked in MAN-045 and CAL-024.
 - ADR 0010 (L6-L7) "draft #617, not merged": the validated calibration record and run-manifest v6 have shipped (VC15 scope note).
 - ADR 0012 (l5-6) "Not implemented": the v0.10.0 wave shipped; its release order is now REL-015.
 - ADR 0013 (l5-6) "next minor after v0.10.0": all six bricks moved in the v0.10.0 release (16 Dec amendment, l86).
