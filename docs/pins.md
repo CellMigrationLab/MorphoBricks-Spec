@@ -52,6 +52,11 @@ duplicate its `_io.py` writer, so G5 reports 4 new problems there. The release k
 `e191968` in every brick, and `vendor_settings.py` is not run for it: its default is `HEAD`. The
 re-vendor follows the release, together with the removal of preprocessing's duplicate.
 
+**21 December 2026 (owner answers D1, D3, iu-S2; [ADR 0011 amendment](adr/0011-brick-settings.md#amendment-of-21-december-2026-strict---set-replay-and-one-atomic-writer)).**
+The module gains the one strict `--set` parser, the replay of a run's record into a new folder, and the one
+atomic writer (blob `8f4ea7e`). Each brick re-vendors it in the WAVE1 re-pin and deletes its own `--set` parser
+and atomic writers in the same PR; update its row above then.
+
 ## The gates (ADR 0014 S9)
 
 The shared gates `tools/gates/` have their own pin, `tools/gates.PIN`, written by
