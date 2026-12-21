@@ -191,6 +191,11 @@ date_format = "%-d %B %Y"
   writes the heading, the optional intro paragraph and one subsection per kind that has
   fragments (fragments in name order) above the newest released section, below an
   `## Unreleased` section, which is kept, and deletes the fragments. It refuses a version the
-  changelog already has, and writes nothing when any fragment is refused.
-- `python tools/changelog.py check` lists the fragments and refuses a misnamed or empty one; the
-  pin test runs it.
+  changelog already has or that is older than its newest, and writes nothing when any fragment is
+  refused. The changelog is replaced whole; when the deletion of the fragments is interrupted, the
+  tool names those the changelog already holds, to delete by hand.
+- `python tools/changelog.py check` lists the fragments and refuses a misnamed or empty one, a
+  link, and one with a heading of level 1 to 3 or a code fence left open (either would change the
+  sections around it); the pin test runs it.
+- The configured `heading` starts with `## `, then `{version}`, `v{version}` or `[{version}`: a
+  heading the tool could not find again would let a release be written twice.
