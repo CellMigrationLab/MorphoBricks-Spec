@@ -1,0 +1,181 @@
+"""GR2: the call graph of the bricks, the outputs each function writes, and what a change affects.
+
+Standard library only; it reads checkouts and git history and never imports or runs a brick.
+Facts are cached per file by git blob id (``--cache``; default ``~/.cache/morphobricks-graph``), so
+a second run, or a run on a nearby revision, re-reads only the files that changed.
+
+Commands::
+
+    # graph sizes, cross-brick edges and outputs of the bricks given (working trees, or --rev)
+    python tools/impact_graph.py graph BRICK_DIR [BRICK_DIR ...] [--markdown F] [--json F] [--full-json F]
+
+    # what a change (BASE..HEAD of one brick) affects, in that brick and in the other bricks given
+    python tools/impact_graph.py impact BRICK_DIR --base REV [--head REV] [--with BRICK_DIR ...] [--depth N]
+
+    # validation on merged pull requests that recorded a changed output
+    python tools/impact_graph.py validate BRICK_DIR [...] [--per-brick N] [--prs BRICK:PR,...] [--markdown F] [--json F]
+
+Report-only (exit 0, or 2 on unusable input). Not a gate: wiring it into a check is GR5 (owner-merged).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from collections import Counter
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from graph import history, report  # noqa: E402
+from graph.build import build  # noqa: E402
+from graph.facts import FactCache  # noqa: E402
+from graph.impact import affected, affected_outputs, changed_scopes  # noqa: E402
+from graph.trees import GitTree, WorkTree  # noqa: E402
+
+
+def _cache(arg: str | None, off: bool) -> FactCache:
+    if off:
+        return FactCache()
+    folder = Path(arg) if arg else Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "morphobricks-graph"
+    return FactCache(folder)
+
+
+def _trees(dirs: list[str], rev: str | None):
+    out = []
+    for d in dirs:
+        path = Path(d)
+        if not path.is_dir():
+            raise SystemExit(f"{d}: not a folder")
+        out.append(GitTree(path, rev) if rev else WorkTree(path))
+    return out
+
+
+def _write(path: str | None, text: str) -> None:
+    if path:
+        Path(path).write_text(text, encoding="utf-8")
+    else:
+        sys.stdout.write(text)
+
+
+def cmd_graph(args) -> int:
+    cache = _cache(args.cache, args.no_cache)
+    graph = build(_trees(args.bricks, args.rev), cache)
+    if args.markdown or not args.json:
+        _write(args.markdown, report.graph_markdown(graph))
+    if args.json:
+        data = {"summary": graph.summary(),
+                "cross_brick_edges": sum(1 for s, d in graph.edges.items() for t in d
+                                         if graph.nodes[s].brick != graph.nodes[t].brick),
+                "outputs": {k: {"bricks": sorted(v["bricks"]), "producers": sorted(v["producers"])}
+                            for k, v in sorted(graph.outputs().items())}}
+        Path(args.json).write_text(json.dumps(data, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    if args.full_json:
+        Path(args.full_json).write_text(json.dumps(graph.to_json(), separators=(",", ":")), encoding="utf-8")
+    print(f"cache: {cache.hits} hits, {cache.misses} files parsed", file=sys.stderr)
+    return 0
+
+
+def cmd_impact(args) -> int:
+    cache = _cache(args.cache, args.no_cache)
+    repo = Path(args.brick)
+    others = [WorkTree(Path(d)) for d in args.with_]
+    base_tree, head_tree = GitTree(repo, args.base), (GitTree(repo, args.head) if args.head else WorkTree(repo))
+    base = build([base_tree, *others], cache)
+    head = build([head_tree, *others], cache)
+    brick = head_tree.name
+    changes = changed_scopes(base, head, brick)
+    seeds = [n for n, why in changes.items() if why != "removed"]
+    callers = base.callers()
+    seeds += [c for n, why in changes.items() if why == "removed" for c in callers.get(n, {}) if c in head.nodes]
+    dist = affected(head, seeds, args.depth)
+    outs = affected_outputs(head, dist)
+    result = {"brick": brick, "base": base_tree.label, "head": head_tree.label, "changed": changes,
+              "affected_count": len(dist),
+              "affected_by_brick": dict(Counter(head.nodes[n].brick for n in dist)),
+              "affected": dict(sorted(dist.items(), key=lambda kv: (kv[1], kv[0]))), "outputs": outs}
+    if args.json:
+        Path(args.json).write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
+    _write(args.markdown, report.impact_markdown(result))
+    return 0
+
+
+def cmd_validate(args) -> int:
+    cache = _cache(args.cache, args.no_cache)
+    chosen: dict[str, set[int]] = {}
+    for item in args.prs or []:
+        for part in item.split(","):
+            brick, _, num = part.partition(":")
+            chosen.setdefault(brick, set()).add(int(num))
+    results = []
+    for d in args.bricks:
+        repo = Path(d)
+        name = repo.resolve().name
+        if chosen:
+            if name not in chosen:
+                continue
+            prs = [p for p in history.merged_prs(repo, limit=args.limit) if p["pr"] in chosen[name]]
+        else:
+            prs = history.candidates(repo, args.limit)[: args.per_brick]
+        for pr in prs:
+            print(f"{name} #{pr['pr']}", file=sys.stderr)
+            results.append(history.validate_pr(repo, pr, cache, name, tuple(args.truth.split(","))))
+    agg = history.aggregate(results)
+    if args.json:
+        Path(args.json).write_text(json.dumps({"aggregate": agg, "results": results}, indent=1) + "\n",
+                                   encoding="utf-8")
+    _write(args.markdown, report.validation_markdown(results, agg, args.truth))
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    def common(p):
+        p.add_argument("--cache", help="facts cache folder (default ~/.cache/morphobricks-graph)")
+        p.add_argument("--no-cache", action="store_true", help="keep facts in memory only")
+        p.add_argument("--markdown", help="write the Markdown report here (default: standard output)")
+        p.add_argument("--json", help="write the JSON report here")
+
+    g = sub.add_parser("graph", help="graph sizes, cross-brick edges and outputs")
+    g.add_argument("bricks", nargs="+")
+    g.add_argument("--rev", help="read this git revision of every brick instead of the working tree")
+    g.add_argument("--full-json", help="write every node, edge and output link here")
+    common(g)
+    g.set_defaults(func=cmd_graph)
+
+    i = sub.add_parser("impact", help="what BASE..HEAD of one brick affects")
+    i.add_argument("brick")
+    i.add_argument("--base", required=True)
+    i.add_argument("--head", help="default: the working tree")
+    i.add_argument("--with", dest="with_", nargs="*", default=[], help="other bricks (working trees)")
+    i.add_argument("--depth", type=int, default=None, help="caller steps to follow (default: all)")
+    common(i)
+    i.set_defaults(func=cmd_impact)
+
+    v = sub.add_parser("validate", help="validation on merged pull requests")
+    v.add_argument("bricks", nargs="+")
+    v.add_argument("--limit", type=int, default=200, help="merge commits of main to look at, per brick")
+    v.add_argument("--per-brick", type=int, default=20, help="newest candidate pull requests per brick")
+    v.add_argument("--prs", nargs="*", help="exactly these: BRICK:PR[,BRICK:PR...] (BRICK = folder name)")
+    v.add_argument("--truth", default=",".join(history.DEFAULT_TRUTH),
+                   help=f"truth sources, comma-separated, of {','.join(history.TRUTH_KINDS)} "
+                        f"(default {','.join(history.DEFAULT_TRUTH)})")
+    common(v)
+    v.set_defaults(func=cmd_validate)
+
+    args = parser.parse_args(argv)
+    try:
+        return args.func(args)
+    except SystemExit as exc:
+        if isinstance(exc.code, str):
+            print(exc.code, file=sys.stderr)
+            return 2
+        raise
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

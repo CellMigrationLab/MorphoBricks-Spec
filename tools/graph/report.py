@@ -1,0 +1,120 @@
+"""Markdown renderings of the graph summary, an impact and the history validation."""
+
+from __future__ import annotations
+
+from collections import Counter
+
+from .build import Graph
+
+
+def _pct(x) -> str:
+    return "–" if x is None else f"{100 * x:.0f}%"
+
+
+def graph_markdown(graph: Graph, top: int = 15) -> str:
+    summary = graph.summary()
+    lines = ["# Call graph and outputs", "",
+             "| Brick | Revision | Files | Functions + methods | Classes | Scopes in the package | Edges inside | "
+             "Cross-brick edges out | Unresolved share | Keys | Codes | Files written |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for brick, s in summary.items():
+        o = s["outputs"]
+        lines.append(f"| {brick} | `{s['revision']}` | {s['files']} | {s['functions']} | {s['classes']} | "
+                     f"{s['src_scopes']} | {s['edges']} | {s['cross_brick_edges_out']} | "
+                     f"{_pct(s['unresolved_share'])} | {o.get('key', 0)} | {o.get('code', 0)} | {o.get('file', 0)} |")
+    pairs = Counter()
+    by_area = Counter()
+    for src, dsts in graph.edges.items():
+        a = graph.nodes[src]
+        for dst in dsts:
+            b = graph.nodes[dst]
+            if a.brick != b.brick:
+                pairs[(a.brick, b.brick)] += 1
+                by_area[(a.brick, a.area)] += 1
+    total = sum(pairs.values())
+    lines += ["", f"## Cross-brick edges ({total})", "",
+              "An edge from a scope of the importing brick to a scope of the home brick it reads.", "",
+              "| Importer | Home | Edges |", "|---|---|---|"]
+    for (a, b), n in sorted(pairs.items(), key=lambda kv: (-kv[1], kv[0])):
+        lines.append(f"| {a} | {b} | {n} |")
+    lines += ["", "By the importer's folder:", "", "| Importer | Folder | Edges |", "|---|---|---|"]
+    for (a, area), n in sorted(by_area.items(), key=lambda kv: (kv[0][0], -kv[1])):
+        lines.append(f"| {a} | {area} | {n} |")
+    callers = graph.callers()
+    fan_in = Counter()
+    for dst, srcs in callers.items():
+        node = graph.nodes[dst]
+        n = sum(1 for s in srcs if graph.nodes[s].brick != node.brick)
+        if n:
+            fan_in[dst] = n
+    lines += ["", f"Most-read scopes across bricks (top {top}):", "", "| Scope | Brick | Read by other bricks' scopes |",
+              "|---|---|---|"]
+    for nid, n in fan_in.most_common(top):
+        lines.append(f"| `{nid}` | {graph.nodes[nid].brick} | {n} |")
+    lines += ["", "## Reference outcomes", "",
+              "`internal`/`cross-brick`: resolved to a scope. `external`: standard library or third party. "
+              "`local`: a local variable. `weak`: `obj.method` on an object of unknown class (split by whether a "
+              "method of that name exists in the bricks: only those could be missing edges). `unknown`: a bare name "
+              "bound nowhere the reader can see (star import, `__getattr__`, `globals()`). The unresolved share is "
+              "(weak with a known method name + unknown) / (internal + cross-brick + those).", "",
+              "| Brick | internal | cross-brick | external | local | weak, method exists | weak, no such method | unknown |",
+              "|---|---|---|---|---|---|---|---|"]
+    for brick, s in summary.items():
+        r = s["refs"]
+        lines.append(f"| {brick} | {r.get('internal', 0)} | {r.get('cross-brick', 0)} | {r.get('external', 0)} | "
+                     f"{r.get('local', 0)} | {r.get('weak (a method of that name exists)', 0)} | "
+                     f"{r.get('weak (no such method in the bricks)', 0)} | {r.get('unknown', 0)} |")
+    return "\n".join(lines) + "\n"
+
+
+def impact_markdown(result: dict, limit: int = 60) -> str:
+    lines = [f"# Impact of `{result['base']}`..`{result['head']}` in {result['brick']}", "",
+             f"Changed scopes: {len(result['changed'])}; scopes that reach them: {result['affected_count']} "
+             f"({', '.join(f'{b}: {n}' for b, n in sorted(result['affected_by_brick'].items()))}); "
+             f"outputs affected: {len(result['outputs'])}.", "", "## Changed", ""]
+    for nid, why in sorted(result["changed"].items()):
+        lines.append(f"- `{nid}` ({why})")
+    lines += ["", "## Outputs affected (nearest first)", "", "| Output | Brick | Distance | Nearest producers |",
+              "|---|---|---|---|"]
+    for key, entry in sorted(result["outputs"].items(), key=lambda kv: (kv[1]["distance"], kv[0]))[:limit]:
+        prods = ", ".join(f"`{p}`" for p in list(entry["producers"])[:3])
+        lines.append(f"| `{key}` | {entry['brick']} | {entry['distance']} | {prods} |")
+    if len(result["outputs"]) > limit:
+        lines.append(f"\n({len(result['outputs']) - limit} more in the JSON.)")
+    return "\n".join(lines) + "\n"
+
+
+def validation_markdown(results: list[dict], agg: dict, kinds: str = "registers,csv") -> str:
+    lines = ["# History validation", "",
+             f"{len(results)} merged pull requests. Truth sources: `{kinds}` (definition-version changes, "
+             "columns of regenerated golden tables whose values changed, keys of golden JSON whose leaves changed); "
+             "precision counts predictions inside the universe of names those files hold. Depth = how many caller "
+             "steps from a changed scope. A dash: nothing to count (no truth, or no prediction in the universe).", "",
+             "## Totals", "", "| Depth | TP | FP | FN | Precision (micro) | Recall (micro) | Precision (macro) | "
+             "Recall (macro) | PRs with every changed output predicted | PRs with any hit |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
+    for depth in ("0", "1", "2", "3", "all"):
+        a = agg[depth]
+        lines.append(f"| {depth} | {a['tp']} | {a['fp']} | {a['fn']} | {_pct(a['precision_micro'])} | "
+                     f"{_pct(a['recall_micro'])} | {_pct(a['precision_macro'])} | {_pct(a['recall_macro'])} | "
+                     f"{a['prs_with_full_recall']} | {a['prs_with_any_hit']} |")
+    loc = agg["localization"]
+    lines += ["", f"Localization (changed outputs -> their producers -> every scope those reach): "
+                  f"{loc['found']} of {loc['changed']} changed scopes found ({_pct(loc['recall_micro'])}); "
+                  f"{loc['prs_with_a_changed_scope_found']} of {loc['prs']} pull requests have at least one.", "",
+              "## Per pull request", "",
+              "| Brick | PR | Changed scopes | Truth (changed / universe) | d=0 P / R | d=1 P / R | d=2 P / R | "
+              "all P / R | Affected scopes (all) | Localization | Missed (depth all) |",
+              "|---|---|---|---|---|---|---|---|---|---|---|"]
+    for r in results:
+        d = r["depths"]
+        missed = ", ".join(f"`{m}`" for m in d["all"]["missed"][:5])
+        if d["all"]["fn"] > 5:
+            missed += f" (+{d['all']['fn'] - 5})"
+        loc = r["localization"]
+        lines.append(
+            f"| {r['brick']} | #{r['pr']} | {r['changed_scopes']} | {len(r['truth']['changed'])} / "
+            f"{len(r['truth']['universe'])} | " + " | ".join(
+                f"{_pct(d[k]['precision'])} / {_pct(d[k]['recall'])}" for k in ("0", "1", "2", "all"))
+            + f" | {d['all']['affected_scopes']} | {loc['found']}/{loc['changed']} | {missed} |")
+    return "\n".join(lines) + "\n"

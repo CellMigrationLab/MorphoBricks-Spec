@@ -1,0 +1,98 @@
+"""Change impact: which scopes a change touches, which scopes read them, and which outputs they write.
+
+A change is read from two graphs of the same brick (base and head): a scope whose hash differs
+(docstrings and formatting do not count), a scope added or removed, a module constant whose value
+changed (constants are scopes), and a data file of the package (``defaults.toml``, a lookup
+table) whose bytes changed, which touches every scope that names the file. The impact is every
+scope that reaches a changed one along the graph's edges, followed backwards (its callers, their
+callers...), with its distance; an output is affected when one of its producers is.
+"""
+
+from __future__ import annotations
+
+from collections import deque
+from pathlib import PurePosixPath
+
+from .build import Graph
+
+FOLLOW = ("call", "load", "init")
+
+
+def changed_scopes(base: Graph, head: Graph, brick: str, areas=("src",)) -> dict[str, str]:
+    """Scope id -> why it counts as changed (``modified``, ``added``, ``removed``, ``data file X``)."""
+    out: dict[str, str] = {}
+    for nid, node in head.nodes.items():
+        if node.brick != brick or node.area not in areas:
+            continue
+        old = base.nodes.get(nid)
+        if old is None:
+            out[nid] = "added"
+        elif old.hash != node.hash:
+            out[nid] = "modified"
+    for nid, node in base.nodes.items():
+        if node.brick == brick and node.area in areas and nid not in head.nodes:
+            out[nid] = "removed"
+    old_data = base.data_files.get(brick, {})
+    new_data = head.data_files.get(brick, {})
+    packages = {n.file.split("/")[0] for n in head.nodes.values() if n.brick == brick and n.area == "src"}
+    for rel in sorted(set(old_data) | set(new_data)):
+        if old_data.get(rel) == new_data.get(rel) or rel.split("/")[0] not in packages | {"src"}:
+            continue
+        name = PurePosixPath(rel).name
+        for nid, node in head.nodes.items():
+            if node.brick == brick and node.area in areas and any(
+                    f == name or f.endswith("/" + name) for f in node.files + node.strings):
+                out.setdefault(nid, f"data file {rel}")
+    return out
+
+
+def affected(graph: Graph, seeds, max_depth: int | None = None, follow=FOLLOW) -> dict[str, int]:
+    """Scope id -> distance from the nearest changed scope (0 for the changed ones)."""
+    callers = graph.callers()
+    dist: dict[str, int] = {}
+    queue: deque[str] = deque()
+    for nid in seeds:
+        if nid in graph.nodes:
+            dist[nid] = 0
+            queue.append(nid)
+    while queue:
+        nid = queue.popleft()
+        if max_depth is not None and dist[nid] >= max_depth:
+            continue
+        for caller, kind in callers.get(nid, {}).items():
+            if kind in follow and caller not in dist:
+                dist[caller] = dist[nid] + 1
+                queue.append(caller)
+    return dist
+
+
+def affected_outputs(graph: Graph, dist: dict[str, int], outputs: dict | None = None) -> dict[str, dict]:
+    """``kind:name`` -> {distance, producers reached}, for every output a reached scope writes."""
+    outputs = outputs if outputs is not None else graph.outputs()
+    out: dict[str, dict] = {}
+    for key, entry in outputs.items():
+        hit = {p: dist[p] for p in entry["producers"] if p in dist}
+        if hit:
+            out[key] = {"distance": min(hit.values()), "brick": ", ".join(sorted({p.brick for p in
+                                                                             (graph.nodes[h] for h in hit)})),
+                        "producers": dict(sorted(hit.items(), key=lambda kv: (kv[1], kv[0])))}
+    return out
+
+
+def producers_closure(graph: Graph, producers, max_depth: int | None = None) -> dict[str, int]:
+    """The scopes an output's producers reach (their callees...): where a change can come from."""
+    dist: dict[str, int] = {}
+    queue: deque[str] = deque()
+    for nid in producers:
+        if nid in graph.nodes:
+            dist[nid] = 0
+            queue.append(nid)
+    while queue:
+        nid = queue.popleft()
+        if max_depth is not None and dist[nid] >= max_depth:
+            continue
+        for callee, kind in graph.edges.get(nid, {}).items():
+            if kind in FOLLOW and callee not in dist:
+                dist[callee] = dist[nid] + 1
+                queue.append(callee)
+    return dist
