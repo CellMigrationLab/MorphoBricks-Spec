@@ -148,6 +148,12 @@ class Imports(unittest.TestCase):
         self.assertEqual([(e.source, e.target) for e in topology.upward(edges)],
                          [("morphobricks_normalization", "cellpatcher")])
 
+    def test_an_import_between_two_bricks_of_one_layer_is_upward(self):
+        edges = self.edges({"morphoobjects": ("import morphorelate\n", True),
+                            "morphorelate": ("import morphoobjects\n", True)})
+        self.assertEqual({(e.source, e.target) for e in topology.upward(edges)},
+                         {("morphoobjects", "morphorelate"), ("morphorelate", "morphoobjects")})
+
     def test_cycles_with_and_without_lazy_imports(self):
         modules = {"p": ("", True), "p.a": ("from . import b\n", False), "p.b": ("from . import c\n", False),
                    "p.c": ("def f():\n    from . import a\n", False)}
@@ -174,6 +180,14 @@ class Ranks(unittest.TestCase):
         self.assertAlmostEqual(sum(rank.values()), 1)
         self.assertEqual(sorted(rank, key=rank.get)[-1], "d")
         self.assertEqual(topology.pagerank({}), {})
+
+    def test_a_scope_shares_its_rank_between_the_scopes_it_uses(self):
+        rank = topology.pagerank({"a": {"b", "c"}})
+        self.assertAlmostEqual(sum(rank.values()), 1)
+        self.assertAlmostEqual(rank["b"], rank["c"])
+        self.assertGreater(rank["b"], rank["a"])
+        one = topology.pagerank({"a": {"b"}, "c": {"b"}})
+        self.assertAlmostEqual(sum(one.values()), 1)
 
     def test_reports_are_read_by_file_and_function(self):
         cover = {"files": {"/x/src/p/a.py": {"functions": {
@@ -208,6 +222,15 @@ class Command(unittest.TestCase):
         names = {p.split()[-1] for g in found["twins but for a constant"] for p in g}
         self.assertEqual(names, {"spread", "my_spread", "shifted"})
         self.assertEqual(len(found["constants of one name in several bricks"]["SCALE"]), 2)
+
+    def test_across_leaves_out_a_twin_inside_one_brick(self):
+        body = "def {}(values):\n    return sum(abs(v - 3) for v in values) / (1 + len(values))\n"
+        write(self.root / "low", {"src/morphobricks_normalization/a.py": body.format("first"),
+                                  "src/morphobricks_normalization/b.py": body.format("second")})
+        everywhere = self.run_cli("duplicates", *self.bricks, "--minimum", "10")
+        self.assertIn("first", json.dumps(everywhere["exact twins"]))
+        across = self.run_cli("duplicates", *self.bricks, "--across", "--minimum", "10")
+        self.assertNotIn("first", json.dumps(across))
 
     def test_a_vendored_copy_is_not_reported(self):
         for brick in self.bricks:
