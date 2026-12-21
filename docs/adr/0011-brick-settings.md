@@ -18,9 +18,9 @@
   keys landed in, what MorphoFeature passes to a provider, MorphoRelate's `[input]`/`[output]` as settings sections
   (row 5), and MorphoFeature's TOML settings file (row 8). A proposal to give the entry keys one section name in the
   next minor is [ADR 0013](0013-one-entry-settings-section.md) (**accepted** 6 December 2026, effective at each brick's next minor).
-  *Amended 21 Dec 2026, owner answers D1 and D3 (21 Dec morning):* `--set` takes strict TOML everywhere (a value that is not
-  TOML is refused with the coded `ENTRY_SETTING_INVALID`, with no `common.` stripping), one implementation in the vendored
-  settings module; atomic writes use one shared helper, and a new file gets the umask mode, not 0600.
+  Amended on 21 December 2026 by the owner answers D1, D3 and iu-S2 ([amendment of 21 December 2026](#amendment-of-21-december-2026-strict---set-replay-and-one-atomic-writer)):
+  `--set` is strict TOML with one parser in the module, `--set` replays a run's checked record into a new output folder,
+  and the module holds the one atomic writer (new files get the umask mode).
 - **Amends:** nothing normative of experiment-v1 or ADRs 0001–0008. It is **consistent with [ADR 0007](0007-run-folder-entry.md)
   RE5/E5**: the entry applies defaults only where the Spec defines one. A default declared under this ADR (manifest or defaults
   file) is documentation, a form hint and the brick's own fallback, and it is **never applied by MorphoFeature**: MorphoFeature
@@ -122,6 +122,9 @@ Each brick vendors [`tools/brick_settings.py`](../../tools/brick_settings.py) by
 | `set_values(source, defaults)` | Only the values a file sets, checked like loading, with no default added: what MorphoFeature passes |
 | `request_parameters(settings, section=None)` | The flat parameters of one request: `common` overlaid with `section` |
 | `save_settings(settings, path)` | Writes the whole effective settings (TOML, or JSON by suffix), atomically; read back before writing |
+| `parse_set(items)`, `apply_set(settings, items, defaults)` | *Added 21 December 2026 (D1):* the one `--set SECTION.KEY=VALUE` parser, strict TOML; `SetError`, code `ENTRY_SETTING_INVALID` |
+| `replay_settings(parent, output, items, defaults)`, `write_replay(replay)` | *Added 21 December 2026 (iu-S2):* a run's checked record with `--set` on top, for a new output folder that records its parent and the overrides |
+| `write_atomic(path, data)`, `write_via_temp(path, writer)`, `output_mode(path)` | *Added 21 December 2026 (D3):* the one atomic writer; a new file gets `0666` without the umask, a replaced file keeps its mode |
 
 How `load_settings` merges and refuses:
 - mappings merge key by key;
@@ -203,6 +206,29 @@ landed in a section of the brick's choosing:
 Five conventions for one idea is what [ADR 0013](0013-one-entry-settings-section.md) (**accepted** 6 December 2026, effective at each brick's next minor) replaces, in the
 next minor, by one `[entry]` section.
 
+## Amendment of 21 December 2026: strict `--set`, replay, and one atomic writer
+
+**Owner answers D1, D3 and iu-S2 of 21 December 2026**, after the duplication audit of that day found seven
+`--set` parsers with five behaviours and more than fourteen atomic writers, some leaving files `0600`.
+They take effect in each brick when it re-vendors the module (the WAVE1 re-pin); the bricks then delete their own copies.
+
+- **D1, strict `--set`.** `--set SECTION.KEY=VALUE` is one TOML line: the key a TOML dotted key of at least two parts
+  (deeper parts name nested keys, merged like a settings file), the value a TOML value (quoted string, number, boolean,
+  array, inline table). Text that is not TOML is refused with `ENTRY_SETTING_INVALID`, never taken as a string; no
+  `common.` is stripped and no bare key is given a section; a key set twice is refused. Every bad item is named in one
+  refusal. One implementation, `parse_set` / `apply_set` in this module; `SetError` carries the code.
+  **Behaviour change for CellPatcher users:** `--set common.mode=fov` without quotes stops working; quote the text:
+  `--set 'common.mode="fov"'` (the refusal shows this form). MorphoFeature users: a bare `--set key=value` and a dropped
+  leading `common.` stop working; write `SECTION.KEY`.
+- **iu-S2, `--set` replays a run.** `--set` never edits the file a person edits and never overwrites a run. It replays
+  the parent run's checked settings record (`settings_used.toml`, else `settings_used.json`), with the overrides on top,
+  into a **new** output folder (an existing one is refused), whose `settings_replay.json` records the parent run, the
+  record's name and SHA-256, the `--set` items and the changes they made (`replay_settings`, `write_replay`).
+- **D3, one atomic writer.** `write_atomic` (text or bytes) and `write_via_temp` (a writer that takes a path, such as
+  Parquet) write a temporary file in the same folder and replace the target; on failure the old file stays and no
+  temporary file remains. A new file gets the process umask mode (`0666` without the umask, as a plain `open()`), not
+  the temporary file's `0600`; a replaced file keeps its mode. `save_settings` uses it.
+
 ## Conformance
 - **In the Spec:** `tools/test_brick_settings.py` covers:
   - defaults with unit, help and off-by-default settings;
@@ -212,6 +238,9 @@ next minor, by one `[entry]` section.
   - `update_settings` (the modify step);
   - save → load round-trips in TOML and JSON, and an explicit None kept in JSON and refused in TOML;
   - unwritable values refused before writing;
+  - strict `--set` (quoted and unquoted strings, `common.mode=fov` refused, arrays, inline tables, dotted keys, a key
+    set twice), the replay into a new folder that records its parent and overrides, and the atomic writer's mode
+    (equal to the umask's) and its failure path (21 December 2026);
   - lines within 100 characters, and the standard library only.
 - **The vendoring tool:** `tools/test_vendor_settings.py`.
 - **In each brick:**

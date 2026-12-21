@@ -201,6 +201,8 @@ writer or a brick that consumes the description.
 - [Experiment description v1](docs/experiment-v1.md): the schema, every field and type, the
   identity rules, the error catalogue (`E_*` for the file, `R_*` for preprocessing, `A_*` for
   the analysis layer), canonical serialization, reconciliation and the derived CSV.
+- [Decision register](docs/register/README.md): the single table of rules in force; the ADRs below
+  are the frozen archive of reasons.
 - [ADR 0001](docs/adr/0001-experiment-description-v1.md): the owner's decisions, recorded
   verbatim, with the alternatives that were rejected and why. Amended by ADRs 0005, 0006, 0008 and 0010.
 - [ADR 0002](docs/adr/0002-shared-request-resolver.md) (**accepted** 10 November 2026): one shared request resolver in

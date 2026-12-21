@@ -52,6 +52,11 @@ duplicate its `_io.py` writer, so G5 reports 4 new problems there. The release k
 `e191968` in every brick, and `vendor_settings.py` is not run for it: its default is `HEAD`. The
 re-vendor follows the release, together with the removal of preprocessing's duplicate.
 
+**21 December 2026 (owner answers D1, D3, iu-S2; [ADR 0011 amendment](adr/0011-brick-settings.md#amendment-of-21-december-2026-strict---set-replay-and-one-atomic-writer)).**
+The module gains the one strict `--set` parser, the replay of a run's record into a new folder, and the one
+atomic writer (blob `8f4ea7e`). Each brick re-vendors it in the WAVE1 re-pin and deletes its own `--set` parser
+and atomic writers in the same PR; update its row above then.
+
 ## The gates (ADR 0014 S9)
 
 The shared gates `tools/gates/` have their own pin, `tools/gates.PIN`, written by
@@ -75,3 +80,12 @@ Gate jobs read on 8 December 2026: preprocessing (`integration/v0.10.1`) and Mor
 their gates on 3.11. normalization's `gates` job runs on 3.12 (`29b26b8`). At that commit its gates
 report 0 findings on 3.11, 3.12 and 3.13 alike, so the verdict is unchanged, but the job should move
 to 3.11 at its next re-pin. The private bricks' workflows were not read.
+
+## The changelog tool
+
+The shared changelog tool `tools/changelog.py` has its own pin, `tools/changelog.PIN`, written by
+[`tools/vendor_changelog.py`](../tools/vendor_changelog.py) ([vendoring.md](vendoring.md#the-changelog-tool-one-tool-its-own-pin)).
+No brick vendors it yet (21 December 2026); add a row when a brick's adoption pull request merges.
+
+| Brick | `main` | PR |
+|---|---|---|

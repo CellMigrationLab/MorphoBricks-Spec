@@ -136,7 +136,7 @@ runs write anything here; the `whole_plane` route is unchanged, bitwise (gate be
 
 | Step | What | Computed by | Delivered by |
 | --- | --- | --- | --- |
-| 1 (first) | One histogram per **source channel** read for the patch: a fluorescence channel, or each of the `R`, `G`, `B` of an RGB unit | MorphoFeature, from the window pixels it already holds (no extra read), with the normalization brick's binning | MorphoFeature writes `window_histograms.csv` |
+| 1 (first) | One histogram per **source channel** read for the patch: a fluorescence channel, or each of the `R`, `G`, `B` of an RGB unit | MorphoFeature *(amended 21 Dec 2026, R10: CellPatcher writes the file, MorphoFeature only reads it)*, from the window pixels it already holds (no extra read), with the normalization brick's binning | MorphoFeature writes `window_histograms.csv` |
 | 2 (after step 1) | One histogram per **derived image** (the scalar image of a stain preset, for example `Eosin` from `he_eosin`), its `conversion_id`, its pixel-dependent diagnostics, and the **scaling applied** to each windowed feature column | The provider, which makes the derived image (MorphoFeature never converts an RGB unit, `rgb_inputs.py`), with the normalization brick's functions | A new typed, versioned provider payload (`window_report`, below), validated and written by MorphoFeature |
 
 A derived image cannot be rebuilt from the `R`, `G`, `B` histograms (the conversions mix the three
