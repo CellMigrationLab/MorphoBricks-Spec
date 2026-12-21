@@ -68,7 +68,7 @@ def _write(path: str | None, text: str) -> None:
 
 def cmd_graph(args) -> int:
     cache = _cache(args.cache)
-    graph = build(_trees(args.bricks, args.rev), cache)
+    graph = build(_trees(args.bricks, args.rev), cache, _doc_modules(args.doc_modules))
     if args.markdown or not args.json:
         _write(args.markdown, report.graph_markdown(graph))
     if args.json:
@@ -89,8 +89,9 @@ def cmd_impact(args) -> int:
     repo = Path(args.brick)
     others = [WorkTree(Path(d)) for d in args.with_]
     base_tree, head_tree = GitTree(repo, args.base), (GitTree(repo, args.head) if args.head else WorkTree(repo))
-    base = build([base_tree, *others], cache)
-    head = build([head_tree, *others], cache)
+    doc = _doc_modules(args.doc_modules)
+    base = build([base_tree, *others], cache, doc)
+    head = build([head_tree, *others], cache, doc)
     brick = head_tree.name
     changes = changed_scopes(base, head, brick)
     seeds = [n for n, why in changes.items() if why != "removed"]

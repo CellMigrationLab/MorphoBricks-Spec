@@ -67,6 +67,16 @@ class Module:
     facts: dict
 
 
+REGISTER_RECORD = "DEFINITION_VERSIONS"
+
+
+def is_register_file(path: str) -> bool:
+    """A brick's definition register: ``src/.../*definitions.py``, ``definition_versions.py`` or ``definitions.json``."""
+    name = path.rsplit("/", 1)[-1]
+    return path.startswith("src/") and (name.endswith("definitions.py") or name == "definitions.json"
+                                        or name == "definition_versions.py")
+
+
 class Graph:
     def __init__(self, doc_modules: re.Pattern | None = DOC_MODULES) -> None:
         self.doc_modules = doc_modules
@@ -226,10 +236,7 @@ class Graph:
             found = self._method(self.modules[nid.rsplit(":", 1)[0]], node.qual, rest[0])
             if found:
                 nid, rest = found, rest[1:]
-        if rest and node.kind == "constant":
-            return self._outcome(mod, nid)  # ``CONST.attr``: the constant is what is read
-        if rest and node.kind in ("function", "method"):
-            return self._outcome(mod, nid)  # ``f.attr`` (``f.cache_clear``): f is what is read
+        # ``CONST.attr`` and ``f.attr`` (``f.cache_clear``): the constant or the function is what is read
         return self._outcome(mod, nid)
 
     def _outcome(self, mod: Module, nid: str) -> tuple[str, str]:
@@ -323,6 +330,11 @@ class Graph:
 
     # ------------------------------------------------------------------ queries
 
+    def is_register(self, nid: str) -> bool:
+        """The ``DEFINITION_VERSIONS`` record of a brick's definition register: its keys name features."""
+        node = self.nodes[nid]
+        return node.kind == "constant" and node.qual == REGISTER_RECORD and is_register_file(node.file)
+
     def is_doc(self, nid: str) -> bool:
         """A constant of a documentation module (glossary, catalogue): neither a seed nor a producer."""
         node = self.nodes[nid]
@@ -352,7 +364,17 @@ class Graph:
                 named[n.qual].update(n.strings)
         out: dict[str, dict] = defaultdict(lambda: {"producers": {}, "brick": "", "bricks": set()})
         for node in self.nodes.values():
-            if node.area != "src" or self.is_doc(node.id):
+            if node.area != "src":
+                continue
+            if node.kind == "constant":
+                # a constant writes nothing: its dict keys and strings (a spelling map, a set of codes, a
+                # sub-table layout) become outputs only through a scope that writes them (below). The one
+                # exception is a definition register, whose keys are the features it versions.
+                for k in node.keys if self.is_register(node.id) else ():
+                    entry = out[f"key:{k}"]
+                    entry["producers"].setdefault(node.id, "register")
+                    entry["brick"] = entry["brick"] or node.brick
+                    entry["bricks"].add(node.brick)
                 continue
             items = [("key", k, "literal") for k in node.keys]
             items += [("code", c, "literal") for c in node.codes]
@@ -360,9 +382,8 @@ class Graph:
             if writes:
                 how = "literal" if node.writes else "literal, written by a callee"
                 items += [("file", f, how) for f in node.files]
-            # through a constant the scope reads: only what the scope *writes* with it. A constant
-            # (a declaration such as ``PHYSICAL_CODES = (A, B)``) produces nothing through others.
-            for dst, kind in self.edges.get(node.id, {}).items() if node.kind != "constant" else ():
+            # through a constant the scope reads: only what the scope *writes* with it
+            for dst, kind in self.edges.get(node.id, {}).items():
                 target = self.nodes[dst]
                 if target.kind != "constant" or target.area != "src" or self.is_doc(dst):
                     continue
@@ -377,8 +398,6 @@ class Graph:
                     elif written_header and _key_ok(s):
                         items.append(("key", s, "constant " + target.qual))
             for kind, name, how in items:
-                if node.kind == "constant" and how == "literal" and kind == "code":
-                    continue  # a code constant is produced by its readers, not by its assignment
                 if kind == "code" and name in named and name not in named[name]:
                     continue
                 entry = out[f"{kind}:{name}"]

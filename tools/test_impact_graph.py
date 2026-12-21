@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -344,12 +345,11 @@ class TestGraph(Base):
         self.assertNotIn("code:E_CATALOGUED", out)
         self.assertFalse(any(p.startswith(("home.glossary", "home.feature_catalogue"))
                              for v in out.values() for p in v["producers"]))
-        # with no documentation modules, the old (circular) reading comes back
+        # with no documentation modules, a scope that writes a catalogue constant produces its strings again
         kept = build([WorkTree(self.home)], FactCache(), doc_modules=None).outputs()
-        self.assertIn("home.glossary:GLOSSARY", kept["key:area"]["producers"])
+        self.assertNotIn("home.glossary:GLOSSARY", kept["key:area"]["producers"])  # a constant writes nothing
         self.assertIn("home.describe:describe", kept["key:catalogued"]["producers"])
         self.assertIn("home.describe:describe", kept["code:E_CATALOGUED"]["producers"])
-        self.assertNotIn("home.glossary:GLOSSARY", out["key:area"]["producers"])
 
     def test_declaration_sets_are_not_outputs(self):
         write_tree(self.home, {"src/home/checks.py": """\
@@ -369,6 +369,30 @@ class TestGraph(Base):
         self.assertNotIn("key:matching", out)  # read keys, not a header it writes
         self.assertNotIn("key:patches", out)
 
+    def test_a_constant_writes_nothing_itself(self):
+        write_tree(self.home, {
+            "src/home/spelling.py": """\
+                from .codes import BAD_INPUT
+
+                PYTHON = {"patches": "patch", "lookup": BAD_INPUT}
+                SUB_TABLES = {"matching": ("match", "on")}
+                """,
+            "src/home/definitions.py": 'DEFINITION_VERSIONS = {"area": (1, "a"), "registered_only": (1, "r")}\n',
+        })
+        g = self.graph()
+        out = g.outputs()
+        # a constant's own dict keys (a spelling map, a sub-table layout) are not keys anyone writes
+        self.assertNotIn("key:patches", out)
+        self.assertNotIn("key:matching", out)
+        self.assertNotIn("key:lookup", out)
+        # a constant that holds another code constant does not raise it: only run() does
+        self.assertEqual(out["code:HOME_BAD_INPUT"]["producers"], {"home.api:run": "constant BAD_INPUT"})
+        # the definition register is the exception: its keys are the features it versions
+        self.assertTrue(g.is_register("home.definitions:DEFINITION_VERSIONS"))
+        self.assertFalse(g.is_register("home.spelling:PYTHON"))
+        self.assertEqual(out["key:registered_only"]["producers"], {"home.definitions:DEFINITION_VERSIONS": "register"})
+        self.assertIn("home.definitions:DEFINITION_VERSIONS", out["key:area"]["producers"])
+
     def test_unresolved_and_cross_brick_counts(self):
         stats = self.graph().ref_stats
         # User's 11 references into Home: 6 through imports, 5 through a typed local, parameter,
@@ -386,6 +410,65 @@ class TestGraph(Base):
         data = json.loads(js.read_text())
         self.assertEqual(data["cross_brick_edges"], 11)
         self.assertIn("| User | Home | 11 |", md.read_text())
+
+    def test_cli_doc_modules_reach_graph_and_impact(self):
+        write_tree(self.home, {
+            "src/home/glossary.py": 'COLUMNS = ("glossed",)\n',
+            "src/home/describe.py": """\
+                import csv
+
+                from .glossary import COLUMNS
+
+
+                def describe(fh):
+                    csv.DictWriter(fh, fieldnames=list(COLUMNS)).writerow({})
+                """,
+        })
+
+        def outputs(*extra):
+            js = self.tmp / "g.json"
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(impact_graph.main(["graph", str(self.home), "--json", str(js), *extra]), 0)
+            return json.loads(js.read_text())["outputs"]
+
+        self.assertNotIn("key:glossed", outputs())
+        self.assertIn("key:glossed", outputs("--doc-modules", ""))
+        git(self.home, "init", "-q", "-b", "main")
+        git(self.home, "add", "-A")
+        git(self.home, "commit", "-q", "-m", "start")
+        (self.home / "src/home/glossary.py").write_text('COLUMNS = ("glossed", "more")\n')
+
+        def changed(*extra):
+            js = self.tmp / "i.json"
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                self.assertEqual(impact_graph.main(["impact", str(self.home), "--base", "main", "--json", str(js),
+                                                    *extra]), 0)
+            return json.loads(js.read_text())["changed"]
+
+        self.assertEqual(changed(), {})  # a glossary edit seeds nothing
+        self.assertEqual(changed("--doc-modules", ""), {"home.glossary:COLUMNS": "modified"})
+
+    def test_cli_writes_no_cache_unless_asked(self):
+        home = self.tmp / "home_dir"
+        home.mkdir()
+        saved = {k: os.environ.get(k) for k in ("HOME", "XDG_CACHE_HOME")}
+        os.environ["HOME"] = str(home)
+        os.environ["XDG_CACHE_HOME"] = str(home / ".cache")
+        try:
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                self.assertEqual(impact_graph.main(["graph", str(self.home)]), 0)
+        finally:
+            for k, v in saved.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+        self.assertEqual(list(home.rglob("*")), [])  # nothing under the home folder
+        self.assertIsNone(impact_graph._cache(None).folder)
+        folder = self.tmp / "facts"
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            self.assertEqual(impact_graph.main(["graph", str(self.home), "--cache", str(folder)]), 0)
+        self.assertTrue(any(folder.rglob("*.json")))
 
     def test_cli_unusable_input(self):
         with redirect_stderr(io.StringIO()):

@@ -2,15 +2,15 @@
 
 | Brick | Revision | Files | Functions + methods | Classes | Scopes in the package | Edges inside | Cross-brick edges out | Unresolved share | Keys | Codes | Files written |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| fiberfeatures | `eb402bc986e9` | 271 | 3754 | 98 | 1674 | 10818 | 889 | 23% | 698 | 29 | 8 |
-| morphobricks-preprocessing | `57533f2d4062` | 1093 | 14691 | 766 | 7930 | 44437 | 577 | 34% | 746 | 290 | 15 |
-| morphobricks-normalization | `906edc790563` | 132 | 1882 | 63 | 688 | 4974 | 0 | 31% | 84 | 7 | 0 |
-| CellPatcher | `3268069898c4` | 227 | 3064 | 101 | 888 | 7720 | 575 | 30% | 152 | 21 | 5 |
-| MorphoEmbed | `8cd5c5d717ba` | 135 | 1504 | 61 | 698 | 4174 | 128 | 28% | 370 | 4 | 7 |
-| MorphoObjects | `f3131149e4f7` | 109 | 1223 | 68 | 506 | 3112 | 276 | 31% | 159 | 1 | 6 |
-| MorphoRelate | `ce2eeba3e7fa` | 489 | 5908 | 227 | 2034 | 16718 | 447 | 27% | 343 | 0 | 3 |
-| MorphoFeature | `b9d775f85ea7` | 342 | 4158 | 269 | 1808 | 12475 | 534 | 28% | 376 | 13 | 29 |
-| MorphoCoverage | `96270f0d6a2f` | 631 | 8868 | 338 | 5157 | 25145 | 4 | 30% | 1152 | 11 | 34 |
+| fiberfeatures | `eb402bc986e9` | 271 | 3754 | 98 | 1674 | 10818 | 889 | 23% | 628 | 29 | 8 |
+| morphobricks-preprocessing | `57533f2d4062` | 1093 | 14691 | 766 | 7930 | 44437 | 577 | 34% | 591 | 290 | 15 |
+| morphobricks-normalization | `906edc790563` | 132 | 1882 | 63 | 688 | 4974 | 0 | 31% | 69 | 7 | 0 |
+| CellPatcher | `3268069898c4` | 227 | 3064 | 101 | 888 | 7720 | 575 | 30% | 143 | 21 | 5 |
+| MorphoEmbed | `8cd5c5d717ba` | 135 | 1504 | 61 | 698 | 4174 | 128 | 28% | 320 | 4 | 7 |
+| MorphoObjects | `f3131149e4f7` | 109 | 1223 | 68 | 506 | 3112 | 276 | 31% | 152 | 1 | 6 |
+| MorphoRelate | `ce2eeba3e7fa` | 489 | 5908 | 227 | 2034 | 16718 | 447 | 27% | 242 | 0 | 3 |
+| MorphoFeature | `b9d775f85ea7` | 342 | 4158 | 269 | 1808 | 12475 | 534 | 28% | 331 | 13 | 29 |
+| MorphoCoverage | `96270f0d6a2f` | 631 | 8868 | 338 | 5157 | 25145 | 4 | 30% | 1109 | 11 | 34 |
 
 ## Cross-brick edges (3430)
 

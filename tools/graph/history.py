@@ -34,7 +34,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from .build import DOC_MODULES, build
+from .build import DOC_MODULES, build, is_register_file
 from .facts import FactCache
 from .impact import affected, affected_outputs, changed_scopes, producers_closure
 from .trees import GitTree
@@ -109,10 +109,7 @@ def _definition_versions(data: bytes | None, path: str) -> dict[str, object] | N
     return None
 
 
-def _is_register(path: str) -> bool:
-    name = path.rsplit("/", 1)[-1]
-    return path.startswith("src/") and (name.endswith("definitions.py") or name == "definitions.json"
-                                        or name == "definition_versions.py")
+_is_register = is_register_file
 
 
 def _csv_columns(data: bytes, delimiter: str) -> dict[str, list[str]]:
@@ -242,8 +239,7 @@ def validate_pr(repo: Path, pr: dict, cache: FactCache, name: str | None = None,
     # the register's record is the record of the change, not code that makes it: it seeds nothing
     # (the rest of a register module, such as a unit constant, is code and does)
     def record(nid: str) -> bool:
-        node = head_g.nodes.get(nid) or base_g.nodes[nid]
-        return _is_register(node.file) and node.qual == "DEFINITION_VERSIONS"
+        return (head_g if nid in head_g.nodes else base_g).is_register(nid)
 
     changes = {n: why for n, why in changes.items()
                if not record(n) and not (why.startswith("data file ") and _is_register(why[len("data file "):]))}

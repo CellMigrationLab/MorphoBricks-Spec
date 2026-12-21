@@ -11,7 +11,7 @@
    "outputs": {
     "code": 21,
     "file": 5,
-    "key": 152
+    "key": 143
    },
    "refs": {
     "cross-brick": 576,
@@ -37,7 +37,7 @@
    "outputs": {
     "code": 11,
     "file": 34,
-    "key": 1152
+    "key": 1109
    },
    "refs": {
     "cross-brick": 4,
@@ -63,7 +63,7 @@
    "outputs": {
     "code": 4,
     "file": 7,
-    "key": 370
+    "key": 320
    },
    "refs": {
     "cross-brick": 128,
@@ -89,7 +89,7 @@
    "outputs": {
     "code": 13,
     "file": 29,
-    "key": 376
+    "key": 331
    },
    "refs": {
     "cross-brick": 540,
@@ -115,7 +115,7 @@
    "outputs": {
     "code": 1,
     "file": 6,
-    "key": 159
+    "key": 152
    },
    "refs": {
     "cross-brick": 277,
@@ -140,7 +140,7 @@
    "functions": 5908,
    "outputs": {
     "file": 3,
-    "key": 343
+    "key": 242
    },
    "refs": {
     "cross-brick": 450,
@@ -166,7 +166,7 @@
    "outputs": {
     "code": 29,
     "file": 8,
-    "key": 698
+    "key": 628
    },
    "refs": {
     "cross-brick": 892,
@@ -191,7 +191,7 @@
    "functions": 1882,
    "outputs": {
     "code": 7,
-    "key": 84
+    "key": 69
    },
    "refs": {
     "external": 9377,
@@ -216,7 +216,7 @@
    "outputs": {
     "code": 290,
     "file": 15,
-    "key": 746
+    "key": 591
    },
    "refs": {
     "cross-brick": 581,
@@ -237,71 +237,71 @@
  "outputs_by_kind": {
   "code": 351,
   "file": 93,
-  "key": 3068
+  "key": 2690
  },
  "validation": {
   "aggregate": {
    "0": {
-    "fn": 2743,
-    "fp": 487,
-    "precision_macro": 0.584,
-    "precision_micro": 0.402,
+    "fn": 2764,
+    "fp": 411,
+    "precision_macro": 0.593,
+    "precision_micro": 0.428,
     "prs_with_any_hit": 24,
     "prs_with_full_recall": 4,
-    "recall_macro": 0.242,
-    "recall_micro": 0.107,
-    "tp": 328
+    "recall_macro": 0.227,
+    "recall_micro": 0.1,
+    "tp": 307
    },
    "1": {
-    "fn": 2641,
-    "fp": 642,
-    "precision_macro": 0.582,
-    "precision_micro": 0.401,
+    "fn": 2656,
+    "fp": 576,
+    "precision_macro": 0.586,
+    "precision_micro": 0.419,
     "prs_with_any_hit": 31,
     "prs_with_full_recall": 5,
-    "recall_macro": 0.296,
-    "recall_micro": 0.14,
-    "tp": 430
+    "recall_macro": 0.285,
+    "recall_micro": 0.135,
+    "tp": 415
    },
    "2": {
-    "fn": 2599,
-    "fp": 752,
-    "precision_macro": 0.538,
-    "precision_micro": 0.386,
+    "fn": 2614,
+    "fp": 688,
+    "precision_macro": 0.542,
+    "precision_micro": 0.399,
     "prs_with_any_hit": 34,
     "prs_with_full_recall": 6,
-    "recall_macro": 0.351,
-    "recall_micro": 0.154,
-    "tp": 472
+    "recall_macro": 0.339,
+    "recall_micro": 0.149,
+    "tp": 457
    },
    "3": {
-    "fn": 2594,
-    "fp": 806,
-    "precision_macro": 0.531,
-    "precision_micro": 0.372,
+    "fn": 2609,
+    "fp": 742,
+    "precision_macro": 0.534,
+    "precision_micro": 0.384,
     "prs_with_any_hit": 34,
     "prs_with_full_recall": 6,
-    "recall_macro": 0.352,
-    "recall_micro": 0.155,
-    "tp": 477
+    "recall_macro": 0.34,
+    "recall_micro": 0.15,
+    "tp": 462
    },
    "all": {
-    "fn": 2587,
-    "fp": 823,
-    "precision_macro": 0.562,
-    "precision_micro": 0.37,
+    "fn": 2600,
+    "fp": 759,
+    "precision_macro": 0.565,
+    "precision_micro": 0.383,
     "prs_with_any_hit": 37,
     "prs_with_full_recall": 6,
-    "recall_macro": 0.363,
-    "recall_micro": 0.158,
-    "tp": 484
+    "recall_macro": 0.353,
+    "recall_micro": 0.153,
+    "tp": 471
    },
    "localization": {
     "changed": 7468,
-    "found": 1611,
+    "found": 1605,
     "prs": 99,
     "prs_with_a_changed_scope_found": 37,
-    "recall_micro": 0.216
+    "recall_micro": 0.215
    }
   },
   "pull_requests": [
@@ -431,8 +431,8 @@
     "localization": {
      "changed": 6,
      "found": 2,
-     "producers": 5,
-     "reach": 26,
+     "producers": 3,
+     "reach": 24,
      "recall": 0.333
     },
     "pr": 365,
@@ -576,8 +576,8 @@
     "localization": {
      "changed": 15,
      "found": 11,
-     "producers": 56,
-     "reach": 1078,
+     "producers": 47,
+     "reach": 1070,
      "recall": 0.733
     },
     "pr": 364,
@@ -741,8 +741,8 @@
     "localization": {
      "changed": 29,
      "found": 8,
-     "producers": 5,
-     "reach": 25,
+     "producers": 3,
+     "reach": 23,
      "recall": 0.276
     },
     "pr": 357,
@@ -886,8 +886,8 @@
     "localization": {
      "changed": 12,
      "found": 5,
-     "producers": 18,
-     "reach": 501,
+     "producers": 13,
+     "reach": 493,
      "recall": 0.417
     },
     "pr": 356,
@@ -988,8 +988,8 @@
     "depths": {
      "0": {
       "affected_scopes": 115,
-      "fn": 63,
-      "fp": 60,
+      "fn": 64,
+      "fp": 35,
       "missed": [
        "analytic_peak",
        "axis",
@@ -1004,16 +1004,16 @@
        "delta_deg",
        "difference_deg"
       ],
-      "precision": 0.091,
-      "predicted_in_universe": 66,
-      "predicted_outputs": 106,
-      "recall": 0.087,
-      "tp": 6
+      "precision": 0.125,
+      "predicted_in_universe": 40,
+      "predicted_outputs": 66,
+      "recall": 0.072,
+      "tp": 5
      },
      "1": {
       "affected_scopes": 633,
-      "fn": 58,
-      "fp": 73,
+      "fn": 59,
+      "fp": 53,
       "missed": [
        "analytic_peak",
        "axis",
@@ -1028,16 +1028,16 @@
        "delta_deg",
        "difference_deg"
       ],
-      "precision": 0.131,
-      "predicted_in_universe": 84,
-      "predicted_outputs": 253,
-      "recall": 0.159,
-      "tp": 11
+      "precision": 0.159,
+      "predicted_in_universe": 63,
+      "predicted_outputs": 227,
+      "recall": 0.145,
+      "tp": 10
      },
      "2": {
       "affected_scopes": 1089,
-      "fn": 54,
-      "fp": 73,
+      "fn": 55,
+      "fp": 53,
       "missed": [
        "analytic_peak",
        "axis",
@@ -1052,16 +1052,16 @@
        "delta_deg",
        "difference_deg"
       ],
-      "precision": 0.17,
-      "predicted_in_universe": 88,
-      "predicted_outputs": 327,
-      "recall": 0.217,
-      "tp": 15
+      "precision": 0.209,
+      "predicted_in_universe": 67,
+      "predicted_outputs": 302,
+      "recall": 0.203,
+      "tp": 14
      },
      "3": {
       "affected_scopes": 1251,
-      "fn": 54,
-      "fp": 73,
+      "fn": 55,
+      "fp": 53,
       "missed": [
        "analytic_peak",
        "axis",
@@ -1076,16 +1076,16 @@
        "delta_deg",
        "difference_deg"
       ],
-      "precision": 0.17,
-      "predicted_in_universe": 88,
-      "predicted_outputs": 329,
-      "recall": 0.217,
-      "tp": 15
+      "precision": 0.209,
+      "predicted_in_universe": 67,
+      "predicted_outputs": 304,
+      "recall": 0.203,
+      "tp": 14
      },
      "all": {
       "affected_scopes": 1387,
-      "fn": 54,
-      "fp": 73,
+      "fn": 55,
+      "fp": 53,
       "missed": [
        "analytic_peak",
        "axis",
@@ -1100,20 +1100,20 @@
        "delta_deg",
        "difference_deg"
       ],
-      "precision": 0.17,
-      "predicted_in_universe": 88,
-      "predicted_outputs": 337,
-      "recall": 0.217,
-      "tp": 15
+      "precision": 0.209,
+      "predicted_in_universe": 67,
+      "predicted_outputs": 312,
+      "recall": 0.203,
+      "tp": 14
      }
     },
     "head": "73ee92b3ee",
     "localization": {
      "changed": 107,
-     "found": 52,
-     "producers": 24,
-     "reach": 473,
-     "recall": 0.486
+     "found": 50,
+     "producers": 19,
+     "reach": 469,
+     "recall": 0.467
     },
     "pr": 333,
     "truth_changed": 69,
@@ -1143,55 +1143,55 @@
      "0": {
       "affected_scopes": 58,
       "fn": 0,
-      "fp": 50,
+      "fp": 25,
       "missed": [],
-      "precision": 0.167,
-      "predicted_in_universe": 60,
-      "predicted_outputs": 134,
+      "precision": 0.286,
+      "predicted_in_universe": 35,
+      "predicted_outputs": 108,
       "recall": 1.0,
       "tp": 10
      },
      "1": {
       "affected_scopes": 542,
       "fn": 0,
-      "fp": 58,
+      "fp": 38,
       "missed": [],
-      "precision": 0.147,
-      "predicted_in_universe": 68,
-      "predicted_outputs": 242,
+      "precision": 0.208,
+      "predicted_in_universe": 48,
+      "predicted_outputs": 217,
       "recall": 1.0,
       "tp": 10
      },
      "2": {
       "affected_scopes": 939,
       "fn": 0,
-      "fp": 63,
+      "fp": 43,
       "missed": [],
-      "precision": 0.137,
-      "predicted_in_universe": 73,
-      "predicted_outputs": 297,
+      "precision": 0.189,
+      "predicted_in_universe": 53,
+      "predicted_outputs": 274,
       "recall": 1.0,
       "tp": 10
      },
      "3": {
       "affected_scopes": 1092,
       "fn": 0,
-      "fp": 63,
+      "fp": 43,
       "missed": [],
-      "precision": 0.137,
-      "predicted_in_universe": 73,
-      "predicted_outputs": 305,
+      "precision": 0.189,
+      "predicted_in_universe": 53,
+      "predicted_outputs": 282,
       "recall": 1.0,
       "tp": 10
      },
      "all": {
       "affected_scopes": 1240,
       "fn": 0,
-      "fp": 63,
+      "fp": 43,
       "missed": [],
-      "precision": 0.137,
-      "predicted_in_universe": 73,
-      "predicted_outputs": 313,
+      "precision": 0.189,
+      "predicted_in_universe": 53,
+      "predicted_outputs": 290,
       "recall": 1.0,
       "tp": 10
      }
@@ -1402,8 +1402,8 @@
     "localization": {
      "changed": 15,
      "found": 0,
-     "producers": 16,
-     "reach": 474,
+     "producers": 15,
+     "reach": 473,
      "recall": 0.0
     },
     "pr": 314,
@@ -1518,8 +1518,8 @@
     "localization": {
      "changed": 1,
      "found": 0,
-     "producers": 4,
-     "reach": 4,
+     "producers": 3,
+     "reach": 3,
      "recall": 0.0
     },
     "pr": 297,
@@ -1645,7 +1645,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 6,
+      "predicted_outputs": 0,
       "recall": 0.0,
       "tp": 0
      },
@@ -1669,7 +1669,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 9,
-      "predicted_outputs": 39,
+      "predicted_outputs": 33,
       "recall": 0.08,
       "tp": 9
      },
@@ -1693,7 +1693,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 9,
-      "predicted_outputs": 58,
+      "predicted_outputs": 52,
       "recall": 0.08,
       "tp": 9
      },
@@ -1717,7 +1717,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 9,
-      "predicted_outputs": 69,
+      "predicted_outputs": 63,
       "recall": 0.08,
       "tp": 9
      },
@@ -1741,7 +1741,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 9,
-      "predicted_outputs": 76,
+      "predicted_outputs": 70,
       "recall": 0.08,
       "tp": 9
      }
@@ -1750,8 +1750,8 @@
     "localization": {
      "changed": 26,
      "found": 7,
-     "producers": 27,
-     "reach": 460,
+     "producers": 20,
+     "reach": 452,
      "recall": 0.269
     },
     "pr": 293,
@@ -1775,55 +1775,55 @@
      "0": {
       "affected_scopes": 72,
       "fn": 0,
-      "fp": 36,
+      "fp": 22,
       "missed": [],
-      "precision": 0.027,
-      "predicted_in_universe": 37,
-      "predicted_outputs": 109,
+      "precision": 0.043,
+      "predicted_in_universe": 23,
+      "predicted_outputs": 90,
       "recall": 1.0,
       "tp": 1
      },
      "1": {
       "affected_scopes": 288,
       "fn": 0,
-      "fp": 36,
+      "fp": 22,
       "missed": [],
-      "precision": 0.027,
-      "predicted_in_universe": 37,
-      "predicted_outputs": 131,
+      "precision": 0.043,
+      "predicted_in_universe": 23,
+      "predicted_outputs": 111,
       "recall": 1.0,
       "tp": 1
      },
      "2": {
       "affected_scopes": 403,
       "fn": 0,
-      "fp": 36,
+      "fp": 22,
       "missed": [],
-      "precision": 0.027,
-      "predicted_in_universe": 37,
-      "predicted_outputs": 136,
+      "precision": 0.043,
+      "predicted_in_universe": 23,
+      "predicted_outputs": 116,
       "recall": 1.0,
       "tp": 1
      },
      "3": {
       "affected_scopes": 469,
       "fn": 0,
-      "fp": 36,
+      "fp": 22,
       "missed": [],
-      "precision": 0.027,
-      "predicted_in_universe": 37,
-      "predicted_outputs": 136,
+      "precision": 0.043,
+      "predicted_in_universe": 23,
+      "predicted_outputs": 116,
       "recall": 1.0,
       "tp": 1
      },
      "all": {
       "affected_scopes": 538,
       "fn": 0,
-      "fp": 36,
+      "fp": 22,
       "missed": [],
-      "precision": 0.027,
-      "predicted_in_universe": 37,
-      "predicted_outputs": 136,
+      "precision": 0.043,
+      "predicted_in_universe": 23,
+      "predicted_outputs": 116,
       "recall": 1.0,
       "tp": 1
      }
@@ -1831,10 +1831,10 @@
     "head": "790143faf0",
     "localization": {
      "changed": 59,
-     "found": 5,
-     "producers": 7,
-     "reach": 110,
-     "recall": 0.085
+     "found": 4,
+     "producers": 6,
+     "reach": 109,
+     "recall": 0.068
     },
     "pr": 273,
     "truth_changed": 1,
@@ -1879,87 +1879,132 @@
     "depths": {
      "0": {
       "affected_scopes": 283,
-      "fn": 3,
+      "fn": 21,
       "fp": 0,
       "missed": [
+       "analysis_mask_id",
+       "biological_repeat",
        "c",
-       "rgb_preset",
-       "t"
+       "channel",
+       "channel_id",
+       "description_sha256",
+       "image_file",
+       "labels_file",
+       "labels_mask_id",
+       "mask_file",
+       "pixel_size_source",
+       "pixel_size_x_um"
       ],
       "precision": 1.0,
-      "predicted_in_universe": 23,
-      "predicted_outputs": 180,
-      "recall": 0.885,
-      "tp": 23
+      "predicted_in_universe": 5,
+      "predicted_outputs": 122,
+      "recall": 0.192,
+      "tp": 5
      },
      "1": {
       "affected_scopes": 630,
-      "fn": 3,
+      "fn": 17,
       "fp": 0,
       "missed": [
+       "analysis_mask_id",
+       "biological_repeat",
        "c",
-       "rgb_preset",
-       "t"
+       "channel",
+       "channel_id",
+       "description_sha256",
+       "pixel_size_source",
+       "pixel_size_x_um",
+       "pixel_size_y_um",
+       "position_id",
+       "repeat_group",
+       "resolver_version"
       ],
       "precision": 1.0,
-      "predicted_in_universe": 23,
-      "predicted_outputs": 188,
-      "recall": 0.885,
-      "tp": 23
+      "predicted_in_universe": 9,
+      "predicted_outputs": 131,
+      "recall": 0.346,
+      "tp": 9
      },
      "2": {
       "affected_scopes": 860,
-      "fn": 3,
+      "fn": 17,
       "fp": 0,
       "missed": [
+       "analysis_mask_id",
+       "biological_repeat",
        "c",
-       "rgb_preset",
-       "t"
+       "channel",
+       "channel_id",
+       "description_sha256",
+       "pixel_size_source",
+       "pixel_size_x_um",
+       "pixel_size_y_um",
+       "position_id",
+       "repeat_group",
+       "resolver_version"
       ],
       "precision": 1.0,
-      "predicted_in_universe": 23,
-      "predicted_outputs": 218,
-      "recall": 0.885,
-      "tp": 23
+      "predicted_in_universe": 9,
+      "predicted_outputs": 161,
+      "recall": 0.346,
+      "tp": 9
      },
      "3": {
       "affected_scopes": 955,
-      "fn": 3,
+      "fn": 17,
       "fp": 0,
       "missed": [
+       "analysis_mask_id",
+       "biological_repeat",
        "c",
-       "rgb_preset",
-       "t"
+       "channel",
+       "channel_id",
+       "description_sha256",
+       "pixel_size_source",
+       "pixel_size_x_um",
+       "pixel_size_y_um",
+       "position_id",
+       "repeat_group",
+       "resolver_version"
       ],
       "precision": 1.0,
-      "predicted_in_universe": 23,
-      "predicted_outputs": 219,
-      "recall": 0.885,
-      "tp": 23
+      "predicted_in_universe": 9,
+      "predicted_outputs": 162,
+      "recall": 0.346,
+      "tp": 9
      },
      "all": {
       "affected_scopes": 985,
-      "fn": 3,
+      "fn": 15,
       "fp": 0,
       "missed": [
+       "analysis_mask_id",
+       "biological_repeat",
        "c",
-       "rgb_preset",
-       "t"
+       "channel",
+       "description_sha256",
+       "pixel_size_source",
+       "pixel_size_x_um",
+       "pixel_size_y_um",
+       "position_id",
+       "repeat_group",
+       "resolver_version",
+       "rgb_preset"
       ],
       "precision": 1.0,
-      "predicted_in_universe": 23,
-      "predicted_outputs": 219,
-      "recall": 0.885,
-      "tp": 23
+      "predicted_in_universe": 11,
+      "predicted_outputs": 164,
+      "recall": 0.423,
+      "tp": 11
      }
     },
     "head": "9a43bb3a95",
     "localization": {
      "changed": 281,
-     "found": 136,
-     "producers": 41,
-     "reach": 857,
-     "recall": 0.484
+     "found": 135,
+     "producers": 39,
+     "reach": 855,
+     "recall": 0.48
     },
     "pr": 257,
     "truth_changed": 26,
@@ -1984,7 +2029,7 @@
     "depths": {
      "0": {
       "affected_scopes": 77,
-      "fn": 164,
+      "fn": 166,
       "fp": 0,
       "missed": [
        "analysis_mask_id",
@@ -2001,10 +2046,10 @@
        "bundle_evidence_q50"
       ],
       "precision": 1.0,
-      "predicted_in_universe": 36,
-      "predicted_outputs": 102,
-      "recall": 0.18,
-      "tp": 36
+      "predicted_in_universe": 34,
+      "predicted_outputs": 65,
+      "recall": 0.17,
+      "tp": 34
      },
      "1": {
       "affected_scopes": 483,
@@ -2026,7 +2071,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 89,
-      "predicted_outputs": 198,
+      "predicted_outputs": 173,
       "recall": 0.445,
       "tp": 89
      },
@@ -2050,7 +2095,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 104,
-      "predicted_outputs": 259,
+      "predicted_outputs": 237,
       "recall": 0.52,
       "tp": 104
      },
@@ -2074,7 +2119,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 104,
-      "predicted_outputs": 280,
+      "predicted_outputs": 258,
       "recall": 0.52,
       "tp": 104
      },
@@ -2098,7 +2143,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 104,
-      "predicted_outputs": 288,
+      "predicted_outputs": 266,
       "recall": 0.52,
       "tp": 104
      }
@@ -2107,8 +2152,8 @@
     "localization": {
      "changed": 75,
      "found": 54,
-     "producers": 60,
-     "reach": 706,
+     "producers": 53,
+     "reach": 704,
      "recall": 0.72
     },
     "pr": 241,
@@ -2259,7 +2304,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 29,
+      "predicted_outputs": 23,
       "recall": 0.0,
       "tp": 0
      },
@@ -2279,7 +2324,7 @@
       ],
       "precision": 0.0,
       "predicted_in_universe": 48,
-      "predicted_outputs": 144,
+      "predicted_outputs": 138,
       "recall": 0.0,
       "tp": 0
      },
@@ -2299,7 +2344,7 @@
       ],
       "precision": 0.0,
       "predicted_in_universe": 53,
-      "predicted_outputs": 179,
+      "predicted_outputs": 173,
       "recall": 0.0,
       "tp": 0
      },
@@ -2319,7 +2364,7 @@
       ],
       "precision": 0.0,
       "predicted_in_universe": 53,
-      "predicted_outputs": 187,
+      "predicted_outputs": 181,
       "recall": 0.0,
       "tp": 0
      },
@@ -2339,7 +2384,7 @@
       ],
       "precision": 0.0,
       "predicted_in_universe": 53,
-      "predicted_outputs": 188,
+      "predicted_outputs": 182,
       "recall": 0.0,
       "tp": 0
      }
@@ -2377,7 +2422,7 @@
       "missed": [],
       "precision": 0.04,
       "predicted_in_universe": 25,
-      "predicted_outputs": 94,
+      "predicted_outputs": 93,
       "recall": 1.0,
       "tp": 1
      },
@@ -2388,7 +2433,7 @@
       "missed": [],
       "precision": 0.026,
       "predicted_in_universe": 38,
-      "predicted_outputs": 203,
+      "predicted_outputs": 202,
       "recall": 1.0,
       "tp": 1
      },
@@ -2399,7 +2444,7 @@
       "missed": [],
       "precision": 0.026,
       "predicted_in_universe": 38,
-      "predicted_outputs": 227,
+      "predicted_outputs": 226,
       "recall": 1.0,
       "tp": 1
      },
@@ -2410,7 +2455,7 @@
       "missed": [],
       "precision": 0.026,
       "predicted_in_universe": 38,
-      "predicted_outputs": 246,
+      "predicted_outputs": 245,
       "recall": 1.0,
       "tp": 1
      },
@@ -2421,7 +2466,7 @@
       "missed": [],
       "precision": 0.026,
       "predicted_in_universe": 38,
-      "predicted_outputs": 253,
+      "predicted_outputs": 252,
       "recall": 1.0,
       "tp": 1
      }
@@ -2659,7 +2704,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 121,
+      "predicted_outputs": 120,
       "recall": null,
       "tp": 0
      }
@@ -2726,7 +2771,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 60,
+      "predicted_outputs": 59,
       "recall": null,
       "tp": 0
      },
@@ -2737,7 +2782,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 65,
+      "predicted_outputs": 64,
       "recall": null,
       "tp": 0
      }
@@ -2772,7 +2817,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 34,
+      "predicted_outputs": 28,
       "recall": null,
       "tp": 0
      },
@@ -2783,7 +2828,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 61,
+      "predicted_outputs": 55,
       "recall": null,
       "tp": 0
      },
@@ -2794,7 +2839,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 61,
+      "predicted_outputs": 55,
       "recall": null,
       "tp": 0
      },
@@ -2805,7 +2850,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 62,
+      "predicted_outputs": 56,
       "recall": null,
       "tp": 0
      },
@@ -2816,7 +2861,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 62,
+      "predicted_outputs": 56,
       "recall": null,
       "tp": 0
      }
@@ -3100,7 +3145,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 13,
-      "predicted_outputs": 25,
+      "predicted_outputs": 18,
       "recall": 0.024,
       "tp": 13
      },
@@ -3124,7 +3169,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 13,
-      "predicted_outputs": 26,
+      "predicted_outputs": 19,
       "recall": 0.024,
       "tp": 13
      },
@@ -3148,7 +3193,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 13,
-      "predicted_outputs": 26,
+      "predicted_outputs": 19,
       "recall": 0.024,
       "tp": 13
      },
@@ -3172,7 +3217,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 13,
-      "predicted_outputs": 26,
+      "predicted_outputs": 19,
       "recall": 0.024,
       "tp": 13
      },
@@ -3196,7 +3241,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 13,
-      "predicted_outputs": 26,
+      "predicted_outputs": 19,
       "recall": 0.024,
       "tp": 13
      }
@@ -3205,8 +3250,8 @@
     "localization": {
      "changed": 92,
      "found": 5,
-     "producers": 3,
-     "reach": 41,
+     "producers": 2,
+     "reach": 40,
      "recall": 0.054
     },
     "pr": 125,
@@ -3765,7 +3810,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 64,
+      "predicted_outputs": 60,
       "recall": null,
       "tp": 0
      },
@@ -3776,7 +3821,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 77,
+      "predicted_outputs": 73,
       "recall": null,
       "tp": 0
      },
@@ -3787,7 +3832,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 86,
+      "predicted_outputs": 82,
       "recall": null,
       "tp": 0
      },
@@ -3798,7 +3843,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 87,
+      "predicted_outputs": 83,
       "recall": null,
       "tp": 0
      },
@@ -3809,7 +3854,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 87,
+      "predicted_outputs": 83,
       "recall": null,
       "tp": 0
      }
@@ -4168,7 +4213,7 @@
       ],
       "precision": 0.8,
       "predicted_in_universe": 5,
-      "predicted_outputs": 137,
+      "predicted_outputs": 121,
       "recall": 0.333,
       "tp": 4
      },
@@ -4188,7 +4233,7 @@
       ],
       "precision": 0.8,
       "predicted_in_universe": 5,
-      "predicted_outputs": 226,
+      "predicted_outputs": 210,
       "recall": 0.333,
       "tp": 4
      },
@@ -4208,7 +4253,7 @@
       ],
       "precision": 0.8,
       "predicted_in_universe": 5,
-      "predicted_outputs": 228,
+      "predicted_outputs": 212,
       "recall": 0.333,
       "tp": 4
      },
@@ -4228,7 +4273,7 @@
       ],
       "precision": 0.8,
       "predicted_in_universe": 5,
-      "predicted_outputs": 228,
+      "predicted_outputs": 212,
       "recall": 0.333,
       "tp": 4
      },
@@ -4248,7 +4293,7 @@
       ],
       "precision": 0.8,
       "predicted_in_universe": 5,
-      "predicted_outputs": 228,
+      "predicted_outputs": 212,
       "recall": 0.333,
       "tp": 4
      }
@@ -4257,8 +4302,8 @@
     "localization": {
      "changed": 141,
      "found": 1,
-     "producers": 3,
-     "reach": 7,
+     "producers": 2,
+     "reach": 6,
      "recall": 0.007
     },
     "pr": 80,
@@ -4287,7 +4332,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 20,
+      "predicted_outputs": 17,
       "recall": 0.0,
       "tp": 0
      },
@@ -4301,7 +4346,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 86,
+      "predicted_outputs": 83,
       "recall": 0.0,
       "tp": 0
      },
@@ -4314,7 +4359,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 1,
-      "predicted_outputs": 152,
+      "predicted_outputs": 150,
       "recall": 0.5,
       "tp": 1
      },
@@ -4327,7 +4372,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 1,
-      "predicted_outputs": 170,
+      "predicted_outputs": 168,
       "recall": 0.5,
       "tp": 1
      },
@@ -4340,7 +4385,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 1,
-      "predicted_outputs": 187,
+      "predicted_outputs": 185,
       "recall": 0.5,
       "tp": 1
      }
@@ -4378,7 +4423,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 46,
+      "predicted_outputs": 38,
       "recall": 0.0,
       "tp": 0
      },
@@ -4391,7 +4436,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 81,
+      "predicted_outputs": 73,
       "recall": 0.0,
       "tp": 0
      },
@@ -4404,7 +4449,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 148,
+      "predicted_outputs": 141,
       "recall": 0.0,
       "tp": 0
      },
@@ -4417,7 +4462,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 167,
+      "predicted_outputs": 160,
       "recall": 0.0,
       "tp": 0
      },
@@ -4430,7 +4475,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 184,
+      "predicted_outputs": 177,
       "recall": 0.0,
       "tp": 0
      }
@@ -4478,7 +4523,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 6,
+      "predicted_outputs": 0,
       "recall": 0.0,
       "tp": 0
      },
@@ -4502,7 +4547,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 10,
+      "predicted_outputs": 4,
       "recall": 0.0,
       "tp": 0
      },
@@ -4526,7 +4571,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 12,
+      "predicted_outputs": 6,
       "recall": 0.0,
       "tp": 0
      },
@@ -4550,7 +4595,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 21,
+      "predicted_outputs": 15,
       "recall": 0.0,
       "tp": 0
      },
@@ -4574,7 +4619,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 60,
+      "predicted_outputs": 55,
       "recall": 0.0,
       "tp": 0
      }
@@ -4624,7 +4669,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 122,
+      "predicted_outputs": 115,
       "recall": 0.0,
       "tp": 0
      },
@@ -4648,7 +4693,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 130,
+      "predicted_outputs": 123,
       "recall": 0.0,
       "tp": 0
      },
@@ -4672,7 +4717,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 144,
+      "predicted_outputs": 137,
       "recall": 0.0,
       "tp": 0
      },
@@ -4696,7 +4741,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 145,
+      "predicted_outputs": 138,
       "recall": 0.0,
       "tp": 0
      },
@@ -4720,7 +4765,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 146,
+      "predicted_outputs": 139,
       "recall": 0.0,
       "tp": 0
      }
@@ -4759,7 +4804,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 100,
+      "predicted_outputs": 84,
       "recall": 0.0,
       "tp": 0
      },
@@ -4773,7 +4818,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 107,
+      "predicted_outputs": 92,
       "recall": 0.0,
       "tp": 0
      },
@@ -4787,7 +4832,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 107,
+      "predicted_outputs": 92,
       "recall": 0.0,
       "tp": 0
      },
@@ -4801,7 +4846,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 107,
+      "predicted_outputs": 92,
       "recall": 0.0,
       "tp": 0
      },
@@ -4815,7 +4860,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 107,
+      "predicted_outputs": 92,
       "recall": 0.0,
       "tp": 0
      }
@@ -5113,10 +5158,10 @@
     "head": "289339cebb",
     "localization": {
      "changed": 88,
-     "found": 7,
-     "producers": 11,
-     "reach": 95,
-     "recall": 0.08
+     "found": 6,
+     "producers": 10,
+     "reach": 94,
+     "recall": 0.068
     },
     "pr": 58,
     "truth_changed": 44,
@@ -5709,7 +5754,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 86,
+      "predicted_outputs": 28,
       "recall": null,
       "tp": 0
      },
@@ -5720,7 +5765,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 116,
+      "predicted_outputs": 58,
       "recall": null,
       "tp": 0
      },
@@ -5731,7 +5776,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 132,
+      "predicted_outputs": 74,
       "recall": null,
       "tp": 0
      },
@@ -5742,7 +5787,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 133,
+      "predicted_outputs": 75,
       "recall": null,
       "tp": 0
      },
@@ -5753,7 +5798,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 169,
+      "predicted_outputs": 111,
       "recall": null,
       "tp": 0
      }
@@ -5794,7 +5839,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 58,
+      "predicted_outputs": 4,
       "recall": 0.0,
       "tp": 0
      },
@@ -5811,7 +5856,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 58,
+      "predicted_outputs": 4,
       "recall": 0.0,
       "tp": 0
      },
@@ -5828,7 +5873,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 59,
+      "predicted_outputs": 5,
       "recall": 0.0,
       "tp": 0
      },
@@ -5845,7 +5890,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 59,
+      "predicted_outputs": 5,
       "recall": 0.0,
       "tp": 0
      },
@@ -5861,7 +5906,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 1,
-      "predicted_outputs": 77,
+      "predicted_outputs": 23,
       "recall": 0.2,
       "tp": 1
      }
@@ -5900,7 +5945,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 55,
+      "predicted_outputs": 0,
       "recall": 0.0,
       "tp": 0
      },
@@ -5911,7 +5956,7 @@
       "missed": [],
       "precision": 1.0,
       "predicted_in_universe": 1,
-      "predicted_outputs": 84,
+      "predicted_outputs": 29,
       "recall": 1.0,
       "tp": 1
      },
@@ -5922,7 +5967,7 @@
       "missed": [],
       "precision": 0.5,
       "predicted_in_universe": 2,
-      "predicted_outputs": 110,
+      "predicted_outputs": 55,
       "recall": 1.0,
       "tp": 1
      },
@@ -5933,7 +5978,7 @@
       "missed": [],
       "precision": 0.5,
       "predicted_in_universe": 2,
-      "predicted_outputs": 115,
+      "predicted_outputs": 60,
       "recall": 1.0,
       "tp": 1
      },
@@ -5944,7 +5989,7 @@
       "missed": [],
       "precision": 0.5,
       "predicted_in_universe": 2,
-      "predicted_outputs": 132,
+      "predicted_outputs": 77,
       "recall": 1.0,
       "tp": 1
      }
@@ -5983,7 +6028,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 63,
+      "predicted_outputs": 59,
       "recall": 0.0,
       "tp": 0
      },
@@ -5996,7 +6041,7 @@
       ],
       "precision": 0.0,
       "predicted_in_universe": 1,
-      "predicted_outputs": 99,
+      "predicted_outputs": 95,
       "recall": 0.0,
       "tp": 0
      },
@@ -6009,7 +6054,7 @@
       ],
       "precision": 0.0,
       "predicted_in_universe": 1,
-      "predicted_outputs": 131,
+      "predicted_outputs": 127,
       "recall": 0.0,
       "tp": 0
      },
@@ -6022,7 +6067,7 @@
       ],
       "precision": 0.0,
       "predicted_in_universe": 1,
-      "predicted_outputs": 132,
+      "predicted_outputs": 128,
       "recall": 0.0,
       "tp": 0
      },
@@ -6035,7 +6080,7 @@
       ],
       "precision": 0.0,
       "predicted_in_universe": 1,
-      "predicted_outputs": 132,
+      "predicted_outputs": 128,
       "recall": 0.0,
       "tp": 0
      }
@@ -6071,7 +6116,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 92,
+      "predicted_outputs": 36,
       "recall": null,
       "tp": 0
      },
@@ -6082,7 +6127,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 130,
+      "predicted_outputs": 74,
       "recall": null,
       "tp": 0
      },
@@ -6093,7 +6138,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 155,
+      "predicted_outputs": 99,
       "recall": null,
       "tp": 0
      },
@@ -6104,7 +6149,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 156,
+      "predicted_outputs": 100,
       "recall": null,
       "tp": 0
      },
@@ -6115,7 +6160,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 156,
+      "predicted_outputs": 100,
       "recall": null,
       "tp": 0
      }
@@ -6306,7 +6351,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 56,
+      "predicted_outputs": 28,
       "recall": null,
       "tp": 0
      },
@@ -6317,7 +6362,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 62,
+      "predicted_outputs": 34,
       "recall": null,
       "tp": 0
      },
@@ -6328,7 +6373,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 87,
+      "predicted_outputs": 59,
       "recall": null,
       "tp": 0
      },
@@ -6339,7 +6384,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 87,
+      "predicted_outputs": 59,
       "recall": null,
       "tp": 0
      },
@@ -6350,7 +6395,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 87,
+      "predicted_outputs": 59,
       "recall": null,
       "tp": 0
      }
@@ -6384,7 +6429,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 102,
+      "predicted_outputs": 41,
       "recall": null,
       "tp": 0
      },
@@ -6395,7 +6440,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 126,
+      "predicted_outputs": 65,
       "recall": null,
       "tp": 0
      },
@@ -6406,7 +6451,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 129,
+      "predicted_outputs": 68,
       "recall": null,
       "tp": 0
      },
@@ -6417,7 +6462,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 129,
+      "predicted_outputs": 68,
       "recall": null,
       "tp": 0
      },
@@ -6428,7 +6473,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 133,
+      "predicted_outputs": 73,
       "recall": null,
       "tp": 0
      }
@@ -6476,7 +6521,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 71,
+      "predicted_outputs": 2,
       "recall": 0.0,
       "tp": 0
      },
@@ -6500,7 +6545,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 2,
-      "predicted_outputs": 101,
+      "predicted_outputs": 33,
       "recall": 0.047,
       "tp": 2
      },
@@ -6524,7 +6569,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 6,
-      "predicted_outputs": 145,
+      "predicted_outputs": 77,
       "recall": 0.14,
       "tp": 6
      },
@@ -6548,7 +6593,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 6,
-      "predicted_outputs": 145,
+      "predicted_outputs": 77,
       "recall": 0.14,
       "tp": 6
      },
@@ -6572,7 +6617,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 7,
-      "predicted_outputs": 148,
+      "predicted_outputs": 80,
       "recall": 0.163,
       "tp": 7
      }
@@ -6581,8 +6626,8 @@
     "localization": {
      "changed": 29,
      "found": 28,
-     "producers": 18,
-     "reach": 854,
+     "producers": 15,
+     "reach": 853,
      "recall": 0.966
     },
     "pr": 168,
@@ -6631,7 +6676,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 90,
+      "predicted_outputs": 28,
       "recall": 0.0,
       "tp": 0
      },
@@ -6652,7 +6697,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 2,
-      "predicted_outputs": 118,
+      "predicted_outputs": 57,
       "recall": 0.182,
       "tp": 2
      },
@@ -6672,7 +6717,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 3,
-      "predicted_outputs": 159,
+      "predicted_outputs": 98,
       "recall": 0.273,
       "tp": 3
      },
@@ -6692,7 +6737,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 3,
-      "predicted_outputs": 159,
+      "predicted_outputs": 98,
       "recall": 0.273,
       "tp": 3
      },
@@ -6712,7 +6757,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 3,
-      "predicted_outputs": 170,
+      "predicted_outputs": 111,
       "recall": 0.273,
       "tp": 3
      }
@@ -6721,8 +6766,8 @@
     "localization": {
      "changed": 70,
      "found": 52,
-     "producers": 14,
-     "reach": 831,
+     "producers": 12,
+     "reach": 830,
      "recall": 0.743
     },
     "pr": 167,
@@ -6762,7 +6807,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 65,
+      "predicted_outputs": 14,
       "recall": 0.0,
       "tp": 0
      },
@@ -6782,7 +6827,7 @@
       ],
       "precision": 0.75,
       "predicted_in_universe": 4,
-      "predicted_outputs": 122,
+      "predicted_outputs": 71,
       "recall": 0.273,
       "tp": 3
      },
@@ -6802,7 +6847,7 @@
       ],
       "precision": 0.75,
       "predicted_in_universe": 4,
-      "predicted_outputs": 140,
+      "predicted_outputs": 89,
       "recall": 0.273,
       "tp": 3
      },
@@ -6822,7 +6867,7 @@
       ],
       "precision": 0.75,
       "predicted_in_universe": 4,
-      "predicted_outputs": 140,
+      "predicted_outputs": 89,
       "recall": 0.273,
       "tp": 3
      },
@@ -6842,7 +6887,7 @@
       ],
       "precision": 0.75,
       "predicted_in_universe": 4,
-      "predicted_outputs": 143,
+      "predicted_outputs": 92,
       "recall": 0.273,
       "tp": 3
      }
@@ -6897,7 +6942,7 @@
       ],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 54,
+      "predicted_outputs": 0,
       "recall": 0.0,
       "tp": 0
      },
@@ -6921,7 +6966,7 @@
       ],
       "precision": 0.0,
       "predicted_in_universe": 1,
-      "predicted_outputs": 80,
+      "predicted_outputs": 26,
       "recall": 0.0,
       "tp": 0
      },
@@ -6945,7 +6990,7 @@
       ],
       "precision": 0.273,
       "predicted_in_universe": 11,
-      "predicted_outputs": 108,
+      "predicted_outputs": 54,
       "recall": 0.111,
       "tp": 3
      },
@@ -6969,7 +7014,7 @@
       ],
       "precision": 0.273,
       "predicted_in_universe": 11,
-      "predicted_outputs": 112,
+      "predicted_outputs": 58,
       "recall": 0.111,
       "tp": 3
      },
@@ -6993,7 +7038,7 @@
       ],
       "precision": 0.273,
       "predicted_in_universe": 11,
-      "predicted_outputs": 113,
+      "predicted_outputs": 59,
       "recall": 0.111,
       "tp": 3
      }
@@ -7002,7 +7047,7 @@
     "localization": {
      "changed": 22,
      "found": 6,
-     "producers": 2,
+     "producers": 1,
      "reach": 191,
      "recall": 0.273
     },
@@ -7044,7 +7089,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 95,
+      "predicted_outputs": 42,
       "recall": null,
       "tp": 0
      },
@@ -7055,7 +7100,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 123,
+      "predicted_outputs": 70,
       "recall": null,
       "tp": 0
      },
@@ -7066,7 +7111,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 151,
+      "predicted_outputs": 98,
       "recall": null,
       "tp": 0
      },
@@ -7077,7 +7122,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 151,
+      "predicted_outputs": 98,
       "recall": null,
       "tp": 0
      },
@@ -7088,7 +7133,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 156,
+      "predicted_outputs": 103,
       "recall": null,
       "tp": 0
      }
@@ -7231,8 +7276,8 @@
     "localization": {
      "changed": 1,
      "found": 1,
-     "producers": 14,
-     "reach": 772,
+     "producers": 12,
+     "reach": 771,
      "recall": 1.0
     },
     "pr": 159,
@@ -7261,7 +7306,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 59,
+      "predicted_outputs": 9,
       "recall": null,
       "tp": 0
      },
@@ -7272,7 +7317,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 90,
+      "predicted_outputs": 40,
       "recall": null,
       "tp": 0
      },
@@ -7283,7 +7328,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 146,
+      "predicted_outputs": 96,
       "recall": null,
       "tp": 0
      },
@@ -7294,7 +7339,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 146,
+      "predicted_outputs": 96,
       "recall": null,
       "tp": 0
      },
@@ -7305,7 +7350,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 146,
+      "predicted_outputs": 96,
       "recall": null,
       "tp": 0
      }
@@ -7339,7 +7384,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 7,
+      "predicted_outputs": 0,
       "recall": null,
       "tp": 0
      },
@@ -7350,7 +7395,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 9,
+      "predicted_outputs": 2,
       "recall": null,
       "tp": 0
      },
@@ -7361,7 +7406,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 62,
+      "predicted_outputs": 59,
       "recall": null,
       "tp": 0
      },
@@ -7372,7 +7417,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 62,
+      "predicted_outputs": 59,
       "recall": null,
       "tp": 0
      },
@@ -7383,7 +7428,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 62,
+      "predicted_outputs": 59,
       "recall": null,
       "tp": 0
      }
@@ -7418,7 +7463,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 97,
+      "predicted_outputs": 90,
       "recall": null,
       "tp": 0
      },
@@ -7429,7 +7474,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 132,
+      "predicted_outputs": 130,
       "recall": null,
       "tp": 0
      },
@@ -7440,7 +7485,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 172,
+      "predicted_outputs": 170,
       "recall": null,
       "tp": 0
      },
@@ -7451,7 +7496,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 189,
+      "predicted_outputs": 187,
       "recall": null,
       "tp": 0
      },
@@ -7462,7 +7507,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 192,
+      "predicted_outputs": 190,
       "recall": null,
       "tp": 0
      }
@@ -7497,7 +7542,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 68,
+      "predicted_outputs": 56,
       "recall": null,
       "tp": 0
      },
@@ -7508,7 +7553,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 98,
+      "predicted_outputs": 86,
       "recall": null,
       "tp": 0
      },
@@ -7519,7 +7564,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 116,
+      "predicted_outputs": 104,
       "recall": null,
       "tp": 0
      },
@@ -7530,7 +7575,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 119,
+      "predicted_outputs": 105,
       "recall": null,
       "tp": 0
      },
@@ -7541,7 +7586,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 119,
+      "predicted_outputs": 105,
       "recall": null,
       "tp": 0
      }
@@ -7676,7 +7721,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 44,
+      "predicted_outputs": 42,
       "recall": null,
       "tp": 0
      },
@@ -7687,7 +7732,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 49,
+      "predicted_outputs": 47,
       "recall": null,
       "tp": 0
      },
@@ -7698,7 +7743,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 49,
+      "predicted_outputs": 47,
       "recall": null,
       "tp": 0
      }
@@ -7733,7 +7778,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 119,
+      "predicted_outputs": 117,
       "recall": null,
       "tp": 0
      },
@@ -7744,7 +7789,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 184,
+      "predicted_outputs": 180,
       "recall": null,
       "tp": 0
      },
@@ -7755,7 +7800,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 208,
+      "predicted_outputs": 204,
       "recall": null,
       "tp": 0
      },
@@ -7766,7 +7811,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 208,
+      "predicted_outputs": 204,
       "recall": null,
       "tp": 0
      },
@@ -7777,7 +7822,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 211,
+      "predicted_outputs": 207,
       "recall": null,
       "tp": 0
      }
@@ -7822,7 +7867,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 19,
+      "predicted_outputs": 17,
       "recall": null,
       "tp": 0
      },
@@ -7833,7 +7878,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 31,
+      "predicted_outputs": 29,
       "recall": null,
       "tp": 0
      },
@@ -7844,7 +7889,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 50,
+      "predicted_outputs": 48,
       "recall": null,
       "tp": 0
      },
@@ -7855,7 +7900,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 95,
+      "predicted_outputs": 93,
       "recall": null,
       "tp": 0
      }
@@ -7923,7 +7968,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 118,
+      "predicted_outputs": 116,
       "recall": null,
       "tp": 0
      },
@@ -7934,7 +7979,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 118,
+      "predicted_outputs": 116,
       "recall": null,
       "tp": 0
      }
@@ -7991,7 +8036,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 133,
+      "predicted_outputs": 131,
       "recall": null,
       "tp": 0
      },
@@ -8002,7 +8047,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 133,
+      "predicted_outputs": 131,
       "recall": null,
       "tp": 0
      },
@@ -8013,7 +8058,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 133,
+      "predicted_outputs": 131,
       "recall": null,
       "tp": 0
      }
@@ -8048,7 +8093,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 31,
+      "predicted_outputs": 19,
       "recall": null,
       "tp": 0
      },
@@ -8059,7 +8104,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 84,
+      "predicted_outputs": 72,
       "recall": null,
       "tp": 0
      },
@@ -8070,7 +8115,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 96,
+      "predicted_outputs": 82,
       "recall": null,
       "tp": 0
      },
@@ -8081,7 +8126,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 98,
+      "predicted_outputs": 84,
       "recall": null,
       "tp": 0
      },
@@ -8092,7 +8137,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 152,
+      "predicted_outputs": 138,
       "recall": null,
       "tp": 0
      }
@@ -8205,7 +8250,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 101,
+      "predicted_outputs": 88,
       "recall": null,
       "tp": 0
      },
@@ -8216,7 +8261,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 108,
+      "predicted_outputs": 95,
       "recall": null,
       "tp": 0
      },
@@ -8227,7 +8272,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 108,
+      "predicted_outputs": 95,
       "recall": null,
       "tp": 0
      },
@@ -8238,7 +8283,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 111,
+      "predicted_outputs": 98,
       "recall": null,
       "tp": 0
      },
@@ -8249,7 +8294,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 111,
+      "predicted_outputs": 98,
       "recall": null,
       "tp": 0
      }
@@ -8282,7 +8327,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 13,
+      "predicted_outputs": 11,
       "recall": null,
       "tp": 0
      },
@@ -8293,7 +8338,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 13,
+      "predicted_outputs": 11,
       "recall": null,
       "tp": 0
      },
@@ -8304,7 +8349,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 13,
+      "predicted_outputs": 11,
       "recall": null,
       "tp": 0
      },
@@ -8315,7 +8360,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 13,
+      "predicted_outputs": 11,
       "recall": null,
       "tp": 0
      },
@@ -8326,7 +8371,7 @@
       "missed": [],
       "precision": null,
       "predicted_in_universe": 0,
-      "predicted_outputs": 13,
+      "predicted_outputs": 11,
       "recall": null,
       "tp": 0
      }
@@ -9095,8 +9140,8 @@
     "localization": {
      "changed": 39,
      "found": 2,
-     "producers": 135,
-     "reach": 1589,
+     "producers": 124,
+     "reach": 1583,
      "recall": 0.051
     },
     "pr": 632,
@@ -9458,7 +9503,7 @@
      "0": {
       "affected_scopes": 404,
       "fn": 16,
-      "fp": 39,
+      "fp": 34,
       "missed": [
        "answer",
        "area",
@@ -9473,16 +9518,16 @@
        "d7",
        "ecc"
       ],
-      "precision": 0.278,
-      "predicted_in_universe": 54,
-      "predicted_outputs": 408,
+      "precision": 0.306,
+      "predicted_in_universe": 49,
+      "predicted_outputs": 402,
       "recall": 0.484,
       "tp": 15
      },
      "1": {
       "affected_scopes": 1432,
       "fn": 15,
-      "fp": 40,
+      "fp": 35,
       "missed": [
        "area",
        "biological_repeat",
@@ -9497,16 +9542,16 @@
        "ecc",
        "image_file"
       ],
-      "precision": 0.286,
-      "predicted_in_universe": 56,
-      "predicted_outputs": 509,
+      "precision": 0.314,
+      "predicted_in_universe": 51,
+      "predicted_outputs": 503,
       "recall": 0.516,
       "tp": 16
      },
      "2": {
       "affected_scopes": 1983,
       "fn": 14,
-      "fp": 42,
+      "fp": 39,
       "missed": [
        "area",
        "d0",
@@ -9521,16 +9566,16 @@
        "image_file",
        "intensity_mean"
       ],
-      "precision": 0.288,
-      "predicted_in_universe": 59,
-      "predicted_outputs": 620,
+      "precision": 0.304,
+      "predicted_in_universe": 56,
+      "predicted_outputs": 615,
       "recall": 0.548,
       "tp": 17
      },
      "3": {
       "affected_scopes": 2409,
       "fn": 14,
-      "fp": 43,
+      "fp": 40,
       "missed": [
        "area",
        "d0",
@@ -9545,16 +9590,16 @@
        "image_file",
        "intensity_mean"
       ],
-      "precision": 0.283,
-      "predicted_in_universe": 60,
-      "predicted_outputs": 680,
+      "precision": 0.298,
+      "predicted_in_universe": 57,
+      "predicted_outputs": 675,
       "recall": 0.548,
       "tp": 17
      },
      "all": {
       "affected_scopes": 2662,
       "fn": 14,
-      "fp": 43,
+      "fp": 40,
       "missed": [
        "area",
        "d0",
@@ -9569,9 +9614,9 @@
        "image_file",
        "intensity_mean"
       ],
-      "precision": 0.283,
-      "predicted_in_universe": 60,
-      "predicted_outputs": 692,
+      "precision": 0.298,
+      "predicted_in_universe": 57,
+      "predicted_outputs": 687,
       "recall": 0.548,
       "tp": 17
      }
@@ -9580,8 +9625,8 @@
     "localization": {
      "changed": 392,
      "found": 94,
-     "producers": 88,
-     "reach": 1291,
+     "producers": 84,
+     "reach": 1289,
      "recall": 0.24
     },
     "pr": 380,
@@ -9619,74 +9664,74 @@
      "0": {
       "affected_scopes": 192,
       "fn": 4,
-      "fp": 34,
+      "fp": 33,
       "missed": [
        "dataset",
        "name",
        "scope",
        "statistic"
       ],
-      "precision": 0.081,
-      "predicted_in_universe": 37,
-      "predicted_outputs": 298,
+      "precision": 0.083,
+      "predicted_in_universe": 36,
+      "predicted_outputs": 292,
       "recall": 0.429,
       "tp": 3
      },
      "1": {
       "affected_scopes": 802,
       "fn": 4,
-      "fp": 48,
+      "fp": 47,
       "missed": [
        "dataset",
        "name",
        "scope",
        "statistic"
       ],
-      "precision": 0.059,
-      "predicted_in_universe": 51,
-      "predicted_outputs": 394,
+      "precision": 0.06,
+      "predicted_in_universe": 50,
+      "predicted_outputs": 390,
       "recall": 0.429,
       "tp": 3
      },
      "2": {
       "affected_scopes": 1192,
       "fn": 2,
-      "fp": 49,
+      "fp": 48,
       "missed": [
        "dataset",
        "scope"
       ],
-      "precision": 0.093,
-      "predicted_in_universe": 54,
-      "predicted_outputs": 458,
+      "precision": 0.094,
+      "predicted_in_universe": 53,
+      "predicted_outputs": 454,
       "recall": 0.714,
       "tp": 5
      },
      "3": {
       "affected_scopes": 1395,
       "fn": 2,
-      "fp": 49,
+      "fp": 48,
       "missed": [
        "dataset",
        "scope"
       ],
-      "precision": 0.093,
-      "predicted_in_universe": 54,
-      "predicted_outputs": 470,
+      "precision": 0.094,
+      "predicted_in_universe": 53,
+      "predicted_outputs": 466,
       "recall": 0.714,
       "tp": 5
      },
      "all": {
       "affected_scopes": 1454,
       "fn": 2,
-      "fp": 49,
+      "fp": 48,
       "missed": [
        "dataset",
        "scope"
       ],
-      "precision": 0.093,
-      "predicted_in_universe": 54,
-      "predicted_outputs": 470,
+      "precision": 0.094,
+      "predicted_in_universe": 53,
+      "predicted_outputs": 466,
       "recall": 0.714,
       "tp": 5
      }
@@ -9695,8 +9740,8 @@
     "localization": {
      "changed": 184,
      "found": 48,
-     "producers": 62,
-     "reach": 1070,
+     "producers": 60,
+     "reach": 1068,
      "recall": 0.261
     },
     "pr": 379,
@@ -9738,7 +9783,7 @@
       ],
       "precision": 0.491,
       "predicted_in_universe": 53,
-      "predicted_outputs": 433,
+      "predicted_outputs": 430,
       "recall": 0.382,
       "tp": 26
      },
@@ -9762,7 +9807,7 @@
       ],
       "precision": 0.5,
       "predicted_in_universe": 54,
-      "predicted_outputs": 460,
+      "predicted_outputs": 458,
       "recall": 0.397,
       "tp": 27
      },
@@ -9786,7 +9831,7 @@
       ],
       "precision": 0.444,
       "predicted_in_universe": 63,
-      "predicted_outputs": 610,
+      "predicted_outputs": 608,
       "recall": 0.412,
       "tp": 28
      },
@@ -9810,7 +9855,7 @@
       ],
       "precision": 0.418,
       "predicted_in_universe": 67,
-      "predicted_outputs": 665,
+      "predicted_outputs": 663,
       "recall": 0.412,
       "tp": 28
      },
@@ -9834,7 +9879,7 @@
       ],
       "precision": 0.418,
       "predicted_in_universe": 67,
-      "predicted_outputs": 666,
+      "predicted_outputs": 664,
       "recall": 0.412,
       "tp": 28
      }
@@ -9842,10 +9887,10 @@
     "head": "ceaa4d3daf",
     "localization": {
      "changed": 540,
-     "found": 293,
-     "producers": 146,
-     "reach": 1898,
-     "recall": 0.543
+     "found": 292,
+     "producers": 132,
+     "reach": 1897,
+     "recall": 0.541
     },
     "pr": 378,
     "truth_changed": 68,
@@ -10021,7 +10066,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 4,
-      "predicted_outputs": 472,
+      "predicted_outputs": 463,
       "recall": 0.4,
       "tp": 4
      },
@@ -10039,7 +10084,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 4,
-      "predicted_outputs": 505,
+      "predicted_outputs": 496,
       "recall": 0.4,
       "tp": 4
      },
@@ -10057,7 +10102,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 4,
-      "predicted_outputs": 510,
+      "predicted_outputs": 501,
       "recall": 0.4,
       "tp": 4
      },
@@ -10075,7 +10120,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 4,
-      "predicted_outputs": 600,
+      "predicted_outputs": 591,
       "recall": 0.4,
       "tp": 4
      },
@@ -10093,7 +10138,7 @@
       ],
       "precision": 1.0,
       "predicted_in_universe": 4,
-      "predicted_outputs": 610,
+      "predicted_outputs": 601,
       "recall": 0.4,
       "tp": 4
      }
@@ -10102,7 +10147,7 @@
     "localization": {
      "changed": 445,
      "found": 134,
-     "producers": 16,
+     "producers": 13,
      "reach": 664,
      "recall": 0.301
     },
@@ -10247,7 +10292,7 @@
     "localization": {
      "changed": 17,
      "found": 4,
-     "producers": 29,
+     "producers": 27,
      "reach": 562,
      "recall": 0.235
     },
@@ -10271,7 +10316,7 @@
      "0": {
       "affected_scopes": 216,
       "fn": 25,
-      "fp": 83,
+      "fp": 77,
       "missed": [
        "balanced",
        "balanced_norm",
@@ -10286,16 +10331,16 @@
        "lmm_t",
        "lmm_z"
       ],
-      "precision": 0.135,
-      "predicted_in_universe": 96,
-      "predicted_outputs": 274,
+      "precision": 0.144,
+      "predicted_in_universe": 90,
+      "predicted_outputs": 268,
       "recall": 0.342,
       "tp": 13
      },
      "1": {
       "affected_scopes": 840,
       "fn": 24,
-      "fp": 110,
+      "fp": 104,
       "missed": [
        "balanced",
        "balanced_norm",
@@ -10310,16 +10355,16 @@
        "lmm_z",
        "paired_t"
       ],
-      "precision": 0.113,
-      "predicted_in_universe": 124,
-      "predicted_outputs": 358,
+      "precision": 0.119,
+      "predicted_in_universe": 118,
+      "predicted_outputs": 352,
       "recall": 0.368,
       "tp": 14
      },
      "2": {
       "affected_scopes": 1300,
       "fn": 24,
-      "fp": 118,
+      "fp": 112,
       "missed": [
        "balanced",
        "balanced_norm",
@@ -10334,16 +10379,16 @@
        "lmm_z",
        "paired_t"
       ],
-      "precision": 0.106,
-      "predicted_in_universe": 132,
-      "predicted_outputs": 382,
+      "precision": 0.111,
+      "predicted_in_universe": 126,
+      "predicted_outputs": 376,
       "recall": 0.368,
       "tp": 14
      },
      "3": {
       "affected_scopes": 1493,
       "fn": 24,
-      "fp": 118,
+      "fp": 112,
       "missed": [
        "balanced",
        "balanced_norm",
@@ -10358,16 +10403,16 @@
        "lmm_z",
        "paired_t"
       ],
-      "precision": 0.106,
-      "predicted_in_universe": 132,
-      "predicted_outputs": 384,
+      "precision": 0.111,
+      "predicted_in_universe": 126,
+      "predicted_outputs": 378,
       "recall": 0.368,
       "tp": 14
      },
      "all": {
       "affected_scopes": 1540,
       "fn": 24,
-      "fp": 118,
+      "fp": 112,
       "missed": [
        "balanced",
        "balanced_norm",
@@ -10382,9 +10427,9 @@
        "lmm_z",
        "paired_t"
       ],
-      "precision": 0.106,
-      "predicted_in_universe": 132,
-      "predicted_outputs": 387,
+      "precision": 0.111,
+      "predicted_in_universe": 126,
+      "predicted_outputs": 381,
       "recall": 0.368,
       "tp": 14
      }
@@ -10393,7 +10438,7 @@
     "localization": {
      "changed": 211,
      "found": 96,
-     "producers": 53,
+     "producers": 47,
      "reach": 629,
      "recall": 0.455
     },
@@ -10445,7 +10490,7 @@
       "missed": [],
       "precision": 0.143,
       "predicted_in_universe": 21,
-      "predicted_outputs": 288,
+      "predicted_outputs": 263,
       "recall": 1.0,
       "tp": 3
      },
@@ -10456,7 +10501,7 @@
       "missed": [],
       "precision": 0.143,
       "predicted_in_universe": 21,
-      "predicted_outputs": 377,
+      "predicted_outputs": 352,
       "recall": 1.0,
       "tp": 3
      },
@@ -10467,7 +10512,7 @@
       "missed": [],
       "precision": 0.143,
       "predicted_in_universe": 21,
-      "predicted_outputs": 407,
+      "predicted_outputs": 384,
       "recall": 1.0,
       "tp": 3
      },
@@ -10478,7 +10523,7 @@
       "missed": [],
       "precision": 0.143,
       "predicted_in_universe": 21,
-      "predicted_outputs": 408,
+      "predicted_outputs": 385,
       "recall": 1.0,
       "tp": 3
      },
@@ -10489,7 +10534,7 @@
       "missed": [],
       "precision": 0.143,
       "predicted_in_universe": 21,
-      "predicted_outputs": 411,
+      "predicted_outputs": 388,
       "recall": 1.0,
       "tp": 3
      }
@@ -10645,7 +10690,7 @@
     "localization": {
      "changed": 381,
      "found": 263,
-     "producers": 96,
+     "producers": 91,
      "reach": 989,
      "recall": 0.69
     },
@@ -10686,66 +10731,66 @@
   "sensitivity": {
    "doc_modules_kept (--doc-modules '')": {
     "0": {
-     "fn": 2514,
-     "fp": 897,
-     "precision_macro": 0.497,
-     "precision_micro": 0.383,
-     "prs_with_any_hit": 29,
-     "prs_with_full_recall": 9,
-     "recall_macro": 0.374,
-     "recall_micro": 0.181,
-     "tp": 557
+     "fn": 2764,
+     "fp": 411,
+     "precision_macro": 0.593,
+     "precision_micro": 0.428,
+     "prs_with_any_hit": 24,
+     "prs_with_full_recall": 4,
+     "recall_macro": 0.227,
+     "recall_micro": 0.1,
+     "tp": 307
     },
     "1": {
-     "fn": 2431,
-     "fp": 1042,
-     "precision_macro": 0.5,
-     "precision_micro": 0.38,
-     "prs_with_any_hit": 34,
-     "prs_with_full_recall": 10,
-     "recall_macro": 0.416,
-     "recall_micro": 0.208,
-     "tp": 640
+     "fn": 2656,
+     "fp": 576,
+     "precision_macro": 0.586,
+     "precision_micro": 0.419,
+     "prs_with_any_hit": 31,
+     "prs_with_full_recall": 5,
+     "recall_macro": 0.285,
+     "recall_micro": 0.135,
+     "tp": 415
     },
     "2": {
-     "fn": 2391,
-     "fp": 1142,
-     "precision_macro": 0.502,
-     "precision_micro": 0.373,
-     "prs_with_any_hit": 36,
-     "prs_with_full_recall": 10,
-     "recall_macro": 0.45,
-     "recall_micro": 0.221,
-     "tp": 680
+     "fn": 2610,
+     "fp": 718,
+     "precision_macro": 0.518,
+     "precision_micro": 0.391,
+     "prs_with_any_hit": 35,
+     "prs_with_full_recall": 6,
+     "recall_macro": 0.354,
+     "recall_micro": 0.15,
+     "tp": 461
     },
     "3": {
-     "fn": 2390,
-     "fp": 1187,
-     "precision_macro": 0.512,
-     "precision_micro": 0.365,
-     "prs_with_any_hit": 37,
-     "prs_with_full_recall": 10,
-     "recall_macro": 0.452,
-     "recall_micro": 0.222,
-     "tp": 681
+     "fn": 2604,
+     "fp": 764,
+     "precision_macro": 0.528,
+     "precision_micro": 0.379,
+     "prs_with_any_hit": 36,
+     "prs_with_full_recall": 6,
+     "recall_macro": 0.357,
+     "recall_micro": 0.152,
+     "tp": 467
     },
     "all": {
-     "fn": 2384,
-     "fp": 1204,
-     "precision_macro": 0.532,
-     "precision_micro": 0.363,
-     "prs_with_any_hit": 39,
-     "prs_with_full_recall": 10,
-     "recall_macro": 0.461,
-     "recall_micro": 0.224,
-     "tp": 687
+     "fn": 2597,
+     "fp": 791,
+     "precision_macro": 0.541,
+     "precision_micro": 0.375,
+     "prs_with_any_hit": 38,
+     "prs_with_full_recall": 6,
+     "recall_macro": 0.368,
+     "recall_micro": 0.154,
+     "tp": 474
     },
     "localization": {
      "changed": 7689,
-     "found": 1699,
+     "found": 1681,
      "prs": 100,
-     "prs_with_a_changed_scope_found": 39,
-     "recall_micro": 0.221
+     "prs_with_a_changed_scope_found": 38,
+     "recall_micro": 0.219
     }
    },
    "first_version_rules (glossaries kept, constant keys by name suffix)": {
@@ -10812,68 +10857,196 @@
      "recall_micro": 0.3
     }
    },
-   "truth_with_golden_json (--truth registers,csv,json)": {
+   "second_version_rules (11143fc: constants produce their own dict keys)": {
     "0": {
-     "fn": 4051,
-     "fp": 585,
-     "precision_macro": 0.555,
-     "precision_micro": 0.442,
-     "prs_with_any_hit": 42,
-     "prs_with_full_recall": 5,
-     "recall_macro": 0.171,
-     "recall_micro": 0.103,
-     "tp": 464
+     "fn": 2743,
+     "fp": 487,
+     "precision_macro": 0.584,
+     "precision_micro": 0.402,
+     "prs_with_any_hit": 24,
+     "prs_with_full_recall": 4,
+     "recall_macro": 0.242,
+     "recall_micro": 0.107,
+     "tp": 328
     },
     "1": {
-     "fn": 3909,
-     "fp": 787,
-     "precision_macro": 0.524,
-     "precision_micro": 0.435,
-     "prs_with_any_hit": 50,
-     "prs_with_full_recall": 6,
-     "recall_macro": 0.207,
-     "recall_micro": 0.134,
-     "tp": 606
+     "fn": 2641,
+     "fp": 642,
+     "precision_macro": 0.582,
+     "precision_micro": 0.401,
+     "prs_with_any_hit": 31,
+     "prs_with_full_recall": 5,
+     "recall_macro": 0.296,
+     "recall_micro": 0.14,
+     "tp": 430
     },
     "2": {
-     "fn": 3835,
-     "fp": 923,
-     "precision_macro": 0.514,
-     "precision_micro": 0.424,
-     "prs_with_any_hit": 55,
-     "prs_with_full_recall": 7,
-     "recall_macro": 0.242,
-     "recall_micro": 0.151,
-     "tp": 680
+     "fn": 2599,
+     "fp": 752,
+     "precision_macro": 0.538,
+     "precision_micro": 0.386,
+     "prs_with_any_hit": 34,
+     "prs_with_full_recall": 6,
+     "recall_macro": 0.351,
+     "recall_micro": 0.154,
+     "tp": 472
     },
     "3": {
-     "fn": 3805,
-     "fp": 987,
-     "precision_macro": 0.514,
-     "precision_micro": 0.418,
-     "prs_with_any_hit": 56,
-     "prs_with_full_recall": 7,
-     "recall_macro": 0.247,
-     "recall_micro": 0.157,
-     "tp": 710
+     "fn": 2594,
+     "fp": 806,
+     "precision_macro": 0.531,
+     "precision_micro": 0.372,
+     "prs_with_any_hit": 34,
+     "prs_with_full_recall": 6,
+     "recall_macro": 0.352,
+     "recall_micro": 0.155,
+     "tp": 477
     },
     "all": {
-     "fn": 3787,
-     "fp": 1024,
-     "precision_macro": 0.528,
-     "precision_micro": 0.416,
-     "prs_with_any_hit": 61,
-     "prs_with_full_recall": 7,
-     "recall_macro": 0.254,
-     "recall_micro": 0.161,
-     "tp": 728
+     "fn": 2587,
+     "fp": 823,
+     "precision_macro": 0.562,
+     "precision_micro": 0.37,
+     "prs_with_any_hit": 37,
+     "prs_with_full_recall": 6,
+     "recall_macro": 0.363,
+     "recall_micro": 0.158,
+     "tp": 484
     },
     "localization": {
      "changed": 7468,
-     "found": 2629,
+     "found": 1611,
+     "prs": 99,
+     "prs_with_a_changed_scope_found": 37,
+     "recall_micro": 0.216
+    }
+   },
+   "second_version_rules with doc_modules_kept": {
+    "0": {
+     "fn": 2514,
+     "fp": 897,
+     "precision_macro": 0.497,
+     "precision_micro": 0.383,
+     "prs_with_any_hit": 29,
+     "prs_with_full_recall": 9,
+     "recall_macro": 0.374,
+     "recall_micro": 0.181,
+     "tp": 557
+    },
+    "1": {
+     "fn": 2431,
+     "fp": 1042,
+     "precision_macro": 0.5,
+     "precision_micro": 0.38,
+     "prs_with_any_hit": 34,
+     "prs_with_full_recall": 10,
+     "recall_macro": 0.416,
+     "recall_micro": 0.208,
+     "tp": 640
+    },
+    "2": {
+     "fn": 2391,
+     "fp": 1142,
+     "precision_macro": 0.502,
+     "precision_micro": 0.373,
+     "prs_with_any_hit": 36,
+     "prs_with_full_recall": 10,
+     "recall_macro": 0.45,
+     "recall_micro": 0.221,
+     "tp": 680
+    },
+    "3": {
+     "fn": 2390,
+     "fp": 1187,
+     "precision_macro": 0.512,
+     "precision_micro": 0.365,
+     "prs_with_any_hit": 37,
+     "prs_with_full_recall": 10,
+     "recall_macro": 0.452,
+     "recall_micro": 0.222,
+     "tp": 681
+    },
+    "all": {
+     "fn": 2384,
+     "fp": 1204,
+     "precision_macro": 0.532,
+     "precision_micro": 0.363,
+     "prs_with_any_hit": 39,
+     "prs_with_full_recall": 10,
+     "recall_macro": 0.461,
+     "recall_micro": 0.224,
+     "tp": 687
+    },
+    "localization": {
+     "changed": 7689,
+     "found": 1699,
+     "prs": 100,
+     "prs_with_a_changed_scope_found": 39,
+     "recall_micro": 0.221
+    }
+   },
+   "truth_with_golden_json (--truth registers,csv,json)": {
+    "0": {
+     "fn": 4080,
+     "fp": 506,
+     "precision_macro": 0.567,
+     "precision_micro": 0.462,
+     "prs_with_any_hit": 42,
+     "prs_with_full_recall": 5,
+     "recall_macro": 0.16,
+     "recall_micro": 0.096,
+     "tp": 435
+    },
+    "1": {
+     "fn": 3926,
+     "fp": 718,
+     "precision_macro": 0.536,
+     "precision_micro": 0.451,
+     "prs_with_any_hit": 50,
+     "prs_with_full_recall": 6,
+     "recall_macro": 0.2,
+     "recall_micro": 0.13,
+     "tp": 589
+    },
+    "2": {
+     "fn": 3852,
+     "fp": 856,
+     "precision_macro": 0.517,
+     "precision_micro": 0.436,
+     "prs_with_any_hit": 55,
+     "prs_with_full_recall": 7,
+     "recall_macro": 0.235,
+     "recall_micro": 0.147,
+     "tp": 663
+    },
+    "3": {
+     "fn": 3822,
+     "fp": 920,
+     "precision_macro": 0.518,
+     "precision_micro": 0.43,
+     "prs_with_any_hit": 56,
+     "prs_with_full_recall": 7,
+     "recall_macro": 0.24,
+     "recall_micro": 0.153,
+     "tp": 693
+    },
+    "all": {
+     "fn": 3802,
+     "fp": 957,
+     "precision_macro": 0.531,
+     "precision_micro": 0.427,
+     "prs_with_any_hit": 61,
+     "prs_with_full_recall": 7,
+     "recall_macro": 0.248,
+     "recall_micro": 0.158,
+     "tp": 713
+    },
+    "localization": {
+     "changed": 7468,
+     "found": 2623,
      "prs": 99,
      "prs_with_a_changed_scope_found": 61,
-     "recall_micro": 0.352
+     "recall_micro": 0.351
     }
    }
   }

@@ -1,6 +1,6 @@
 # Impact of `79c1ea6c1566`..`7556aea2f8fd` in morphobricks-preprocessing
 
-Changed scopes: 22; scopes that reach them: 2067 (CellPatcher: 73, MorphoCoverage: 2, MorphoFeature: 58, MorphoObjects: 9, MorphoRelate: 46, fiberfeatures: 91, morphobricks-preprocessing: 1788); outputs affected: 37.
+Changed scopes: 22; scopes that reach them: 2067 (CellPatcher: 73, MorphoCoverage: 2, MorphoFeature: 58, MorphoObjects: 9, MorphoRelate: 46, fiberfeatures: 91, morphobricks-preprocessing: 1788); outputs affected: 35.
 
 ## Changed
 
@@ -57,13 +57,11 @@ Changed scopes: 22; scopes that reach them: 2067 (CellPatcher: 73, MorphoCoverag
 | `key:run` | morphobricks-preprocessing | 4 | `morphobricks_preprocessing.cli:main` |
 | `code:R_HETEROGENEOUS_LAYOUT_NOT_ENABLED` | morphobricks-preprocessing | 5 | `morphobricks_preprocessing.consumer_describe:describe_gate` |
 | `key:created_masks_folder` | morphobricks-preprocessing | 5 | `morphobricks_preprocessing.dataset_tissue:generate_tissue_masks` |
-| `key:describe` | morphobricks-preprocessing | 5 | `morphobricks_preprocessing.cli:_STANDALONE` |
 | `key:images` | morphobricks-preprocessing | 5 | `morphobricks_preprocessing.dataset_tissue:generate_tissue_masks` |
 | `key:mask_id` | morphobricks-preprocessing | 5 | `morphobricks_preprocessing.dataset_tissue:generate_tissue_masks` |
 | `key:masks_folder` | morphobricks-preprocessing | 5 | `morphobricks_preprocessing.dataset_tissue:generate_tissue_masks`, `morphobricks_preprocessing.notebook_cellpose_form:CellposeNotebook.open_form` |
 | `key:output_folder` | morphobricks-preprocessing | 5 | `morphobricks_preprocessing.dataset_tissue:generate_tissue_masks` |
 | `key:rule` | morphobricks-preprocessing | 5 | `morphobricks_preprocessing.dataset_tissue:generate_tissue_masks` |
-| `key:settings` | morphobricks-preprocessing | 5 | `morphobricks_preprocessing.cli:_STANDALONE` |
 | `key:overwrite` | morphobricks-preprocessing | 6 | `morphobricks_preprocessing.notebook_cellpose_form:CellposeNotebook.segment_form` |
 | `key:preview_image` | morphobricks-preprocessing | 6 | `morphobricks_preprocessing.notebook_cellpose_form:CellposeNotebook.preview_form` |
 | `key:preview_time_point` | morphobricks-preprocessing | 6 | `morphobricks_preprocessing.notebook_cellpose_form:CellposeNotebook.preview_form` |
@@ -71,7 +69,7 @@ Changed scopes: 22; scopes that reach them: 2067 (CellPatcher: 73, MorphoCoverag
 
 # Impact of `8e9ba0cfc418`..`eaa3e081b413` in morphobricks-normalization
 
-Changed scopes: 30; scopes that reach them: 5997 (CellPatcher: 808, MorphoCoverage: 2, MorphoEmbed: 84, MorphoFeature: 560, MorphoObjects: 97, MorphoRelate: 961, fiberfeatures: 659, morphobricks-normalization: 102, morphobricks-preprocessing: 2724); outputs affected: 359.
+Changed scopes: 30; scopes that reach them: 5997 (CellPatcher: 808, MorphoCoverage: 2, MorphoEmbed: 84, MorphoFeature: 560, MorphoObjects: 97, MorphoRelate: 961, fiberfeatures: 659, morphobricks-normalization: 102, morphobricks-preprocessing: 2724); outputs affected: 358.
 
 ## Changed
 
@@ -147,7 +145,7 @@ Changed scopes: 30; scopes that reach them: 5997 (CellPatcher: 808, MorphoCovera
 | `key:robust_quantiles` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.run_request:_check_effective`, `morphobricks_preprocessing.cli_run:_run_request`, `morphobricks_preprocessing.notebook_prefill:_Prefill._observe_intent` |
 | `key:roles` | MorphoRelate, morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict`, `morphorelate.io.outputs:feature_manifest` |
 | `key:schema_version` | CellPatcher, MorphoRelate, morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict`, `cellpatcher.normalization:normalization_inputs`, `morphorelate.io.outputs:feature_manifest` |
-| `key:settings` | MorphoEmbed, MorphoFeature, morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict`, `morphoembed.entry_fits:_extent`, `morphobricks_preprocessing.cli:_STANDALONE` |
+| `key:settings` | MorphoEmbed, MorphoFeature, morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict`, `morphoembed.entry_fits:_extent`, `morphofeature.cli_entry:main` |
 | `key:small_copies` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict` |
 | `key:statistics_artifacts` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict` |
 | `key:verify_content` | morphobricks-preprocessing | 1 | `morphobricks_preprocessing.manifest:RunManifest.to_dict`, `morphobricks_preprocessing.notebook_prefill:_Prefill._observe_intent`, `morphobricks_preprocessing.notebook_prefill:_Prefill._show_inputs` |
@@ -171,4 +169,4 @@ Changed scopes: 30; scopes that reach them: 5997 (CellPatcher: 808, MorphoCovera
 | `code:The run was not opened with RunInputs.open, so the SHA-256 of the manifest it was read from is unknown: open the run with RunInputs.open. Nothing is segmented or recorded against a run manifest that is not known.` | morphobricks-preprocessing | 3 | `morphobricks_preprocessing.segmentation_cellpose_run:pinned_manifest` |
 | `code:The run was published again since it was opened (its run_manifest.json changed): press Open the run again. Nothing is segmented or recorded against a run other than the one opened.` | morphobricks-preprocessing | 3 | `morphobricks_preprocessing.segmentation_cellpose_run:check_manifest` |
 
-(299 more in the JSON.)
+(298 more in the JSON.)
