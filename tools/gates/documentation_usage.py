@@ -53,7 +53,7 @@ BRICK_COMMANDS = frozenset({
 })
 PLACEHOLDER = re.compile(r"<[A-Za-z][A-Za-z0-9_ .-]*>")
 SHELL_OPERATOR = re.compile(r"[;&|`$<>]")
-# S1: the dropped line (owner answer R7); a page that still holds it is out of date once the tag exists.
+# S1: the dropped line (owner answer R7); a page that still holds it is refused, tagged or not.
 UPCOMING = re.compile(r"Upcoming release: v([0-9]+\.[0-9]+\.[0-9]+) is not tagged yet\.")
 # S1 everywhere in the two pages: any GitHub requirement or ``==`` pin of the brick names a version.
 GIT_REF = re.compile(r"git\+(?:https?://|ssh://git@)(?:www\.)?github\.com[/:]CellMigrationLab/([A-Za-z0-9_.-]+?)(?:\.git)?"
