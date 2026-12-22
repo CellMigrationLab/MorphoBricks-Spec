@@ -14,6 +14,9 @@ Commands::
     # what a change (BASE..HEAD of one brick) affects, in that brick and in the other bricks given
     python tools/impact_graph.py impact BRICK_DIR --base REV [--head REV] [--with BRICK_DIR ...] [--depth N]
 
+    # functions that BASE..HEAD of one brick leaves without a caller (a warning, ADR 0018 check 3)
+    python tools/impact_graph.py callers BRICK_DIR --base REV [--head REV] [--with BRICK_DIR ...]
+
     # validation on merged pull requests that recorded a changed output
     python tools/impact_graph.py validate BRICK_DIR [...] [--branch origin/main] [--per-brick N] [--prs BRICK:PR,...]
         [--markdown F] [--json F]
@@ -23,7 +26,7 @@ registries, entry points, fixtures... Every edge says what it is: ``call``, ``lo
 static, ``dynamic:<kind>`` is not (``graph/dynamic_edges.py``, ``docs/gr/GR3-DYNAMIC-EDGES-2026-12-21.md``).
 ``impact --areas src,tests,tools,notebooks`` counts changes outside the package too.
 
-Report-only (exit 0, or 2 on unusable input). Not a gate: wiring it into a check is GR5 (owner-merged).
+Report-only (exit 0, or 2 on unusable input). Not a gate: ``callers`` warns, and nothing here blocks (ADR 0018).
 """
 
 from __future__ import annotations
@@ -31,6 +34,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
@@ -41,7 +45,7 @@ from graph import history, report  # noqa: E402
 from graph import build as build_mod  # noqa: E402
 from graph.build import build  # noqa: E402
 from graph.facts import FactCache  # noqa: E402
-from graph.impact import AREAS, affected, affected_outputs, blind_spots, changed_scopes, writers  # noqa: E402
+from graph.impact import AREAS, affected, affected_outputs, blind_spots, changed_scopes, lost_callers, writers  # noqa: E402
 from graph.trees import GitTree, WorkTree, merge_base  # noqa: E402
 
 
@@ -127,6 +131,31 @@ def cmd_impact(args) -> int:
     return 0
 
 
+def cmd_callers(args) -> int:
+    """Warn of each function that lost its last caller; always exit 0 (ADR 0018, check 3)."""
+    cache = _cache(args.cache)
+    repo = Path(args.brick)
+    others = _trees(args.with_, None)
+    try:
+        base_tree = GitTree(repo, merge_base(repo, args.base, args.head or "HEAD"))
+        head_tree = GitTree(repo, args.head) if args.head else WorkTree(repo)
+    except subprocess.CalledProcessError as exc:
+        raise SystemExit(f"{repo}: {exc.stderr.decode('utf-8', 'replace').strip()}") from exc
+    doc = _doc_modules(args.doc_modules)
+    base = build([base_tree, *others], cache, doc, args.dynamic)
+    head = build([head_tree, *others], cache, doc, args.dynamic)
+    lost = lost_callers(base, head, head_tree.name)
+    unparsed = [f for f in head.unparsed() if f not in base.unparsed()]
+    result = {"brick": head_tree.name, "base": base_tree.label, "head": head_tree.label,
+              "with": [t.name for t in others], "dynamic": args.dynamic, "unparsed": unparsed,
+              "lost_last_caller": {n: {"file": head.nodes[n].file, "line": head.nodes[n].line, "used_by": users}
+                                   for n, users in lost.items()}}
+    if args.json:
+        Path(args.json).write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
+    _write(args.markdown, report.callers_markdown(result))
+    return 0
+
+
 def cmd_validate(args) -> int:
     cache = _cache(args.cache)
     chosen: dict[str, set[int]] = {}
@@ -197,6 +226,14 @@ def main(argv: list[str] | None = None) -> int:
                    help=f"folders whose changed scopes count, comma-separated, of {','.join(AREAS)} (default src)")
     common(i)
     i.set_defaults(func=cmd_impact)
+
+    c = sub.add_parser("callers", help="functions that BASE..HEAD of one brick leaves without a caller")
+    c.add_argument("brick")
+    c.add_argument("--base", required=True, help="compared from its merge base with the head (as a pull request is)")
+    c.add_argument("--head", help="default: the working tree")
+    c.add_argument("--with", dest="with_", nargs="*", default=[], help="other bricks that may call it (working trees)")
+    common(c)
+    c.set_defaults(func=cmd_callers)
 
     v = sub.add_parser("validate", help="validation on merged pull requests")
     v.add_argument("bricks", nargs="+")
