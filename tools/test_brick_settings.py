@@ -502,9 +502,13 @@ class ReplayTest(unittest.TestCase):
         for output in (self.parent / "new", link / "new"):
             with self.subTest(output=output), self.assertRaisesRegex(bs.SetError, "inside the par"):
                 self.replay(output=output)
+        (self.tmp / "dangling").symlink_to(self.tmp / "nowhere")
+        with self.assertRaisesRegex(bs.SetError, "exists: a replay writes a new"):
+            self.replay(output=self.tmp / "dangling")
         before = self.snapshot()
         for make in (
             lambda path: path.symlink_to(self.parent, target_is_directory=True),
+            lambda path: path.symlink_to(self.tmp, target_is_directory=True),  # outside the parent
             lambda path: None,  # the brick did not make the folder
         ):
             replay = self.replay()
