@@ -10,23 +10,35 @@ callers...), with its distance; an output is affected when one of its producers 
 
 from __future__ import annotations
 
-from collections import deque
+from collections import Counter, deque
 from pathlib import PurePosixPath
 
 from .build import Graph
+from .dynamic_edges import GROUP_KIND, PREFIX
 
 FOLLOW = ("call", "load", "init")
+"""The static kinds followed; the edges ``--dynamic`` added (``dynamic:<kind>``) are always followed."""
+AREAS = ("src", "tests", "tools", "notebooks", "docs", "scripts", "benchmarks", "examples", "other")
+
+
+def _followed(kind: str, follow=FOLLOW) -> bool:
+    return kind in follow or kind.startswith(PREFIX)
 
 
 def changed_scopes(base: Graph, head: Graph, brick: str, areas=("src",)) -> dict[str, str]:
     """Scope id -> why it counts as changed (``modified``, ``added``, ``removed``, ``data file X``).
 
     Constants of documentation modules (``Graph.is_doc``: glossaries, catalogues) are left out: they
-    describe outputs, they do not compute them.
+    describe outputs, they do not compute them. ``areas`` (``--areas``) says which folders' scopes count:
+    the package by default; with ``tests``, ``tools`` or ``notebooks`` a change there is a change too.
     """
+    def counts(node) -> bool:
+        # an entry-point group belongs to no brick; only the changed brick's declarations can differ
+        return node.brick == brick and node.area in areas or node.kind == GROUP_KIND and "src" in areas
+
     out: dict[str, str] = {}
     for nid, node in head.nodes.items():
-        if node.brick != brick or node.area not in areas or head.is_doc(nid):
+        if not counts(node) or head.is_doc(nid):
             continue
         old = base.nodes.get(nid)
         if old is None:
@@ -34,13 +46,13 @@ def changed_scopes(base: Graph, head: Graph, brick: str, areas=("src",)) -> dict
         elif old.hash != node.hash:
             out[nid] = "modified"
     for nid, node in base.nodes.items():
-        if node.brick == brick and node.area in areas and nid not in head.nodes and not base.is_doc(nid):
+        if counts(node) and nid not in head.nodes and not base.is_doc(nid):
             out[nid] = "removed"
     old_data = base.data_files.get(brick, {})
     new_data = head.data_files.get(brick, {})
     packages = {n.file.split("/")[0] for n in head.nodes.values() if n.brick == brick and n.area == "src"}
     for rel in sorted(set(old_data) | set(new_data)):
-        if old_data.get(rel) == new_data.get(rel) or rel.split("/")[0] not in packages | {"src"}:
+        if old_data.get(rel) == new_data.get(rel) or rel.split("/")[0] not in packages | {"src", *areas}:
             continue
         name = PurePosixPath(rel).name
         for nid, node in head.nodes.items():
@@ -50,8 +62,12 @@ def changed_scopes(base: Graph, head: Graph, brick: str, areas=("src",)) -> dict
     return out
 
 
-def affected(graph: Graph, seeds, max_depth: int | None = None, follow=FOLLOW) -> dict[str, int]:
-    """Scope id -> distance from the nearest changed scope (0 for the changed ones)."""
+def affected(graph: Graph, seeds, max_depth: int | None = None, follow=FOLLOW,
+             steps: dict[str, tuple[str, str]] | None = None) -> dict[str, int]:
+    """Scope id -> distance from the nearest changed scope (0 for the changed ones).
+
+    ``steps``, when given, receives for each scope reached the scope it reaches a change through, and the
+    kind of that edge."""
     callers = graph.callers()
     dist: dict[str, int] = {}
     queue: deque[str] = deque()
@@ -64,10 +80,39 @@ def affected(graph: Graph, seeds, max_depth: int | None = None, follow=FOLLOW) -
         if max_depth is not None and dist[nid] >= max_depth:
             continue
         for caller, kind in callers.get(nid, {}).items():
-            if kind in follow and caller not in dist:
+            if caller not in dist and _followed(kind, follow):
                 dist[caller] = dist[nid] + 1
+                if steps is not None:
+                    steps[caller] = (nid, kind)
                 queue.append(caller)
     return dist
+
+
+def blind_spots(graph: Graph, changed, dist: dict[str, int]) -> dict:
+    """What the graph could not follow and might extend an impact: the unresolved references, in scopes
+    the impact did not reach, whose name is that of a changed or affected function or method; the names
+    computed at run time (counted with ``--dynamic`` only, else None); the files that do not parse."""
+    names: dict[str, str] = {}
+    for nid in dist:
+        node = graph.nodes[nid]
+        if node.kind in ("function", "method"):
+            name = node.qual.rpartition(".")[2]
+            if nid in changed or name not in names:
+                names[name] = "changed" if nid in changed else "affected"
+    found: dict[str, dict] = {}
+    for src, left in graph.left.items():
+        for name, n in left.items():
+            if name in names and src not in dist:
+                entry = found.setdefault(name, {"matches": names[name], "references": 0, "scopes": []})
+                entry["references"] += n
+                entry["scopes"].append(src)
+    computed = Counter()
+    for stats in graph.dynamic_stats.values():
+        computed.update({k: v for k, v in stats.items() if k.startswith("computed")})
+    order = sorted(found.items(), key=lambda kv: (kv[1]["matches"] != "changed", kv[1]["references"], kv[0]))
+    return {"unresolved": {name: {**entry, "scopes": sorted(entry["scopes"])} for name, entry in order},
+            "computed_names": dict(sorted(computed.items())) if graph.with_dynamic else None,
+            "files_not_parsed": graph.unparsed()}
 
 
 def affected_outputs(graph: Graph, dist: dict[str, int], outputs: dict | None = None) -> dict[str, dict]:
@@ -102,7 +147,7 @@ def producers_closure(graph: Graph, producers, max_depth: int | None = None) -> 
         if max_depth is not None and dist[nid] >= max_depth:
             continue
         for callee, kind in graph.edges.get(nid, {}).items():
-            if kind in FOLLOW and callee not in dist:
+            if callee not in dist and _followed(kind):
                 dist[callee] = dist[nid] + 1
                 queue.append(callee)
     return dist

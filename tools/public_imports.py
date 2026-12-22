@@ -536,6 +536,22 @@ def scan_brick(brick: Brick, resolver: _Resolver) -> tuple[list[Use], list[str],
     return uses, errors, notes
 
 
+def entry_point_groups(text: str) -> dict[str, dict[str, str]]:
+    """Group -> name -> target, as a ``pyproject.toml`` declares them (scripts are the group
+    ``console_scripts``). What is malformed is left out."""
+    try:
+        project = tomllib.loads(text).get("project", {})
+    except tomllib.TOMLDecodeError:
+        return {}
+    if not isinstance(project, dict):
+        return {}
+    more = project.get("entry-points")
+    groups = {"console_scripts": project.get("scripts"), "gui_scripts": project.get("gui-scripts"),
+              **(more if isinstance(more, dict) else {})}
+    return {group: {name: target for name, target in found.items() if isinstance(target, str)}
+            for group, found in groups.items() if isinstance(found, dict)}
+
+
 def entry_point_uses(brick: Brick, resolver: _Resolver) -> list[Use]:
     """Hooks a brick declares for another brick (a group named after another brick's package).
 
@@ -545,15 +561,12 @@ def entry_point_uses(brick: Brick, resolver: _Resolver) -> list[Use]:
     path = brick.root / "pyproject.toml"
     if not path.is_file():
         return []
-    try:
-        project = tomllib.loads(path.read_text(encoding="utf-8")).get("project", {})
-    except tomllib.TOMLDecodeError:
-        return []
+    text = path.read_text(encoding="utf-8")
     out: list[Use] = []
-    lines = path.read_text(encoding="utf-8").splitlines()
-    for group, entries in sorted(project.get("entry-points", {}).items()):
+    lines = text.splitlines()
+    for group, entries in sorted(entry_point_groups(text).items()):
         caller = resolver.home(group)
-        if caller is None or caller is brick or not isinstance(entries, dict):
+        if caller is None or caller is brick:
             continue
         for key, value in sorted(entries.items()):
             target = str(value).split("[", 1)[0].strip()
