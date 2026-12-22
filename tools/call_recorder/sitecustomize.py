@@ -4,7 +4,7 @@ Python imports a ``sitecustomize`` module at start, from any folder of ``PYTHONP
 and subprocess of a test run records too. It does nothing unless ``MORPHOBRICKS_CALLS`` names an existing folder.
 
 Each new pair is written at once, so a process that is killed keeps what it saw. A line is
-``C <direct 1/0> <caller file> <caller name> <file> <name>`` or ``L <file> <line>``, separated by tabs. Direct
+``C <direct 1/0> <caller file> <caller name> <file> <name>``, separated by tabs. Direct
 means that no Python code from outside the bricks stood between the two (``sorted`` and the like are not seen).
 """
 
@@ -48,16 +48,10 @@ def _start(folder: str, roots: str) -> None:
                       code.co_qualname)
         return None
 
-    def line(code, number):
-        if ours(code):
-            write("L", code.co_filename, number)
-        return disable
-
     tool = next(n for n in (4, 3) if monitoring.get_tool(n) is None)
     monitoring.use_tool_id(tool, "morphobricks calls")
     monitoring.register_callback(tool, events.PY_START, started)
-    monitoring.register_callback(tool, events.LINE, line)
-    monitoring.set_events(tool, events.PY_START | events.LINE)
+    monitoring.set_events(tool, events.PY_START)
 
 
 if os.path.isdir(os.environ.get("MORPHOBRICKS_CALLS", "")) and hasattr(sys, "monitoring"):

@@ -179,8 +179,9 @@ class Recorded(unittest.TestCase):
         self.assertEqual(self.calls[M + "uses_a_closure"], {M + "closes": "direct", M + "closes.inner": "direct"})
         self.assertEqual(self.calls[M + "closes.inner"], {M + "helper": "direct"})
         self.assertEqual(self.calls[M + "folded"], {M + "helper": "direct"})
-        self.assertEqual([scope_name(q) for q in (
-            "<module>", "f.<locals>.<lambda>", "C.m.<locals>.g.<locals>.<genexpr>", "<lambda>")], ["<module>", "f", "C.m.g", "<module>"])
+        for qualname, scope in (("<module>", "<module>"), ("f.<locals>.<lambda>", "f"), ("<lambda>", "<module>"),
+                                ("C.m.<locals>.g.<locals>.<genexpr>", "C.m.g")):
+            self.assertEqual(scope_name(qualname), scope)
 
     def test_a_subprocess_records_too_and_a_thread_has_no_caller(self):
         self.assertEqual(set(self.calls[M + "grown"]), {M + "Small.grow", M + "Big.grow"})  # Big: subprocess only
@@ -255,7 +256,8 @@ class Reading(unittest.TestCase):
     def test_a_tests_stand_in_settles_nothing(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / "maker"
-            for rel, text in (("src/maker/__init__.py", "class A:\n    def go(self): ...\n\ndef f(x):\n    return x.go()\n"),
+            for rel, text in (("src/maker/__init__.py",
+                               "class A:\n    def go(self): ...\n\ndef f(x):\n    return x.go()\n"),
                               ("tests/test_a.py", "class Spy:\n    def go(self): ...\n\ndef test_f():\n    pass\n")):
                 (root / rel).parent.mkdir(parents=True, exist_ok=True)
                 (root / rel).write_text(text)
@@ -274,7 +276,7 @@ class Reading(unittest.TestCase):
             (root / "src/maker/__init__.py").write_text("")
             other = f"{folder}/venv/lib/python3.12/site-packages/owner/io.py"
             call = f"{root}/src/maker/__init__.py\tf\t{other}\tread"
-            rows = [f"C\t0\t{call}", f"C\t1\t{call}", f"C\t0\t{call}", f"L\t{other}\t3", "C\t1\tcut"]
+            rows = [f"C\t0\t{call}", f"C\t1\t{call}", f"C\t0\t{call}", "C\t1\tcut"]
             (Path(folder) / "raw").mkdir()
             (Path(folder) / "raw/1.tsv").write_text("\n".join(rows))
             self.assertEqual(pairs(Path(folder) / "raw", root), {"maker:f": {"owner.io:read": "direct"}})
