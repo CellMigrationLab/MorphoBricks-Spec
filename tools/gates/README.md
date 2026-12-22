@@ -8,15 +8,16 @@ S9). A defect or a new need is fixed in the Spec, then every brick re-pins.
 | File | What |
 |---|---|
 | `scan.py` | The source scanners: G4 primitives, G5 duplicates, G6 constants, G8 layers, G9 thin wrappers |
-| `gates.py` | The runner: reads the brick, checks G3, G7, G10 and (through `entry_gates.py`) G11-G14, applies the baseline rules (G2) and G1 |
+| `gates.py` | The runner: reads the brick, checks G3, G7, G10 and (through `entry_gates.py` and `cross_brick.py`) G11-G15, applies the baseline rules (G2) and G1 |
 | `equivalence.py` | For the brick's route tests (S6, G10): what "identical" means between two routes |
 | `fast_variants.py` | For the brick's fast-variant tests (S2, G7): the edge-case inputs and the comparison |
 | `notebooks.py` | G9's notebook execution: every notebook, top to bottom, in a fresh kernel |
 | `entry_gates.py` | G11-G14 (ADR 0014 S10): entry defaults, shared settings, refusal codes, route comparison |
+| `cross_brick.py` | G15 (ADR 0014 S11, ADR 0018): private names of other bricks |
 | `spec_defaults.toml`, `shared_keys.toml`, `refusal_codes.toml` | The Spec data G11-G13 read: ADR 0007's closed list of defaults, the shared settings' constraints, the `ENTRY_*`/`RUN_FOLDER_*` codes; each entry cites its ADR row |
 | `code_rules.py` | The MorphoBricks code standards Ruff does not check (file and function size, layers, ownership) |
 
-`gates.py`, `scan.py` and `code_rules.py` are standard library only; `equivalence.py` and `fast_variants.py`
+`gates.py`, `scan.py`, `cross_brick.py` and `code_rules.py` are standard library only; `equivalence.py` and `fast_variants.py`
 import `numpy`/`pandas` when they compare arrays or tables, and `notebooks.py` needs `nbclient`, `nbformat` and
 `ipykernel`. Python 3.11 or newer.
 
@@ -281,6 +282,12 @@ it with `--lower-baseline`), so the baseline always equals the code.
   refusal runs the route and names the code, even in different places. **G1 limits:** the JUnit report is not
   bound to a commit (CI must write it in the same job, on the same checkout), and a parametrized test some of
   whose cases were deselected passes on the cases that ran.
+- **G15:** a private name (one leading underscore) of another brick's package, reached by an import, an attribute,
+  `getattr` or `import_module` with a constant, or handed out by an entry point the brick declares for another brick. It
+  reads every Python file git tracks (a file that does not parse fails, G1; name a broken fixture in `[brick] exclude`) and
+  the notebooks. Its key is `G15 file::function pkg.module._name`, its size the number of uses. The bricks' packages
+  are listed in `cross_brick.py`. **Not seen:** `y = x` then `y._name`, members of a call's result or an object, a path
+  inside a string, a name imported in one notebook cell and used in another.
 
 What the gates do not catch is in ADR 0014 S7: two formulas that compute one quantity with different
 primitives. Review still checks new math against the register.

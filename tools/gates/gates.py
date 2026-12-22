@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the MorphoBricks-Spec ADR 0014 gates (S7, G1-G14) on a brick.
+"""Run the MorphoBricks-Spec ADR 0014 gates (S7, G1-G15) on a brick.
 
 Shared by every brick (ADR 0014 S9): vendored byte for byte into each brick's ``tools/gates/`` by
 the Spec's ``tools/vendor_gates.py``. Never edit a brick's copy; fix the Spec and re-pin.
@@ -46,6 +46,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # ``python -I`` does not add the script's folder
 
 import notebooks  # noqa: E402
+import cross_brick  # noqa: E402
 import entry_gates  # noqa: E402
 import scan  # noqa: E402
 from scan import Finding, Limits, Unit  # noqa: E402
@@ -85,6 +86,8 @@ class Brick:
     units: list[Unit] = field(default_factory=list)
     cells: list[Unit] = field(default_factory=list)
     tests: list[Unit] = field(default_factory=list)
+    others: list[Unit] = field(default_factory=list)
+    """The brick's other Python files (test helpers, tools), which G15 alone reads."""
     problems: list[str] = field(default_factory=list)
     findings: list[Finding] = field(default_factory=list)
 
@@ -132,6 +135,9 @@ def load(root: Path, register_path: str = DEFAULT_REGISTER) -> Brick:
     for pattern in config.get("tests", ["tests/**/test_*.py"]):
         for test in sorted(filter(kept, root.glob(pattern))):
             _parse(brick, brick.tests, brick.relative(test), test.read_text(encoding="utf-8"))
+    read = {unit.name for unit in [*brick.units, *brick.tests]}
+    for name in cross_brick.other_sources(root, read, excluded):
+        _parse(brick, brick.others, name, (root / name).read_text(encoding="utf-8"))
     return brick
 
 
@@ -721,6 +727,9 @@ def all_findings(brick: Brick) -> tuple[list[Finding], list[str]]:
     for unit in {id(unit): unit for unit, _ in commands}.values():
         findings += scan.forbidden_imports(unit, wrappers.get("forbidden_imports", []))
     findings += fast_variant_findings(brick) + route_findings(brick) + entry_findings(brick)
+    findings += cross_brick.private_use_findings([*brick.units, *brick.cells, *brick.tests, *brick.others], brick.package)
+    findings += cross_brick.entry_point_findings((brick.root / "pyproject.toml").read_text(encoding="utf-8"),
+                                                 brick.package)
     notebook_problems = notebooks.plan(brick.root, register)[1]  # G9: every notebook run or excluded with a why
     return merged(findings), [*brick.problems, *register_problems(brick), *notebook_problems]
 
