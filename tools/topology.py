@@ -14,6 +14,11 @@ Commands::
     # most depended-on functions, functions nothing refers to, and risk (with --reports)
     python tools/topology.py risk BRICK_DIR [BRICK_DIR ...] [--reports FOLDER] [--cache FOLDER] [--json F]
 
+    # GR4: what each function and module does, modules that mix maths and files, calculations with two routes
+    python tools/topology.py roles BRICK_DIR [BRICK_DIR ...] [--dynamic] [--cache FOLDER] [--counts] [--json F]
+
+``roles`` names functions of every brick given: keep the output of a private brick out of a public place, or
+use ``--counts``, which names none.
 ``--reports`` is a folder ``<brick>/<commit>/{coverage,complexity}.json`` (coverage.py and ruff C901).
 Report-only: exit 0, or 2 on unusable input. Not a gate (GR5 is owner-merged).
 """
@@ -23,11 +28,12 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from graph import duplicates, topology  # noqa: E402
+from graph import duplicates, roles, topology  # noqa: E402
 from graph.build import build  # noqa: E402
 from graph.facts import FactCache  # noqa: E402
 from graph.trees import WorkTree  # noqa: E402
@@ -140,10 +146,53 @@ def cmd_risk(args) -> dict:
     }
 
 
+def _projects(folders: list[str]) -> dict[str, str]:
+    """Brick name -> the text of its ``pyproject.toml`` (empty when it has none)."""
+    paths = {Path(folder).resolve().name: Path(folder) / "pyproject.toml" for folder in folders}
+    return {brick: path.read_text(encoding="utf-8") if path.is_file() else "" for brick, path in paths.items()}
+
+
+def cmd_roles(args) -> dict:
+    graph = build([WorkTree(Path(folder)) for folder in args.bricks],
+                  FactCache(Path(args.cache)) if args.cache else FactCache(), dynamic=args.dynamic)
+    projects, layers = _projects(args.bricks), {}
+    for text in projects.values():
+        rules = tomllib.loads(text).get("tool", {}).get("morphobricks", {}).get("code-rules", {})
+        layers.update(rules.get("layers", {}))
+    found = {i: r for i, r in roles.roles(graph).items()
+             if graph.nodes[i].file.rsplit("/", 1)[-1] not in VENDORED}
+    modules = roles.modules(graph, found, layers)
+    several = roles.several_routes(graph, found, roles.entries(graph, projects))
+    counts = {}
+    for brick in graph.bricks:
+        ids = [i for i in found if graph.nodes[i].brick == brick]
+        own = [m for m in modules if m.brick == brick]
+        counts[brick] = {
+            "functions": len(ids), **{r: sum(found[i].main == r for i in ids) for r in roles.ROLES},
+            "maths": sum(found[i].maths for i in ids), "touch files": sum(found[i].files for i in ids),
+            "do both": sum(len(m.both) for m in own), "modules": len(own),
+            "modules that mix": sum(m.mixes for m in own),
+            "declared pure, touch files": sum(m.layer == "pure" and bool(m.files) for m in own),
+            "calculations with several routes": sum(graph.nodes[r["id"]].brick == brick for r in several)}
+    if args.counts:
+        return {"counts": counts}
+    return {
+        "counts": counts,
+        "modules that mix": [{"module": m.module, "layer": m.layer, "maths": m.maths, "files": m.files, "both": m.both}
+                             for m in modules if m.mixes],
+        "declared pure, touch files": {m.module: m.files for m in modules if m.layer == "pure" and m.files},
+        "calculations with several routes": several,
+        "functions": {i: {"role": r.main, **({"between": r.near} if r.near else {}), "maths": r.maths,
+                          "files": r.files, "evidence": r.evidence} for i, r in sorted(found.items())},
+        "modules": {m.module: {"layer": m.layer, **m.counts} for m in modules},
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name, run in (("duplicates", cmd_duplicates), ("imports", cmd_imports), ("risk", cmd_risk)):
+    for name, run in (("duplicates", cmd_duplicates), ("imports", cmd_imports), ("risk", cmd_risk),
+                      ("roles", cmd_roles)):
         sub = commands.add_parser(name)
         sub.add_argument("bricks", nargs="+")
         sub.add_argument("--json")
@@ -152,6 +201,10 @@ def main(argv: list[str] | None = None) -> int:
             sub.add_argument("--across", action="store_true", help="only groups that span bricks")
             sub.add_argument("--minimum", type=int, default=25, help="smallest function, in syntax tokens")
             sub.add_argument("--share", type=float, default=0.6, help="least shared part of a near twin")
+        if name == "roles":
+            sub.add_argument("--dynamic", action="store_true", help="add GR3's edges (slower, sees more routes)")
+            sub.add_argument("--cache")
+            sub.add_argument("--counts", action="store_true", help="numbers per brick only: names no function")
         if name == "risk":
             sub.add_argument("--reports")
             sub.add_argument("--cache")

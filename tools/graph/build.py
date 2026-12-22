@@ -56,6 +56,8 @@ class Node:
     files: list[str] = field(default_factory=list)
     writes: bool = False
     strings: list[str] = field(default_factory=list)
+    work: dict = field(default_factory=dict)
+    """What the scope does itself, counted (:mod:`graph.facts`); :mod:`graph.roles` reads it."""
 
 
 @dataclass
@@ -86,6 +88,8 @@ class Graph:
         self.dynamic: dict[str, dict[str, DynamicEdge]] = defaultdict(dict)  # edges GR3 adds (--dynamic)
         self.mechanisms: dict[str, dict[str, DynamicEdge]] = defaultdict(dict)  # GR3's labels on static edges
         self.dynamic_stats: dict[str, dict[str, int]] = {}
+        self.called: dict[str, list[tuple[str, str, int]]] = defaultdict(list)
+        """src -> (outcome, what is called, how often): the external names too, which are no edges."""
         self.left: dict[str, Counter] = defaultdict(Counter)  # src -> name -> references no edge stands for
         self._dynamic_facts: dict[str, dict] = {}
         self._dynamic_data: dict[str, dict] = {}
@@ -133,7 +137,7 @@ class Graph:
                 nid = f"{key}:{scope['qual']}"
                 self.nodes[nid] = Node(nid, name, area, rel, scope["qual"], scope["kind"], scope["line"],
                                        scope["end"], scope["hash"], scope["keys"], scope["codes"],
-                                       scope["files"], scope["writes"], scope.get("strings", []))
+                                       scope["files"], scope["writes"], scope.get("strings", []), scope["work"])
                 if scope["kind"] == "method":
                     self._methods[scope["qual"].rsplit(".", 1)[-1]].append(nid)
 
@@ -155,11 +159,14 @@ class Graph:
                         outcome, target = self._resolve_ref(mod, scopes, scope, dotted)
                         if outcome in ("internal", "cross-brick") and self.nodes[target].kind == "constant":
                             into[src].add(target)
+                self.called[src] += [("weak", name, n) for name, n in scope["work"]["chained"].items()]
                 for dotted, how in scope["refs"]:
                     outcome, target = self._resolve_ref(mod, scopes, scope, dotted)
                     stats[outcome] += 1
                     if outcome == "unknown" and not self.with_dynamic:
                         self.left[src][target.rpartition(".")[2]] += 1
+                    if times := scope["work"]["calls"].get(dotted):
+                        self.called[src].append((outcome, target, times))
                     if outcome == "weak":
                         self.weak[src][target] += 1
                     elif outcome in ("internal", "cross-brick") and target != src:
@@ -222,7 +229,7 @@ class Graph:
             # a test or tool imports a sibling helper by bare name (``from run_fixtures import x``)
             pass
         if head in BUILTINS:
-            return "external", ""
+            return "external", ".".join(parts)
         return ("weak", rest[-1]) if rest else ("unknown", head)
 
     def _typed(self, mod: Module, scopes: dict, scope: dict, head: str, rest: list[str]) -> tuple[str, str]:
@@ -327,7 +334,7 @@ class Graph:
         while i > 0 and ".".join(parts[:i]) not in self._dotted:
             i -= 1
         if i == 0:
-            return "external", ""
+            return "external", ".".join(parts)
         mod = self._dotted[".".join(parts[:i])]
         remaining = parts[i:]
         if not remaining:
@@ -500,7 +507,7 @@ class Graph:
             **({"dynamic": edge_rows(self)} if self.with_dynamic else {}),
             "bricks": self.bricks,
             "revisions": self.revisions,
-            "nodes": {nid: {k: v for k, v in vars(n).items() if k != "id" and v not in ([], "", False)}
+            "nodes": {nid: {k: v for k, v in vars(n).items() if k not in ("id", "work") and v not in ([], "", False)}
                       for nid, n in sorted(self.nodes.items())},
             "edges": {src: dict(sorted(d.items())) for src, d in sorted(self.edges.items()) if d},
             "outputs": {k: {"bricks": sorted(v["bricks"]), "producers": dict(sorted(v["producers"].items()))}
