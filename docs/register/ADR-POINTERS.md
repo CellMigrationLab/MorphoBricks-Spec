@@ -13,7 +13,7 @@ One line per ADR section whose rule is superseded, trimmed or restated by the re
 - ADR 0001 dec 12 (histogram representation by benchmark) (L119) -> NRM-012
 - ADR 0001 RC1 (undescribed RGB runs keep working) (L358) -> RES-003
 - ADR 0001 dec 4 (heterogeneous layouts refused until Stage 3) (L104-108) -> EXP-006 (stale text; per-unit lists of one image type are processed)
-- ADR 0001 L30-33, 0002 L45-48, 0003 L35-38, 0004 L41-44, 0005 L55-58 (Rules in force tables) -> DOC-030 (the rule says replaced; the tables are still in the ADRs, pending the owner's decision; ADRs 0007 and 0009 too)
+- ADR 0001 L30-33, 0002 L45-48, 0003 L35-38, 0004 L41-44, 0005 L55-58, and the same tables of ADRs 0007 and 0009 -> DOC-030 (removed on 22 Dec 2026, owner decision; five rows the register does not hold in full stay in ADRs 0003 (HV3), 0005 (BM4), 0007 (Q7, R1) and 0009 (modelling choices 1-29))
 
 ### ADR 0002
 

@@ -126,6 +126,24 @@ class PrivateNames(Fixture):
         self.assertEqual(self.targets(private=True), ["homepkg.Settings._cache"])
         self.assertEqual(self.targets(kind="member"), ["homepkg.Settings._cache"])
 
+    def test_a_private_part_deeper_in_a_chain_is_found(self) -> None:
+        self.user("import homepkg\nfrom homepkg import Settings\n\nhomepkg.Settings.a._deep\n"
+                  "Settings.a.b._deep\nhomepkg._private_mod\n")
+        self.assertEqual(self.targets(private=True), [
+            "homepkg.Settings.a._deep", "homepkg.Settings.a.b._deep", "homepkg._private_mod"])
+
+    def test_getattr_with_a_constant_name_is_an_attribute(self) -> None:
+        self.user("import homepkg.api as api\n\ngetattr(api, '_hidden')\ngetattr(api, 'run')\n"
+                  "getattr(api, name)\ngetattr(api.Settings, '_cache', None)\n")
+        self.assertEqual(self.targets(private=True),
+                         ["homepkg.api._hidden", "homepkg.api.Settings._cache"])
+        self.assertEqual(len(self.targets(kind="attribute")), 3)
+
+    def test_a_parameter_with_the_module_s_name_is_not_the_module(self) -> None:
+        self.user("import homepkg.api as api\n\ndef f(api):\n    return api._hidden\n\n"
+                  "g = lambda *api: api._hidden\n\ndef h(x=api._hidden):\n    return x\n")
+        self.assertEqual([u.line for u in self.uses() if u.private], ["8"])  # the default value
+
     def test_dunder_is_not_private(self) -> None:
         self.write("home/src/homepkg/__init__.py", HOME_INIT + "__version__ = '1'\n")
         self.user("from homepkg import __version__\n")
@@ -135,6 +153,13 @@ class PrivateNames(Fixture):
     def test_import_module_with_a_constant(self) -> None:
         self.user("import importlib\nimportlib.import_module('homepkg._private_mod')\n")
         self.assertEqual(self.targets(kind="import_module", private=True), ["homepkg._private_mod"])
+
+    def test_import_module_by_another_name_and_a_function_that_is_not_it(self) -> None:
+        self.user("from importlib import import_module as load\nload('homepkg._private_mod')\n")
+        self.user("def import_module(name):\n    return name\nimport_module('homepkg._private_mod')\n",
+                  "tests/test_a.py")
+        (use,) = self.uses()
+        self.assertEqual((use.file, use.private), ("src/userpkg/mod.py", True))
 
     def test_notebook_cells_are_read_with_magics(self) -> None:
         cells = [{"cell_type": "markdown", "source": ["from homepkg.api import _hidden"]},
@@ -254,6 +279,12 @@ class Reports(Fixture):
         self.assertIn("| user:`src/userpkg/mod.py:1` | from | `homepkg.api._hidden` | home | **yes** | **no** | yes |",
                       out)
 
+    def test_markdown_lists_the_files_it_could_not_read(self) -> None:
+        self.user("def broken(:\n")
+        code, out, _ = self.run_main("--format", "markdown")
+        self.assertEqual(code, 1)
+        self.assertIn("- **Error:** user/src/userpkg/mod.py: does not parse (SyntaxError)\n", out)
+
     def test_json_lists_every_use(self) -> None:
         self.user("from homepkg import run\n")
         code, out, _ = self.run_main("--format", "json")
@@ -287,6 +318,18 @@ class Reports(Fixture):
         self.write("copy/src/homepkg/__init__.py", "")
         with redirect_stderr(io.StringIO()):
             self.assertEqual(public_imports.main([str(self.root / "home"), str(self.root / "copy")]), 2)
+
+
+class FindPackages(unittest.TestCase):
+    def test_a_file_list_follows_the_folder_rule(self):
+        files = ["src/home/__init__.py", "src/home/sub/__init__.py", "src/1bad/__init__.py",
+                 "tests/__init__.py", "home/__init__.py", "README.md"]
+        root = Path("brick")
+        self.assertEqual(public_imports.find_packages(root, files), {"home": root / "src/home"})
+        # no src/ package: the root-level rule, which skips tests/, docs/ and the like
+        self.assertEqual(public_imports.find_packages(root, ["tests/__init__.py", "pkg/__init__.py"]),
+                         {"pkg": root / "pkg"})
+        self.assertEqual(public_imports.find_packages(root, ["README.md"]), {})
 
 
 if __name__ == "__main__":
