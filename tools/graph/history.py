@@ -222,14 +222,14 @@ def _ratio(a: int, b: int) -> float | None:
 
 
 def validate_pr(repo: Path, pr: dict, cache: FactCache, name: str | None = None,
-                kinds=DEFAULT_TRUTH, doc_modules=DOC_MODULES) -> dict:
+                kinds=DEFAULT_TRUTH, doc_modules=DOC_MODULES, dynamic: bool = False) -> dict:
     t = truth(repo, pr["base"], pr["head"], kinds)
     base_tree = GitTree(repo, pr["base"], name)
     try:
         head_tree = GitTree(repo, pr["head"], name)
         try:
-            base_g = build([base_tree], cache, doc_modules)
-            head_g = build([head_tree], cache, doc_modules)
+            base_g = build([base_tree], cache, doc_modules, dynamic)
+            head_g = build([head_tree], cache, doc_modules, dynamic)
         finally:
             head_tree.close()
     finally:

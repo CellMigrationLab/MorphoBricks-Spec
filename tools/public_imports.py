@@ -16,11 +16,16 @@ another brick's package and reports, for each use:
 
 A use is any of: ``import pkg.mod [as x]``, ``from pkg.mod import name``, an attribute chain on a
 name bound to another brick's module (``x.sub.name``) or object (``Klass._member``, private members
-only), ``importlib.import_module("pkg.mod")`` with a constant string, and an entry point of a
-brick's ``pyproject.toml`` (a hook another brick calls by path: its target may not be private).
+only), the same through ``getattr(x, "name")`` with a constant string,
+``importlib.import_module("pkg.mod")`` with a constant string, and an entry point of a brick's ``pyproject.toml`` (a hook another brick calls by path: its target may not be private).
 ``.py`` files and the code cells of ``.ipynb`` notebooks are read, in every folder of the brick
 (source, tests, tools, notebooks); relative imports and a brick's use of its own package are not
 cross-brick. Standard library only; nothing is imported or executed.
+
+The counts are what this static reading finds, a lower bound and not proof that there is no other
+use. Not followed: a name assigned from another (``y = x``), names a star import binds, members of
+a call's result or an instance (``K()._x``), a name imported in one notebook cell and used in
+another, and any name built at run time.
 
 Not a gate yet: no brick runs it, and wiring it into a brick's checks is an owner decision
 (``docs/gr/GR1-SURVEY-2026-12-21.md``). Usage::
@@ -312,14 +317,16 @@ class _Resolver:
             module = f"{module}.{parts[i]}"
             i += 1
         rest = parts[i:]
-        if kind == "attribute" and not rest:
+        if kind == "attribute" and not rest and not any(map(is_private, members)):
             return None  # ``x.sub`` alone: the ``import`` of the module was already recorded
         name = rest[0] if rest else ""
-        member = rest[1] if len(rest) > 1 else ""
-        if kind == "attribute" and member and not is_private(member):
-            member = ""  # only private members are a contract question; the name itself is recorded
+        # of an attribute chain, only private members are a contract question: the name alone, else
+        # up to the first private one
+        deep = min(1, len(rest) - 1) if kind not in ("attribute", "member") else next(
+            (n for n, part in enumerate(rest) if n and is_private(part)), 0)
+        member = ".".join(rest[1 : deep + 1])
         package = parts[0]
-        private = any(is_private(p) for p in module.split(".") + [name, member] if p)
+        private = any(is_private(p) for p in [*module.split("."), name, *member.split(".")] if p)
         api = home.public_api(package)
         if module == package and not name:
             in_all: bool | None = None  # the package itself is the public API
@@ -361,15 +368,51 @@ def _parents(tree: ast.AST) -> dict[ast.AST, ast.AST]:
     return parent
 
 
-def _chain(node: ast.Attribute) -> tuple[str, list[str]] | None:
+def _attribute(node: ast.AST) -> tuple[ast.AST, str] | None:
+    """The object and name of ``x.name`` or ``getattr(x, "name")``; None for anything else."""
+    if isinstance(node, ast.Attribute):
+        return node.value, node.attr
+    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "getattr"
+            and len(node.args) > 1 and isinstance(node.args[1], ast.Constant)
+            and isinstance(node.args[1].value, str)):
+        return node.args[0], node.args[1].value
+    return None
+
+
+def _chain(node: ast.AST) -> tuple[str, list[str]] | None:
     attrs: list[str] = []
-    cur: ast.AST = node
-    while isinstance(cur, ast.Attribute):
-        attrs.append(cur.attr)
-        cur = cur.value
+    cur = node
+    while (step := _attribute(cur)) is not None:
+        cur, attr = step
+        attrs.append(attr)
     if isinstance(cur, ast.Name):
         return cur.id, attrs[::-1]
     return None
+
+
+def _is_parameter(name: str, node: ast.AST, parent: dict[ast.AST, ast.AST]) -> bool:
+    """``name`` at ``node`` is a parameter of an enclosing function, not the imported name."""
+    child, scope = node, parent.get(node)
+    while scope is not None:
+        if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            body = scope.body if isinstance(scope.body, list) else [scope.body]
+            a = scope.args
+            names = {arg.arg for arg in (*a.posonlyargs, *a.args, *a.kwonlyargs, a.vararg, a.kwarg)
+                     if arg is not None}
+            if name in names and child in body:  # a default or a decorator is outside the scope
+                return True
+        child, scope = scope, parent.get(scope)
+    return False
+
+
+def _import_calls(tree: ast.AST) -> set[str]:
+    """The names that call ``importlib.import_module`` in this file."""
+    out = {"__import__", "import_module"}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module == "importlib":
+            out |= {a.asname for a in node.names if a.name == "import_module" and a.asname}
+    own = {node.name for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.ClassDef))}
+    return out - own
 
 
 def uses_in_tree(tree: ast.AST, resolver: _Resolver, importer: Brick, file: str,
@@ -378,6 +421,7 @@ def uses_in_tree(tree: ast.AST, resolver: _Resolver, importer: Brick, file: str,
     out: list[Use] = []
     modules: dict[str, str] = {}  # local name -> another brick's module
     objects: dict[str, str] = {}  # local name -> another brick's ``module.name``
+    import_calls = _import_calls(tree)
 
     def add(use: Use | None) -> None:
         if use is not None:
@@ -412,9 +456,9 @@ def uses_in_tree(tree: ast.AST, resolver: _Resolver, importer: Brick, file: str,
                     objects[local] = dotted
         elif isinstance(node, ast.Call):
             func = node.func
-            called = (func.attr if isinstance(func, ast.Attribute) else
-                      func.id if isinstance(func, ast.Name) else "")
-            if (called in ("import_module", "__import__") and node.args
+            called = (func.attr == "import_module" if isinstance(func, ast.Attribute) else
+                      isinstance(func, ast.Name) and func.id in import_calls)
+            if (called and node.args
                     and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str)):
                 add(resolver.use(importer, file, line_of(node.lineno), node.args[0].value,
                                  "import_module"))
@@ -422,19 +466,20 @@ def uses_in_tree(tree: ast.AST, resolver: _Resolver, importer: Brick, file: str,
     if modules or objects:
         parent = _parents(tree)
         for node in ast.walk(tree):
-            if not isinstance(node, ast.Attribute) or isinstance(parent.get(node), ast.Attribute):
-                continue
+            outer = _attribute(parent[node]) if node in parent else None
+            if _attribute(node) is None or (outer is not None and outer[0] is node):
+                continue  # not a chain, or read as part of the longer one
             chain = _chain(node)
-            if chain is None:
+            if chain is None or _is_parameter(chain[0], node, parent):
                 continue
             base, attrs = chain
             if base in modules:
                 add(resolver.use(importer, file, line_of(node.lineno), modules[base], "attribute",
                                  tuple(attrs)))
-            elif base in objects and is_private(attrs[0]):
+            elif base in objects and any(map(is_private, attrs)):
                 module, _, name = objects[base].rpartition(".")
                 add(resolver.use(importer, file, line_of(node.lineno), module, "member",
-                                 (name, attrs[0])))
+                                 (name, *attrs)))
     return out
 
 
@@ -491,6 +536,22 @@ def scan_brick(brick: Brick, resolver: _Resolver) -> tuple[list[Use], list[str],
     return uses, errors, notes
 
 
+def entry_point_groups(text: str) -> dict[str, dict[str, str]]:
+    """Group -> name -> target, as a ``pyproject.toml`` declares them (scripts are the group
+    ``console_scripts``). What is malformed is left out."""
+    try:
+        project = tomllib.loads(text).get("project", {})
+    except tomllib.TOMLDecodeError:
+        return {}
+    if not isinstance(project, dict):
+        return {}
+    more = project.get("entry-points")
+    groups = {"console_scripts": project.get("scripts"), "gui_scripts": project.get("gui-scripts"),
+              **(more if isinstance(more, dict) else {})}
+    return {group: {name: target for name, target in found.items() if isinstance(target, str)}
+            for group, found in groups.items() if isinstance(found, dict)}
+
+
 def entry_point_uses(brick: Brick, resolver: _Resolver) -> list[Use]:
     """Hooks a brick declares for another brick (a group named after another brick's package).
 
@@ -500,15 +561,12 @@ def entry_point_uses(brick: Brick, resolver: _Resolver) -> list[Use]:
     path = brick.root / "pyproject.toml"
     if not path.is_file():
         return []
-    try:
-        project = tomllib.loads(path.read_text(encoding="utf-8")).get("project", {})
-    except tomllib.TOMLDecodeError:
-        return []
+    text = path.read_text(encoding="utf-8")
     out: list[Use] = []
-    lines = path.read_text(encoding="utf-8").splitlines()
-    for group, entries in sorted(project.get("entry-points", {}).items()):
+    lines = text.splitlines()
+    for group, entries in sorted(entry_point_groups(text).items()):
         caller = resolver.home(group)
-        if caller is None or caller is brick or not isinstance(entries, dict):
+        if caller is None or caller is brick:
             continue
         for key, value in sorted(entries.items()):
             target = str(value).split("[", 1)[0].strip()
@@ -602,7 +660,7 @@ def pair_counts(uses: list[Use]) -> list[tuple[str, str, int, int, int, int]]:
     return [(i, h, a, b, c, len(d)) for (i, h), (a, b, c, d) in sorted(rows.items())]
 
 
-def report_markdown(uses: list[Use]) -> str:
+def report_markdown(uses: list[Use], errors: list[str], notes: list[str]) -> str:
     out = ["| Importer | Home | Uses | Private | Not declared | Distinct names not declared |",
            "|---|---|---:|---:|---:|---:|"]
     for row in pair_counts(uses):
@@ -613,6 +671,8 @@ def report_markdown(uses: list[Use]) -> str:
         out.append(f"| {u.importer}:`{u.file}:{u.line}` | {u.kind} | `{u.target}` | {u.home} | "
                    f"{_flag(u.private, '**yes**')} | {_flag(u.in_all, 'yes', '**no**')} | "
                    f"{_flag(u.resolved, 'yes', '**no**')} |")
+    out += [""] * bool(errors or notes)
+    out += [f"- **Error:** {e}" for e in errors] + [f"- Note: {n}" for n in notes]
     return "\n".join(out) + "\n"
 
 
@@ -632,7 +692,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"public_imports: {exc}", file=sys.stderr)
         return 2
     if args.format == "markdown":
-        sys.stdout.write(report_markdown(uses))
+        sys.stdout.write(report_markdown(uses, errors, notes))
     elif args.format == "json":
         sys.stdout.write(report_json(uses, errors, notes))
     else:

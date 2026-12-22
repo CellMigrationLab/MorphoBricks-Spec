@@ -64,14 +64,71 @@ def graph_markdown(graph: Graph, top: int = 15) -> str:
         lines.append(f"| {brick} | {r.get('internal', 0)} | {r.get('cross-brick', 0)} | {r.get('external', 0)} | "
                      f"{r.get('local', 0)} | {r.get('weak (a method of that name exists)', 0)} | "
                      f"{r.get('weak (no such method in the bricks)', 0)} | {r.get('unknown', 0)} |")
+    if graph.with_dynamic:
+        lines += _dynamic_section(graph.dynamic_summary())
     return "\n".join(lines) + "\n"
+
+
+def _dynamic_section(found: dict) -> list[str]:
+    lines = ["", "## Dynamic edges (`--dynamic`)", "",
+             "What becomes of GR2's unresolved references (weak with a known method name + unknown). `typed`: a "
+             "method or property of the bricks (an edge). `own data`: a field of a class of the bricks, no method. "
+             "`external`: an object from outside the bricks. `module names`: bound in a module's body. `guessed`: "
+             "only one method has that name (an edge, `low`). After = (guessed + left) / the same references. "
+             "`chained`: attributes read on a call or an item (`f().x`), which GR2 does not count at all.", "",
+             "| Brick | Code | References | Unresolved before | after | typed | own data | external | module names | "
+             "guessed | left | chained | chained, left |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for brick, scopes in found["unresolved"].items():
+        for name in ("brick", "package"):
+            s = scopes[name]
+            lines.append(f"| {brick} | {'all' if name == 'brick' else 'package'} | {s['references']} | "
+                         f"{100 * s['before']:.1f}% | {100 * s['after']:.1f}% | {s['typed']} | {s['own data']} | "
+                         f"{s['external']} | {s['module names']} | {s['guessed by name']} | {s['left']} | "
+                         f"{s['chained receivers']} | {s['chained left']} |")
+    computed = Counter()
+    for scopes in found["unresolved"].values():
+        computed.update(scopes["computed"])
+    lines += ["", "Names computed at run time (no edge): " + (", ".join(
+        f"{k} {v}" for k, v in sorted(computed.items())) or "none") + ".", "",
+              "| Edge | All | From package code |", "|---|---|---|"]
+    lines += [f"| {k} | {v['all']} | {v['package']} |" for k, v in found["edges"].items()]
+    return lines
+
+
+def _not_followed(gaps: dict, limit: int = 20) -> list[str]:
+    """What an impact may be missing."""
+    names, computed, files = gaps["unresolved"], gaps["computed_names"], gaps["files_not_parsed"]
+    total = sum(e["references"] for e in names.values())
+    lines = ["", "## This answer may be incomplete", "",
+             f"- Unresolved references to a name that is also a changed or affected function, in scopes not reached: "
+             f"{total}, of {len(names)} names." + (" All of them are in the JSON." if len(names) > limit else ""),
+             "- Names computed at run time, in all bricks given: " + (
+                 "not counted without `--dynamic`" if computed is None else
+                 ", ".join(f"{k} {v}" for k, v in computed.items()) or "none") + ".",
+             f"- Files that do not parse, so are not in the graph: {len(files)}."]
+    lines += [f"  - `{f}`" for f in files]
+    if names:
+        lines += ["", "| Name | Same name as a | References | In |", "|---|---|---|---|"]
+        for name, e in list(names.items())[:limit]:
+            more = f" (+{len(e['scopes']) - 3})" if len(e["scopes"]) > 3 else ""
+            lines.append(f"| `{name}` | {e['matches']} scope | {e['references']} | "
+                         + ", ".join(f"`{s}`" for s in e["scopes"][:3]) + more + " |")
+    return lines
 
 
 def impact_markdown(result: dict, limit: int = 60) -> str:
     lines = [f"# Impact of `{result['base']}`..`{result['head']}` in {result['brick']}", "",
              f"Changed scopes: {len(result['changed'])}; scopes that reach them: {result['affected_count']} "
              f"({', '.join(f'{b}: {n}' for b, n in sorted(result['affected_by_brick'].items()))}); "
-             f"outputs affected: {len(result['outputs'])}.", "", "## Changed", ""]
+             f"outputs affected: {len(result['outputs'])}."]
+    if result.get("dynamic"):
+        kinds = Counter(s["edge"] for s in result["reached_through"].values())
+        lines += ["", "Edges followed (the last step of each scope): "
+                  + (", ".join(f"{k} {n}" for k, n in kinds.most_common()) or "none") + "."]
+    if result.get("areas", ["src"]) != ["src"]:
+        lines += ["", f"Changes counted in: {', '.join(result['areas'])}."]
+    lines += _not_followed(result["not_followed"])
+    lines += ["", "## Changed", ""]
     for nid, why in sorted(result["changed"].items()):
         lines.append(f"- `{nid}` ({why})")
     if result.get("outputs_removed"):
@@ -89,12 +146,13 @@ def impact_markdown(result: dict, limit: int = 60) -> str:
 
 
 def validation_markdown(results: list[dict], agg: dict, kinds: str = "registers,csv",
-                        doc_modules: str | None = None) -> str:
+                        doc_modules: str | None = None, dynamic: bool = False) -> str:
     meaning = {"registers": "definition-version changes", "csv": "columns of regenerated golden tables whose values "
                "changed", "json": "keys of golden JSON whose leaves changed"}
     said = "; ".join(meaning.get(k, k) for k in kinds.split(","))
     lines = ["# History validation", "",
-             f"{len(results)} merged pull requests. Truth sources: `{kinds}` ({said}); "
+             f"{len(results)} merged pull requests{', with the dynamic edges' if dynamic else ''}. "
+             f"Truth sources: `{kinds}` ({said}); "
              "precision counts predictions inside the universe of names those files hold. Depth = how many caller "
              "steps from a changed scope. A dash: nothing to count (no truth, or no prediction in the universe). "
              + (f"Constants of documentation modules (`{doc_modules}`) are neither seeds nor producers."

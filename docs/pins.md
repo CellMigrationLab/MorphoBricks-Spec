@@ -33,7 +33,7 @@ All nine bricks pin `c466e26` (blob `8f4ea7e`): the one strict `--set` parser, t
 new folder and the one atomic writer (owner answers D1, D3, iu-S2;
 [ADR 0011 amendment](adr/0011-brick-settings.md#amendment-of-21-december-2026-strict---set-replay-and-one-atomic-writer)).
 
-**Later on 21 December 2026 (fixes from the external review `ju`):** the module changed after blob `8f4ea7e` (the replay
+**After that pin (fixes from the external review `ju`, accepted by the owner on 22 December 2026):** the module changed after blob `8f4ea7e` (the replay
 checks, `--set` keys and values; no name or signature changed). No brick calls the replay yet,
 so each brick re-vendors with its next pull request; none is needed for this alone. The module now reads a settings
 file with `Path.read_bytes`: a brick test that patches `Path.read_text` must patch `read_bytes` in that pull request

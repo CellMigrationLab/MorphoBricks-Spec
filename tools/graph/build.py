@@ -26,7 +26,9 @@ from pathlib import Path
 
 from public_imports import cell_source, find_packages  # GR1: same package layout, same notebook reading
 
-from .facts import CODE_RE, FactCache, _key_ok
+from .dynamic_edges import DynamicEdge, Linker, edge_rows, read_data
+from .dynamic_facts import DYNAMIC_FACTS_VERSION, dynamic_facts
+from .facts import CODE_RE, FACTS_VERSION, FactCache, _key_ok
 
 INIT_METHODS = ("__init__", "__post_init__", "__new__", "__call__")
 BUILTINS = frozenset(dir(builtins))
@@ -78,8 +80,15 @@ def is_register_file(path: str) -> bool:
 
 
 class Graph:
-    def __init__(self, doc_modules: re.Pattern | None = DOC_MODULES) -> None:
+    def __init__(self, doc_modules: re.Pattern | None = DOC_MODULES, dynamic: bool = False) -> None:
         self.doc_modules = doc_modules
+        self.with_dynamic = dynamic
+        self.dynamic: dict[str, dict[str, DynamicEdge]] = defaultdict(dict)  # edges GR3 adds (--dynamic)
+        self.mechanisms: dict[str, dict[str, DynamicEdge]] = defaultdict(dict)  # GR3's labels on static edges
+        self.dynamic_stats: dict[str, dict[str, int]] = {}
+        self.left: dict[str, Counter] = defaultdict(Counter)  # src -> name -> references no edge stands for
+        self._dynamic_facts: dict[str, dict] = {}
+        self._dynamic_data: dict[str, dict] = {}
         self.nodes: dict[str, Node] = {}
         self.edges: dict[str, dict[str, str]] = defaultdict(dict)  # src -> dst -> kind
         self.modules: dict[str, Module] = {}
@@ -104,18 +113,22 @@ class Graph:
         tree.prefetch([b for _, b in wanted if b])
         self.data_files[name] = {rel: blob for rel, blob in files.items()
                                  if not rel.endswith((".py", ".ipynb"))}
+        if self.with_dynamic:
+            self._dynamic_data[name] = read_data(tree, files)
         for rel, blob in wanted:
             dotted, is_pkg = _module_name(rel, packages)
             key = dotted or f"{name}/{rel}"
             area = _area(rel, packages)
             if rel.endswith(".ipynb"):
-                facts = cache.get(blob, key, False, lambda rel=rel, blob=blob: _notebook_source(
-                    tree.read(rel, blob)))
+                args = (blob, key, False, lambda rel=rel, blob=blob: _notebook_source(tree.read(rel, blob)))
             else:
-                facts = cache.get(blob, dotted or "", is_pkg, lambda rel=rel, blob=blob: tree.read(rel, blob))
+                args = (blob, dotted or "", is_pkg, lambda rel=rel, blob=blob: tree.read(rel, blob))
+            facts = cache.get(*args)
             if dotted and dotted in self.modules:
                 continue  # the same package in two places (should not happen across bricks)
             self.modules[key] = Module(key, name, rel, area, bool(dotted), facts)
+            if self.with_dynamic:
+                self._dynamic_facts[key] = cache.get(*args, dynamic_facts, f"dynamic {DYNAMIC_FACTS_VERSION}.{FACTS_VERSION}")
             for scope in facts["scopes"]:
                 nid = f"{key}:{scope['qual']}"
                 self.nodes[nid] = Node(nid, name, area, rel, scope["qual"], scope["kind"], scope["line"],
@@ -145,11 +158,20 @@ class Graph:
                 for dotted, how in scope["refs"]:
                     outcome, target = self._resolve_ref(mod, scopes, scope, dotted)
                     stats[outcome] += 1
+                    if outcome == "unknown" and not self.with_dynamic:
+                        self.left[src][target.rpartition(".")[2]] += 1
                     if outcome == "weak":
                         self.weak[src][target] += 1
                     elif outcome in ("internal", "cross-brick") and target != src:
                         if self.edges[src].get(target) != "call":
                             self.edges[src][target] = how
+        if self.with_dynamic:
+            linker = Linker(self, self._dynamic_facts, self._dynamic_data)
+            linker.link()
+            self.dynamic_stats = {brick: linker.stats(brick) for brick in self.bricks}
+        else:
+            for src, names in self.weak.items():
+                self.left[src].update({name: n for name, n in names.items() if name in self._methods})
 
     # ------------------------------------------------------------------ resolution
 
@@ -330,6 +352,10 @@ class Graph:
 
     # ------------------------------------------------------------------ queries
 
+    def unparsed(self) -> list[str]:
+        """The files that do not parse (or are not text): none of their code is in the graph."""
+        return sorted(f"{m.brick}/{m.file} ({m.facts['error']})" for m in self.modules.values() if "error" in m.facts)
+
     def is_register(self, nid: str) -> bool:
         """The ``DEFINITION_VERSIONS`` record of a brick's definition register: its keys name features."""
         node = self.nodes[nid]
@@ -441,8 +467,37 @@ class Graph:
             }
         return per
 
+    def dynamic_summary(self) -> dict:
+        """What ``--dynamic`` adds: per brick the unresolved share before and after, and the edges by kind."""
+        share = {}
+        for brick in self.bricks:
+            s, share[brick] = self.dynamic_stats[brick], {}
+            for scope, prefix in (("brick", ""), ("package", "package ")):
+                n = {k: s.get(prefix + k, 0) for k in (
+                    "static", *(f"{a} {b}" for a in ("weak", "unknown", "chain") for b in (
+                        "typed", "data", "external", "local", "module_name", "name_only", "left")))}
+                gap = sum(v for k, v in n.items() if k.startswith(("weak", "unknown")))
+                total = n["static"] + gap
+                left, guess = n["weak left"] + n["unknown left"], n["weak name_only"]
+                chains = sum(v for k, v in n.items() if k.startswith("chain"))
+                share[brick][scope] = {
+                    "references": total, "before": round(gap / total, 4) if total else 0.0,
+                    "after": round((left + guess) / total, 4) if total else 0.0,
+                    "typed": n["weak typed"], "own data": n["weak data"], "external": n["weak external"],
+                    "module names": n["unknown module_name"], "guessed by name": guess, "left": left,
+                    "chained receivers": chains, "chained left": n["chain left"] + n["chain name_only"]}
+            share[brick]["computed"] = {k: v for k, v in s.items() if k.startswith("computed")}
+        kinds: dict[str, Counter] = defaultdict(Counter)
+        for origin, table in (("dynamic", self.dynamic), ("label on a static edge", self.mechanisms)):
+            for src, found in table.items():
+                for e in found.values():
+                    kinds[f"{origin}: {e.kind} ({e.confidence})"]["all"] += 1
+                    kinds[f"{origin}: {e.kind} ({e.confidence})"]["package"] += self.nodes[src].area == "src"
+        return {"unresolved": share, "edges": {k: dict(v) for k, v in sorted(kinds.items())}}
+
     def to_json(self) -> dict:
         return {
+            **({"dynamic": edge_rows(self)} if self.with_dynamic else {}),
             "bricks": self.bricks,
             "revisions": self.revisions,
             "nodes": {nid: {k: v for k, v in vars(n).items() if k != "id" and v not in ([], "", False)}
@@ -482,9 +537,9 @@ def _area(rel: str, packages: dict[str, str]) -> str:
 
 def _notebook_source(data: bytes) -> bytes:
     try:
-        cells = json.loads(data.decode("utf-8")).get("cells", [])
+        cells = json.loads(data.decode("utf-8-sig")).get("cells", [])
     except (ValueError, UnicodeDecodeError, AttributeError):
-        return b""
+        return b"("  # recorded as a file that does not parse
     chunks = []
     for cell in cells:
         if isinstance(cell, dict) and cell.get("cell_type") == "code":
@@ -497,8 +552,10 @@ def _notebook_source(data: bytes) -> bytes:
     return "\n\n".join(chunks).encode("utf-8")
 
 
-def build(trees, cache: FactCache | None = None, doc_modules: re.Pattern | None = DOC_MODULES) -> Graph:
-    graph = Graph(doc_modules)
+def build(trees, cache: FactCache | None = None, doc_modules: re.Pattern | None = DOC_MODULES,
+          dynamic: bool = False) -> Graph:
+    """The linked graph of ``trees``; ``dynamic`` adds GR3's edges (:mod:`graph.dynamic_edges`)."""
+    graph = Graph(doc_modules, dynamic)
     cache = cache or FactCache()
     for tree in trees:
         graph.add_brick(tree, cache)
