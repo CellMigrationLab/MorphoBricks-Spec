@@ -27,6 +27,14 @@ def merge_base(repo: Path, base: str, head: str) -> str:
     return done.stdout.strip()
 
 
+def head_revision(folder: Path) -> str:
+    """The commit checked out in ``folder``; empty when it is not the top of a git checkout."""
+    done = subprocess.run(["git", "-C", str(folder), "rev-parse", "--show-prefix", "HEAD"], capture_output=True,
+                          text=True)
+    prefix, _, revision = done.stdout.partition("\n")
+    return revision.strip() if done.returncode == 0 and not prefix else ""
+
+
 class WorkTree:
     """The files of a folder as they are on disk."""
 
@@ -34,6 +42,7 @@ class WorkTree:
         self.root = root.resolve()
         self.name = self.root.name
         self.label = "working tree"
+        self.rev = head_revision(self.root)
 
     def files(self) -> dict[str, str]:
         """Relative POSIX path -> git blob id, for every file."""

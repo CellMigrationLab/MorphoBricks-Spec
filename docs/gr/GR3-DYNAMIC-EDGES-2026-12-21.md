@@ -253,7 +253,7 @@ group's node, which the code that loads the group reads.
 
 From GR2's list of what GR3 must add:
 
-- the **runtime trace** of preprocessing, MorphoFeature and MorphoCoverage (item 1), the most likely way under 5%;
+- the runtime trace (item 1): done on 22 December 2026, see [the real calls](GR3-CALLS-2026-12-22.md);
 - **keys through constants** (item 4): a constant followed through a list or a loop into the table that is written;
 - **names built at run time** (item 5): a `produced_by` field, or data files read as sources of names;
 - **value-level truth for preprocessing** (item 6);
