@@ -160,7 +160,7 @@ class BrickSettingsTest(unittest.TestCase):
             if line.startswith(("import ", "from ")) and not line.startswith("from __future__")
         }
         allowed = {"copy", "json", "math", "os", "stat", "tempfile", "threading", "tomllib"}
-        allowed |= {"collections"}
+        allowed |= {"collections", "hashlib"}
         self.assertLessEqual(imports, allowed | {"dataclasses", "pathlib"})
 
     def test_an_explicit_none_is_kept_in_json_and_refused_in_toml(self) -> None:
@@ -191,6 +191,7 @@ class BrickSettingsTest(unittest.TestCase):
             [ruff, "format", "--check", "--line-length", "100", "--isolated", str(module)],
             capture_output=True,
             text=True,
+            check=False,
         )
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
@@ -244,6 +245,228 @@ class SaveSettingsModeTest(unittest.TestCase):
         self.assertEqual([p.name for p in self.tmp.iterdir()], ["keep.toml"])
         self.assertEqual(path.read_text(encoding="utf-8"), "settings_version = 1\n")
         self.assertEqual(self.mode(path), 0o600)
+
+
+class StrictSetTest(unittest.TestCase):
+    """Owner answer D1 (21 December 2026): ``--set`` is strict TOML, refused with a code."""
+
+    def setUp(self) -> None:
+        self.defaults = bs.read_defaults(bs.tomllib.loads(DEFAULTS))
+
+    def refused(self, *items: str) -> bs.SetError:
+        with self.assertRaises(bs.SetError) as caught:
+            bs.parse_set(items)
+        self.assertEqual(caught.exception.code, "ENTRY_SETTING_INVALID")
+        self.assertTrue(str(caught.exception).startswith("ENTRY_SETTING_INVALID: "))
+        self.assertIsInstance(caught.exception, bs.SettingsError)
+        return caught.exception
+
+    def test_toml_values_are_read(self) -> None:
+        for item, expected in [
+            ('common.mode="fov"', {"common": {"mode": "fov"}}),
+            ("common.mode='fov'", {"common": {"mode": "fov"}}),
+            ('common.mode = "two words"', {"common": {"mode": "two words"}}),
+            ("common.batch_size=32", {"common": {"batch_size": 32}}),
+            ("common.sigma=2.5", {"common": {"sigma": 2.5}}),
+            ("common.on=true", {"common": {"on": True}}),
+            ("um.scales=[0.75, 1.5]", {"um": {"scales": [0.75, 1.5]}}),
+            (
+                'common.cellpatcher={apply_mask = true, fill = "x"}',
+                {"common": {"cellpatcher": {"apply_mask": True, "fill": "x"}}},
+            ),
+            (
+                "common.cellpatcher.apply_mask=false",
+                {"common": {"cellpatcher": {"apply_mask": False}}},
+            ),
+            ('common."odd key"=1', {"common": {"odd key": 1}}),
+            ('common.x="a=b"', {"common": {"x": "a=b"}}),
+        ]:
+            with self.subTest(item=item):
+                self.assertEqual(bs.parse_set([item]), expected)
+
+    def test_unquoted_text_is_refused_not_taken_as_a_string(self) -> None:
+        """CellPatcher used to take ``--set common.mode=fov`` as text; that is refused now."""
+        for item in ("common.mode=fov", "common.device=cuda:0", "um.unit=µm", "common.x=1.2.3"):
+            with self.subTest(item=item):
+                problem = self.refused(item)
+                self.assertIn("is not a TOML value", str(problem))
+        self.assertIn("""--set 'common.mode="fov"'""", str(self.refused("common.mode=fov")))
+
+    def test_the_key_is_section_dot_key_and_nothing_is_guessed(self) -> None:
+        for item, word in [
+            ("device=1", "names no section"),  # no bare key (MorphoFeature used to accept one)
+            ("common.device", "SECTION.KEY=VALUE"),
+            ("=1", "SECTION.KEY=VALUE"),
+            ("common..x=1", "SECTION.KEY=VALUE"),
+            ("common.x=", "is not a TOML value"),
+            ("common.x=1\ncommon.y=2", "more than one value"),
+            ("common.x = 1\nother.y=2", "more than one value"),
+        ]:
+            with self.subTest(item=item):
+                self.assertIn(word, str(self.refused(item)))
+        # ``common.`` is never stripped: it stays a section (MorphoFeature used to drop it).
+        self.assertEqual(bs.parse_set(["common.common.x=1"]), {"common": {"common": {"x": 1}}})
+
+    def test_every_bad_item_is_named_and_a_key_set_twice_is_refused(self) -> None:
+        problem = self.refused("common.a=x", "common.b=1", "c=2")
+        self.assertEqual(len(problem.problems), 2)
+        self.assertIn("common.a=x", problem.problems[0])
+        self.assertIn("'c=2'", problem.problems[1])
+        self.assertIn("also set", str(self.refused("common.a=1", "common.a=2")))
+        self.assertIn("also set", str(self.refused("common.x={a=1}", "common.x.a=2")))
+        self.assertIn("also set", str(self.refused("common.x.a=2", "common.x={a=1}")))
+
+    def test_apply_set_checks_the_keys_and_leaves_the_settings(self) -> None:
+        settings = bs.load_settings({}, self.defaults, sections=[])
+        changed = bs.apply_set(
+            settings, ['common.device="cuda"', "common.cellpatcher.apply_mask=true"], self.defaults
+        )
+        self.assertEqual(changed["common"]["device"], "cuda")
+        self.assertEqual(
+            changed["common"]["cellpatcher"], {"apply_mask": True, "mask_fill_value": 0}
+        )
+        self.assertEqual(settings["common"]["device"], "cpu")
+        for item in ('common.devise="cuda"', "common.cellpatcher.nope=1", "nosection.x=1"):
+            with self.subTest(item=item), self.assertRaises(bs.SetError) as caught:
+                bs.apply_set(settings, [item], self.defaults)
+            self.assertEqual(caught.exception.code, "ENTRY_SETTING_INVALID")
+
+
+class ReplayTest(unittest.TestCase):
+    """Owner answer iu-S2 (21 December 2026): ``--set`` replays a run's record into a new folder."""
+
+    def setUp(self) -> None:
+        self.defaults = bs.read_defaults(bs.tomllib.loads(DEFAULTS))
+        self.tmp = Path(tempfile.mkdtemp())
+        self.parent = self.tmp / "run_1"
+        self.parent.mkdir()
+        used = bs.update_settings(
+            bs.load_settings({}, self.defaults, sections=[]),
+            {"um": {"scales": [2.0]}},
+            self.defaults,
+        )
+        self.record = bs.save_settings(used, self.parent / "settings_used.toml")
+        self.edited = self.tmp / "mine.toml"  # the file a person edits, never replayed
+        self.edited.write_text('settings_version = 1\n[common]\ndevice = "edited"\n', "utf-8")
+
+    def snapshot(self) -> dict:
+        files = [p for p in self.tmp.rglob("*") if p.is_file()]
+        return {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in files}
+
+    def test_the_record_is_replayed_with_the_overrides_into_a_new_folder(self) -> None:
+        before = self.snapshot()
+        items = ['common.device="cuda"', "common.cellpatcher.apply_mask=true"]
+        replay = bs.replay_settings(self.parent, self.tmp / "run_2", items, self.defaults)
+        self.assertEqual(self.snapshot(), before)  # nothing written, the parent untouched
+        self.assertEqual(replay.settings["common"]["device"], "cuda")
+        self.assertEqual(replay.settings["um"]["scales"], [2.0])  # from the record
+        replay.output.mkdir()
+        written = bs.write_replay(replay)
+        self.assertEqual(written, self.tmp / "run_2" / "settings_replay.json")
+        record = json.loads(written.read_text(encoding="utf-8"))
+        self.assertEqual(record["replay_version"], 1)
+        self.assertEqual(record["parent_run"], str(self.parent.absolute()))
+        self.assertEqual(record["parent_record"], "settings_used.toml")
+        digest = bs.hashlib.sha256(self.record.read_bytes()).hexdigest()
+        self.assertEqual(record["parent_record_sha256"], digest)
+        self.assertEqual(record["overrides"], items)
+        self.assertEqual(
+            record["changes"], {"common": {"device": "cuda", "cellpatcher": {"apply_mask": True}}}
+        )
+        with self.assertRaisesRegex(bs.SetError, "never written over a run"):
+            bs.write_replay(replay)
+        self.assertEqual({p: v for p, v in self.snapshot().items() if p in before}, before)
+
+    def test_a_json_record_is_replayed_when_there_is_no_toml(self) -> None:
+        self.record.unlink()
+        bs.save_settings(bs.load_settings({}, self.defaults), self.parent / "settings_used.json")
+        replay = bs.replay_settings(
+            self.parent, self.tmp / "out", ["common.batch_size=4"], self.defaults
+        )
+        self.assertEqual(replay.record.name, "settings_used.json")
+        self.assertEqual(replay.settings["common"]["batch_size"], 4)
+
+    def test_refusals_never_overwrite_a_run_nor_read_an_edited_file(self) -> None:
+        before = self.snapshot()
+        for parent, output, items, word in [
+            (self.parent, self.parent, [], "exists"),
+            (self.parent, self.tmp, [], "exists"),
+            (self.edited, self.tmp / "new", [], "holds no settings_used"),
+            (self.tmp, self.tmp / "new", [], "holds no settings_used"),
+            (self.parent, self.tmp / "new", ["common.device=cuda"], "not a TOML value"),
+            (self.parent, self.tmp / "new", ["common.devise=1"], "not a setting"),
+        ]:
+            with self.subTest(parent=parent, output=output, items=items):
+                with self.assertRaisesRegex(bs.SetError, word) as caught:
+                    bs.replay_settings(parent, output, items, self.defaults)
+                self.assertEqual(caught.exception.code, "ENTRY_SETTING_INVALID")
+        self.assertEqual(self.snapshot(), before)
+
+    def test_a_record_that_does_not_check_is_refused(self) -> None:
+        self.record.write_text('settings_version = 1\n[common]\ndevise = "x"\n', "utf-8")
+        with self.assertRaisesRegex(bs.SetError, "parent run's record"):
+            bs.replay_settings(self.parent, self.tmp / "new", [], self.defaults)
+
+
+@unittest.skipUnless(os.name == "posix", "file modes are POSIX only")
+class AtomicWriteTest(unittest.TestCase):
+    """Owner answer D3 (21 December 2026): one atomic writer; a new file gets the umask mode."""
+
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(os.umask, os.umask(0o022))
+
+    def mode(self, path: Path) -> int:
+        return stat.S_IMODE(path.stat().st_mode)
+
+    def test_a_new_file_gets_the_umask_mode_not_0600(self) -> None:
+        def via_temp(path: Path) -> Path:
+            return bs.write_via_temp(path, lambda temporary: temporary.write_bytes(b"x"))
+
+        writers = {
+            "text": lambda path: bs.write_atomic(path, "x\n"),
+            "bytes": lambda path: bs.write_atomic(path, b"x", sync=True),
+            "via_temp": via_temp,
+        }
+        for umask, expected in ((0o022, 0o644), (0o002, 0o664), (0o077, 0o600), (0o027, 0o640)):
+            os.umask(umask)
+            for name, write in writers.items():
+                with self.subTest(umask=oct(umask), writer=name):
+                    path = write(self.tmp / f"{umask:o}-{name}.dat")
+                    self.assertEqual(self.mode(path), expected)
+                    self.assertEqual(bs.output_mode(self.tmp / "absent"), expected)
+
+    def test_text_is_written_as_given_and_a_replaced_file_keeps_its_mode(self) -> None:
+        path = self.tmp / "table.csv"
+        path.write_text("old\n", encoding="utf-8")
+        path.chmod(0o640)
+        bs.write_atomic(path, "a,b\r\nµ,2\r\n")
+        self.assertEqual(path.read_bytes(), "a,b\r\nµ,2\r\n".encode())
+        self.assertEqual(self.mode(path), 0o640)
+
+    def test_the_temporary_file_has_the_target_suffix_in_the_same_folder(self) -> None:
+        seen = []
+        bs.write_via_temp(self.tmp / "t.parquet", lambda p: seen.append(p) or p.write_bytes(b"1"))
+        self.assertEqual((seen[0].parent, seen[0].suffix), (self.tmp, ".parquet"))
+        self.assertEqual([p.name for p in self.tmp.iterdir()], ["t.parquet"])
+
+    def test_a_failure_leaves_the_old_file_and_no_temporary_file(self) -> None:
+        path = self.tmp / "keep.txt"
+        path.write_text("old\n", encoding="utf-8")
+
+        def broken(temporary: Path) -> None:
+            temporary.write_bytes(b"half")
+            raise RuntimeError("writer failed")
+
+        with self.assertRaisesRegex(RuntimeError, "writer failed"):
+            bs.write_via_temp(path, broken)
+        with mock.patch.object(bs.os, "replace", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                bs.write_atomic(path, "new\n")
+            with self.assertRaises(OSError):
+                bs.write_atomic(self.tmp / "new.txt", "new\n")
+        self.assertEqual([p.name for p in self.tmp.iterdir()], ["keep.txt"])
+        self.assertEqual(path.read_text(encoding="utf-8"), "old\n")
 
 
 if __name__ == "__main__":

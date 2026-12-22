@@ -135,6 +135,9 @@ mismatch). ADR 0004's text says so (amended 30 November 2026).
 
 Normative; owner decision of 19 November 2026.
 
+*Amended 21 Dec 2026, owner answer R21:* the check across two `pyarrow` versions is one queued script run at releases only
+(not on every change).
+
 `pyarrow>=18` has no upper bound, so compatibility with each new `pyarrow` is shown before each
 release, never assumed. **Before every release** of a brick that reads or writes plane histograms
 (normalization, preprocessing, CellPatcher, MorphoFeature), the release candidate runs, under **at

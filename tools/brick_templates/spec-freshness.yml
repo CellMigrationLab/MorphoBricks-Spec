@@ -7,6 +7,8 @@
 # never fails the build and opens no pull request: re-pinning is a reviewed human decision.
 #
 # Compares `git rev-parse <pin>:<path>` with `git rev-parse main:<path>` for each pinned path.
+# It also compares the vendored changelog tool's pin (tools/changelog.PIN, when the brick has
+# one: its `blob` with `git rev-parse main:<source>`), reported in the same issue.
 name: spec-freshness
 
 on:
@@ -21,6 +23,8 @@ permissions:
 env:
   # Where PIN.toml lives in this brick; edit if the copy is not in the default place.
   PIN_FILE: tests/spec_fixtures/PIN.toml
+  # The changelog tool's single-file pin (vendor_changelog.py); skipped when the file is absent.
+  CHANGELOG_PIN_FILE: tools/changelog.PIN
   SPEC_REPO: CellMigrationLab/MorphoBricks-Spec
   ISSUE_TITLE: Spec pin is behind MorphoBricks-Spec main
 
@@ -92,7 +96,21 @@ jobs:
             done
           fi
 
-          if [ "${#changed[@]}" -eq 0 ]; then
+          # The changelog tool: its own pin, one file (key = "value" lines, as vendor_changelog.py writes).
+          tool=""
+          if [ -f "$CHANGELOG_PIN_FILE" ]; then
+            pin_value() { sed -n "s/^$1 = \"\(.*\)\"$/\1/p" "$CHANGELOG_PIN_FILE"; }
+            tool_commit=$(pin_value commit)
+            tool_source=$(pin_value source)
+            tool_blob=$(pin_value blob)
+            if [ -z "$tool_commit" ] || [ -z "$tool_source" ] || [ -z "$tool_blob" ]; then
+              echo "Could not read the pin from $CHANGELOG_PIN_FILE." >&2; exit 1
+            fi
+            tool_main=$(git -C "$spec" rev-parse "$main:$tool_source" 2>/dev/null || echo missing)
+            if [ "$tool_blob" != "$tool_main" ]; then tool=$tool_source; fi
+          fi
+
+          if [ "${#changed[@]}" -eq 0 ] && [ -z "$tool" ]; then
             echo "Up to date: no pinned path changed between ${pinned:0:7} and Spec main ${main:0:7}."
             exit 0
           fi
@@ -100,6 +118,7 @@ jobs:
           url="https://github.com/$SPEC_REPO"
           body=$(mktemp)
           {
+            if [ "${#changed[@]}" -gt 0 ]; then
             echo "The vendored copy of MorphoBricks-Spec is pinned at [\`${pinned:0:7}\`]($url/commit/$pinned);"
             echo "Spec main is at [\`${main:0:7}\`]($url/commit/$main). These pinned paths differ:"
             echo
@@ -122,6 +141,17 @@ jobs:
             echo "To re-pin: run \`tools/vendor.py\` from a Spec checkout, run this brick's tests, open a"
             echo "reviewed PR and update \`docs/pins.md\` in the Spec (see [docs/vendoring.md]($url/blob/main/docs/vendoring.md))."
             echo
+            fi
+            if [ -n "$tool" ]; then
+              echo "The vendored changelog tool (\`$CHANGELOG_PIN_FILE\`, pinned at [\`${tool_commit:0:7}\`]($url/commit/$tool_commit))"
+              echo "differs from \`$tool\` at Spec main [\`${main:0:7}\`]($url/commit/$main). Spec commits touching it:"
+              echo
+              git -C "$spec" log --format="- [\`%h\`]($url/commit/%H) %s" "$tool_commit..$main" -- "$tool" 2>/dev/null | sed -n '1,50p' || true
+              echo
+              echo "To re-pin: run \`tools/vendor_changelog.py --into <this brick>\` from a Spec checkout, run this"
+              echo "brick's tests and open a reviewed PR (see [docs/vendoring.md]($url/blob/main/docs/vendoring.md))."
+              echo
+            fi
             echo "_Opened by the weekly spec-freshness workflow. It never blocks a build. This issue is updated in place and can be closed once the pin is current._"
           } > "$body"
 

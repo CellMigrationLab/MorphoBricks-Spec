@@ -1,0 +1,52 @@
+# Release and pins (REL)
+
+Rules in force for this category. Read `README.md` first for the columns and statuses. `Was` lists the draft IDs (A1 = ADR 0001-0006, A2 = ADR 0007-0011, A3 = ADR 0012-0017, OW = owner answers) that this row carries, so earlier references stay traceable; several `Was` IDs on one row mean the rows were merged.
+
+### Current
+
+| ID | Was | Rule | Status | Source | Superseded by | Enforced by | Notes |
+|---|---|---|---|---|---|---|---|
+| REL-001 | REL-A1-01 | The vendored fixture tree must match the pinned SHA's tree hash; the supported-version check is an offline code constant with no default; the reader has no fallback copy of the rules and fetches nothing at run time. | current | 0001 A5 L181; L538-541 |  |  |  |
+| REL-002 | REL-A1-03 | Readers for old data stay, so existing runs remain readable; plane histogram schema 5 is the exception. | current | 0002 AR10 amendment L113; status L22-23 |  |  |  |
+| REL-003 | REL-A1-05 | The old `repeat` column alias is removed everywhere, MorphoCoverage included. | current | 0002 AR11(6) L114 |  |  |  |
+| REL-004 | REL-A1-06 | Each consumer declares and pins normalization itself when it imports `check_region`, `RegionEstimate` or the version constructor. | current | 0005 L348-349; L775 |  |  |  |
+| REL-005 | REL-A1-07 | Multi-brick changes land one PR per brick in dependency order; a PR does not start before the tags it needs exist; later PRs pin the earlier tags. | current | 0005 L783-785; 0004 L814-828 |  |  |  |
+| REL-006 | REL-A1-08 | Dependencies point one way: only the importing downstream brick pins a tag; normalization never depends on MorphoFeature or a provider. | current | 0004 L829-833 |  |  |  |
+| REL-007 | REL-A1-09 | preprocessing's shared entry and MorphoFeature's `device_check` ship before or with the fiberfeatures release that declares default `cuda`. | current | 0002 L538-539 |  |  |  |
+| REL-008 | REL-A1-10 | Preprocessing reads or writes fast-mode files only after pinning a Spec commit with ADR 0006; FC1's default switches with that pin. | current | 0006 L237-238 |  |  |  |
+| REL-009 | REL-A2-02 | At releases only, one queued script runs the v6 checks and the cross-version digest check for normalization, preprocessing, CellPatcher and MorphoFeature under the floor (latest 18.x) and latest `pyarrow`; any failure blocks; the release record names the versions. | current | ADR 0008 §Release gate L136–L151; owner 21 Dec, R21 |  | `tools/plane_histograms_v6/valid`, `invalid` | R21: not per PR, not agent work. |
+| REL-010 | REL-A3-05 | fiberfeatures depends on MorphoCoverage (settings-score module, `feature_discovery`), never the reverse; the owning brick exports the function as public API. | current | ADR 0012 amendment, l341-345, l350-352; ADR 0014 S8 l197-201 |  |  |  |
+| REL-011 | REL-A3-06 | Each brick holds a byte-identical copy of `tools/gates/`, written by `tools/vendor_gates.py`, pinned in `tools/gates.PIN` (Spec commit + tree ID), with its own pin independent of fixture and settings pins. | current | ADR 0014 S9, l216-221 |  | `vendor_gates.py --check`, `tools/brick_templates/test_gates_pin.py` | "in CI" → local gate (H l146). |
+| REL-012 | REL-A3-07 | S11: D1 and D2 block a release: no tag while `python -I tools/gates/documentation.py --audit .` fails on the tagged commit. Not blocking per PR. | current | ADR 0016 S11, l116; owner 21 Dec, R15 |  | `tools/gates/documentation.py --audit` | Owner 15 Dec, in force. R15: the checker accepts a README install naming `vX.Y.Z` equal to the package version without the tag existing; S11 runs on the tagged commit. |
+| REL-013 | REL-OW-02 | Pin tags directly: no commit-then-tag swap; a brick re-pins only after the upstream tag exists. | current | H:199 (21 Dec midday); DR C3; ADR 0012 l284-300, l348-349 (superseded part) |  |  |  |
+| REL-014 | REL-OW-03 | Claude creates release tags in dependency order, only at a validated release commit after fresh install, `pip check` and full evidence pass with no mandatory skips; tag name = `pyproject.toml` version. | current | H07:1107 (decision 131, 9 Dec) |  |  | "Green CI/G1" partly replaced by GAT-042 local gate. |
+| REL-015 | REL-OW-05 | Tag each brick when its re-pin passes the local gate; package ledger is one table (brick, tag, pins); Stable 2 = rows at the preprocessing Stable 2 tag; no W0–W5 names; MorphoFeature waits for fiberfeatures only if it pins it. | current | H:191–197 (21 Dec midday); DR B4 |  |  | ADR 0012 and roadmap to be updated. Overrides: overrides ADR 0012 (as amended by Spec #141). |
+| REL-016 | REL-OW-06 | MC3a (is-IS1, is-IS5) is cut from MorphoCoverage v0.4.0. | current | H:91, H:133 (20 Dec ~06:45) |  |  | Split out of REL-032. |
+| REL-017 | REL-OW-09 | Bricks re-pin to preprocessing v0.11.3 (CellPatcher #176 pins v0.11.3). | current | H:167 (21 Dec) |  |  |  |
+| REL-018 | REL-OW-10 | fiberfeatures #341 bend/splay false seams fixed before release. | current | H:44 (19 Dec morning) |  |  | Done via #357/#365. |
+| REL-019 | REL-OW-13 | Neither the rest of #341 nor the optimizer P1s block; fiberfeatures releases with bend/splay and the optimizer marked experimental; studies and MC2 → FF8/FF9 continue after. | current | H:198 (21 Dec midday); DR C1, C2 |  |  |  |
+| REL-020 | REL-OW-14 | fiberfeatures reference reproduction (#137) is a required release gate. | current | H:45 (19 Dec morning) |  |  | DR C7: run with CNA35 regeneration as one queued script. |
+| REL-021 | REL-OW-15 | Triage must-fix items: one PR each, independent review, paced; preprocessing group first → v0.11.1. | current | H:43 (19 Dec morning) |  |  |  |
+| REL-022 | REL-OW-17 | MorphoCoverage depends on preprocessing and imports its entry code (`ENTRY_*` codes, record writer); the hand copy and its import-scan test (E8) are deleted; no `pyarrow`-missing branch is needed because `pyarrow` arrives through preprocessing. | current | H:176 (D5 default: Spec-vendored copy), H:185 (21 Dec morning, final); DR A; 0007 L566-594, T12 L1196, E8 L684 |  |  | Reverses REL-037 and the D5 default. |
+| REL-023 | REL-A1-02, SET-A1-08, SET-A2-39 | No backward compatibility before the first pipeline release: old setting names, aliases and compatibility-only code are removed before 1.0 where that simplifies, each removal its own reviewed PR that keeps the science tests; old versions are refused, never converted; readers for old data stay (REL-002). | current | 0002 AR10 L113, status L22-23; 0011 Migration L172; 0002 AR10 amendment L113; ADR 0011 §Migration L172 (owner decision 4, 1 Dec) |  |  |  |
+
+### Superseded
+
+Kept for traceability; none of these is a rule in force.
+
+| ID | Was | Rule | Status | Source | Superseded by | Enforced by | Notes |
+|---|---|---|---|---|---|---|---|
+| REL-024 | REL-A1-04 | Old version readers are removed (AR10 item 7 and the general rule). | superseded | 0002 AR10 L113 | REL-002 (owner decision 4) |  |  |
+| REL-025 | REL-A2-01 | One release wave v0.10.0 (ADR 0011 settings, entries, ADR 0012 moves), in R4's order, opened by a normalization histogram-v6 release; each brick replaces its commit pin by the tag in its release commit. | superseded | ADR 0007 RE13 L164; R4 L888–L896 | REL-015 |  | Resolver contract v3 shipped; v4 never released; AR12 in v5 with ADR 0010 (VZ37). Wave shipped (historical); release order is now REL-015. |
+| REL-026 | REL-A2-03 | Migrate every brick to the settings module first, then one release wave (rows in ADR 0007 R4 order, opened by the normalization histogram-v6 release; MorphoFeature after other bricks, MorphoCoverage follows). | superseded | ADR 0011 §Migration L156–L170; owner decision 8 L235 | REL-015 |  | Historical: wave shipped (v0.10.0); release order is now REL-015. |
+| REL-027 | REL-A3-01 | One release wave: ADR 0011 settings, ADR 0007 entries and the ADR 0012 moves ship together; preprocessing v0.10.0 carries the shared pieces and other bricks re-pin to it. | superseded | ADR 0012 D3, l96-97 | REL-015 |  | Historical: the v0.10.0 wave shipped (ADR 0013 l4-6, ADR 0015 l33-34). Wave shipped (historical); release order is now REL-015. |
+| REL-028 | REL-A3-02 | PR order: preprocessing merged not tagged; CellPatcher pins preprocessing's merged commit; then MorphoFeature; then MorphoEmbed. | superseded | ADR 0012 l284-295 | REL-013 |  | 21 Dec C3: pin tags directly. |
+| REL-029 | REL-A3-03 | Each brick replaces its commit pin by the tag in its release commit (`pyproject.toml` / `setup.py`). | superseded | ADR 0012 l299-300; amendment l348-349 | REL-013 |  | 21 Dec C3: pin tags directly. |
+| REL-030 | REL-A3-04 | Release order: normalization (schema 6) → preprocessing v0.10.0 → CellPatcher → MorphoObjects, MorphoEmbed, MorphoRelate → MorphoCoverage v0.4.0 → fiberfeatures → MorphoFeature. | superseded | ADR 0012 l296-300; amendment 19 Dec l346-349 | REL-015 |  | Owner asked to update ADR 0012 and the roadmap to match (H l197). Dependency order still follows from the pins. 21 Dec: tag when the re-pin passes the local gate; MorphoFeature waits only if it pins fiberfeatures. |
+| REL-031 | REL-OW-01 | Pin set P: pin commits first (candidate commits), merge in dependency order; swap to tags later. | superseded | H07:1021 (decision 109, 9 Dec); H:40(c) (18 Dec); DR C3 | REL-013 |  |  |
+| REL-032 | REL-OW-04 | Patch waves W0–W5 with one package ledger and a Stable 2 compatibility set; cut MC3a from MorphoCoverage v0.4.0. | superseded | H:91, H:133 (20 Dec ~06:45, ja) | REL-015 |  | MC3a cut not revisited: still current (REL-016). |
+| REL-033 | REL-OW-07 | ADR 0012 release-order amendment (Spec #141) approved. | superseded | H:79 (19 Dec) | REL-015 |  | Merged `9612e51`. |
+| REL-034 | REL-OW-08 | v0.11.2 hardening patch first, then WAVE1; bricks re-pin once, to v0.11.2. | superseded | H:157 (20 Dec ~18:30) | REL-017 |  | DR A. |
+| REL-035 | REL-OW-11 | The investigative rest of #341 (switch diagnostics, tensor mixture, multi-width study, frame crossover) blocks the fiberfeatures release. | superseded | H:63 (19 Dec ~10:45) | REL-019 |  | Owner overrode the follow-up default. |
+| REL-036 | REL-OW-12 | Scale optimizer is advertised, so P1 optimizer issues #85, #89, #90, #92, #94 block release. | superseded | H:46 (19 Dec morning) | REL-019 |  |  |
+| REL-037 | REL-OW-16 | MorphoCoverage pins no library (hand copy of preprocessing entry code). | superseded | DA §5 line 87 (owner decision 19 Nov) | REL-022 |  | Original 19 Nov text not found in this repo (unresolved source). |
