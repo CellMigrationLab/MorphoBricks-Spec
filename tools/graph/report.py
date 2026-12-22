@@ -98,20 +98,27 @@ def _dynamic_section(found: dict) -> list[str]:
 def _not_followed(gaps: dict, limit: int = 20) -> list[str]:
     """What an impact may be missing."""
     names, computed, files = gaps["unresolved"], gaps["computed_names"], gaps["files_not_parsed"]
-    total = sum(e["references"] for e in names.values())
+    def count(common: bool) -> tuple[int, int]:
+        found = [e["references"] for e in names.values() if e["common"] is common]
+        return len(found), sum(found)
+
+    (own, own_refs), (common, common_refs) = count(False), count(True)
     lines = ["", "## This answer may be incomplete", "",
-             f"- Unresolved references to a name that is also a changed or affected function, in scopes not reached: "
-             f"{total}, of {len(names)} names." + (" All of them are in the JSON." if len(names) > limit else ""),
+             f"- **{own} names to look at** ({own_refs} references): a changed or affected function has that name, and "
+             "a scope that was not reached reads it on an object the graph could not follow.",
+             f"- {common} common names ({common_refs} references): the same, but Python's own types have the name or it "
+             "is read in many places, so most of these are something else."
+             + (" All names are in the JSON." if len(names) > limit else ""),
              "- Names computed at run time, in all bricks given: " + (
                  "not counted without `--dynamic`" if computed is None else
                  ", ".join(f"{k} {v}" for k, v in computed.items()) or "none") + ".",
              f"- Files that do not parse, so are not in the graph: {len(files)}."]
     lines += [f"  - `{f}`" for f in files]
     if names:
-        lines += ["", "| Name | Same name as a | References | In |", "|---|---|---|---|"]
+        lines += ["", "| Name | Common | Same name as a | References | In |", "|---|---|---|---|---|"]
         for name, e in list(names.items())[:limit]:
             more = f" (+{len(e['scopes']) - 3})" if len(e["scopes"]) > 3 else ""
-            lines.append(f"| `{name}` | {e['matches']} scope | {e['references']} | "
+            lines.append(f"| `{name}` | {'yes' if e['common'] else 'no'} | {e['matches']} scope | {e['references']} | "
                          + ", ".join(f"`{s}`" for s in e["scopes"][:3]) + more + " |")
     return lines
 

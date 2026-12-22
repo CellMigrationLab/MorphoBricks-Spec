@@ -212,7 +212,10 @@ and MorphoCoverage c1aea67, older than the revisions of the other tables.
 `impact` now ends its summary with "This answer may be incomplete", with or without `--dynamic`, and the JSON has the full
 lists (`not_followed`):
 
-- unresolved references, in scopes it did not reach, to a name that is also a changed or affected function;
+- the names to look at: a changed or affected function has that name, and a scope that was not reached reads it on an
+  object the graph could not follow. Common names are counted apart and listed last: Python's own types have them, or
+  they are left unresolved more than 20 times. For preprocessing #780 that is 35 names to look at and 9 common ones
+  (`get` alone has 1,312 of the 1,806 references);
 - how many names are computed at run time (counted with `--dynamic` only);
 - files that do not parse, whose code is not in the graph. A byte-order mark no longer hides a file.
 
@@ -257,6 +260,17 @@ From GR2's list of what GR3 must add:
 - **precision** (item 7): stopping at helpers whose result reaches no output, or weighing outputs by distance.
 
 From the roadmap: the hand check of each brick's list of dead functions was not done.
+
+## After the review (22 December 2026, issue #158)
+
+- `async for x in rows` over an `AsyncIterator[A]`, `AsyncIterable[A]` or `AsyncGenerator[A, ...]` gives `A`. No brick
+  uses one today.
+- `TABLE["key"]` gives that entry of a table written as a literal, also when it is unpacked and with `.get("key")`. A
+  computed key, a key added later and a table with `**` still give every value. On the nine bricks this removes three
+  wrong edges of 34,302 and changes no other.
+- A class that inherits a `Protocol` and takes the method from another base is now linked: the check that left it out
+  removed a real call. No edge of the nine bricks depends on it.
+- The nine other changes of the code that no test noticed now fail one each.
 
 ## Limits
 

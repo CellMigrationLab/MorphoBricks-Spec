@@ -14,11 +14,13 @@ from collections import Counter, deque
 from pathlib import PurePosixPath
 
 from .build import Graph
-from .dynamic_edges import GROUP_KIND, PREFIX
+from .dynamic_edges import GROUP_KIND, PREFIX, STANDARD_NAMES
 
 FOLLOW = ("call", "load", "init")
 """The static kinds followed; the edges ``--dynamic`` added (``dynamic:<kind>``) are always followed."""
 AREAS = ("src", "tests", "tools", "notebooks", "docs", "scripts", "benchmarks", "examples", "other")
+COMMON_REFERENCES = 20
+"""A name left unresolved more often than this says little about any one function."""
 
 
 def _followed(kind: str, follow=FOLLOW) -> bool:
@@ -130,7 +132,9 @@ def blind_spots(graph: Graph, changed, dist: dict[str, int]) -> dict:
     computed = Counter()
     for stats in graph.dynamic_stats.values():
         computed.update({k: v for k, v in stats.items() if k.startswith("computed")})
-    order = sorted(found.items(), key=lambda kv: (kv[1]["matches"] != "changed", kv[1]["references"], kv[0]))
+    for name, entry in found.items():
+        entry["common"] = name in STANDARD_NAMES or entry["references"] > COMMON_REFERENCES
+    order = sorted(found.items(), key=lambda kv: (kv[1]["common"], kv[1]["matches"] != "changed", kv[1]["references"], kv[0]))
     return {"unresolved": {name: {**entry, "scopes": sorted(entry["scopes"])} for name, entry in order},
             "computed_names": dict(sorted(computed.items())) if graph.with_dynamic else None,
             "files_not_parsed": graph.unparsed()}
