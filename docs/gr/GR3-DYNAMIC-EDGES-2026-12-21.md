@@ -15,6 +15,16 @@ python tools/impact_graph.py validate BRICK... --dynamic
 python tools/impact_graph.py impact   BRICK --base main --areas src,tests,tools,notebooks
 ```
 
+## Is it worth its cost?
+
+**Not as the default for every pull request. Yes on demand, and in a nightly or batch run.**
+
+- On GR2's 100 past pull requests it finds 3 more changed outputs (474 instead of 471, of 3,071), for 15 more wrong ones.
+- It selects 28% more tests: 43% of them instead of 34%. Whether any of those extra tests would have failed is not known.
+- A run on one brick takes about 18 s instead of 4 s; on nine bricks 74 s and 1.5 GB instead of 10 s and 0.5 GB.
+- What it adds is between bricks, which history cannot show: without it, a change under a provider's `run_fov` reaches
+  nothing in MorphoFeature. Use it before changing something another brick calls, loads or reads.
+
 ## One graph
 
 - Same nodes, same resolver, same cache as GR2. [`dynamic_facts.py`](../../tools/graph/dynamic_facts.py) reads one
@@ -137,6 +147,28 @@ pull request reaches 15% more scopes. The static column is the same as GR2's rep
 `validate` builds one brick at a time, as in GR2. It says nothing about edges between bricks: a provider's `run_fov`
 reaching MorphoFeature is checked by a test and by the count below, not by history.
 
+### What it costs in tests
+
+Test functions reached on the same 100 pull requests, one brick at a time (a test selected twice counts twice):
+
+| Brick | Pull requests | Tests, static | Tests, `--dynamic` | of |
+|---|---|---|---|---|
+| CellPatcher | 5 | 2,897 (50%) | 3,155 (55%) | 5,776 |
+| MorphoCoverage | 20 | 16,629 (37%) | 21,932 (49%) | 44,487 |
+| MorphoEmbed | 6 | 692 (49%) | 894 (63%) | 1,408 |
+| MorphoFeature | 12 | 4,213 (44%) | 5,188 (54%) | 9,562 |
+| MorphoObjects | 5 | 352 (55%) | 467 (73%) | 640 |
+| MorphoRelate | 20 | 8,728 (24%) | 10,928 (30%) | 36,700 |
+| fiberfeatures | 20 | 7,586 (36%) | 9,210 (43%) | 21,185 |
+| morphobricks-normalization | 9 | 1,539 (33%) | 1,597 (35%) | 4,620 |
+| morphobricks-preprocessing | 3 | 3,118 (29%) | 5,028 (47%) | 10,734 |
+| all | 100 | 45,754 (34%) | 58,399 (43%) | 135,112 |
+
+92 pull requests select more tests, and none goes from no test to some. By test file it is 52% against 60%. The extra
+tests were not run, so this does not say that the static choice misses a failure, nor that it is safe. The counts come
+from a throwaway script on these graphs, not from a command of the tool; both columns follow the same graph, with and
+without its dynamic edges. A few totals differ slightly from `validate`, which builds the static graph by itself.
+
 ## Across bricks: the providers
 
 MorphoFeature calls each provider through a `Protocol` that no provider inherits from. In this version, `Provider.run_fov`
@@ -185,6 +217,9 @@ All nine bricks, one process, on a laptop that was busy with other jobs, so the 
 | `validate`, 100 pull requests | 584 s, 606 MB | 1,556 s, 2.4 GB |
 
 The static times are from the version before the review.
+
+One `impact` (preprocessing #780, filled cache, a busy laptop): on its brick alone 4.0 s static and 18.4 s dynamic (0.5 GB);
+with the eight other bricks 9.5 s and 73.8 s (1.5 GB).
 
 ## Two follow-ups from GR2's review
 
