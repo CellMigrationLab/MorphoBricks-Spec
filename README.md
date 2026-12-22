@@ -185,9 +185,13 @@ The work is staged; each stage has a gate that is declared only after the tests 
 | 1: Preprocessing writes and reads the file | Notebook questions, `describe` command, strict reader, reconciliation when folders change, `RunInputs` with canonical IDs, the derived `experiment_design.csv` | Implemented on the preprocessing `main` branch; ships as **v0.5.0**. Gate G1 is declared once every fixture and scenario of the [conformance plan](docs/conformance-plan.md) runs on the release candidate |
 | 2: The bricks | MorphoFeature, MorphoRelate, fiberfeatures, MorphoObjects, MorphoEmbed, MorphoCoverage and CellPatcher take channel, mask and repeat identities from `RunInputs` instead of raw labels | Design decisions recorded (ADR 0001, 8 November 2026); the architecture decided on 10 November 2026 ([ADR 0002](docs/adr/0002-shared-request-resolver.md): one shared request resolver in preprocessing, both routes kept); a draft resolver in preprocessing; not implemented in the bricks |
 | 3: Mixed layouts | Acquisitions with different channel sets or orders processed in one experiment | Started (owner decision of 11 November 2026, roadmap S3.3): preprocessing processes different channel lists of one image type, checked per unit. A described run whose acquisitions have different image types (RGB beside channel images) is still refused (`R_HETEROGENEOUS_LAYOUT_NOT_ENABLED`). Gate G3, a verification gate on the released set, was declared by the owner on 17 November 2026 ([roadmap](docs/roadmap.md)) |
-| 4: Masks and regression | Progressive segmentation, end-to-end tests across all bricks, migration guide | Not started |
+| 4: Masks and progressive processing | Mask authoring (S4.1), progressive processing (S4.2) | Not started; S4.2 is ecosystem goal 5, S4.1 is kept beyond the goals; the cross-brick regression (S4.3, G4) is not planned (owner, 19 December 2026) |
 
-The detailed plan, with gates and acceptance tests, is [docs/roadmap.md](docs/roadmap.md).
+The ecosystem's seven goals (owner, 19 December 2026), their order across the repositories and
+where each stands are [roadmap §0](docs/roadmap.md#0-ecosystem-goals-owner-19-december-2026); each
+brick's own roadmap links there. The detailed plan, with gates and acceptance tests, is [docs/roadmap.md](docs/roadmap.md).
+The Stage 1 and Stage 2 rows above describe November 2026; the bricks have consumed the resolver
+since the release waves of November and December 2026.
 The architectural discussion is
 [RFC #1](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/1).
 
@@ -201,11 +205,14 @@ writer or a brick that consumes the description.
 - [Experiment description v1](docs/experiment-v1.md): the schema, every field and type, the
   identity rules, the error catalogue (`E_*` for the file, `R_*` for preprocessing, `A_*` for
   the analysis layer), canonical serialization, reconciliation and the derived CSV.
+- [Decision register](docs/register/README.md): the single table of rules in force; the ADRs below
+  are the frozen archive of reasons.
 - [ADR 0001](docs/adr/0001-experiment-description-v1.md): the owner's decisions, recorded
   verbatim, with the alternatives that were rejected and why. Amended by ADRs 0005, 0006, 0008 and 0010.
 - [ADR 0002](docs/adr/0002-shared-request-resolver.md) (**accepted** 10 November 2026): one shared request resolver in
   preprocessing, both routes (direct and through MorphoFeature) kept; resolver contract versions 2, 3 and 5 (version 4
-  was never released, ADR 0010 VZ37). Bounded on 13 December 2026
+  was never released, ADR 0010 VZ37). On [15 December 2026](docs/adr/0002-shared-request-resolver.md#provider-manifests-a-device-parameter-that-contradicts-devices-owner-decision-of-15-december-2026):
+  a provider manifest whose `device` parameter contradicts its `devices` is refused at discovery. Bounded on 13 December 2026
   ([#125](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/125)): run-manifest versions 5 and later
   stay readable; versions 1–4 are refused.
 - [ADR 0003](docs/adr/0003-plane-histograms-v5.md) (**accepted** 10 November 2026; **superseded in part** by ADR 0008):
@@ -227,7 +234,11 @@ writer or a brick that consumes the description.
   conversions in `tools/execution_frames.py`. An
   [owner note of 13 December 2026](docs/adr/0004-execution-windows.md#owner-note-of-13-december-2026-aperio-svs-slides-read-the-baseline-series-only):
   for Aperio SVS slides, bricks read pixels only from the Baseline series; the Thumbnail, Label and Macro images are
-  never decoded.
+  never decoded. An
+  [EW7 note](docs/adr/0004-execution-windows.md#ew7-note-percentiles-inside-a-region-mask-accepted-15-december-2026)
+  (**accepted** 15 December 2026, implemented in
+  [fiberfeatures PR #334](https://github.com/CellMigrationLab/fiberfeatures/pull/334)): on `patch_window` with a
+  region mask, percentiles are taken from the patch interior inside the mask.
 - [ADR 0005](docs/adr/0005-binary-masks.md) (**accepted** 15 November 2026, implemented for resolver v3):
   one policy for binary masks: 8-connected and fixed, one labeller in preprocessing with one
   recorded conversion, one region checker, `empty_region` for an empty region, and the PR order per brick;
@@ -235,6 +246,8 @@ writer or a brick that consumes the description.
   An [amendment of 12 December 2026](docs/adr/0005-binary-masks.md#amendment-of-12-december-2026-accepted-13-december-2026-a-tiled-exact-route-for-derived-region-masks-bm15)
   is **accepted** (13 December 2026, not yet implemented; preprocessing roadmap B4): a tiled route for the H&E tissue mask (BM15) on whole slides, byte-identical to the
   whole-plane route or refused, reading only through execution windows; rule identity and lineage unchanged.
+  Amended on [15 December 2026](docs/adr/0005-binary-masks.md#owner-note-of-15-december-2026-the-purpose-of-a-bm15-line): BM15's
+  lineage line ends with `purpose`; a mask type with older lines is refused and rebuilt, never migrated.
 - [ADR 0006](docs/adr/0006-fast-channel-layout.md) (**accepted** 20 November 2026; owner decisions of 16 November 2026):
   fast mode, the default for a new description: one ordered channel list stated once for the
   experiment (`channel_layout`), materialised in every unit with `channels_from`; matching headers are
@@ -295,11 +308,19 @@ writer or a brick that consumes the description.
   2026): the shared orchestration writes inspection thumbnails of what the run read, transformed and measured
   (`<output>/inspection/`, compared across routes, against a declared inventory, with one rendering owner), one
   `[common] inspection` setting (`thumbnails`, the Spec default, `none`, `full`), a segmentation used for measurement is
-  a registered, compressed, full-resolution mask with a `purpose`, read only after declaration (BM15 unchanged), and one
+  a registered, compressed, full-resolution mask with a `purpose`, read only after declaration (BM15, whose lineage line gains `purpose`; a converted mask, BM12, records none), and one
   order for choosing it (`ENTRY_MASK_OTHER_RULE`); inspection files are auxiliary and outside identity (ADR 0007 RE7
   amended), preprocessing owns the rendering, 8-bit PNG ≤ 1024 px.
 
-- [ADR 0016](docs/adr/0016-federated-documentation.md) (**proposed**, 8 December 2026): source-owned user documentation, a shared hub in MorphoFeature, standalone and agentic analysis, a compact essential reading path, initial README and entry-guide gates, and a future federated website. Companion: [documentation standard](docs/documentation-standard.md). The draft gates are not active.
+- [ADR 0016](docs/adr/0016-federated-documentation.md) (**proposed**, 8 December 2026): source-owned user documentation, a shared hub in MorphoFeature, standalone and agentic analysis, a compact essential reading path, initial README and entry-guide gates, and a future federated website. Companion: [documentation standard](docs/documentation-standard.md). The draft gates are not active on every pull request; from 15 December 2026 (owner decision, S11) a brick's version is not tagged while D1 or D2 fails.
+
+- [ADR 0017](docs/adr/0017-unpaired-design.md) (**accepted** 15 December 2026, not yet implemented): a declared
+  unpaired design in MorphoCoverage (`design = "paired" | "unpaired"`, default `"paired"`, never inferred), Welch's
+  t-test on the biological-repeat means with n = the repeats on each side, the exploratory screen still run and
+  labelled exploratory; no change to `morphobricks.toml`.
+
+- [ADR 0018](docs/adr/0018-graph-checks.md) (**accepted**, owner decision of 22 December 2026): which findings of the call graph become checks. One new
+  gate (a private import between bricks), two warnings and one report; the warnings are built first, and nothing blocks until the gate is adopted.
 
 ### Fixtures and goldens
 
@@ -338,3 +359,7 @@ Dated evidence, not current status: the [feasibility audit](docs/audits/rfc1-fea
 (its addendum wins where they differ), the [consumer audit](docs/audits/s01-consumer-audit-2026-11-06.md),
 the [LabChronicle lessons](docs/audits/labchronicle-lessons-2026-11-06.md) and the
 [matrix audit](docs/audits/matrix-audit-2026-11-07.md), reproducible with the audit tools.
+
+## Licence
+
+MIT — see [LICENSE](LICENSE). The bricks vendor this repository's `tools/` and `fixtures/` under the same licence.

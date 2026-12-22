@@ -20,6 +20,11 @@
   `tools/window_histogram_spec.py` (cases in `tools/test_window_histogram_spec.py`).
   *The tail sums of 15 November and the scaling reason `valid_empty` were withdrawn by the owner on
   16 November 2026; the earlier text is in git history.*
+  **EW7 note accepted** on 15 December 2026 (owner decision in chat, with the recommended choice of each of its five
+  questions; drafted on 12 December 2026 for
+  [fiberfeatures #304](https://github.com/CellMigrationLab/fiberfeatures/issues/304), Tier 2; implemented in
+  [fiberfeatures PR #334](https://github.com/CellMigrationLab/fiberfeatures/pull/334)): under `patch_window` with a region mask, every percentile is taken from the patch interior
+  **inside the mask** ([EW7 note](#ew7-note-percentiles-inside-a-region-mask-accepted-15-december-2026)).
 - **Tracking:** umbrella [#2](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/2); the
   design `docs/design/one-route.md` (PR #38), section 7.5, PR 1 of 8. The implementing PRs follow in
   order: CellPatcher (`context_bounds`), MorphoFeature (manifest field, window units, pool, CUDA lane),
@@ -31,23 +36,11 @@
   next. Like ADR 0003, it adds no fixture under `fixtures/`, which holds test data for
   `experiment-v1.md` only.
 
-## Rules in force (consolidated 6 December 2026)
+## Rules in force
 
-A reading aid, added on 6 December 2026 (owner decision on the external audit's §2.2). It says
-which text rules each decision today; it decides nothing. The decision text below is unchanged and
-remains the record; where this table and that text seem to differ, the text the table points to
-rules, and the difference is a defect to report.
-
-| Rule | In force as | Where | Status |
-|---|---|---|---|
-| EW1-EW2 | Four typed coordinates and their conversions; the frame record (series, level and transform still to come) | [Decisions](#decisions); [coordinate types](#coordinate-types-ew1) | in force |
-| EW3 | Patches planned once per plane, versioned catalogue; CellPatcher writes the catalogue into its export folder and MorphoFeature reads it | [Decisions](#decisions); [open point 1](#open-points-decided-in-the-implementing-prs); [ADR 0012 FP4](0012-run-level-fits-and-patch-sets.md#decisions) | amended by owner decisions 7 and 12 of 1 December 2026 (ADR 0012 FP4) |
-| EW4-EW6 | Window record with global patch bounds; `context_bounds` in CellPatcher; provider-declared margin | [Decisions](#decisions); [window record](#window-record-ew4-ew5) | in force |
-| EW7 | Scopes `whole_plane` and `patch_window` as written; the `run` scope's fits belong to the bricks that own their data | [Decisions](#decisions); [ADR 0012 FP2, FP3, FP5](0012-run-level-fits-and-patch-sets.md#decisions) | amended by ADR 0012 |
-| EW8 | Windowed columns carry `scaling_scope` and, when defined, `feature_group` | [Decisions](#decisions) | in force |
-| EW9 | Execution settings fixed per run and recorded; the device is part of a result's identity, the thread count is recorded but is not identity | [EW9](#decisions); [ADR 0007 RE7](0007-run-folder-entry.md#decisions); [ADR 0007, ADR 0004 interactions](0007-run-folder-entry.md#adr-0004-execution-windows) | amended by owner decision 3 of 1 December 2026 |
-| EW10 | Windowed execution only for a provider declaring `windowed_execution` (provider API v3); otherwise refused at planning | [Decisions](#decisions) | in force |
-| EW11 | Window histograms of the patch interior; the plane table is version 6 and `reference_sha256` is its `content_sha256`; `window_histograms.csv` sits beside the catalogue in CellPatcher's export folder. No brick implements it | [EW11 section](#window-histograms-ew11); [ADR 0008 EW11 clause](0008-plane-histograms-v6.md#ew11s-reference-digest-normative-supersedes-adr-0004-ew11-on-this-point); [table, schema 1](#the-window_histogramscsv-table-schema-1-normalization) | amended by ADR 0008 and owner decision 12; not implemented |
+Since 21 December 2026 the rules in force are in the [decision register](../register/README.md)
+(DOC-030). The table that stood here was removed on 22 December 2026 (owner decision); this ADR keeps the decisions and
+their reasons.
 
 ## Context
 
@@ -68,7 +61,7 @@ for typed coordinates and globally planned identities **before** any scheduler c
 | EW2 | **Frame record (subset).** A plane analysed by MorphoBricks has a frame `{plane_shape (Y, X), axes_offset (y0, x0) in full-resolution pixels, downsample d}`, with `axes_offset = (0, 0)` and `d = 1` for a whole source at full resolution. Series, level and transform are added by a later amendment. | Inferring the frame from file names, sizes or the open viewer. |
 | EW3 | **Global patch catalogue, persisted, versioned.** Patches are planned once per plane in the plane's frame (CellPatcher), written with a catalogue format version (1). A catalogue of another version is refused, never converted. Adding the series to patch identity bumps the version. | Re-cutting patches per run or per execution tile. |
 | EW4 | **Window record.** A provider called on a window receives, for each patch, the patch's **global** `bounds` (`pixel_edge`, plane frame, identity unchanged) and a window record `{origin, plane_shape, context_bounds, margin_requested, margin_clipped}`. | Local bounds only: the global position would have to be rebuilt for every output and for the bridges. |
-| EW5 | **`context_bounds` belongs to CellPatcher** (pure geometry: patch bounds grown by the margin, clipped at the plane edge, the clipped margin per side recorded). Its arguments are integers; a negative or non-integer margin is refused. | Geometry computed by MorphoFeature or by each provider. |
+| EW5 | **`context_bounds` belongs to CellPatcher** *(superseded 21 Dec 2026, owner answer R9: one implementation, owned by preprocessing; CellPatcher and others import it; [ADR 0005](0005-binary-masks.md) TM5)* (pure geometry: patch bounds grown by the margin, clipped at the plane edge, the clipped margin per side recorded). Its arguments are integers; a negative or non-integer margin is refused. | Geometry computed by MorphoFeature or by each provider. |
 | EW6 | **Margin.** Declared by the provider per axis, in pixels, as a function of the request and the calibration (a hook, not a constant). It covers the provider's exact filter footprint. Support that only pairs pixels inside a region adds no margin. At the true plane edge the provider's existing edge rule applies and the clipped margin is recorded. Inside a plane, nothing is padded. | A truncated margin; padding inside a plane. |
 | EW7 | **Scaling scope vocabulary.** `whole_plane` (today's patch route), `patch_window` (each patch computed on its own window; every percentile from the **patch interior** only; the margin is filter context), and later `run` (fits of design §4.6). The name avoids D67's normalization `scope: patch`. | `per_patch`: confusable with D67. |
 | EW8 | **Column fields.** Every feature column computed under a windowed scope carries `scaling_scope` and, when the provider defines one, `feature_group` (a provider-defined label such as fiberfeatures' `structure`, `amount` or `not_assessed`). Both are recorded in the run's per-column section. Amount features are computed and flagged, not refused (owner decision). | Dropping unknown column fields (today's behaviour). |
@@ -117,6 +110,10 @@ A provider declares the smallest window it accepts; a smaller one is refused, ne
 
 ## Window histograms (EW11)
 
+*Amended 21 Dec 2026, owner answer R11 (21 Dec afternoon):* EW11 is trimmed to intent: what is measured, its units, the
+schema version 6 Parquet table and its reuse key. The exact numeric rules below are written with the code and its tests when
+it is built.
+
 Owner decisions of 15 November 2026, **not implemented**. Code read for this section:
 morphobricks-normalization `b8aa65b` (`v0.6.1`), morphobricks-preprocessing `1195038`, MorphoFeature
 `b6a711e`, fiberfeatures `752b1dd`. Pixels counted: the **patch interior** only (the window record's
@@ -127,7 +124,7 @@ runs write anything here; the `whole_plane` route is unchanged, bitwise (gate be
 
 | Step | What | Computed by | Delivered by |
 | --- | --- | --- | --- |
-| 1 (first) | One histogram per **source channel** read for the patch: a fluorescence channel, or each of the `R`, `G`, `B` of an RGB unit | MorphoFeature, from the window pixels it already holds (no extra read), with the normalization brick's binning | MorphoFeature writes `window_histograms.csv` |
+| 1 (first) | One histogram per **source channel** read for the patch: a fluorescence channel, or each of the `R`, `G`, `B` of an RGB unit | MorphoFeature *(amended 21 Dec 2026, R10: CellPatcher writes the file, MorphoFeature only reads it)*, from the window pixels it already holds (no extra read), with the normalization brick's binning | MorphoFeature writes `window_histograms.csv` |
 | 2 (after step 1) | One histogram per **derived image** (the scalar image of a stain preset, for example `Eosin` from `he_eosin`), its `conversion_id`, its pixel-dependent diagnostics, and the **scaling applied** to each windowed feature column | The provider, which makes the derived image (MorphoFeature never converts an RGB unit, `rgb_inputs.py`), with the normalization brick's functions | A new typed, versioned provider payload (`window_report`, below), validated and written by MorphoFeature |
 
 A derived image cannot be rebuilt from the `R`, `G`, `B` histograms (the conversions mix the three
@@ -595,6 +592,9 @@ Python string order, blank when empty, never with a repeated name, and their uni
 
 ### The `window_histograms.csv` table, schema 1 (normalization)
 
+*Amended 21 Dec 2026, owner answer R10:* `window_histograms.csv` is written by CellPatcher in its own export folder (decision 12);
+MorphoFeature only reads it. Where this section says MorphoFeature writes it, that is superseded.
+
 A new table with its own schema, owned by the normalization brick (type, writer, reader), **not an
 extension of `plane_histograms.csv`** (schema 5 has a unique `plane_id` per row, one `bin_count` and
 one `dtype` per table). MorphoFeature writes it next to the patch catalogue (EW3) through the brick's
@@ -832,6 +832,50 @@ a table written with another version and expects the refusal.
 before EW11 (tables, run record, catalogue). In a windowed run, the provider tables are bitwise
 identical with and without the histograms being computed: they are a side output and change no
 feature value.
+
+## EW7 note: percentiles inside a region mask (accepted 15 December 2026)
+
+**Accepted** (15 December 2026, owner decision in chat, with the recommended choice of each question below),
+**implemented** in [fiberfeatures PR #334](https://github.com/CellMigrationLab/fiberfeatures/pull/334). Drafted on 12 December 2026. Owner decision of 12 December 2026 on
+[fiberfeatures #304](https://github.com/CellMigrationLab/fiberfeatures/issues/304): Tier 1 (a region mask read per
+window on `patch_window`, with the coverage columns), then Tier 2 (the patch-interior percentiles inside the tissue).
+This note is Tier 2's Spec text. EW7 says every `patch_window` percentile comes from the patch interior; with a region
+mask that interior includes glass and background, so the scaling of a patch at the tissue edge is set partly by
+pixels that are not tissue. Code read: fiberfeatures `main` `5f26c19` (`core._scaling_region`,
+`preprocessing.robust_normalize`, `patches.extract_patch_features`, `windowed_run._WINDOW_REFUSED`).
+
+| # | Rule | Rejected alternative |
+|---|---|---|
+| EW7-M1 | **The sample.** Under `patch_window` with a region mask, every percentile scaling of [step 2](#step-2-the-scaling-applied) (both `robust_normalize` stages, the local-contrast offset and mean, each scale's `ridge_support` and `cornerness`) takes its sample from the finite pixels of the **patch interior inside the mask** (`local_interior` ∩ mask ≠ 0), and from nothing else. The margin stays filter context and is never sampled, even where it is tissue. Without a region mask, or on `whole_plane`, nothing changes: `whole_plane` already takes its percentiles inside the analysis mask, over the whole plane | Percentiles over the whole interior with a mask present (Tier 1 alone: glass sets the scale); percentiles over the window ∩ mask (the margin would enter the sample, and overlapping windows would share pixels) |
+| EW7-M2 | **Only the sample changes.** Which pixels are scaled, the filters (they read the whole window), the measurement region of each patch (Tier 1) and the patch grid are as without this note. The window's image is not multiplied by the mask or extended as `whole_plane` does for an analysis mask ([question 3](#ew7-note-owner-questions-answered-15-december-2026)) | Masking and extending the window's image too (a second change of the filters' input, outside the owner decision) |
+| EW7-M3 | **Too little tissue: excluded with a code, before any percentile.** A patch whose region fraction is below `patch_min_coverage` is not measured, reason `coverage_below_threshold` (Tier 1); a patch with fewer region pixels in its interior than `min_region_size` is not measured, reason `below_min_region_size`. Both are fiberfeatures' existing skip reasons, counted per reason in `status.csv`; with `strict_patches` each is a refusal naming the patch. These counts are the sample's size, so every measured patch has a sample of at least `min_region_size` pixels. A percentile scaling that still receives an empty sample, or one below that size, is **refused** with an error naming the patch, never step 2's `empty_sample` constant output, and **never** a fallback to the whole interior | Falling back to the whole interior when the tissue is small (silent: two patches of one run scaled by different rules); step 2's constant output for an empty sample (a measured patch of zeros) |
+| EW7-M4 | **Provenance.** The scope name stays `patch_window` ([question 1](#ew7-note-owner-questions-answered-15-december-2026)). Every windowed feature column carries, beside `scaling_scope` (EW8), `scaling_mask`: the region mask's ID when the percentiles were masked, `null` when they were not. The ID is the one the request gives the mask: a brick that calls a provider records it as the provider states it, and its run record (`inputs.masks`) maps that name to the mask it read. In a run on a folder, which has one region mask, one statement in the run record (`execution.scaling`) holds for every column. The run record names the mask as an input (ADR 0007), with its content digest when the run records one (today it does not: the run manifest holds no mask SHA-256, so `source_part` gives `fingerprint_only` for every mask; [preprocessing #609](https://github.com/CellMigrationLab/morphobricks-preprocessing/issues/609) asks for it), and step 2's recorded stages describe their sample as the patch interior inside that mask | A new scope name (`patch_window_in_mask`): `whole_plane` with a mask has no scope name of its own either, and one name per combination multiplies scopes; recording nothing (a masked and an unmasked result with one label) |
+| EW7-M5 | **Reproducibility.** (a) `patch_window` without a region mask and `whole_plane` are bitwise unchanged; their goldens are the regression gate. (b) A region mask that covers the whole patch interior gives bitwise the same features as no mask: the same sample, the same filters; this is Tier 2's conformance test. (c) Between a Tier 1 output and a Tier 2 output of one run and mask, the patch grid, the coverage columns, the skip counts and the measured patches are identical; only the scaled features of patches that hold non-tissue pixels change. (d) A Tier 1 output with a region mask carries `scaling_mask = null` and is never reused as, or compared with, a Tier 2 output: the brick version and `scaling_mask` differ, so the entry refuses to reuse it (ADR 0007 RE10). No setting reproduces Tier 1's scaling in the new version (ADR 0002 AR10); the earlier release does ([question 2](#ew7-note-owner-questions-answered-15-december-2026)) | A switch that keeps the whole-interior percentiles under a mask (compatibility code for a scaling the owner replaced) |
+| EW7-M6 | **Not changed.** [EW11](#window-histograms-ew11) step 1's histograms of source channels stay of the whole patch interior ([question 4](#ew7-note-owner-questions-answered-15-december-2026)); the `run` scope (ADR 0012) and `whole_plane` are untouched. On the MorphoFeature route the rule applies too: MorphoFeature already sends such requests; before this change their percentiles came from the whole patch interior | |
+
+### EW7 note: owner questions, answered 15 December 2026
+
+*The owner accepted the recommendation of each question as written (15 December 2026, in chat). The text of each
+question is kept; the decision is the line marked **Decided**.*
+
+1. **The name.** *Recommend keeping `scaling_scope = patch_window` and adding `scaling_mask`* (EW7-M4). Alternative:
+   a new scope value for the masked case.
+   **Decided:** `scaling_scope = patch_window` is kept and `scaling_mask` is added.
+2. **Tier 1 alone in a release.** *Recommend shipping Tier 1 and Tier 2 in one fiberfeatures release*, so that no
+   published output has a region mask with whole-interior percentiles. If Tier 1 ships first, its outputs carry
+   `scaling_mask = null` (EW7-M5 (d)).
+   **Decided:** Tier 1 and Tier 2 ship in one fiberfeatures release.
+3. **The window's image.** *Recommend leaving it unmasked and unextended* (EW7-M2). Then `patch_window` with a mask
+   and `whole_plane` with the same mask still differ in the filters' input near the tissue edge, not only in the
+   percentiles' extent; the docs say so.
+   **Decided:** the window's image stays unmasked and unextended; the docs state the remaining difference from `whole_plane`.
+4. **EW11's histograms.** *Recommend no change* (raw source-channel histograms of the interior). Masked histograms
+   would need the mask in the table's identity.
+   **Decided:** no change: EW11's histograms stay of the whole patch interior.
+5. **The smallest sample.** *Recommend the existing `min_region_size`* (default 25 pixels), so no new constant.
+   Alternative: a separate minimum for percentile samples, for example 100 pixels, so that the 1st and 99th
+   percentiles are not the sample's extremes; it would be a new constant in fiberfeatures' math register.
+   **Decided:** the existing `min_region_size`; no new constant.
 
 ## Consequences
 

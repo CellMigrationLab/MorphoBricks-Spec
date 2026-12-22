@@ -124,3 +124,78 @@ module, it is code, not a fixture, with a pin of its own: re-pinning it never fo
   `python tools/gates/notebooks.py`.
 - **The folder also holds** the shared helpers for the brick's tests (`equivalence.py`, `fast_variants.py`) and
   `code_rules.py`, which replaces the brick's own `tools/code_rules.py` and its SHA-256 test.
+
+## The changelog tool: one tool, its own pin
+
+Every brick keeps its changelog the same way (owner decision of 21 December 2026: reuse, don't
+reimplement). The tool is [`tools/changelog.py`](../tools/changelog.py), tested once in the Spec
+([`tools/test_changelog.py`](../tools/test_changelog.py)); a brick holds a byte-exact copy with a
+pin of its own, separate from the fixtures, settings and gates pins. What differs between bricks
+is configuration, never code.
+
+- **Vendor:** `python tools/vendor_changelog.py --into <brick root> [--commit <sha>]` writes
+  `tools/changelog.py` (from the git objects of the commit, in binary mode) and
+  `tools/changelog.PIN` (repository, full commit, `source`, git blob ID). It overwrites a
+  brick's own earlier `tools/changelog.py`.
+- **Offline check:** copy [`tools/brick_templates/test_changelog_pin.py`](../tools/brick_templates/test_changelog_pin.py)
+  to `tests/` unchanged. It fails on any byte changed (CRLF compared as LF), and runs
+  `changelog.py check` on the brick, so a bad configuration table or a misnamed or empty
+  fragment fails the brick's tests. It replaces the brick's own changelog test.
+- **Against the Spec:** add `python spec/tools/vendor_changelog.py --into . --check` as a step of
+  the brick's existing job that checks out the Spec (`gates-pin` or `spec-pin`).
+- **The weekly warning:** [`spec-freshness.yml`](../tools/brick_templates/spec-freshness.yml) also
+  compares `tools/changelog.PIN` with Spec main (skipped when the brick has no such file).
+- **The brick's own files:** `changelog.d/README.md` (from
+  [`tools/brick_templates/changelog.d/README.md`](../tools/brick_templates/changelog.d/README.md)), the
+  `[tool.morphobricks.changelog]` table below, and one line in its `AGENTS.md` pointing to
+  `changelog.d/README.md`.
+
+### Configuration
+
+In the brick's `pyproject.toml`. Every key is optional; an unknown key is refused.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `heading` | `"## v{version} ({date})"` | The release heading; `{version}` (required, without a leading `v`) and `{date}` only. |
+| `date_format` | `"%Y-%m-%d"` | `strftime` codes; `%-d` and `%-m` mean no leading zero, and month names are English, on every platform. |
+| `file` | `"CHANGELOG.md"` | The changelog, relative to the repository root. |
+| `dir` | `"changelog.d"` | The fragment folder. |
+| `kinds` | `["added", "changed", "fixed", "removed"]` | The fragment kinds, in the order of their `### Kind` subsections. |
+| `tag_suffix` | `""` | Text appended to the heading, such as `" (the owner tags it)"`. |
+
+Each brick's values, as its `CHANGELOG.md` headings read on 21 December 2026:
+
+| Brick | `heading` | `date_format` |
+|---|---|---|
+| CellPatcher, morphobricks-normalization, morphobricks-preprocessing | `"## v{version} ({date})"` | default |
+| MorphoEmbed, MorphoObjects, MorphoRelate, fiberfeatures | `"## {version} — {date}"` | default |
+| MorphoFeature | `"## v{version} — {date}"` | `"%-d %B %Y"` |
+| MorphoCoverage | `"## {version} - {date}"` | default |
+
+For example, MorphoFeature:
+
+```toml
+[tool.morphobricks.changelog]
+heading = "## v{version} — {date}"
+date_format = "%-d %B %Y"
+```
+
+### Fragment rules
+
+- A pull request never edits the changelog. It adds its own fragment to `changelog.d/`, named
+  after its branch or number, with one file per kind of change it makes:
+  `changelog.d/<branch-or-PR>.<kind>.md`, holding the Markdown list items (`- ...`) as they
+  should read. Concurrent pull requests then never conflict on the changelog.
+- Only the release pull request assembles:
+  `python tools/changelog.py assemble VERSION YYYY-MM-DD [--intro "..." | --intro-file PATH]`
+  writes the heading, the optional intro paragraph and one subsection per kind that has
+  fragments (fragments in name order) above the newest released section, below an
+  `## Unreleased` section, which is kept, and deletes the fragments. It refuses a version the
+  changelog already has or that is older than its newest, and writes nothing when any fragment is
+  refused. The changelog is replaced whole; when the deletion of the fragments is interrupted, the
+  tool names those the changelog already holds, to delete by hand.
+- `python tools/changelog.py check` lists the fragments and refuses a misnamed or empty one, a
+  link, and one with a heading of level 1 to 3 or a code fence left open (either would change the
+  sections around it); the pin test runs it.
+- The configured `heading` starts with `## `, then `{version}`, `v{version}` or `[{version}`: a
+  heading the tool could not find again would let a release be written twice.

@@ -33,10 +33,18 @@
   the supported set of BM10 becomes `{5}` in that wave, checked the same way, and F13 then reads
   (a) 4, (b) 6, (c) 5, with the cache entry written under version 5; when AR12 and ADR 0010 are
   implemented in one wave, version 4 is never released and (a) also covers 3.
+- **Amended** on 21 December 2026, owner answer R1: BM10's exact supported set is superseded by "any
+  resolver contract version at or above the consumer's minimum within the same major", versions numbered
+  MAJOR.MINOR ([resolver version check](#resolver-version-check-bm10)).
 - **Amendment accepted** on 13 December 2026 (owner decision in chat, with all seven owner-question recommendations;
   drafted on 12 December 2026; **accepted, not yet implemented**, preprocessing roadmap B4): a [tiled exact route for derived region masks](#amendment-of-12-december-2026-accepted-13-december-2026-a-tiled-exact-route-for-derived-region-masks-bm15)
   (TM1-TM11), so that the H&E tissue mask of a whole slide is computed through execution windows with a result
   byte-identical to the whole-plane route, or refused; the rule records, the lineage and BM15's guarantees are unchanged.
+- **Amended** on 15 December 2026 (owner decision in chat): BM15's lineage line gains the last key `purpose`
+  ([ADR 0015](0015-inspection-outputs-and-generated-masks.md) I3), and a mask type holding BM15 lines written before
+  `purpose` is refused by the producing command, with a rebuild and no migration
+  ([owner note](#owner-note-of-15-december-2026-the-purpose-of-a-bm15-line)). BM12's line is unchanged:
+  a [converted mask records no purpose](#converted-masks-record-no-purpose-owner-decision-of-15-december-2026) (owner decision of the same day).
 - **Tracking:** [#42](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/42) ("one
   consistent, simpler policy for binary masks across all bricks"). The implementing PRs follow in the
   [order below](#implementation-order), one per brick.
@@ -45,30 +53,18 @@
   question, *when does a binary mask become objects, who labels it, and what is a region*, and changes
   the code of eight repositories. By ADR 0002's convention it gets its own file, numbered next.
 
-## Rules in force (consolidated 6 December 2026)
+## Rules in force
 
-A reading aid, added on 6 December 2026 (owner decision on the external audit's §2.2). It says which
-text rules each decision today; it decides nothing. The decision text below is unchanged and remains
-the record; where this table and that text seem to differ, the text the table points to rules, and
-the difference is a defect to report.
+Since 21 December 2026 the rules in force are in the [decision register](../register/README.md)
+(DOC-030). The table that stood here was removed on 22 December 2026 (owner decision); this ADR keeps the decisions and
+their reasons.
+
+Kept here because the register does not hold it in full (this ADR's text rules until it does, except where
+the register says otherwise):
 
 | Rule | In force as | Where | Status |
-| --- | --- | --- | --- |
-| BM1 | Connectivity is 8, fixed, never a parameter; the record states it. | [BM1](#decisions) | in force |
-| BM2 | One labeller (`RunInputs.read_objects`) and one conversion record, decided by the resolver and copied as is. | [BM2](#decisions), [the conversion record](#the-conversion-record-bm2-bm10), [uses of one mask](#uses-of-one-mask-in-one-run-bm2-bm5) | in force |
-| BM3 | A region is `mask != 0`, never labelled; an empty region gives undefined values, the plane still runs. | [BM3](#decisions), [region checker](#region-checker-contract-bm3-bm7) | in force |
+|---|---|---|---|
 | BM4 | In memory an object set is an integer instance array of exactly `numpy.ndarray`; anything else is `A_MASK_NOT_INSTANCES`. | [BM4](#decisions), [refusal table](#refusal-codes-and-messages) | amended by the owner's clarification of 16 November 2026 (status list above; no behaviour change) |
-| BM5 | Windowed route: converted objects refused, region and fraction reads allowed; uses routed by use; conversion of a Z-stack refused, also for an explicit plane request. | [BM5](#decisions), [uses of one mask](#uses-of-one-mask-in-one-run-bm2-bm5); kept by [ADR 0010 VZ16](0010-experiment-v1-volumes.md#owner-answers-of-26-november-2026-to-the-second-round-vz13-vz20-recorded-accepted) and [what stays refused](0010-experiment-v1-volumes.md#what-stays-refused) | in force |
-| BM6 | The helper is `RunInputs.read_objects` in preprocessing. | [BM6](#decisions), [the helper](#the-helper-runinputsread_objects-bm2-bm5-bm6) | in force |
-| BM7 | The region checker is normalization's `check_region`; any `ndarray` subclass except a masked array, returning a plain boolean array. | [BM7](#decisions), [region checker](#region-checker-contract-bm3-bm7) | amended by the owner's clarification of 16 November 2026 (status list above; no behaviour change) |
-| BM8 | One undefined reason, `empty_region`; a `RegionEstimate` in normalization, never NaN. | [BM8](#decisions), [vocabulary](#undefined-reason-vocabulary-bm8), [region estimates](#region-estimates-in-normalization-bm3-bm8) | in force |
-| BM9 | Fixed codes and messages, one constructor each, propagated unchanged. | [BM9](#decisions), [refusal table](#refusal-codes-and-messages), [construction and propagation](#construction-and-propagation) | in force |
-| BM10 | Each consumer accepts an exact set of resolver versions, checked before any read, output or reuse: `{3}` as implemented today; `{5}` from the wave that ships ADR 0002 AR12 with ADR 0010 (version 4 is never released); contract-3 records stay readable but are not reused. | [BM10](#decisions), [resolver version check](#resolver-version-check-bm10), F13 in [fixtures](#conformance-fixtures); [ADR 0002 version 5](0002-shared-request-resolver.md#resolver-contract-version-5-volumes-adr-0010); [ADR 0010 VZ37](0010-experiment-v1-volumes.md#owner-answers-of-2-december-2026-on-the-draft-implementation-vz30-vz35-recorded-accepted) | amended by ADR 0002 AR12 (17 November 2026), owner decision 13 (1 December 2026) and ADR 0010 (VZ37: version 4 never released) |
-| BM11 | A `binary` file is integer or boolean and holds {0, v} for one v > 0 over the whole file; refused at the mask step otherwise. | [BM11](#decisions), [`experiment-v1.md`](../experiment-v1.md) §4.5, §4.5b, §8 | in force |
-| BM12 | Explicit, recorded conversion helpers write new mask files with a lineage line. | [BM12](#decisions), [the conversion helpers](#the-conversion-helpers-bm12) | in force |
-| BM13 | CellPatcher's notebook shows the recorded conversion read-only. | [BM13](#decisions) | in force |
-| BM14 | Grouping inside `parent_labels` is a measurement, not a labeller. | [BM14](#decisions) | in force |
-| BM15 | Derived region masks: opt-in, named versioned rule, new file; read only after the user declares it and the mask step checks it. | [BM15](#decisions), [derived region masks](#derived-region-masks-bm15) | in force; tiled exact route **accepted 13 December 2026, not yet implemented** (preprocessing roadmap B4; [amendment of 12 December 2026](#amendment-of-12-december-2026-accepted-13-december-2026-a-tiled-exact-route-for-derived-region-masks-bm15)) |
 
 ## Context
 
@@ -324,6 +320,16 @@ No brick calls `label_binary` on a file run; `read_objects`, the mask step's pie
 `binary_to_instances` helper (BM12) and the tests do.
 
 ## Resolver version check (BM10)
+
+*Amended 21 Dec 2026, owner answer R1 (resolver compatibility):* the exact-set rule (`{3}`, `{4}`, `{5}`) is
+**superseded**. A consumer accepts any resolver contract version **at or above its minimum within the same
+contract major**, and refuses every other version with `RESOLVER_VERSION_UNSUPPORTED`, at the same point as
+below (before any pixel read, output, record, cache lookup or reuse); a cached result is reused only when its
+recorded version passes the same test. From now on resolver contract versions are numbered **MAJOR.MINOR**:
+preprocessing raises the major only for a breaking change and the minor otherwise. The integer versions
+released so far read as majors (version 5 is 5.0); version 4 was never released (ADR 0010 VZ37). One shared
+helper does the check, and each brick adopts it at its next re-pin, in place of its exact
+`SUPPORTED_RESOLVER_VERSIONS` set.
 
 Every consumer that calls `resolve_request` (CellPatcher, MorphoRelate, fiberfeatures, MorphoFeature)
 holds a constant `SUPPORTED_RESOLVER_VERSIONS = frozenset({3})` (`frozenset({4})` from resolver
@@ -595,6 +601,13 @@ anything else, so a retry gives the same files and lines as one uninterrupted ca
 `classes_to_binary` publishes output by output in ascending class order; a retry after a failure
 skips the classes already published (idempotent, as above) and continues.
 
+### Converted masks record no purpose (owner decision of 15 December 2026)
+
+The line of a converted mask holds no `purpose`; the keys above stay as they are. The converter cannot know what a mask
+is for without asking the user. [ADR 0015](0015-inspection-outputs-and-generated-masks.md) I3's `purpose` is recorded for
+the masks a producer generates (`tissue-mask`, Cellpose), not for the outputs of `binary_to_instances` and
+`classes_to_binary`.
+
 ## Derived region masks (BM15)
 
 *A second, tiled route for the same helper, byte-identical to this one, is accepted (13 December 2026, not yet implemented) in the
@@ -642,6 +655,7 @@ these, in this order, all always present:
 | `pixel_size` | the run's recorded X and Y size and unit of the FOV, or `null`; information only, never used |
 | `fractions` | results: the kept share and each excluded component's share of all pixels, and normalization's optical-density `floored_fraction` |
 | `helper`, `helper_version` | the helper's qualified name; `morphobricks_preprocessing.__version__` |
+| `purpose` | what the mask is for, one of `"tissue_region"`, `"cells"`, `"nuclei"`, `"fibres"` ([ADR 0015](0015-inspection-outputs-and-generated-masks.md) I3's closed list), fixed by `operation`: `"tissue_region"` for `"he_tissue_mask"`. Added on 15 December 2026; for a line without it, see the [owner note](#owner-note-of-15-december-2026-the-purpose-of-a-bm15-line) |
 
 **The rule record.** A rule is identified by `rule.id` and `rule.version`; thresholds are never
 chosen per image, and a change of **any** value in the record is a new version. The record is
@@ -671,6 +685,11 @@ declares the new output, and the mask step is run again before anything reads it
 provisional mask file and its lineage line are never overwritten, renamed or relabelled as
 frozen; a call with the frozen rule under the provisional mask's ID is a collision and is
 refused by the retry comparator below.
+
+*Amended 21 Dec 2026, owner answers R12 and R14 (21 Dec afternoon):* BM15's code identity is the package version and the
+commit from `dist-info`, with no per-run `RECORD` re-hash; an editable install is reusable when its commit is clean, and the
+same rule is used everywhere ([ADR 0007](0007-run-folder-entry.md#the-run-record)). `pixel_size` is dropped from the retry key.
+The `record_sha256` and verification rules below are superseded by this.
 
 **Code identity.** For each of the distributions `morphobricks-preprocessing` (the helper) and
 `morphobricks-normalization` (the colour maths), the helper records an object with keys exactly
@@ -716,8 +735,8 @@ a no-op that returns the existing result, only when (1) the existing line and th
 both have `reusable` `true`; (2) they are equal in every key except `output.content_sha256` and
 `fractions` (the results): `source` in every key, `output` `root`, `mask_id`, `path`, `axes`,
 `shape` and `dtype`, `operation`, `rule`, `rule_sha256`, `code`, `numpy_version`,
-`scikit_image_version`, `scipy_version`, `image_type`, `rgb_header_override`, `pixel_size`,
-`helper` and `helper_version` (`code` in every key: an equal `vcs_commit` with another
+`scikit_image_version`, `scipy_version`, `image_type`, `rgb_header_override`, `pixel_size` *(dropped from the key, R12)*,
+`helper`, `helper_version` and `purpose` (`code` in every key: an equal `vcs_commit` with another
 `record_sha256` is another identity); and (3) the existing file's digest equals the line's
 `output.content_sha256`. Anything else is a collision and is refused, never overwritten: a
 different source with identical pixels, another code identity (another installed-artifact
@@ -729,7 +748,25 @@ call (their operations differ).
 **Reading.** A reader selects the schema by `operation`: BM12's two operations select BM12's
 schema, a BM15 rule's operation selects this one; a line that matches neither is refused, as are
 BM12-schema keys under a BM15 operation and the reverse. A `root` of `"experiment"` is valid only in
-a BM15 `source`.
+a BM15 `source`. A BM15 line whose `purpose` is not the one its `operation` fixes is refused.
+
+### Owner note of 15 December 2026: the `purpose` of a BM15 line
+
+Owner decision in chat, 15 December 2026. ADR 0015 I3 (accepted 6 December 2026) requires a generated mask's `purpose` in
+its producer record, but BM15's keys were left closed without it. The [lineage line](#derived-region-masks-bm15) now
+ends with `purpose`, after `helper_version`, and every new line has it.
+
+**A line without `purpose`.** BM15 lines written before this note have every other key, in the same order. Such a line:
+
+- is still **read**, as a BM15 line that records no purpose; this is the only exception to "all always present";
+- is **never reused**. The producing command (`tissue-mask`, `RunInputs.he_tissue_mask`) refuses the **whole mask
+  type** when any published line of its `mask_lineage.jsonl` is such a line, for every image, including one that has no mask yet.
+  It refuses before any pixel is read, writes nothing, names the earlier masks and tells the user to **rebuild**:
+  write the masks under another output mask ID, declare it `binary` and run the mask step again; or remove the old
+  mask-type folder and its declaration, then run the command again;
+- is **never migrated**: no command adds `purpose` to an existing line or converts an existing mask in place.
+
+BM12's lines, its comparator and the rest of BM15 are unchanged.
 
 ## Breaking changes and migration notes
 
@@ -894,6 +931,11 @@ Spec ADR 0005 BM15 amendment as a Spec PR for the owner's review, then preproces
 re-route"; preprocessing roadmap item B4 and owner decision 4 of its Stable 2 roadmap). Until the tiled route is implemented,
 BM15 and [derived region masks](#derived-region-masks-bm15) are met by the whole-plane route unchanged, and the helper reads the plane whole. Where this section and an earlier paragraph differ, this
 section rules for the tiled route only; the whole-plane route is unchanged.*
+
+*Amended 21 Dec 2026, owner answer R20 (21 Dec afternoon (2)):* TM1-TM10 are trimmed to intent: the tiled route gives a
+result byte-identical to the whole-plane route or is refused; the route is execution, not identity; the step-by-step halo,
+tile and pass rules are written with the code and its tests when the route is built. TM11 is unchanged.
+*(R9: `context_bounds` is owned by preprocessing; TM5's halo derivation is the one implementation, which CellPatcher imports.)*
 
 - **Base:** MorphoBricks-Spec `main` `4d0b71c`. **Read at:** morphobricks-preprocessing `main` `946867b`
   (`he_tissue_mask.py`, `he_tissue_rule.py`, `mask_lineage.py`, `run_inputs_window.py`, `window_map.py`; design

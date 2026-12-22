@@ -23,11 +23,18 @@ overlaid with the request's section): the same values whether the brick runs alo
 MorphoFeature.
 The brick's own configuration object (a dataclass) still validates every value; this module
 checks only the structure.
+
+Amended 21 December 2026 (owner answers D1, D3 and iu-S2; ADR 0011): :func:`parse_set` is the one
+``--set SECTION.KEY=VALUE`` parser, strict TOML, refusing with ``ENTRY_SETTING_INVALID``;
+:func:`replay_settings` replays a run's checked settings record with the overrides on top, for a
+new output folder that :func:`write_replay` records; :func:`write_atomic` and
+:func:`write_via_temp` are the one atomic writer, giving a new file the umask mode.
 """
 
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import math
 import os
@@ -35,7 +42,7 @@ import stat
 import tempfile
 import threading
 import tomllib
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -45,10 +52,25 @@ _UMASK_LOCK = threading.Lock()
 """Serialises reading the umask by setting it, the only portable way to read it."""
 COMMON = "common"
 _ENTRY_KEYS = {"default", "unit", "help"}
+SETTING_INVALID = "ENTRY_SETTING_INVALID"
+"""The refusal code of a ``--set`` item or replay that cannot be applied (ADR 0007 R2)."""
+REPLAY_VERSION = 1
+REPLAY_RECORD = "settings_replay.json"
+"""The file a replayed run's output holds: its parent run and the overrides (iu-S2)."""
 
 
 class SettingsError(ValueError):
     """A defaults file or a settings file that does not follow ADR 0011; nothing is changed."""
+
+
+class SetError(SettingsError):
+    """``--set`` items or a replay refused (``ENTRY_SETTING_INVALID``); ``problems`` names each."""
+
+    code = SETTING_INVALID
+
+    def __init__(self, problems: Iterable[str]) -> None:
+        self.problems = list(problems)
+        super().__init__(f"{SETTING_INVALID}: " + "; ".join(self.problems))
 
 
 @dataclass(frozen=True)
@@ -66,8 +88,13 @@ def _read(source: str | os.PathLike | Mapping) -> dict:
     if isinstance(source, Mapping):
         return copy.deepcopy(dict(source))
     path = Path(source)
-    text = path.read_text(encoding="utf-8")
+    return _parse(path.read_bytes(), path)
+
+
+def _parse(raw: bytes, path: Path) -> dict:
+    """Return the mapping ``raw`` holds, read as TOML or JSON by ``path``'s suffix."""
     try:
+        text = raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
         data = json.loads(text) if path.suffix.lower() == ".json" else tomllib.loads(text)
     except (ValueError, tomllib.TOMLDecodeError) as exc:
         raise SettingsError(f"{path} cannot be read: {exc}") from exc
@@ -305,7 +332,10 @@ def save_settings(settings: Mapping, path: str | os.PathLike) -> Path:
     path = Path(path)
     plain = _plain(settings)
     if path.suffix.lower() == ".json":
-        text = json.dumps({"settings_version": SETTINGS_VERSION, **plain}, indent=2) + "\n"
+        try:
+            text = json.dumps({"settings_version": SETTINGS_VERSION, **plain}, indent=2) + "\n"
+        except TypeError as exc:
+            raise SettingsError(f"the settings cannot be written: {exc}") from exc
         back = json.loads(text)
     else:
         text = dumps(settings)
@@ -313,31 +343,72 @@ def save_settings(settings: Mapping, path: str | os.PathLike) -> Path:
     expected = {"settings_version": SETTINGS_VERSION, **plain}
     if back != expected:
         raise SettingsError("the settings do not read back as written; nothing was saved")
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    return write_atomic(path, text)
+
+
+def write_atomic(path: str | os.PathLike, data: str | bytes, *, sync: bool = False) -> Path:
+    """Write ``data`` (text as UTF-8, written as given, or bytes) to ``path`` atomically.
+
+    The one atomic writer of every brick (owner answer D3, 21 December 2026): a temporary file in
+    the same folder replaces ``path``, so a reader sees the old file or the new one, never a part;
+    on a failure to write or replace, the old file is left as it was and no temporary file remains.
+    A new file gets the mode a plain ``open()`` gives (:func:`output_mode`), never the temporary
+    file's 0600. ``sync`` flushes the file and its folder to disk before returning; the folder is
+    flushed after the replace, so an error there leaves the new file in place, its folder entry
+    perhaps not yet on disk.
+    """
+    raw = data.encode("utf-8") if isinstance(data, str) else bytes(data)
+    return write_via_temp(path, lambda temporary: temporary.write_bytes(raw), sync=sync)
+
+
+def write_via_temp(
+    path: str | os.PathLike, writer: Callable[[Path], object], *, sync: bool = False
+) -> Path:
+    """Call ``writer(temporary)``, then move the temporary file onto ``path`` atomically.
+
+    For writers that take a path (Parquet, CSV, TIFF): the temporary file is in ``path``'s folder
+    and ends with ``path``'s suffix. Mode, failure and ``sync`` as :func:`write_atomic`.
+    """
+    path = Path(path)
+    fd, name = tempfile.mkstemp(
+        dir=path.parent, prefix=f".{path.name}.", suffix=f".tmp{path.suffix}"
+    )
+    os.close(fd)
+    temporary = Path(name)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(text)
-        _give_mode(tmp, path)
-        os.replace(tmp, path)
+        writer(temporary)
+        if os.name == "posix":
+            os.chmod(temporary, output_mode(path))
+        if sync:
+            _fsync(temporary)
+        os.replace(temporary, path)
     except BaseException:
-        Path(tmp).unlink(missing_ok=True)
+        temporary.unlink(missing_ok=True)
         raise
+    if sync and os.name == "posix":
+        _fsync(path.parent)
     return path
 
 
-def _give_mode(temporary: str | os.PathLike, target: Path) -> None:
-    """Give the temporary file the mode it is to have once it replaces ``target``.
+def output_mode(target: str | os.PathLike) -> int:
+    """Return the mode a file written to ``target`` gets (POSIX permission bits).
 
-    The mode of an existing ``target`` is kept as the user set it; a new file gets ``0666``
-    without the process's umask, as preprocessing's writer does. Nothing changes on Windows.
+    An existing ``target`` keeps the mode the user set; a new file gets ``0666`` without the
+    process's umask, the mode of a plain ``open()`` (D3: never owner-only because of a temporary).
     """
-    if os.name != "posix":
-        return
     try:
-        wanted = stat.S_IMODE(os.stat(target).st_mode)
+        return stat.S_IMODE(os.stat(target).st_mode)
     except OSError:  # no such file (or a link to none): a new file
-        wanted = 0o666 & ~_umask()
-    os.chmod(temporary, wanted)
+        return 0o666 & ~_umask()
+
+
+def _fsync(path: Path) -> None:
+    """Flush ``path`` (a file, or a folder on POSIX) to disk."""
+    fd = os.open(path, os.O_RDONLY if path.is_dir() else os.O_RDWR)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
 
 
 def _umask() -> int:
@@ -360,17 +431,230 @@ def _umask() -> int:
     return umask
 
 
+def _split_item(item: str) -> tuple[str, list[str], str]:
+    """Return a ``--set`` item's key text, key path and value text.
+
+    They part at the first ``=`` that leaves a whole TOML key before it: a quoted part of the key
+    may hold ``=``. A line break in the key is refused: it could open a table.
+    """
+    text = item if isinstance(item, str) else ""
+    ends = [i for i, char in enumerate(text) if char == "="]
+    for end in ends:
+        try:
+            keys, path = tomllib.loads(f"{text[:end]} = 0"), []
+        except tomllib.TOMLDecodeError:
+            continue  # inside a quoted key, or no key at all: refused below
+        while isinstance(keys, dict) and len(keys) == 1:
+            path.append(next(iter(keys)))
+            keys = keys[path[-1]]
+        if keys == 0 and "\n" not in text[:end]:
+            return text[:end], path, text[end + 1 :]
+        break
+    raise ValueError("is not SECTION.KEY=VALUE with a TOML dotted key")
+
+
+def _set_item(item: str) -> tuple[tuple[str, ...], object]:
+    """Return the key path and value of one ``--set`` item, read as strict TOML."""
+    key_text, path, value_text = _split_item(item)
+    if len(path) < 2:
+        raise ValueError(f"{key_text.strip()!r} names no section: write SECTION.KEY")
+    try:
+        value = tomllib.loads(f"v = {value_text}")
+        problem = "" if list(value) == ["v"] else "more than one value"
+    except tomllib.TOMLDecodeError as exc:
+        problem = str(exc)
+    if problem:
+        raise ValueError(
+            f"{value_text.strip()!r} is not a TOML value ({problem}); quote text, as in "
+            f"--set '{key_text.strip()}=\"{value_text.strip()}\"'"
+        )
+    _toml_value(value["v"], ".".join(path))  # a date, nan or inf: no settings file can hold it
+    return tuple(path), value["v"]
+
+
+def parse_set(items: Iterable[str]) -> dict:
+    """Return the changes ``--set SECTION.KEY=VALUE`` items make, shaped like a settings file.
+
+    The one ``--set`` parser (owner answer D1, 21 December 2026): each item is one TOML line, a
+    dotted key of at least two parts (deeper parts name nested keys) and a TOML value. Text that
+    is not TOML is refused, never taken as a string, and so is a value :func:`save_settings`
+    cannot write to TOML (a date, ``nan``, ``inf``); no section is dropped or guessed. One
+    :class:`SetError` names every bad item, a key set twice, and a key set whole and in part.
+    """
+    changes: dict = {}
+    problems, claimed = [], {}
+    for item in items:
+        try:
+            path, value = _set_item(item)
+        except ValueError as exc:
+            problems.append(f"--set {item!r}: {exc}")
+            continue
+        clash = [s for p, s in claimed.items() if p[: len(path)] == path[: len(p)]]
+        if clash:
+            problems.append(f"--set {item!r}: {'.'.join(path)} is also set by {clash[0]!r}")
+            continue
+        claimed[path] = item
+        table = changes
+        for key in path[:-1]:
+            table = table.setdefault(key, {})
+        table[path[-1]] = value
+    if problems:
+        raise SetError(problems)
+    return changes
+
+
+def apply_set(
+    settings: Mapping, items: Iterable[str], defaults: Mapping[str, Mapping[str, Entry]]
+) -> dict:
+    """Return ``settings`` with the ``--set`` items on top, leaving ``settings`` and every file.
+
+    :func:`parse_set`, then :func:`update_settings`; an unknown section or key is a
+    :class:`SetError` too, so every ``--set`` refusal carries ``ENTRY_SETTING_INVALID``.
+    """
+    changes = parse_set(items)
+    try:
+        return update_settings(settings, changes, defaults)
+    except SettingsError as exc:
+        raise SetError([str(exc)]) from exc
+
+
+@dataclass(frozen=True)
+class Replay:
+    """A run replayed with ``--set``: the settings to run and what :func:`write_replay` records."""
+
+    settings: dict
+    parent: Path
+    record: Path
+    output: Path
+    text: str
+
+
+def replay_settings(
+    parent: str | os.PathLike,
+    output: str | os.PathLike,
+    items: Iterable[str],
+    defaults: Mapping[str, Mapping[str, Entry]],
+    *,
+    record: str = "settings_used",
+) -> Replay:
+    """Return the parent run's checked settings with the ``--set`` items on top, for a new folder.
+
+    The ``--set`` policy (owner answer iu-S2, 21 December 2026): the overrides go on the record
+    the parent run wrote, ``<parent>/<record>.toml`` (else ``.json``), checked against the
+    defaults; never on a file a person edits, and nothing in ``parent`` is written. ``output``
+    must not exist yet and is not inside ``parent``, so no run is changed. The settings are the
+    recorded ones: only the sections the record or the overrides name, and a setting with a default
+    that neither holds is refused, never given today's default. A key inside a setting that is a
+    table is not refused, as it may not apply (``percentiles`` with ``method = "minmax"``): the
+    table is returned as recorded plus the overrides, no default merged in, and the brick resolves
+    it as in any settings file. When both record files exist they must agree. The brick checks
+    that ``parent`` is a complete run; this module reads settings only. Every refusal is a
+    :class:`SetError`.
+    """
+    parent, output, items = Path(parent).absolute(), Path(output).absolute(), list(items)
+    found = [parent / f"{record}{s}" for s in (".toml", ".json")]
+    found = [path for path in found if path.is_file()]
+    if not found:
+        raise SetError([f"{parent} holds no {record}.toml or .json: --set replays a run's record"])
+    if output.exists() or output.is_symlink():
+        raise SetError([f"{output} exists: a replay writes a new output folder, never over a run"])
+    if output.resolve().is_relative_to(parent.resolve()):
+        raise SetError([f"{output} is inside the parent run {parent}, which a replay never writes"])
+    try:
+        raw = [path.read_bytes() for path in found]  # read once: the digest is of what was read
+        recorded = [
+            {"settings_version": SETTINGS_VERSION, **_parse(data, path)}
+            for data, path in zip(raw, found, strict=True)
+        ]
+        checked = load_settings(recorded[0], defaults, [])
+    except (SettingsError, OSError) as exc:
+        raise SetError([f"the parent run's record {found[0]}: {exc}"]) from exc
+    if recorded[-1] != recorded[0]:
+        raise SetError([f"{parent}: {found[0].name} and {found[1].name} hold different settings"])
+    settings = apply_set(checked, items, defaults)
+    changes = parse_set(items)
+    given = [{COMMON: {}}, recorded[0], changes]  # [common] is always there, as when loaded
+    base = default_settings(defaults, [s for s in settings if s != "settings_version"])
+    del base["settings_version"]
+    missing = [
+        f"{section}.{key}"
+        for section, table in base.items()
+        for key in table
+        if not any(key in mapping.get(section, {}) for mapping in given)
+    ]
+    if missing:
+        names = ", ".join(missing)
+        problem = f"the parent run's record {found[0]} does not hold {names}"
+        raise SetError([f"{problem}; a replay takes no default: give the value with --set"])
+    data = {
+        "replay_version": REPLAY_VERSION,
+        "parent_run": str(parent),
+        "parent_record": found[0].name,
+        "parent_record_sha256": hashlib.sha256(raw[0]).hexdigest(),
+        "overrides": items,
+        "changes": _plain(changes),
+    }
+    try:
+        text = json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+    except (TypeError, ValueError) as exc:
+        raise SetError([f"the overrides cannot be recorded as JSON: {exc}"]) from exc
+    return Replay(_as_given(settings, given), parent, found[0], output, text)
+
+
+def _as_given(settings: Mapping, given: Iterable[Mapping]) -> dict:
+    """Return ``settings`` with only the keys, nested ones included, that ``given`` holds.
+
+    ``settings`` is ``given`` merged onto the defaults, so what goes is only what a default added.
+    """
+    out = {}
+    for key, value in settings.items():
+        held = [mapping[key] for mapping in given if key in mapping]
+        if held and isinstance(value, Mapping):
+            out[key] = _as_given(value, [v for v in held if isinstance(v, Mapping)])
+        elif held:
+            out[key] = value
+    return out
+
+
+def write_replay(replay: Replay) -> Path:
+    """Write ``<output>/settings_replay.json`` (the parent run and the overrides); return it.
+
+    The brick calls it once it has made the new output folder. An existing record is refused, and
+    so is an ``output`` that is no folder, a link, or now leads into the parent run.
+    """
+    output = replay.output
+    inside = output.resolve().is_relative_to(replay.parent.resolve())
+    if output.is_symlink() or not output.is_dir() or inside:
+        raise SetError([f"{output} is not the new output folder of this replay: make it first"])
+    target = replay.output / REPLAY_RECORD
+    if target.exists() or target.is_symlink():
+        raise SetError([f"{target} exists: a replay record is never written over a run"])
+    return write_atomic(target, replay.text)
+
+
 __all__ = [
     "COMMON",
+    "REPLAY_RECORD",
+    "REPLAY_VERSION",
     "SETTINGS_VERSION",
+    "SETTING_INVALID",
     "Entry",
+    "Replay",
+    "SetError",
     "SettingsError",
+    "apply_set",
     "default_settings",
     "dumps",
     "load_settings",
+    "output_mode",
+    "parse_set",
     "read_defaults",
+    "replay_settings",
     "request_parameters",
     "save_settings",
     "set_values",
     "update_settings",
+    "write_atomic",
+    "write_replay",
+    "write_via_temp",
 ]

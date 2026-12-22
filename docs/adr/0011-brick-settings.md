@@ -18,6 +18,9 @@
   keys landed in, what MorphoFeature passes to a provider, MorphoRelate's `[input]`/`[output]` as settings sections
   (row 5), and MorphoFeature's TOML settings file (row 8). A proposal to give the entry keys one section name in the
   next minor is [ADR 0013](0013-one-entry-settings-section.md) (**accepted** 6 December 2026, effective at each brick's next minor).
+  Amended on 21 December 2026 by the owner answers D1, D3 and iu-S2 ([amendment of 21 December 2026](#amendment-of-21-december-2026-strict---set-replay-and-one-atomic-writer)):
+  `--set` is strict TOML with one parser in the module, `--set` replays a run's checked record into a new output folder,
+  and the module holds the one atomic writer (new files get the umask mode).
 - **Amends:** nothing normative of experiment-v1 or ADRs 0001–0008. It is **consistent with [ADR 0007](0007-run-folder-entry.md)
   RE5/E5**: the entry applies defaults only where the Spec defines one. A default declared under this ADR (manifest or defaults
   file) is documentation, a form hint and the brick's own fallback, and it is **never applied by MorphoFeature**: MorphoFeature
@@ -46,7 +49,7 @@ The NucleiSky correspondence:
 - Each brick's `common` is NucleiSky's `_common`.
 - A brick's own sub-sections (a model, a length unit, a mode) are chosen per request (the model) or per FOV (the calibration's unit), as NucleiSky picks the matcher's section.
 
-The compiled file writes every default out, so everything a run uses is in the file the person saw and could edit. MorphoFeature never fills in a value that is in no file (owner decision, 29 November 2026).
+The compiled file writes every default out, so everything a run uses is in the file the person saw and could edit. MorphoFeature never fills in a value that is in no file (owner decision, 29 November 2026). *Amended 15 December 2026: except the device, settled and passed by name ([ADR 0002](0002-shared-request-resolver.md#a-default-device-cuda-owner-decision-of-15-december-2026)).*
 
 ## Context
 On 29 November 2026 a survey of every brick's `main` found six ways of keeping defaults:
@@ -119,6 +122,9 @@ Each brick vendors [`tools/brick_settings.py`](../../tools/brick_settings.py) by
 | `set_values(source, defaults)` | Only the values a file sets, checked like loading, with no default added: what MorphoFeature passes |
 | `request_parameters(settings, section=None)` | The flat parameters of one request: `common` overlaid with `section` |
 | `save_settings(settings, path)` | Writes the whole effective settings (TOML, or JSON by suffix), atomically; read back before writing |
+| `parse_set(items)`, `apply_set(settings, items, defaults)` | *Added 21 December 2026 (D1):* the one `--set SECTION.KEY=VALUE` parser, strict TOML; `SetError`, code `ENTRY_SETTING_INVALID` |
+| `replay_settings(parent, output, items, defaults)`, `write_replay(replay)` | *Added 21 December 2026 (iu-S2):* a run's checked record with `--set` on top, for a new output folder that records its parent and the overrides |
+| `write_atomic(path, data)`, `write_via_temp(path, writer)`, `output_mode(path)` | *Added 21 December 2026 (D3):* the one atomic writer; a new file gets `0666` without the umask, a replaced file keeps its mode |
 
 How `load_settings` merges and refuses:
 - mappings merge key by key;
@@ -142,8 +148,8 @@ The module checks **structure only**. The brick's configuration object still val
 ### Through MorphoFeature
 1. **Manifests.** A manifest's `parameters.<name>` may declare `default`, `unit` and `help` (MorphoFeature PR 292), **declaration only**. A brick test keeps them equal to its defaults file. A setting whose default depends on the unit (fiberfeatures' lengths) declares no manifest default and stays required with a physical calibration.
 2. **Run file.** `bricks: <provider>:` may name a settings file, `settings: path`, besides or instead of inline values:
-   - **only set values are passed:** the values the file and the inline block set. MorphoFeature never fills in a declared default that is in no file (owner decision; ADR 0007 RE5). `morphofeature settings --write` writes every default out, so a run from a compiled file passes all of them, visibly;
-   - **declared keys only:** a key the manifest does not declare is refused, named, before any read. A brick run alone may accept more keys (its own output paths, for example); a brick declares in its manifest every key a pipeline user should set. *Amended 2 December 2026 (owner decision of 2 December 2026, [amendment](#amendment-of-2-december-2026-as-built-in-v0100)): MorphoFeature passes a provider only `common` and the request's section; a key of any other section that is undeclared and at its default is left out, and any other value is refused;*
+   - **only set values are passed:** the values the file and the inline block set. MorphoFeature never fills in a declared default that is in no file (owner decision; ADR 0007 RE5). *Amended 15 December 2026: except the device, settled and passed by name ([ADR 0002](0002-shared-request-resolver.md#a-default-device-cuda-owner-decision-of-15-december-2026)).* `morphofeature settings --write` writes every default out (a default `cuda` as a comment, ADR 0002), so a run from a compiled file passes all of them but that device, visibly;
+   - **declared keys only:** a key the manifest does not declare is refused, named, before any read. A brick run alone may accept more keys (its own output paths, for example); a brick declares in its manifest every key a pipeline user should set. *Amended 2 December 2026 (owner decision of 2 December 2026, [amendment](#amendment-of-2-december-2026-as-built-in-v0100)): MorphoFeature passes a provider only `common` and the request's section; a key of any other section that is undeclared and at its default is left out, and any other value is refused;* *Amended 16 December 2026 (owner decision): except `common.channel_ids`, and the old entry sections until each brick has moved ([ADR 0007 A13](0007-run-folder-entry.md#amendment-of-16-december-2026-a-bricks-channel_ids-through-morphofeature));*
    - inline values override the file;
    - MorphoFeature reads the brick's defaults file from the installed package without importing the brick (`find_spec`, as it finds manifests);
    - the manifest's `settings` block names the file and how a request's section is chosen: `{"defaults": "defaults.toml", "section_by": "feature" | "calibration_unit" | null}`. MorphoEmbed uses `feature` (the model ID). fiberfeatures uses `calibration_unit`: each FOV's calibration picks `pixels` or `um`, and `length_unit` is not a setting in the file. The brick alone chooses it the same way;
@@ -187,7 +193,9 @@ landed in a section of the brick's choosing:
 | MorphoCoverage | `[common]` (with `[objective]`, `[rare]`, `[calibration]` settable) |
 
 - **What MorphoFeature passes a provider:** only `common` and the request's section (by `section_by`). A key of any other
-  section that is undeclared and at its default is left out; any other value is refused.
+  section that is undeclared and at its default is left out; any other value is refused. *MorphoFeature as built differs
+  (it leaves out and lists every key of such a section); [ADR 0007 A13](0007-run-folder-entry.md#amendment-of-16-december-2026-a-bricks-channel_ids-through-morphofeature),
+  accepted 16 December 2026, makes that the rule for the old entry sections until each brick has moved.*
 - **MorphoRelate (row 5).** Row 5 said that only `[analysis]` becomes settings and that `[input]`/`[output]` stay its
   project file. As built, the project-file CLI is removed in v0.10.0, and `[input]`/`[output]` are settings sections of
   the entry.
@@ -198,6 +206,35 @@ landed in a section of the brick's choosing:
 Five conventions for one idea is what [ADR 0013](0013-one-entry-settings-section.md) (**accepted** 6 December 2026, effective at each brick's next minor) replaces, in the
 next minor, by one `[entry]` section.
 
+## Amendment of 21 December 2026: strict `--set`, replay, and one atomic writer
+
+**Owner answers D1, D3 and iu-S2 of 21 December 2026**, after the duplication audit of that day found seven
+`--set` parsers with five behaviours and more than fourteen atomic writers, some leaving files `0600`.
+They take effect in each brick when it re-vendors the module (the WAVE1 re-pin); the bricks then delete their own copies.
+
+- **D1, strict `--set`.** `--set SECTION.KEY=VALUE` is one TOML line: the key a TOML dotted key of at least two parts
+  (deeper parts name nested keys, merged like a settings file), the value a TOML value (quoted string, number, boolean,
+  array, inline table). Text that is not TOML is refused with `ENTRY_SETTING_INVALID`, never taken as a string; no
+  `common.` is stripped and no bare key is given a section; a key set twice is refused. Every bad item is named in one
+  refusal. One implementation, `parse_set` / `apply_set` in this module; `SetError` carries the code.
+  **Behaviour change for CellPatcher users:** `--set common.mode=fov` without quotes stops working; quote the text:
+  `--set 'common.mode="fov"'` (the refusal shows this form). MorphoFeature users: a bare `--set key=value` and a dropped
+  leading `common.` stop working; write `SECTION.KEY`.
+- **iu-S2, `--set` replays a run.** `--set` never edits the file a person edits and never overwrites a run. It replays
+  the parent run's checked settings record (`settings_used.toml`, else `settings_used.json`), with the overrides on top,
+  into a **new** output folder (an existing one is refused), whose `settings_replay.json` records the parent run, the
+  record's name and SHA-256, the `--set` items and the changes they made (`replay_settings`, `write_replay`).
+  The settings are the recorded ones: a setting with a default that neither the record nor `--set` holds is refused
+  by name, never given today's default. *(Accepted by the owner on 22 December 2026.)* A key inside a setting that is a table is not refused, because it may not apply
+  (`percentiles` with `method = "minmax"`): the table is passed as recorded, plus `--set`, and the brick resolves it as
+  in any settings file, so a nested key added in a later version gets that version's default. Two record files must
+  agree; an output inside the parent run is refused.
+- **D3, one atomic writer.** `write_atomic` (text or bytes) and `write_via_temp` (a writer that takes a path, such as
+  Parquet) write a temporary file in the same folder and replace the target; on a failure to write or replace, the old
+  file stays and no temporary file remains (with `sync`, a failed flush of the folder is raised after the replace, with
+  the new file in place). A new file gets the process umask mode (`0666` without the umask, as a plain `open()`), not
+  the temporary file's `0600`; a replaced file keeps its mode. `save_settings` uses it.
+
 ## Conformance
 - **In the Spec:** `tools/test_brick_settings.py` covers:
   - defaults with unit, help and off-by-default settings;
@@ -207,6 +244,9 @@ next minor, by one `[entry]` section.
   - `update_settings` (the modify step);
   - save → load round-trips in TOML and JSON, and an explicit None kept in JSON and refused in TOML;
   - unwritable values refused before writing;
+  - strict `--set` (quoted and unquoted strings, `common.mode=fov` refused, arrays, inline tables, dotted keys, a key
+    set twice), the replay into a new folder that records its parent and overrides, and the atomic writer's mode
+    (equal to the umask's) and its failure path (21 December 2026);
   - lines within 100 characters, and the standard library only.
 - **The vendoring tool:** `tools/test_vendor_settings.py`.
 - **In each brick:**
@@ -214,7 +254,7 @@ next minor, by one `[entry]` section.
   2. the defaults file equals the configuration dataclass (one source; the copies are held equal by tests);
   3. every manifest `default` equals the defaults file;
   4. load, save, load again, then `request_parameters`: the same parameters as the brick computes alone;
-  5. through MorphoFeature: the same parameters as the brick alone with the same file, an undeclared key refused, and a default that is in no file not passed.
+  5. through MorphoFeature: the same parameters as the brick alone with the same file, an undeclared key refused, and a default that is in no file not passed. *Amended 16 December 2026 (owner decision): `common.channel_ids` is the exception ([ADR 0007 A13](0007-run-folder-entry.md#amendment-of-16-december-2026-a-bricks-channel_ids-through-morphofeature)).*
 
 ## Alternatives considered
 - **The machinery in preprocessing:** rejected. normalization is below preprocessing, CellPatcher and MorphoCoverage do not depend on it, and its releases are the heaviest.

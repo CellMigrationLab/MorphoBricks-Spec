@@ -1,8 +1,91 @@
-# MorphoBricks experiment metadata — implementation roadmap
+# MorphoBricks roadmap: ecosystem goals and experiment metadata
 
-**Status:** Proposed architecture and staged implementation plan, 5 November 2026; Stage 0 (specification, fixtures, audits) is done and ADR 0001 is accepted, Stages 1 to 4 are not implemented (7 November 2026). Stage 2's architecture (one shared request resolver in preprocessing, both routes kept) was decided on 10 November 2026 ([ADR 0002](adr/0002-shared-request-resolver.md)). No implementation or runtime verification is implied by this document.  
+**Status:** Proposed architecture and staged implementation plan, 5 November 2026; Stage 0 (specification, fixtures, audits) is done and ADR 0001 is accepted, Stages 1 to 3 have since been implemented across the bricks (Gate G3 declared by the owner on 17 November 2026, §5) and Stage 4 has not started (19 December 2026); the ecosystem goals and their order are §0. Stage 2's architecture (one shared request resolver in preprocessing, both routes kept) was decided on 10 November 2026 ([ADR 0002](adr/0002-shared-request-resolver.md)). No implementation or runtime verification is implied by this document.  
 **Tracking:** [RFC #1](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/1); [Claude feasibility audit](audits/rfc1-feasibility-2026-11-05.md); [Claude addendum](audits/rfc1-feasibility-2026-11-05.md#addendum-after-chatgpts-response-5-november-2026).  
 **Release policy:** Documentation/specification work may proceed now; changes to existing bricks are deferred until after their first release tags. No part of this initiative is a blocker for those tags.
+
+## 0. Ecosystem goals (owner, 19 December 2026)
+
+This section is the **single top-level roadmap** of MorphoBricks: the goals, their order across
+the repositories and where each stands. It replaces, as the top-level order, the MorphoBricks
+sequence of 1 November 2026 (MorphoFeature `docs/developer/roadmap.md`), the schedule in
+MorphoFeature's [`morphobricks-roadmap.md`](https://github.com/CellMigrationLab/MorphoFeature/blob/main/docs/developer/morphobricks-roadmap.md)
+(which stays the MorphoCoverage REPORT/OPTIMISE/LIVE track) and preprocessing's Stable 2 list as
+the cross-repository order. Each brick's own roadmap holds only that brick's items and links
+here for the goals it serves; cross-repository text is not repeated there. Sections 1 to 9 below
+are the experiment-metadata plan (Stages 0 to 4); goal 5 continues its Stage 4 (S4.2).
+
+| # | Goal (owner's words, shortened) | What it means | Repositories (owner first) | Tracking |
+|---|---|---|---|---|
+| 1 | Preprocessing blocks only if a consumer indicates what it cannot consume; otherwise it reports and registers | Nothing is refused at description for preprocessing's own sake: Z-stacks, mixed runs and unusual inputs are described, recorded and reported. A refusal comes only from a named consumer's manifest ([ADR 0009](adr/0009-consumer-manifest.md), [ADR 0010](adr/0010-experiment-v1-volumes.md)) or from a data-integrity failure. Work: v0.11.1 fixes; the Z-stack plan (Z1–Z8: plane read check, volumes written, the Z gate opened with a keep-or-project choice, report, notebook, other bricks' manifests and guards, public test data, documentation); an audit of every remaining refusal that is neither. Ends in preprocessing Stable 2 | preprocessing; every consumer for its manifest | [preprocessing roadmap](https://github.com/CellMigrationLab/morphobricks-preprocessing/blob/main/docs/developer/roadmap.md), preprocessing #763, #617 |
+| 2 | fiberfeatures: new bend/splay maths in 2-D and 3-D; pixel classifier, scale recommendation and settings optimizer fully tested; 3-D implemented but experimental | Bend/splay: per-scale gradients in 2-D (#357), its 3-D counterpart, the rest of #341. Pixel classifier: a full test plan (pixel categories, models, known-answer images). Scale recommendation: `suggest_scales` (coverage, clusters #361, nematic) fully tested. Settings optimizer: the redesign of 19 December 2026 (C0 default score; C1 the score in MorphoCoverage; C2 the fiberfeatures optimizer; C3, MorphoFeature's general optimizer, after the releases). 3-D labelled experimental, not validated. Then the reference regeneration, the reproduction gate (#137) and the fiberfeatures release | fiberfeatures; MorphoCoverage (C1); MorphoFeature (C3) | [fiberfeatures developer README, Roadmap](https://github.com/CellMigrationLab/fiberfeatures/blob/main/docs/developer/README.md#roadmap), fiberfeatures #341, #357, #361, #137 |
+| 3 | Implement the graph-based gate from the Spec and clean up | A call graph per brick and across the bricks, **built from the code**: no Flow IDs and no hand-written role tags. Six steps. GR1: every name another brick imports is public. GR2: which outputs a change affects. GR3: precision, with dynamic edges. GR4: what each module does (computes, or reads and writes), inferred. GR5: one Spec tool with tests and an ADR; dead ends and cross-brick contracts become findings. GR6: every brick, then clean-up PRs (consolidation audits, unused code). GR5 also generates a **function index** that agents search before they write code (no re-implementation) | Spec, then every brick | Spec [#118](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/118) (replaced as written by GR5), #129 |
+| 4 | MorphoCoverage: bugs and speed | Triage the open issues; fix result-changing bugs first; profile the slow paths (permutation and shuffle tests, report build) and speed them up without changing results | MorphoCoverage | [MorphoCoverage open work](https://github.com/CellMigrationLab/MorphoCoverage/blob/main/docs/developer/common/open_work.md) |
+| 5 | Smart microscopy: images acquired one at a time, fed into MorphoCoverage live | The pipeline end to end when FOVs arrive one by one: preprocessing registering a growing run, features per new FOV, MorphoCoverage's live mode (`workflows/live.py`, sequential and stopping rules). Continues S4.2 (progressive processing) below | preprocessing, MorphoFeature, MorphoCoverage | §5 Stage 4 S4.2; MorphoFeature roadmap, LIVE track |
+| 6 | Skeleton-based features in MorphoRelate | Fibre-network features (coverage, branches, curvature, fractal dimension, porosity, pore size; whole field and in windows around cells): definitions, units, validation on known-answer images | MorphoRelate; fiberfeatures and MorphoFeature for the hand-off | MorphoRelate #235, #236, #237, #248, #249, #161; fiberfeatures #173, #209; MorphoFeature #181 |
+| 7 | Check MorphoObjects against [cp_measure](https://github.com/afermg/cp_measure) | Compare MorphoObjects' measurements with cp_measure (CellProfiler measurements as a library): feature coverage, definitions, values on shared test images; document and fix differences | MorphoObjects | [MorphoObjects roadmap](https://github.com/CellMigrationLab/MorphoObjects/blob/main/ROADMAP.md) |
+
+**Where the work stands (22 December 2026).**
+
+| Goal | Work packages | Done or in progress | Next |
+|---|---|---|---|
+| 1 | PP1–PP4 | v0.11.1 to v0.11.3 tagged; the remaining refusals reviewed one by one (register MAN-031 to MAN-042); the Z-stack pull requests are written and reviewed, not merged | the real-volume test ([VOL-026](register/volumes-z.md)), then the Z-stack set, then preprocessing v0.12.0 (Stable 2) |
+| 2 | FF1–FF11, MC1–MC2 | #357 and #361 merged; the settings score is in MorphoCoverage v0.4.0; the fiberfeatures release is being prepared, with bend/splay and the settings search marked experimental ([REL-019](register/release-pins.md)) | the reference and #137, then fiberfeatures 0.11.0; the rest of #341 and of the search after it |
+| 3 | GR1–GR6 | the tools for GR1, GR2, the dynamic edges of GR3, GR4 and the function index (`tools/function_index.py`) are in this repository, report only ([`docs/gr/`](gr/)); the [topology study](gr/TOPOLOGY-2026-12-21.md) with its clean-up steps | its clean-up steps; the rest of GR3, then GR5, then GR6 on every brick |
+| 4 | MC3–MC4 | v0.4.0 tagged | the remaining open work |
+| 5 | LIVE1–LIVE2 | the first defaults decided (22 December) | work starts after the releases |
+| 6 | MR1–MR2 | — | the plan is discussed with the owner first; nothing starts before |
+| 7 | MO1–MO2 | the comparison with cp_measure is written (MorphoObjects #117) | the owner's decisions of 22 December, below |
+
+**Goal 7, decided on 22 December 2026.** MorphoObjects gains the radial distribution (12 columns), Hu and normalized
+moments (20) and the filled area (1), **included by default**, not opt-in. Texture and granularity stay out: they need a
+rescaled intensity. `orientation` at exactly 45 degrees is corrected and so differs from CellProfiler there; on
+non-square pixels the eccentricity uses both pixel sizes, and the perimeter keeps the mean size. The definition versions
+of the changed measurements go up.
+
+**Priority order (owner, 19 December 2026; releases as amended on 21 and 22 December).**
+
+1. **Finish the ongoing work.** Nothing new starts while an open item can be finished.
+2. **Finish preprocessing so that it unblocks downstream analysis (goal 1):** the Z-stack set after the real-volume
+   test, then preprocessing Stable 2 (v0.12.0). Bricks re-pin after the tag exists
+   ([REL-013](register/release-pins.md)).
+3. **The call graph, sooner rather than later (goal 3, GR1 to GR6),** with the function index as a main deliverable. GR1 and
+   GR2 may run before Stable 2; GR3 to GR6 follow it. GR6 starts with preprocessing, right after Stable 2, while its
+   code is stable, then covers every brick. A session searches the graphs, and later the index, before it implements
+   anything.
+4. **Then the remaining goals,** in package order: the rest of fiberfeatures goal 2, MorphoCoverage goal 4 (MC3, MC4),
+   live (goal 5, LIVE1–LIVE2), MorphoRelate skeletons (goal 6, MR1–MR2), MorphoObjects against cp_measure (goal 7,
+   MO1–MO2), and the kept items beyond the goals. Read-only studies and the fiberfeatures packages may take a slot
+   that the first three priorities cannot fill.
+
+**Two warnings to run (owner, 22 December 2026).** They never block; [how to run them and what they miss](gr/GR5-WARNINGS-2026-12-22.md).
+
+- **On a brick's pull request that changes `src/`:** `impact_graph.py callers` lists the functions that lost their last
+  caller. The author answers each one in the pull request.
+- **On a brick's release pull request:** `public_imports.py --removed-since LAST_TAG` lists the names other bricks still
+  use that the release removes. The release pull request quotes the result.
+
+Each brick is tagged when its re-pin passes the local gate, without named release waves
+([REL-015](register/release-pins.md)). The work packages (PP, FF, MC, GR, LIVE, MR, MO; what each needs, where it is
+done and what can run in parallel) are the owner's work order of 19 December 2026; brick roadmaps name the packages they
+hold instead of repeating them.
+
+**Beyond the seven goals (owner, 19 December 2026 review).** The owner reviewed every open
+roadmap item outside the goals, item by item. Kept items stay in each brick's roadmap under
+"Beyond the seven goals" and are placed as follows: clean-up and redundancy items with GR6;
+performance items with MC4 and with per-brick performance packages after GR6; live items with
+LIVE1 and LIVE2; pixel categories vNext and fiberfeatures #301 with FF6; MorphoRelate's
+fibre-map reader and class export with MR2; MorphoObjects' cortex
+features with MO2 (texture and granularity stay out, 22 December); the rest as per-brick packages after the releases, ordered by the owner.
+In this repository: Stage 4 S4.1 (mask authoring and applicability), after the releases. Runs that mix
+RGB and fluorescence stay refused until their own work after Stable 2 ([MAN-034](register/consumer-manifest.md)).
+
+**Not planned (owner, 19 December 2026):** Spec S4.3 (cross-brick regression) with Gate G4; the
+§9 optional items (LabChronicle import, image-based channel anomaly check, OME-TIFF/OME-Zarr
+export); MorphoObjects' open decisions O4, O5
+and O11 and the SHAPE-10..15 and PHENOPLOT-A..D research backlog; MorphoObjects #34 (closed as
+superseded); MorphoRelate's `exported_patches` pixel source (#6, D76); MorphoRelate's
+"specifications to settle" (the columns of Spec #70).
 
 ## 1. Objective and non-goals
 
@@ -210,7 +293,7 @@ shared 2-D capabilities ([conformance plan §4](conformance-plan.md#4-later-stag
 - Provider route remains named-channel based.
 - Direct preprocessing-run reader consumes the resolver: canonical channel IDs and per-FOV indices from the selection instead of raw header names; the recorded `binary_mask_policy` applied with CellPatcher's labeller.
 - The statistics rule (ADR 0002 AR6, fiberfeatures #195): inferential outputs name the biological unit (`repeat_group`); FOV and position scores are labelled exploratory; the default scoring unit changes with a release note.
-- The device is explicit and recorded (ADR 0002 AR9): the automatic CUDA selection is replaced by a `cpu` / `cuda` choice, `cuda` refused without a GPU.
+- The device is explicit and recorded (ADR 0002 AR9): the automatic CUDA selection is replaced by a `cpu` / `cuda` choice, `cuda` refused without a GPU. *Amended 15 December 2026: the default is `cuda`; when nobody named a device and no GPU is usable, the CPU is used, with a warning and a record ([ADR 0002](adr/0002-shared-request-resolver.md#a-default-device-cuda-owner-decision-of-15-december-2026)).*
 - Cross-route conformance test against the MorphoFeature route on the shared 2-D capabilities (ADR 0002 AR4); direct-only: the 137-column table against the provider's 9, the statistics and Optuna layer.
 - Volumes are described and handed off by ADR 0010; a consumer takes them only by declaring `volume_support` (`planes` or `volumes`, ADR 0009) in its own reviewed change. fiberfeatures declares `volumes` (full 3-D) in the resolver-version-5 wave, and the 3-D optical-flow brick once it consumes preprocessing runs (ADR 0010 VZ36).
 - Verify FOV-aware and technical-repeat-aware grouping and metadata exports.
@@ -268,16 +351,12 @@ shared 2-D capabilities ([conformance plan §4](conformance-plan.md#4-later-stag
 - Confirm semantic representation and optional source provenance; preserve existing authoritative mask-file inventory and merged 2-D restrictions.
 - Validate object-set compatibility for MorphoObjects/MorphoEmbed and binary/instance roles for MorphoRelate.
 
-**S4.2 Progressive processing**
+**S4.2 Progressive processing** (ecosystem goal 5, §0)
 - Support growing FOV/mask inventories with exact snapshot completeness, resumable relationship scan and no changed-file races.
 - Reconcile metadata and provenance without unnecessarily recomputing unrelated pixel work.
 
-**S4.3 Cross-brick regression**
-- Full pipeline: preprocessing → MorphoFeature → MorphoObjects/MorphoRelate/FiberFeatures/MorphoEmbed → MorphoCoverage.
-- Test control/reference graphs, paired repeats with different source names, partial channels/masks, feature applicability, normalization, manifest provenance and reproducibility.
-- Produce release notes and migration guide for existing experiments.
-
-**Gate G4:** documented, tested end-to-end semantic interoperability with no silent fallbacks.
+S4.3 (cross-brick regression, release notes and migration guide) and Gate G4: not planned
+(owner, 19 December 2026; §0).
 
 ## 6. Cross-repository ownership matrix
 
@@ -292,7 +371,7 @@ Ownership as of 10 November 2026. Later ADRs move some of it: [ADR 0005](adr/000
 | MorphoFeature | Per-FOV catalogue **from the resolver's selection**; **decides** provider capability (`rgb_support`, devices) and **records** scope and device in the run manifest; provider orchestration, shared fits, caching, exports | Require global channel list for preprocessing runs; interpret the description itself; be a dependency of any brick |
 | MorphoRelate | Named provider inputs; direct run **consuming the resolver**; analysis roles; cross-route conformance test; explicit device | Parse schema separately or assume global C mapping; label masks with its own rule |
 | MorphoObjects | Consume named arrays and valid object sets | Own experiment schema/channel mapping |
-| fiberfeatures | Named provider inputs; direct run **consuming the resolver**; statistics naming the biological unit (FOV scores exploratory); explicit device; cross-route conformance test; full 3-D volumes by declaring `volume_support = "volumes"` in its own reviewed change, in the resolver-version-5 wave (ADR 0009, ADR 0010 VZ36) | Use raw header names as canonical identities; score FOVs or position stems as biological N; select a device implicitly |
+| fiberfeatures | Named provider inputs; direct run **consuming the resolver**; statistics naming the biological unit (FOV scores exploratory); explicit device; cross-route conformance test; full 3-D volumes by declaring `volume_support = "volumes"` in its own reviewed change, in the resolver-version-5 wave (ADR 0009, ADR 0010 VZ36) | Use raw header names as canonical identities; score FOVs or position stems as biological N; select a device implicitly, other than by its declared default (ADR 0002) |
 | MorphoEmbed | Named channel/object-set provider; biological-repeat-aware fits | Treat technical repeats as biological replicates |
 | MorphoCoverage | Condition/repeat/control metadata and explicit statistical choices | Infer missing replicates or silently rebalance |
 
@@ -320,4 +399,6 @@ Ownership as of 10 November 2026. Later ADRs move some of it: [ADR 0005](adr/000
 
 ## 9. Deferred work
 
-Optional LabChronicle import/prefill is interoperability, **not** a prerequisite. Optional image-based channel anomaly detection is advisory and must not override confirmed semantics. Optional harmonized OME-TIFF/OME-Zarr export is for external tools, not a required canonical copy. 3-D mask and plane semantics are ADR 0010's (volume label masks, one 3-D object per FOV, mask, time point and value; explicit Z planes); 3-D measurement by a consumer is that consumer's own reviewed change. **3-D: volumes are described and handed off by [ADR 0010](adr/0010-experiment-v1-volumes.md)** (owner decisions of 23-26 November 2026): the resolver refuses a whole volume unless a consumer declares `volume_support`, and serves planes of a volume only for explicitly requested Z indices; histograms, normalization and QC are not computed for volumes; fiberfeatures takes volumes (`volume_support = "volumes"`, ADR 0010 VZ36), the 3-D optical-flow brick will, and MorphoFeature refuses every volume (ADR 0009 P-2).
+Not planned (owner, 19 December 2026; §0): the optional LabChronicle import/prefill, image-based channel anomaly detection and harmonized OME-TIFF/OME-Zarr export once listed here.
+
+3-D mask and plane semantics are ADR 0010's (volume label masks, one 3-D object per FOV, mask, time point and value; explicit Z planes); 3-D measurement by a consumer is that consumer's own reviewed change. **3-D: volumes are described and handed off by [ADR 0010](adr/0010-experiment-v1-volumes.md)** (owner decisions of 23-26 November 2026): the resolver refuses a whole volume unless a consumer declares `volume_support`, and serves planes of a volume only for explicitly requested Z indices; histograms, normalization and QC are not computed for volumes; fiberfeatures takes volumes (`volume_support = "volumes"`, ADR 0010 VZ36), the 3-D optical-flow brick will, and MorphoFeature refuses every volume (ADR 0009 P-2).

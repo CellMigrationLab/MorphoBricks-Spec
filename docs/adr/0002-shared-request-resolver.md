@@ -24,6 +24,14 @@
   Amended the same day by owner decision 10 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)): older run-manifest versions stay readable (AR11 (7)).
   Bounded on 13 December 2026 (owner decision in chat, recorded in [#125](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/125)): "older" means run-manifest versions 5 and later. Versions 1–4 are refused with `RUN_FOLDER_VERSION`: when decision 10 was made, versions 1–4 were already refused, since preprocessing has read only version 5 from v0.6.0 (`READ_VERSIONS = (MANIFEST_VERSION,)`), so the decision never covered them.
   Amended the same day by owner decision 13 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7302883526)): resolver-contract-3 run records stay readable but are not reused (AR12).
+  *Amended 21 Dec 2026, owner answer R1:* consumers accept any resolver contract version at or above their
+  minimum within the same contract major; versions are numbered MAJOR.MINOR from now on and preprocessing
+  raises the major only for a breaking change. The exact supported sets stated below (`{3}`, `{4}`, `{5}`)
+  are superseded; version 4 was never released ([ADR 0005 BM10](0005-binary-masks.md#resolver-version-check-bm10)).
+  Contract version 5 (AR12 with ADR 0010) is implemented on preprocessing `main`, released from v0.11.0;
+  draft preprocessing#617 is superseded (owner answers of 21 Dec afternoon, stale status line).
+  *Amended 21 Dec 2026, owner answer R19:* the lower-case reason codes are included in the one registry generated from
+  the code ([ADR 0010](0010-experiment-v1-volumes.md#refusals-and-warnings-that-change-and-their-precedence)).
 - **Tracking:** [roadmap §5 Stage 2 and §6](../roadmap.md);
   [conformance plan §4](../conformance-plan.md); [ADR 0001](0001-experiment-description-v1.md)
   (the description and its gates; this ADR changes no rule of it, and AR10 supersedes RC1's
@@ -40,33 +48,11 @@
   pointer so its decision index stays complete. The decision tables keep ADR 0001's format
   (accepted decision, rejected alternative, Spec section, fixtures or scenarios).
 
-## Rules in force (consolidated 6 December 2026)
+## Rules in force
 
-A reading aid, added on 6 December 2026 (owner decision on the external audit's §2.2). It says which
-text rules each decision today; it decides nothing. The decision text below is unchanged and remains
-the record; where this table and that text seem to differ, the text the table points to rules, and
-the difference is a defect to report.
-
-| Rule | In force as | Where | Status |
-| --- | --- | --- | --- |
-| AR1 | `RunInputs.resolve_request` in preprocessing is the only interpreter of a description for a run; it reads no pixel, labels nothing, writes nothing. | [AR1](#decisions-owner-10-november-2026-all-accepted) | in force |
-| AR2 | Direct routes and the MorphoFeature route are both kept; no brick depends on MorphoFeature. | [AR2](#decisions-owner-10-november-2026-all-accepted); [ADR 0007](0007-run-folder-entry.md) (the entry is not a third route); [ADR 0014](0014-single-route.md#alternatives-rejected) | in force |
-| AR3 | A selection is one plane or one Z-volume; a `volume` request needs `volume_support`; a `plane` request on a volume is served only for explicit `z_indices`, never by expanding Z; `A_Z_INDEX_NOT_IN_IMAGE` for an index an image lacks. MorphoFeature stays 2-D. | [AR3](#decisions-owner-10-november-2026-all-accepted), [contract version 5](#resolver-contract-version-5-volumes-adr-0010); [ADR 0010 plane requests](0010-experiment-v1-volumes.md#plane-requests-on-a-volume-vz11), [interactions](0010-experiment-v1-volumes.md#interactions) | amended by ADR 0010 (contract version 5; not implemented) |
-| AR4 | Cross-route conformance on the shared 2-D capabilities, as defined in conformance §4. | [AR4](#decisions-owner-10-november-2026-all-accepted) | in force |
-| AR5 | A `binary` mask as objects needs the recorded `binary_mask_policy`; preprocessing's `RunInputs.read_objects` applies it, 8-connected, and the resolver records the conversion. | [AR5](#decisions-owner-10-november-2026-all-accepted), [contract version 3](#resolver-contract-version-3-the-conversion-record-adr-0005); [ADR 0005](0005-binary-masks.md#decisions) (BM1, BM2, BM6) | amended by ADR 0005 |
-| AR6-AR7 | Inferential outputs name the biological unit (`repeat_group`); the resolver classifies, MorphoFeature decides provider capability and records scope and device. | [AR6, AR7](#decisions-owner-10-november-2026-all-accepted) | in force |
-| AR8 | The resolver contract carries a version number (`RESOLVER_VERSION`) and its own conformance suite. | [AR8](#decisions-owner-10-november-2026-all-accepted) | in force (versions in the rows below) |
-| AR9 | The device (`cpu` or `cuda`) is explicit and recorded; `cuda` without a GPU is refused. | [AR9](#decisions-owner-10-november-2026-all-accepted) | in force |
-| AR10 | No backward compatibility before the first pipeline release; every run needs a published description (`A_DESCRIPTION_REQUIRED`); old versions are refused, never converted; but readers for old data stay, and old setting names and aliases are removed before 1.0; plane histogram schema 5 is the exception. | [AR10](#decisions-owner-10-november-2026-all-accepted) (its amendment); [ADR 0008](0008-plane-histograms-v6.md) PQ7; [ADR 0011](0011-brick-settings.md) | amended by owner decision 4 of 1 December 2026 (#66) |
-| AR11 | Rulings (1)-(8) stand; (7): older run-manifest versions (versions 5 and later; versions 1–4, already refused when decision 10 was made, stay refused with `RUN_FOLDER_VERSION`: owner, 13 December 2026, [#125](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/125)) stay readable, but runs with version 5 histogram tables need them recomputed. ADR 0010's versioning section and ADR 0009 follow it (aligned 6 December 2026). | [AR11](#decisions-owner-10-november-2026-all-accepted) (its amendment); [ADR 0010 versioning](0010-experiment-v1-volumes.md#versioning-and-compatibility) | amended by owner decision 10 of 1 December 2026 (#66); bounded 13 December 2026 (#125) |
-| AR12 | `Request.fov_subset` is explicit and recorded as `fov_scope`; `scope_digest` (with `z_indices` from version 5) is part of every output and cache identity, the fit cache key included; contract-3 run records stay readable but are not reused. | [AR12](#decisions-owner-10-november-2026-all-accepted), [contract version 4](#resolver-contract-version-4-the-recorded-fov-subset-17-november-2026), [contract version 5](#resolver-contract-version-5-volumes-adr-0010); [ADR 0010 VZ37](0010-experiment-v1-volumes.md#owner-answers-of-2-december-2026-on-the-draft-implementation-vz30-vz35-recorded-accepted) | amended by owner decisions 1 and 13 of 1 December 2026 (#66) and by ADR 0010 (ships in version 5); not implemented |
-| Contract version 1 | Base request, output and rules; "a mask ID twice" replaced by version 3's rule; a channel ID twice stays malformed. | [version 1](#the-resolver-contract-version-1-normative-for-the-consumers) | amended by versions 2 and 3 |
-| Contract version 2 | `parent_labels_support`; `parent_labels_as_area` in `region`; `A_MASK_NOT_INSTANCES` as objects. | [version 2](#resolver-contract-version-2-parent-label-masks-11-november-2026) | in force |
-| Contract version 3 | `mask_conversions` record, conversion on Z > 1 refused, one entry per mask use; consumers accept exactly `{3}`, refusing any other version with `RESOLVER_VERSION_UNSUPPORTED`. The version implemented today. | [version 3](#resolver-contract-version-3-the-conversion-record-adr-0005); [ADR 0005 BM10](0005-binary-masks.md#resolver-version-check-bm10) | in force |
-| Contract version 4 | Its rules (the FOV subset) ship in version 5; the v0.10.0 wave shipped version 3. | [version 4](#resolver-contract-version-4-the-recorded-fov-subset-17-november-2026); [ADR 0010 VZ37](0010-experiment-v1-volumes.md#owner-answers-of-2-december-2026-on-the-draft-implementation-vz30-vz35-recorded-accepted) | never released (VZ37 supersedes owner decision 2 of 1 December 2026) |
-| Contract version 5 | AR12's FOV subset plus `z_indices`, rule (b) of `A_VOLUME_NOT_SUPPORTED`, `A_Z_INDEX_NOT_IN_IMAGE`; `scope_digest` covers `z_indices`; consumers move from `{3}` to exactly `{5}` in one wave. | [version 5](#resolver-contract-version-5-volumes-adr-0010); [ADR 0010 versioning](0010-experiment-v1-volumes.md#versioning-and-compatibility), [VZ37](0010-experiment-v1-volumes.md#owner-answers-of-2-december-2026-on-the-draft-implementation-vz30-vz35-recorded-accepted) | not implemented (accepted 3 December 2026; preprocessing#617 is a draft, not merged) |
-| Consequences | Stand, except the 3-D bullet: ADR 0010 adds the `z_indices` field and the `A_Z_INDEX_NOT_IN_IMAGE` code. | [consequences](#consequences); [ADR 0010](0010-experiment-v1-volumes.md) | superseded in part by ADR 0010 (the 3-D bullet) |
-| Owner answers 1-3 | Resolver-contract codes live in this ADR, not experiment-v1 §8; mask roles `objects` and `region`; `device` in the request, spelling checked by the resolver. | [owner answers](#owner-answers-10-november-2026) | in force |
+Since 21 December 2026 the rules in force are in the [decision register](../register/README.md)
+(DOC-030). The table that stood here was removed on 22 December 2026 (owner decision); this ADR keeps the decisions and
+their reasons.
 
 ## Context
 
@@ -109,7 +95,7 @@ an adversarial self-audit; the owner decided on 10 November 2026 as recorded bel
 | AR6 | **One statistics rule.** Inferential outputs name the **biological unit** (the canonical repeat, `repeat_group`); FOV-level and position-level scores are labelled **exploratory**. Fixes fiberfeatures #195: its default scoring unit changes (with a release note; the Optuna results of existing studies change) | Keeping `sample_id` (position stem) as the default unit (merges technical repeats that share a stem, scores N = FOVs); relying on MorphoFeature's route to avoid the statistics (the direct route keeps them) | conformance §4 "Statistics rule"; roadmap §6 | the two-wells-of-one-repeat fixture of the evidence report (§3.5) |
 | AR7 | **Ownership split.** The resolver **classifies** (what exists: present / absent per image, full / partial / unavailable per repeat). MorphoFeature **decides** provider capability (`rgb_support`, devices, the provider API) and **records** the scope and the device in the run manifest. The bricks own their kernels and their direct-run tables | The resolver deciding capability (it would import provider manifests); MorphoFeature re-classifying scope (a second copy of the rules) | roadmap §6 | conformance §4 "Resolver", "Scope record" |
 | AR8 | **Versioned resolver contract.** The resolver has a small contract with a **version number** (`RESOLVER_VERSION`, 1 at first) and its own conformance suite driven by the Spec fixtures through `RunInputs`. Preprocessing **v0.5.1** = `Fov.image_type`, the partial-mask test helper, the lab-tool links input (`--lab-links` JSON, as decided) and the resolver, plus the AR10 removals (the first change of v0.5.1), **only** | Shipping the resolver in v0.5.0 (the release candidate is under review; preprocessing is the release bottleneck); an unversioned method (a consumer could not state which rules it was tested against) | conformance §4 "Resolver" | the resolver suite (`test_spec_resolve_request.py` in preprocessing) |
-| AR9 | **Explicit device, recorded.** The user, or the notebook's default, chooses `cpu` or `cuda`; `cuda` without a GPU is **refused**, never switched silently; the device is recorded in the provenance on both routes (the resolver carries it in the request it records; the consumer refuses). fiberfeatures replaces its automatic CUDA selection in an early PR | An implicit device per route (fiberfeatures direct auto-selects CUDA, the provider defaults to CPU: no conformance test can cover a GPU machine, and "no implicit CPU/GPU fallback" is a MorphoFeature rule) | conformance §4 "Device" | the cross-route test fixes the device, or states a tolerance for a CPU-vs-GPU comparison |
+| AR9 | **Explicit device, recorded.** The user, or the notebook's default, chooses `cpu` or `cuda`; `cuda` without a GPU is **refused**, never switched silently (*amended 15 December 2026: a `cuda` that comes from a declared default, not from the user, [below](#a-default-device-cuda-owner-decision-of-15-december-2026)*); the device is recorded in the provenance on both routes (the resolver carries it in the request it records; the consumer refuses). fiberfeatures replaces its automatic CUDA selection in an early PR | An implicit device per route (fiberfeatures direct auto-selects CUDA, the provider defaults to CPU: no conformance test can cover a GPU machine, and "no implicit CPU/GPU fallback" is a MorphoFeature rule) | conformance §4 "Device" | the cross-route test fixes the device, or states a tolerance for a CPU-vs-GPU comparison |
 | AR10 | **No backward compatibility before the first pipeline release: obsolete compatibility code is removed wherever that simplifies, and old versions are refused, not converted** (owner policy, 10 November 2026, broadened the same day: nobody uses the current code and the first pipeline is still being built, so go clean). The first concrete item: a published experiment description (`morphobricks.toml`) is **required** for every run, on every route. **Dropped, closed list of the concrete items:** (1) undescribed runs; (2) the legacy `experiment_design.csv` route as an input to grouping (the derived CSV stays an output, written by preprocessing); (3) IDs derived from folder or file names (`position_id` excepted: it stays the image file stem, AR11 (2)); (4) MorphoFeature's BY_NAME grouping and its interim 0/1 mask labelling (#180); (5) CellPatcher's empty-ID path for undescribed runs (D47 stays only as the `instances` rule: an `instances` mask holding 0 and 1 is one object); (6) the v0.4.0 parity framing: the legacy-parity gate rows and the tests that only compare with v0.4.0 (parity tests that check science stay as science goldens, AR11 (8)); (7) version migrations: an old version is refused, never converted; (8) MorphoFeature's `WAVE_1` strict expected-failure markers; (9) *(amendment of 10 November 2026, owner decision)* the one-way migration of a legacy `experiment_design.csv` found in an output folder into a draft description (experiment-v1 §7; it supersedes ADR 0001 AQ12 and FR2): a description is made only from discovery and the user's answers, and the derived `experiment_design.csv` stays an output that nothing reads back. **General rule beyond the list:** before the first pipeline release there is no backward compatibility: any code kept only for compatibility (old manifest/draft/histogram version readers and migrations, deprecated aliases or parameters, shims, fallback readers, legacy notebook paths, old CLI flags) is removed wherever that simplifies the code. Each removal is its own reviewed PR that keeps the science tests (one obsolete-code sweep PR per repository after the v0.5.0 tag, driven by an inventory; what a sweep removes is decided from its inventory, not by this ADR). **Unchanged:** no guessing, no silent fallback, explicit refusals. **Every consumer refuses a run without a published description** (`A_DESCRIPTION_REQUIRED`, a resolver-contract code like `A_VOLUME_NOT_SUPPORTED`, confirmed by the owner in AR11), naming the fix: run the notebook or `describe`. **Timing:** the removal starts right **after** the owner tags preprocessing v0.5.0, as the first change of v0.5.1 together with the resolver; v0.5.0 ships as reviewed. *Amended 1 December 2026 (owner decision 4, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858); [ADR 0011](0011-brick-settings.md)): readers for old data stay, so existing runs remain readable; old setting names and aliases are removed before 1.0. Existing readers for old data are kept; their removal (item (7), the general rule's old version readers) is superseded. Plane histogram schema 5 is the explicit exception ([ADR 0008](0008-plane-histograms-v6.md) PQ7, owner decision 6)* | Keeping the undescribed path or other compatibility code beside the resolver (two interpretations of a run, a parity burden on code nobody uses); converting old versions (a migration guesses what the old data meant) | roadmap §5 Stage 2, Gate G2, §6; conformance §4 | none removed: no fixture exists only for an undescribed run (`v13`, `v33`, `v34` are described); for (9) no fixture or golden is removed (`v13` and its golden test the derived output) and P30 is amended to the derived output only |
 | AR11 | **Owner rulings of 10 November 2026 on the AR10 removal (normative, closed list).** (1) **`A_DESCRIPTION_REQUIRED` is the confirmed code** for a run without a published description: a resolver-contract code defined by this ADR (like `A_VOLUME_NOT_SUPPORTED`), not an experiment-v1 §8 code. (2) **`position_id` stays the image file stem**; no Spec change (the FOV key of experiment-v1 §3.4 already combines it with the condition, biological-repeat and technical-repeat labels). (3) **CellPatcher and MorphoFeature read `repeat_group` from the published description through the resolver**, not from the derived `experiment_design.csv`; the derived CSV stays an output only and neither of them reads it back (AR10 (2)). (4) **MorphoFeature's automatic 0/1 connected-component labelling is removed** (not switched off). Only the explicit P27 `binary_mask_policy` labels a `binary` mask, applied by the one shared labeller (AR5; MorphoFeature #200). (5) **Provider API v2 is removed.** MorphoFeature supports provider API v3 only and the providers' `patches`, `calibration` and `context` arguments are required. (6) **The old `repeat` column alias is removed everywhere**, MorphoCoverage included (in its own reviewed PR). (7) **After the preprocessing clean-up (PP-C), preprocessing reads only the current run-manifest version**; an older one is refused. *Amended 1 December 2026 (owner decision 10, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)): owner decision 4 applies to run manifests too, so older run-manifest versions (5 and later, bounded 13 December 2026, [#125](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/125)) stay readable ([ADR 0007](0007-run-folder-entry.md) `RUN_FOLDER_VERSION` amended); runs with version 5 histogram tables still need their histograms recomputed (owner decision 6, [ADR 0008](0008-plane-histograms-v6.md) PQ7).* (8) **Parity tests are kept as science goldens without the version framing**; tests of only an old version or of a removed feature are deleted. **Not in this list:** the owner's other answers of the same day rule on single repositories' sweeps (for example `.template_sync`, CellPatcher's config version, MorphoRelate's D83 guard, normalization's old-version messages); they are not Spec rules and this ADR does not record them | Leaving the code name open (a consumer could not test for it); a position identified by its stem alone (merges technical repeats that share a stem, fiberfeatures #195); consumers reading the derived CSV back (a second source of `repeat_group` beside the description); keeping the 0/1 labelling "off" (code and tests nobody can use, a second labeller); keeping provider API v2 or the `repeat` alias beside the current form (two shapes to test, no current caller); readers of older manifest versions (a migration guesses what the old data meant) *superseded by owner decision 10 of 1 December 2026*; keeping the v0.4.0 framing on parity tests, or deleting their science checks with it | roadmap §5 Stage 2, S2.1, §6; conformance §4 "Description required", "Mask rule"; experiment-v1 unchanged | none new: the rulings are tested by the consumers' own suites (a run without `morphobricks.toml`; no provider API v2 path; no `repeat` alias; an older manifest refused); `v08` and the two-blob mask cover (4) |
 | AR12 | **The chosen FOV subset is an explicit, recorded request field** (owner decision of 17 November 2026, G4 scenario A04, MorphoFeature G4 suite question Q3). The resolver `Request` gains `fov_subset`: None (every image of the run, as before, **recorded** as `"all"`) or a non-empty tuple of FOV keys (`condition`, `biological_repeat`, `technical_repeat`, `position_id`, experiment-v1 §3.4), never positions, paths or a rule. Every classification runs over the chosen images only, so a subset that leaves out exactly the images lacking a requested channel makes the scope complete (experiment-v1 §8 "selects and records an eligible subset"); the resolver never builds or proposes that subset. A key the run does not have is `A_FOV_NOT_IN_RUN` (a resolver-contract code), before anything is read; an empty, repeated or ill-shaped subset is a malformed request (`ValueError`). The resolver returns the `fov_scope` record (included and excluded keys, per-repeat counts, `scope_digest`); every consumer copies it as is into its run record, and `scope_digest` is part of every output and cache identity. Resolver contract **version 4** ([below](#resolver-contract-version-4-the-recorded-fov-subset-17-november-2026)). *Confirmed 1 December 2026 (owner decision 1, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858)): `scope_digest` is part of the fit cache key; [ADR 0012](0012-run-level-fits-and-patch-sets.md)'s "memo key ... unchanged" is amended, and existing cache entries become misses.* *Amended 1 December 2026 (owner decision 13, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7302883526); [ADR 0005](0005-binary-masks.md) BM10): run records written under resolver contract 3 stay readable but are not reused; any new computation or cache reuse needs a contract-4 request, so nothing is reused across contract versions* | Inferring the subset from channel presence (a flag such as "only images with the channel": the resolver would choose the images, and a later run with one more image would silently differ); naming FOVs by index or path (indices move when the run grows; a path is not the identity of §3.4); leaving an absent subset unrecorded (a reviewer cannot tell "all" from "not recorded"); the same contract version (a consumer pinned to `{3}` would accept a resolver whose scope record it does not write) | experiment-v1 §8 (`A_SCOPE_INCOMPLETE`); roadmap §4.3, S2.0; conformance §4 "FOV subset" | `v05`, `v17` (conformance §4 "FOV subset"); golden record and message in `tools/test_fov_scope_spec.py` |
@@ -362,7 +348,7 @@ resolved request:
 identities (different digests): the first follows the run when images are added, the second does not.
 
 **Versions.** `RESOLVER_VERSION = 4`; every consumer's `SUPPORTED_RESOLVER_VERSIONS` becomes
-`frozenset({4})` in the same wave, checked as ADR 0005 BM10 states (never `>= 4`); a resolver of
+`frozenset({4})` in the same wave, checked as ADR 0005 BM10 states (never `>= 4`); a resolver of *(exact set superseded on 21 Dec 2026, owner answer R1; version 4 was never released)*
 version 3 is `RESOLVER_VERSION_UNSUPPORTED`. **Why a version for an optional field.** AR8 numbers
 the contract so that a consumer states which rules it was tested against, and version 2 already
 counted an optional input with a default (`parent_labels_support`). Here more than the input
@@ -461,7 +447,86 @@ it unchanged, so `z_indices` is part of every output and cache identity.
 
 **Versions.** `RESOLVER_VERSION = 5`; every consumer's `SUPPORTED_RESOLVER_VERSIONS` becomes
 `frozenset({5})` in the same wave, checked as ADR 0005 BM10 states; a resolver of version 4 is
-`RESOLVER_VERSION_UNSUPPORTED`.
+`RESOLVER_VERSION_UNSUPPORTED`. *Amended 21 Dec 2026, owner answer R1: the exact set `{5}` is superseded by "at or above
+the consumer's minimum within the same major" ([ADR 0005 BM10](0005-binary-masks.md#resolver-version-check-bm10)).*
+
+### Provider manifests: a `device` parameter that contradicts `devices` (owner decision of 15 December 2026)
+
+Owner decision in chat, 15 December 2026, on
+[MorphoFeature #351](https://github.com/CellMigrationLab/MorphoFeature/issues/351), question 1; implemented in
+MorphoFeature on 15 December 2026
+([#359](https://github.com/CellMigrationLab/MorphoFeature/pull/359), not yet in a release). A provider manifest lists the devices it computes on in `devices`, and may declare a request parameter named
+`device` in `parameters`. When the two contradict each other, the provider is **refused when it is discovered**, never
+read as one or the other.
+
+| Declaration of `parameters.device` | Verdict |
+|---|---|
+| a `default` that is not in `devices` (`devices: ["cpu"]` with `default: "cuda"`; a selector such as `"auto"`) | refused |
+| an `enum` with at least one value that is not in `devices` (`"auto"` included), even when the `default` is in `devices` | refused |
+| every `enum` value and the `default`, where given, in `devices` (an `enum` may leave out a device of `devices`) | accepted |
+| more than one device in `devices`, and no `device` parameter or one without `default` (with an `enum` or `required` too) | refused (question 2, below) |
+| one device in `devices`, and no `device` parameter or one without `default` | accepted |
+
+- **The error is a manifest error**, the one a `rgb_support` that is not a boolean gives
+  ([experiment-v1 §4.4b](../experiment-v1.md), conformance P24 (d)); in MorphoFeature, a `ProviderError`. The Spec has no
+  code for manifest errors and this rule adds none. The message names `device`, the values that are not in `devices`,
+  and `devices`.
+- **Effect:** as for any manifest error. The provider is listed as refused with that message and cannot be used; it is
+  not imported, and the other providers are unaffected.
+- **A default is required with more than one device** (#351, question 2; owner decision in chat, 15 December 2026;
+  MorphoFeature [#361](https://github.com/CellMigrationLab/MorphoFeature/pull/361)): the device of a request that names
+  none is the declared default, and is never guessed. The message names `devices`, `device` and `default`.
+
+### A default device `cuda` (owner decision of 15 December 2026)
+
+Owner decision in chat, 15 December 2026: fiberfeatures' default device is the GPU, and on a computer without one the
+CPU is used "and say so". It amends AR9 for a device **nobody named**; a device the user names keeps AR9 unchanged.
+
+| The device | A usable GPU | Device used |
+|---|---|---|
+| named `cpu` | either | `cpu` |
+| named `cuda` | yes | `cuda` |
+| named `cuda` | no | **refused**, as before: never switched |
+| not named, declared default `cuda` | yes | `cuda` |
+| not named, declared default `cuda` | no | `cpu`, with a warning before the run starts |
+| not named, declared default `cpu` | either | `cpu` |
+
+- **Named** means chosen by the user on any route: Python, a flag, a settings file or the notebook card. A device taken
+  from an earlier output's record counts as named. A default that a tool only shows is not named: the notebook card
+  offers `default (cuda, or cpu without a usable GPU)` and gives no device while the user leaves it there, and a settings
+  file written with the defaults holds the device as a comment, never as a value. A device that stands in a settings
+  file is named, whoever wrote it. In a brick whose declared default is `cuda`, a public function whose `device` is left
+  out (`None`) names none: the function the user called settles it, warns when the default is replaced, states the
+  device used in what it returns or writes, and gives that device by name to everything it calls. Its signature never
+  has a device name as its default, since it could not be told from a named one. A provider's `run_fov` is not such a
+  function: its caller is MorphoFeature, which settles (below).
+- **Usable** means that the brick's own compute library can run on the GPU (for a torch brick,
+  `torch.cuda.is_available()`), not that a GPU is installed.
+- **A route that cannot compute on the GPU** (MorphoFeature's window units, until its CUDA lane exists) counts as having
+  no usable GPU: a device nobody named is `cpu` there, with the warning and the record giving that reason; a named
+  `cuda` is refused.
+- **Settled once for each provider and route of a run, before anything else reads it.** The device is fixed when
+  the run is planned, before any cache key, run identity or fit is made, and does not change during the run. A GPU that fails or runs out of memory later is an
+  error, never a move to the CPU.
+- **What is keyed and recorded is the device used**, never the default as declared. When the default was replaced, the
+  record also holds the declared default and the reason. Outputs of the two devices therefore never share a cache entry
+  or an identity, and a run repeated on a computer without a GPU does not reuse or overwrite the GPU output.
+  In an entry's record the setting has the device used as its value and the source `spec_default`;
+  `execution.device_default` holds `{"declared": "cuda", "reason": "..."}` when the default was replaced. These two facts
+  are not identity.
+- **Through MorphoFeature**, the same rule applies to a request that names no device. A provider with both devices
+  and the declared default `cuda` declares in its manifest a function that says whether its library can use the GPU
+  (`"device_check": {"function": "<module>:<function>", "version": 1}`, returning `{"cuda": true}` or
+  `{"cuda": false, "reason": "..."}`); without it the provider is refused at discovery. A provider that lists
+  only `cuda` has nothing to be replaced with: without a usable GPU its request is refused. MorphoFeature calls it once per
+  run, in the planning process, only when a request names no device, then settles the device before it keys the request
+  and gives it to the provider by name. A provider never replaces a device it was given; one that receives no device uses
+  its declared default and refuses without a usable GPU: only the caller can key and record a replacement.
+- **Order of the releases.** preprocessing's shared entry (its list of defaults, the card, the settings template) and
+  MorphoFeature (`device_check`) come before, or together with, the fiberfeatures release that declares the default.
+- **Who uses it.** Only fiberfeatures has the default `cuda`. Another brick takes it by its own owner decision.
+- **The two devices are compared** on real images before a release and whenever device code changes, not at every change
+  (same owner decision).
 
 ### Consequences
 
