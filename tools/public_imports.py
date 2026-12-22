@@ -27,8 +27,8 @@ use. Not followed: a name assigned from another (``y = x``), names a star import
 a call's result or an instance (``K()._x``), a name imported in one notebook cell and used in
 another, and any name built at run time.
 
-Not a gate yet: no brick runs it, and wiring it into a brick's checks is an owner decision
-(``docs/gr/GR1-SURVEY-2026-12-21.md``). Usage::
+The private names are gate G15 (ADR 0018), which each brick runs on itself (``tools/gates/cross_brick.py``, the
+same reading of uses); this tool is the view across the bricks. Usage::
 
     python tools/public_imports.py BRICK_DIR BRICK_DIR [...] [--format text|markdown|json]
 
@@ -54,11 +54,14 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-import tomllib
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+
+sys.path.append(str(Path(__file__).resolve().parent / "gates"))  # the reading of uses is gate G15's: one implementation
+
+from cross_brick import entry_point_groups, is_private, uses_in_tree  # noqa: E402
 
 SKIP_DIRS = frozenset(
     {".git", ".hg", ".tox", ".nox", ".venv", "venv", "env", "build", "dist", "node_modules",
@@ -74,11 +77,6 @@ NOT_PACKAGES = frozenset({"tests", "test", "tools", "docs", "notebooks", "script
 
 class UsageError(Exception):
     """The input cannot be checked (exit 2)."""
-
-
-def is_private(part: str) -> bool:
-    """``_x`` and ``__x`` are private; a dunder (``__x__``) is not."""
-    return part.startswith("_") and not (part.startswith("__") and part.endswith("__") and len(part) > 4)
 
 
 # ---------------------------------------------------------------- the home brick's modules
@@ -372,129 +370,6 @@ class _Resolver:
                 and name.split(".")[0] in info.exports)
 
 
-def _parents(tree: ast.AST) -> dict[ast.AST, ast.AST]:
-    parent: dict[ast.AST, ast.AST] = {}
-    for node in ast.walk(tree):
-        for child in ast.iter_child_nodes(node):
-            parent[child] = node
-    return parent
-
-
-def _attribute(node: ast.AST) -> tuple[ast.AST, str] | None:
-    """The object and name of ``x.name`` or ``getattr(x, "name")``; None for anything else."""
-    if isinstance(node, ast.Attribute):
-        return node.value, node.attr
-    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "getattr"
-            and len(node.args) > 1 and isinstance(node.args[1], ast.Constant)
-            and isinstance(node.args[1].value, str)):
-        return node.args[0], node.args[1].value
-    return None
-
-
-def _chain(node: ast.AST) -> tuple[str, list[str]] | None:
-    attrs: list[str] = []
-    cur = node
-    while (step := _attribute(cur)) is not None:
-        cur, attr = step
-        attrs.append(attr)
-    if isinstance(cur, ast.Name):
-        return cur.id, attrs[::-1]
-    return None
-
-
-def _is_parameter(name: str, node: ast.AST, parent: dict[ast.AST, ast.AST]) -> bool:
-    """``name`` at ``node`` is a parameter of an enclosing function, not the imported name."""
-    child, scope = node, parent.get(node)
-    while scope is not None:
-        if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
-            body = scope.body if isinstance(scope.body, list) else [scope.body]
-            a = scope.args
-            names = {arg.arg for arg in (*a.posonlyargs, *a.args, *a.kwonlyargs, a.vararg, a.kwarg)
-                     if arg is not None}
-            if name in names and child in body:  # a default or a decorator is outside the scope
-                return True
-        child, scope = scope, parent.get(scope)
-    return False
-
-
-def _import_calls(tree: ast.AST) -> set[str]:
-    """The names that call ``importlib.import_module`` in this file."""
-    out = {"__import__", "import_module"}
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module == "importlib":
-            out |= {a.asname for a in node.names if a.name == "import_module" and a.asname}
-    own = {node.name for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.ClassDef))}
-    return out - own
-
-
-def uses_in_tree(tree: ast.AST, resolver: _Resolver, importer: Brick, file: str,
-                 line_of=str) -> list[Use]:
-    """Every cross-brick use in one parsed file (or notebook cell)."""
-    out: list[Use] = []
-    modules: dict[str, str] = {}  # local name -> another brick's module
-    objects: dict[str, str] = {}  # local name -> another brick's ``module.name``
-    import_calls = _import_calls(tree)
-
-    def add(use: Use | None) -> None:
-        if use is not None:
-            out.append(use)
-
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                if resolver.home(alias.name) in (None, importer):
-                    continue
-                add(resolver.use(importer, file, line_of(node.lineno), alias.name, "import"))
-                if alias.asname:
-                    modules[alias.asname] = alias.name
-                else:
-                    top = alias.name.split(".")[0]
-                    modules[top] = top
-        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            home = resolver.home(node.module)
-            if home in (None, importer):
-                continue
-            for alias in node.names:
-                add(resolver.use(importer, file, line_of(node.lineno), f"{node.module}.{alias.name}"
-                                 if alias.name != "*" else node.module, "from",
-                                 ("*",) if alias.name == "*" else ()))
-                if alias.name == "*":
-                    continue
-                local = alias.asname or alias.name
-                dotted = f"{node.module}.{alias.name}"
-                if home.is_module(dotted):
-                    modules[local] = dotted
-                else:
-                    objects[local] = dotted
-        elif isinstance(node, ast.Call):
-            func = node.func
-            called = (func.attr == "import_module" if isinstance(func, ast.Attribute) else
-                      isinstance(func, ast.Name) and func.id in import_calls)
-            if (called and node.args
-                    and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str)):
-                add(resolver.use(importer, file, line_of(node.lineno), node.args[0].value,
-                                 "import_module"))
-
-    if modules or objects:
-        parent = _parents(tree)
-        for node in ast.walk(tree):
-            outer = _attribute(parent[node]) if node in parent else None
-            if _attribute(node) is None or (outer is not None and outer[0] is node):
-                continue  # not a chain, or read as part of the longer one
-            chain = _chain(node)
-            if chain is None or _is_parameter(chain[0], node, parent):
-                continue
-            base, attrs = chain
-            if base in modules:
-                add(resolver.use(importer, file, line_of(node.lineno), modules[base], "attribute",
-                                 tuple(attrs)))
-            elif base in objects and any(map(is_private, attrs)):
-                module, _, name = objects[base].rpartition(".")
-                add(resolver.use(importer, file, line_of(node.lineno), module, "member",
-                                 (name, *attrs)))
-    return out
-
-
 # ---------------------------------------------------------------- reading a brick
 
 
@@ -550,22 +425,6 @@ def scan_brick(brick: Brick, resolver: _Resolver, folders: Iterable[Path] | None
                                  line_of=lambda ln, n=n: f"cell {n}, line {ln}")
     uses += entry_point_uses(brick, resolver)
     return uses, errors, notes
-
-
-def entry_point_groups(text: str) -> dict[str, dict[str, str]]:
-    """Group -> name -> target, as a ``pyproject.toml`` declares them (scripts are the group
-    ``console_scripts``). What is malformed is left out."""
-    try:
-        project = tomllib.loads(text).get("project", {})
-    except tomllib.TOMLDecodeError:
-        return {}
-    if not isinstance(project, dict):
-        return {}
-    more = project.get("entry-points")
-    groups = {"console_scripts": project.get("scripts"), "gui_scripts": project.get("gui-scripts"),
-              **(more if isinstance(more, dict) else {})}
-    return {group: {name: target for name, target in found.items() if isinstance(target, str)}
-            for group, found in groups.items() if isinstance(found, dict)}
 
 
 def entry_point_uses(brick: Brick, resolver: _Resolver) -> list[Use]:
