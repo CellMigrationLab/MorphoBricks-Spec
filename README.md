@@ -319,6 +319,9 @@ writer or a brick that consumes the description.
   t-test on the biological-repeat means with n = the repeats on each side, the exploratory screen still run and
   labelled exploratory; no change to `morphobricks.toml`.
 
+- [ADR 0018](docs/adr/0018-graph-checks.md) (**proposed**, 22 December 2026): which findings of the call graph become checks. One new
+  gate (a private import between bricks), two warnings and one report; nothing is built or blocks before the owner decides.
+
 ### Fixtures and goldens
 
 [`fixtures/`](fixtures/README.md) holds 43 valid files, 150 invalid ones (each with the exact
