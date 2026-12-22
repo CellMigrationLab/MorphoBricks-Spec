@@ -1208,7 +1208,7 @@ values:
 
 | Image | Embeddings per object | Columns |
 |---|---|---|
-| RGB | 1 | `R__G__B__Cells__dinov2_vits14_reg4_000` to `_383` (384 columns; the name is a default, [RGB-1](../register/OPEN-QUESTIONS.md)) |
+| RGB | 1 | `RGB__Cells__dinov2_vits14_reg4_000` to `_383` (384 columns; the name is a default, not an owner answer, changed on 22 December from `R__G__B__...`: [RGB-1](../register/OPEN-QUESTIONS.md)) |
 | Channels `DNA` and `Actin` | 2 | `DNA__Cells__dinov2_vits14_reg4_000` to `_383`, and `Actin__Cells__dinov2_vits14_reg4_000` to `_383` (768 columns) |
 
 **What must change:** MorphoEmbed only. On its `main` an RGB image gives three embeddings: `R`, `G` and `B` are each
