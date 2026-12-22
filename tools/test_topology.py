@@ -13,7 +13,7 @@ import sys
 import tempfile
 import textwrap
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -266,6 +266,138 @@ class Command(unittest.TestCase):
     def test_a_folder_without_a_package_is_refused(self):
         with self.assertRaises(SystemExit):
             cli.main(["imports", str(self.root)])
+
+
+BODY = """\
+def {name}(values, low):
+    kept = [v for v in values if v > low]
+    total = sum(kept)
+    return total / {number} if kept else None
+"""
+
+
+class Copies(unittest.TestCase):
+    """ADR 0018 check 4: functions written again in another brick, against each brick's own list."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.bricks = {}
+        for package in topology.LAYERS:  # every brick, each with a function of its own
+            self.bricks[package] = Path(write(self.root / package.upper(), {f"src/{package}/__init__.py": "",
+                                                                            f"src/{package}/m.py": "X = 1\n"}))
+
+    def put(self, package, name="mean_above", number=3, extra=""):
+        (self.bricks[package] / f"src/{package}/m.py").write_text(BODY.format(name=name, number=number) + extra,
+                                                                 encoding="utf-8")
+
+    def run_cli(self, *args, bricks=None, code=0):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            self.assertEqual(cli.main(["copies", *map(str, bricks or self.bricks.values()), *map(str, args)]), code)
+        return out.getvalue() + err.getvalue()
+
+    def data(self, *args, **more):
+        path = self.root / "out.json"
+        self.run_cli("--json", path, *args, **more)
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def entries(self, package):
+        return json.loads((self.bricks[package] / "tools/copies.json").read_text(encoding="utf-8"))["entries"]
+
+    def test_the_lowest_brick_owns_the_code_and_the_others_hold_copies(self):
+        self.put("morphobricks_normalization")
+        self.put("cellpatcher", "renamed")
+        found = self.data()
+        self.assertEqual(found["families"], 1)
+        self.assertEqual(found["counts"]["MORPHOBRICKS_NORMALIZATION"]["copies"], 0)
+        self.assertEqual(found["counts"]["CELLPATCHER"]["not listed"], 1)
+        self.assertEqual(found["not listed"], [["MORPHOBRICKS_NORMALIZATION/src/morphobricks_normalization/m.py:1 mean_above",
+                                                "CELLPATCHER/src/cellpatcher/m.py:1 renamed (copy)"]])
+
+    def test_two_equally_low_bricks_both_hold_it(self):
+        self.put("morphoobjects")
+        self.put("morphorelate")
+        counts = self.data()["counts"]
+        self.assertEqual((counts["MORPHOOBJECTS"]["copies"], counts["MORPHORELATE"]["copies"]), (1, 1))
+
+    def test_pairs_with_a_common_member_are_one_family(self):
+        longer = "\n\ndef other(a):\n    return a\n"
+        for package in ("morphobricks_normalization", "cellpatcher", "morphofeature"):
+            self.put(package, extra=longer)
+        self.assertEqual(self.data()["families"], 1)
+
+    def test_a_one_statement_helper_and_a_twin_inside_one_brick_are_left_out(self):
+        line = 'def f(a, b):\n    "Doc."\n    return [x + 1 for x in a if x not in b and x > 2 and x < 100 and x != 7]\n'
+        for package in ("cellpatcher", "morphofeature"):
+            (self.bricks[package] / f"src/{package}/m.py").write_text(line, encoding="utf-8")
+        self.put("morphoembed", extra="\n\n" + BODY.format(name="again", number=3))
+        self.assertEqual(self.data()["families"], 0)
+
+    def test_a_listed_copy_is_not_reported_and_a_new_one_is(self):
+        self.put("morphobricks_normalization")
+        self.put("morphofeature")
+        out = self.run_cli("--start-list", self.bricks["morphofeature"], "--reason", "to remove in GR6")
+        self.assertIn("list started with 1 entries", out)
+        self.assertEqual(self.entries("morphofeature"), {"src/morphofeature/m.py::mean_above": {
+            "with": ["MORPHOBRICKS_NORMALIZATION"], "reason": "to remove in GR6"}})
+        found = self.data()
+        self.assertEqual((found["not listed"], found["listed"]), ([], 1))
+        self.put("morphoembed")
+        found = self.data()
+        self.assertEqual(found["counts"]["MORPHOEMBED"]["not listed"], 1)
+        self.assertEqual(found["counts"]["MORPHOFEATURE"]["not listed"], 0)
+
+    def test_a_list_only_shrinks(self):
+        self.put("morphobricks_normalization")
+        self.put("morphofeature")
+        brick = self.bricks["morphofeature"]
+        self.run_cli("--start-list", brick, "--reason", "x")
+        self.put("morphofeature", extra="\n\n" + BODY.format(name="second", number=3))
+        self.assertIn("only shrinks", self.run_cli("--start-list", brick, "--reason", "x", code=2))
+        self.run_cli("--lower-list", brick)
+        self.assertEqual(list(self.entries("morphofeature")), ["src/morphofeature/m.py::mean_above"])  # none added
+        (brick / "src/morphofeature/m.py").write_text("X = 1\n", encoding="utf-8")
+        self.assertEqual(self.data()["to drop"], {"MORPHOFEATURE": ["src/morphofeature/m.py::mean_above"]})
+        self.assertIn("1 entries dropped", self.run_cli("--lower-list", brick))
+        self.assertEqual(self.entries("morphofeature"), {})
+
+    def test_a_public_brick_s_list_names_no_private_brick(self):
+        for package in ("morphocoverage", "cellpatcher", "morphofeature"):
+            self.put(package)
+        self.run_cli("--start-list", self.bricks["cellpatcher"], "--reason", "x")
+        self.run_cli("--start-list", self.bricks["morphofeature"], "--reason", "x")
+        self.assertEqual(next(iter(self.entries("cellpatcher").values()))["with"], ["MORPHOCOVERAGE", "a private brick"])
+        self.assertNotIn("MORPHOFEATURE", (self.bricks["cellpatcher"] / "tools/copies.json").read_text())
+        self.assertEqual(next(iter(self.entries("morphofeature").values()))["with"], ["CELLPATCHER", "MORPHOCOVERAGE"])
+
+    def test_counts_name_no_function(self):
+        self.put("cellpatcher")
+        self.put("morphofeature")
+        for text in (self.run_cli("--counts"), json.dumps(self.data("--counts"))):
+            self.assertNotIn("mean_above", text)
+        self.assertIn("mean_above", self.run_cli())
+
+    def test_without_every_brick_nothing_is_dropped_or_written(self):
+        self.put("morphobricks_normalization")
+        self.put("morphofeature")
+        brick = self.bricks["morphofeature"]
+        self.run_cli("--start-list", brick, "--reason", "x")
+        some = [self.bricks["cellpatcher"], brick]
+        self.assertIsNone(self.data(bricks=some)["counts"]["MORPHOFEATURE"]["to drop"])
+        self.assertIn("missing", self.run_cli("--lower-list", brick, bricks=some, code=2))
+        self.assertEqual(len(self.entries("morphofeature")), 1)
+
+    def test_unusable_input_exits_2(self):
+        self.run_cli(bricks=[self.bricks["cellpatcher"]], code=2)
+        self.run_cli("--start-list", self.bricks["cellpatcher"], code=2)  # no reason
+        path = self.bricks["cellpatcher"] / "tools/copies.json"
+        path.parent.mkdir(exist_ok=True)
+        for text in ("{", '{"schema": 1, "entries": {"a": {"reason": " "}}}', '{"schema": 2, "entries": {}}', "[]"):
+            path.write_text(text, encoding="utf-8")
+            with self.subTest(text):
+                self.assertIn("copies.json", self.run_cli(code=2))
 
 
 if __name__ == "__main__":
