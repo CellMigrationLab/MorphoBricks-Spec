@@ -18,6 +18,9 @@
   G6 compares a literal's type as well as its value (an `int` never restates a `float` constant) and no longer scans
   a widget's `step`; an `Owner-decision:` trailer admits only the items it names in backticks (G2); an `_at` record
   key is volatile only when it names an event of the run (G10). Bricks re-pin the tool (S9).
+  **Amendment S11 of 22 December 2026: accepted (owner decision of 22 December 2026, [ADR 0018](0018-graph-checks.md)):
+  [S11](#s11-one-more-gate-private-names-of-other-bricks).** One more gate, G15, in `tools/gates/cross_brick.py`; each
+  brick baselines what it holds at its next re-pin.
 - **Applies to:** every brick (CellPatcher, MorphoObjects, MorphoEmbed, MorphoRelate, fiberfeatures, MorphoCoverage,
   MorphoFeature, preprocessing, normalization).
 - **Complements:** [ADR 0002](0002-shared-request-resolver.md) AR2 and AR4 (two routes kept; cross-route conformance between
@@ -306,6 +309,18 @@ channel IDs (`list[string]`), required (`required: "always"`), never defaulted (
 identity (`affects_values: true`). (3) G14 recognises the shared comparison only: a brick's own comparison (CellPatcher's
 byte comparison of patches among them) moves to `equivalence` (S8). (4) ADR 0013 is accepted, so G12 checks that a shared
 key is declared in `[common]`.
+
+### S11. One more gate: private names of other bricks
+
+**Accepted (owner decision of 22 December 2026,** [ADR 0018](0018-graph-checks.md) **check 1).** Enforced like G1-G14.
+
+| Gate | Rule (accepted) | What it reads | What it refuses |
+|---|---|---|---|
+| **G15. No private name of another brick** | S8; ADR 0018, check 1 | Every Python file of the brick that git tracks (package, tests, tools; not `tools/gates/` or the register's `exclude`), its notebooks, and `pyproject.toml`'s entry points | An import, an attribute, a `getattr` or an `import_module` with a constant name, or an entry point for another brick, whose path has a part starting with one underscore. The brick that owns the name gives it a public one. A brick's own private names and those of other packages are not its concern |
+
+**What it cannot see.** `y = x` and then `y._name`; members of a call's result or of an object; a path inside a string
+(`monkeypatch.setattr("pkg._x", ...)`); a name built at run time. A public name that changes or goes is not its concern either
+(ADR 0018, check 2).
 
 ## Rule owners
 

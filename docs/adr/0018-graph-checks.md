@@ -1,7 +1,8 @@
 # ADR 0018: which findings of the call graph become checks (GR5)
 
 - **Status:** **Accepted** (owner decision of 22 December 2026), with the default answer to each of the [four questions](#owner-questions-answered-22-december-2026).
-  **Nothing blocks yet**: the two warnings are built first, report only; G15 comes in its own pull request, which the owner merges.
+  **Nothing blocks yet**: the two warnings are built first, report only; G15 is in `tools/gates/` ([ADR 0014 S11](0014-single-route.md#s11-one-more-gate-private-names-of-other-bricks))
+  and blocks in a brick from its next re-pin.
 - **Amends:** [ADR 0014](0014-single-route.md): one more gate, G15, and three reports that run from this repository. The note in ADR 0014 and the register rows
   come with G15; this pull request changes no other accepted text, gate, contract or register row.
 - **Base:** MorphoBricks-Spec `main` `d3fd002`. Measured on `main` of the nine bricks on 22 December 2026 (revisions [below](#how-it-was-measured)).
