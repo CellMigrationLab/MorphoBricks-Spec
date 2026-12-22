@@ -33,15 +33,22 @@ def scope_name(qualname: str) -> str:
 
 def code_of(facts: dict) -> dict[str, str]:
     """scope -> hash of its code. The module's body stands for the whole file: the graph keeps ``X = f()`` as the
-    scope ``X``, while a recorded call of ``f`` comes from the module."""
-    found = {s["qual"]: s["hash"] for s in facts["scopes"]}
+    scope ``X``, while a recorded call of ``f`` comes from the module. A name defined more than once (a property's
+    getter and setter) has the code of all its definitions, since a call does not say which one made it."""
+    every = defaultdict(list)
+    for s in facts["scopes"]:
+        every[s["qual"]].append(s["hash"])
+    found = {q: "+".join(h) for q, h in every.items()}
     whole = "|".join(sorted(f"{q} {h}" for q, h in found.items()))
     return found | {"<module>": hashlib.sha1(whole.encode()).hexdigest()[:16]}
 
 
-def pairs(folder: Path, root: Path) -> dict:
+def pairs(folder: Path, root: Path, before: dict[str, str] | None = None) -> dict:
     """``calls`` (caller -> callee -> ``direct``, or ``through`` when Python code from outside the bricks always stood
-    between them), ``code`` (caller -> hash), whether the brick itself was an installed copy, and what was lost."""
+    between them), ``code`` (caller -> hash), whether the brick itself was an installed copy, and what was lost.
+
+    ``before`` is the checkout (path -> blob id) before the tests ran: a file that was edited, written or deleted since
+    has no hash, because its calls may come from other code than the file holds now."""
     packages = {name: path.relative_to(root).as_posix() for name, path in find_packages(root).items()}
     installed, modules, lost = False, {}, set()
 
@@ -75,9 +82,20 @@ def pairs(folder: Path, root: Path) -> dict:
                 calls[src][dst] = "direct" if direct == "1" else "through"
     hashes: dict[str, dict[str, str]] = {}
     cache = FactCache()
+
+    def code_in(file: str, module: str) -> dict[str, str]:
+        try:
+            data = Path(file).read_bytes()
+        except OSError:
+            return {}  # a test wrote it and deleted it, or it never was a file (``compile(text, "cell.py", "exec")``)
+        blob = blob_id(data)
+        if before is not None and "/site-packages/" not in file and before.get(
+                Path(file).relative_to(root).as_posix()) != blob:
+            return {}
+        return code_of(cache.get(blob, module, False, lambda: data))
+
     for module, files in callers.items():
-        found = [code_of(cache.get(blob_id(data := Path(f).read_bytes()), module, False, lambda d=data: d))
-                 for f in files]
+        found = [code_in(f, module) for f in files]
         hashes[module] = {q: h for q, h in found[0].items() if all(other.get(q) == h for other in found)}
     kept = {src: dict(sorted(to.items())) for src, to in sorted(calls.items()) if to}
     return {"packages": sorted(packages), "installed": installed, "not_identified": len(lost), "calls": kept,
@@ -95,8 +113,13 @@ def read(path) -> dict:
                           ("calls", dict)):
             if not isinstance(data[key], kind):
                 raise ValueError(f"{key} is not a {kind.__name__}")
-        if not all(isinstance(to, dict) for to in data["calls"].values()):
-            raise ValueError("calls is not a table of tables")
+        if not all(isinstance(to, dict) and set(to.values()) <= {"direct", "through"} for to in data["calls"].values()):
+            raise ValueError("calls is not a table of tables of direct and through")
+        if not all(isinstance(x, str) for x in (*data["packages"], *data["code"].values(),
+                                                *data["pytest"]["arguments"])):
+            raise ValueError("packages, code or pytest's arguments hold something else than text")
+        if data["not_identified"] < 0 or not isinstance(data["pytest"]["exit"], int):
+            raise ValueError("not_identified or pytest's exit code is not possible")
         return data | {"file": Path(path).name}
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise SystemExit(f"{path}: not a record of calls ({exc.__class__.__name__}: {exc})") from exc
@@ -135,6 +158,7 @@ def place(records: list[dict], graph) -> tuple[dict[str, dict[str, str]], list[d
                     calls[src][dst] = how
         notes.append({"file": record["file"], "brick": brick or record["brick"], "revision": record["revision"],
                       "now": graph.heads.get(brick, ""), "uncommitted": record["uncommitted"],
-                      "installed": record["installed"], "exit": record["pytest"].get("exit"),
+                      "installed": record["installed"], "exit": record["pytest"]["exit"],
+                      "arguments": record["pytest"]["arguments"],
                       "calls": sum(count.values()), "used": count["used"], **{k: count[k] for k in LEFT_OUT}})
     return {src: to for src, to in calls.items() if to}, notes

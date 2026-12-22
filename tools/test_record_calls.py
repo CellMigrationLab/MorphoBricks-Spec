@@ -256,6 +256,38 @@ class Recorded(unittest.TestCase):
             self.assertIn("another copy", self.record("--out", out)[1])
         self.assertFalse(out.exists())
 
+    def test_a_test_may_delete_the_module_it_wrote(self):
+        out, extra = self.tmp / "gone.json", self.brick / "tests/test_gone.py"
+        extra.write_text(textwrap.dedent("""
+            import importlib.util
+            from pathlib import Path
+
+            def test_gone():
+                file = Path(__file__).with_name("written.py")
+                file.write_text("def back(f):\\n    return f()\\n")
+                spec = importlib.util.spec_from_file_location("written", file)
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+                file.unlink()
+                assert module.back(lambda: helper()) == 1
+                space = {"helper": helper}
+                text = "def cell():\\n    return helper()\\ncell()"
+                exec(compile(text, str(file.with_name("cell.py")), "exec"), space)
+
+            def helper():
+                return 1
+        """))
+        try:
+            status, err = self.record("--out", out, "--", "-q", "-p", "no:cacheprovider", "tests/test_gone.py",
+                                      "tests/test_shapes.py")
+        finally:
+            extra.unlink()
+        self.assertEqual(status, 1, err)  # test_shapes.py has a failing test
+        found = read(out)
+        self.assertEqual(found["calls"]["./tests/cell.py:cell"], {"./tests/test_gone.py:helper": "direct"})
+        self.assertEqual(found["code"]["./tests/cell.py:cell"], "")
+        self.assertTrue(found["code"][T + "test_all"])
+
     def test_an_interrupted_run_is_kept_and_marked(self):
         out = self.tmp / "partial.json"
         stop = self.brick / "conftest.py"
@@ -298,8 +330,8 @@ class Reading(unittest.TestCase):
             rel = key[2:] if key.startswith("./") else "src/" + "/".join(key.split(".")) + "/__init__.py"
             code[src] = code_of(file_facts((self.root / rel).read_text(), key)).get(qual, "")
         return {"schema": 2, "brick": "x", "packages": ["maker"], "revision": "", "uncommitted": False,
-                "installed": False, "not_identified": 0, "pytest": {"exit": 0}, "code": code, "calls": calls,
-                "file": "calls.json"} | more
+                "installed": False, "not_identified": 0, "pytest": {"exit": 0, "arguments": []}, "code": code,
+                "calls": calls, "file": "calls.json"} | more
 
     def graph(self, *records):
         return build([WorkTree(self.root)], dynamic=True, records=list(records))
@@ -420,6 +452,51 @@ class Reading(unittest.TestCase):
         self.assertTrue(installed["installed"])
         self.assertNotEqual(installed["code"], found["code"])  # its code, not the checkout's
         self.assertEqual(raw(("1", *call), ("1", there, *call[1:]))["code"], {"maker:f": ""})  # two versions: neither
+
+    def test_a_file_that_changed_or_went_while_the_tests_ran_has_no_code(self):
+        self.put("def f():\n    return 1\n")
+        self.put("def f():\n    return 1\n", "src/maker/same.py")
+        before = WorkTree(self.root).files()
+        self.put("def f():\n    return 2\n")
+        self.put("def f():\n    return 3\n", "src/maker/new.py")
+        (self.tmp / "raw").mkdir()
+        to = f"{self.root}/src/maker/same.py"
+        (self.tmp / "raw/1.tsv").write_text("".join(
+            f"C\t1\t{self.root}/{file}\tf\t{to}\tg\n" for file in ("src/maker/__init__.py", "src/maker/same.py",
+                                                                "src/maker/new.py", "src/maker/gone.py", "cell.py")))
+        found = pairs(self.tmp / "raw", self.root, before)
+        self.assertEqual(len(found["calls"]), 5)
+        self.assertEqual([src for src, code in found["code"].items() if code], ["maker.same:f"])
+
+    def test_a_name_defined_twice_has_the_code_of_both(self):
+        text = ("def helper():\n    return 1\n\nclass A:\n    @property\n    def x(self):\n        return helper()\n"
+                "    @x.setter\n    def x(self, v):\n        self.v = v\n")
+        self.put(text)
+        data = self.record({"maker:A.x": {"maker:helper": "direct"}})
+        self.assertEqual(self.graph(data).record_notes[0]["used"], 1)
+        for old, new in (("return helper()", "return 1"), ("self.v = v", "self.w = v")):
+            self.put(text.replace(old, new))
+            self.assertEqual(self.graph(data).record_notes[0]["caller changed since"], 1)
+
+    def test_a_damaged_record_is_refused(self):
+        self.put("def f():\n    return 1\n")
+        file, good = self.tmp / "calls.json", self.record({"maker:f": {"maker:g": "direct"}})
+        file.write_text(json.dumps(good))
+        self.assertEqual(read(file)["calls"], good["calls"])
+        for damage in ({"packages": [["maker"]]}, {"calls": {"maker:f": {"maker:g": 3}}},
+                       {"calls": {"maker:f": {"maker:g": "zzz"}}}, {"calls": {"maker:f": {"maker:g": []}}},
+                       {"not_identified": -5}, {"code": {"maker:f": 1}}, {"pytest": {}},
+                       {"pytest": {"exit": "0", "arguments": []}}, {"pytest": {"exit": 0, "arguments": [1]}}):
+            with self.subTest(damage):
+                file.write_text(json.dumps(good | damage))
+                with self.assertRaisesRegex(SystemExit, "not a record of calls"):
+                    read(file)
+
+    def test_the_report_gives_the_arguments_of_pytest(self):
+        self.put("def f():\n    return 1\n")
+        for given, shown in ((["-x", "-k", "fast"], "arguments: `-x -k fast`."), ([], "arguments: none.")):
+            notes = self.graph(self.record({}, pytest={"exit": 0, "arguments": given})).record_notes
+            self.assertIn(shown, "\n".join(records_section(notes)))
 
     def test_uncommitted_changes_are_marked(self):
         self.put("def f():\n    return 1\n")

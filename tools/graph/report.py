@@ -116,6 +116,7 @@ def records_section(notes: list[dict]) -> list[str]:
         at, now = n["revision"][:12] or "an unknown revision", n["now"][:12]
         lines.append(f"- `{n['file']}` ({n['brick']}, recorded at {at}): {n['used']} of {n['calls']} calls used. Left out: "
                      + (", ".join(f"{n[k]} {k}" for k in LEFT_OUT if n[k]) or "none") + ".")
+        lines.append("  - pytest's arguments: " + (f"`{' '.join(n['arguments'])}`" if n["arguments"] else "none") + ".")
         warn = [f"  - **The tree is at {now or 'an unknown revision'}, not at the record's revision.**"
                 ] if n["revision"] != n["now"] or not now else []
         warn += ["  - Recorded with uncommitted changes."] * n["uncommitted"]

@@ -1,16 +1,17 @@
 """Run a brick's tests and record which function really called which (GR3's runtime trace).
 
-    python tools/record_calls.py BRICK_DIR --python VENV/bin/python --out calls.json [-- PYTEST_ARGUMENTS]
+    python tools/record_calls.py BRICK_DIR --python VENV/bin/python --out ../calls.json [-- PYTEST_ARGUMENTS]
 
 ``--python`` is an environment with the brick, its test dependencies and Python 3.12 or later. The record is read by
-``impact_graph.py ... --dynamic --calls calls.json``, which adds the calls as edges of their own kind.
+``impact_graph.py ... --dynamic --calls ../calls.json``, which adds the calls as edges of their own kind.
 
 Unlike every other tool here, this one **runs the brick's code**: use it on a checkout you trust, and on a copy, since
-tests may write into it; the copy's folder may have any name. The record names functions and tests of the brick, so a
-private brick's record stays out of other repositories.
+tests may write into it; the copy's folder may have any name. The record names functions and tests of the brick and of
+every brick installed beside it, so one made with a private brick installed stays out of public repositories.
 
-Exit code: 0, or 1 when tests failed (the record is good either way); 3 when pytest did not finish (interrupted, or an
-error of its own: the record is written, marked incomplete); 2 on unusable input, and then nothing is written.
+Exit code: 0, or 1 when tests failed (the record is written and good either way); 3 when pytest did not finish
+(interrupted, or an error of its own: the record is written, marked incomplete); 2 on unusable input, and then nothing
+is written.
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ sys.path.insert(0, str(HERE))
 
 from graph.calls import SCHEMA, pairs  # noqa: E402
 from graph.topology import LAYERS  # noqa: E402
-from graph.trees import head_revision  # noqa: E402
+from graph.trees import WorkTree, head_revision  # noqa: E402
 from public_imports import find_packages  # noqa: E402
 
 
@@ -57,12 +58,13 @@ def record(root: Path, python: str, arguments: list[str]) -> dict:
     if not find_packages(root):
         raise SystemExit(f"{root}: no package in src/ or at the top")
     revision, changed = head_revision(root), _ask(["git", "status", "--porcelain"], root)  # before the tests write
+    before = WorkTree(root).files()
     with tempfile.TemporaryDirectory() as folder:
         path = os.pathsep.join(p for p in (str(HERE / "call_recorder"), os.environ.get("PYTHONPATH")) if p)
         env = {**os.environ, "PYTHONPATH": path, "MORPHOBRICKS_CALLS": folder,
                "MORPHOBRICKS_CALLS_OF": os.pathsep.join([str(root), *sorted({*LAYERS, *find_packages(root)})])}
         status = _run([python, "-m", "pytest", *arguments], root, env)
-        found = pairs(Path(folder), root)
+        found = pairs(Path(folder), root, before)
     return {"schema": SCHEMA, "brick": root.name, "revision": revision, "uncommitted": bool(changed),
             "python": version, "pytest": {"arguments": arguments, "exit": status}, **found}
 
