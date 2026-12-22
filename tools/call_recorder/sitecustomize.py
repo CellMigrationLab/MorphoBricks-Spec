@@ -3,7 +3,8 @@
 Python imports a ``sitecustomize`` module at start, from any folder of ``PYTHONPATH``: that is how every worker
 and subprocess of a test run records too. It does nothing unless ``MORPHOBRICKS_CALLS`` names an existing folder.
 
-Each new pair is written at once, so a process that is killed keeps what it saw. A line is
+Each new pair is written at once, so a test process that is killed keeps what it saw (only the recorder itself, when
+killed, loses the record). A line is
 ``C <direct 1/0> <caller file> <caller name> <file> <name>``, separated by tabs. Direct
 means that no Python code from outside the bricks stood between the two (``sorted`` and the like are not seen).
 """

@@ -45,7 +45,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from graph import history, report  # noqa: E402
 from graph import build as build_mod  # noqa: E402
 from graph.build import build  # noqa: E402
-from graph.calls import load  # noqa: E402
+from graph.calls import place, read  # noqa: E402
 from graph.facts import FactCache  # noqa: E402
 from graph.impact import AREAS, affected, affected_outputs, blind_spots, changed_scopes, lost_callers, writers  # noqa: E402
 from graph.trees import GitTree, WorkTree, merge_base  # noqa: E402
@@ -56,10 +56,10 @@ def _cache(arg: str | None) -> FactCache:
     return FactCache(Path(arg)) if arg else FactCache()
 
 
-def _calls(args) -> dict | None:
-    if args.calls and not args.dynamic:
+def _records(args) -> list[dict]:
+    if args.calls and not args.dynamic and args.func is not cmd_callers:
         raise SystemExit("--calls adds edges of --dynamic: give both")
-    return load(args.calls) if args.calls else None
+    return [read(path) for path in args.calls or ()]
 
 
 def _doc_modules(arg: str):
@@ -86,7 +86,7 @@ def _write(path: str | None, text: str) -> None:
 def cmd_graph(args) -> int:
     cache = _cache(args.cache)
     graph = build(_trees(args.bricks, args.rev), cache, _doc_modules(args.doc_modules), args.dynamic,
-                  _calls(args))
+                  _records(args))
     build_mod.warn_unparsed(graph.unparsed())
     if args.markdown or not args.json:
         _write(args.markdown, report.graph_markdown(graph))
@@ -110,12 +110,12 @@ def cmd_impact(args) -> int:
     # from the merge base, so what ``--base origin/main`` gained since the branch left it is not "removed"
     base_tree = GitTree(repo, merge_base(repo, args.base, args.head or "HEAD"))
     head_tree = GitTree(repo, args.head) if args.head else WorkTree(repo)
-    doc, calls = _doc_modules(args.doc_modules), _calls(args)
+    doc, records = _doc_modules(args.doc_modules), _records(args)
     areas = tuple(dict.fromkeys(a.strip() for a in args.areas.split(",") if a.strip()))
     if not areas or set(areas) - set(AREAS):
         raise SystemExit(f"--areas {args.areas!r}: choose from {', '.join(AREAS)}")
-    base = build([base_tree, *others], cache, doc, args.dynamic, calls)
-    head = build([head_tree, *others], cache, doc, args.dynamic, calls)
+    base = build([base_tree, *others], cache, doc, args.dynamic, records)
+    head = build([head_tree, *others], cache, doc, args.dynamic, records)
     brick = head_tree.name
     changes = changed_scopes(base, head, brick, areas)
     seeds = [n for n, why in changes.items() if why != "removed"]
@@ -133,7 +133,7 @@ def cmd_impact(args) -> int:
               "affected_count": len(dist),
               "affected_by_brick": dict(Counter(head.nodes[n].brick for n in dist)),
               "affected": dict(sorted(dist.items(), key=lambda kv: (kv[1], kv[0]))), "outputs": outs,
-              "outputs_removed": gone, "not_followed": blind_spots(head, changes, dist)}
+              "outputs_removed": gone, "not_followed": blind_spots(head, changes, dist), "records": head.record_notes}
     if args.json:
         Path(args.json).write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     _write(args.markdown, report.impact_markdown(result))
@@ -150,14 +150,18 @@ def cmd_callers(args) -> int:
         head_tree = GitTree(repo, args.head) if args.head else WorkTree(repo)
     except subprocess.CalledProcessError as exc:
         raise SystemExit(f"{repo}: {exc.stderr.decode('utf-8', 'replace').strip()}") from exc
-    doc, calls = _doc_modules(args.doc_modules), _calls(args)
-    base = build([base_tree, *others], cache, doc, args.dynamic, calls)
-    head = build([head_tree, *others], cache, doc, args.dynamic, calls)
+    doc, records = _doc_modules(args.doc_modules), _records(args)
+    base = build([base_tree, *others], cache, doc, args.dynamic)
+    head = build([head_tree, *others], cache, doc, args.dynamic)
     lost = lost_callers(base, head, head_tree.name)
+    # a record never keeps a function "called": it is of the past, and only says where to look
+    recorded, notes = place(records, head)
+    seen = {n: sorted(src for src, to in recorded.items() if n in to and head.nodes[src].area != "tests") for n in lost}
     unparsed = [f for f in head.unparsed() if f not in base.unparsed()]
     result = {"brick": head_tree.name, "base": base_tree.label, "head": head_tree.label,
-              "with": [t.name for t in others], "dynamic": args.dynamic, "unparsed": unparsed,
-              "lost_last_caller": {n: {"file": head.nodes[n].file, "line": head.nodes[n].line, "used_by": users}
+              "with": [t.name for t in others], "dynamic": args.dynamic, "unparsed": unparsed, "records": notes,
+              "lost_last_caller": {n: {"file": head.nodes[n].file, "line": head.nodes[n].line, "used_by": users,
+                                       **({"recorded": seen[n]} if seen[n] else {})}
                                    for n, users in lost.items()}}
     if args.json:
         Path(args.json).write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
@@ -220,8 +224,8 @@ def main(argv: list[str] | None = None) -> int:
 
     def recorded(p):
         p.add_argument("--calls", nargs="+", metavar="FILE",
-                       help="with --dynamic: calls recorded while tests ran (tools/record_calls.py), as edges of the "
-                            "kind dynamic:recorded")
+                       help="calls recorded while tests ran (tools/record_calls.py): with --dynamic, edges of the kind "
+                            "dynamic:recorded; for callers, only a note on where to look")
 
     g = sub.add_parser("graph", help="graph sizes, cross-brick edges and outputs")
     g.add_argument("bricks", nargs="+")

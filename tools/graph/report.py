@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import Counter
 
 from .build import Graph
+from .calls import LEFT_OUT
 
 
 def _pct(x) -> str:
@@ -66,6 +67,7 @@ def graph_markdown(graph: Graph, top: int = 15) -> str:
                      f"{r.get('weak (no such method in the bricks)', 0)} | {r.get('unknown', 0)} |")
     if graph.with_dynamic:
         lines += _dynamic_section(graph.dynamic_summary())
+        lines += records_section(graph.record_notes)
     return "\n".join(lines) + "\n"
 
 
@@ -88,7 +90,7 @@ def _dynamic_section(found: dict) -> list[str]:
                          f"{s['chained receivers']} | {s['chained left']} |")
     if calls := {b: s["calls"] for b, s in found["unresolved"].items() if s["calls"]}:
         kinds = [f"recorded {how}, {kind}" for how in ("direct", "through") for kind in ("static", "dynamic", "missing")]
-        kinds += ["recorded, a test's stand-in", "recorded, not in the graph"]
+        kinds.append("recorded, a test's stand-in")
         lines += ["", "Recorded calls (`--calls`), by the caller's brick. `direct`: one function of the bricks called the "
                   "other; `through`: other code stood between them. `missing`: the graph had no such edge. A test's "
                   "stand-in, called by code outside the tests, gives no edge.", "",
@@ -102,6 +104,24 @@ def _dynamic_section(found: dict) -> list[str]:
         f"{k} {v}" for k, v in sorted(computed.items())) or "none") + ".", "",
               "| Edge | All | From package code |", "|---|---|---|"]
     lines += [f"| {k} | {v['all']} | {v['package']} |" for k, v in found["edges"].items()]
+    return lines
+
+
+def records_section(notes: list[dict]) -> list[str]:
+    """Where the recorded calls come from, and which were not used."""
+    if not notes:
+        return []
+    lines = ["", "## Records of calls (`--calls`)", ""]
+    for n in notes:
+        at, now = n["revision"][:12] or "an unknown revision", n["now"][:12]
+        lines.append(f"- `{n['file']}` ({n['brick']}, recorded at {at}): {n['used']} of {n['calls']} calls used. Left out: "
+                     + (", ".join(f"{n[k]} {k}" for k in LEFT_OUT if n[k]) or "none") + ".")
+        warn = [f"  - **The tree is at {now or 'an unknown revision'}, not at the record's revision.**"
+                ] if n["revision"] != n["now"] or not now else []
+        warn += ["  - Recorded with uncommitted changes."] * n["uncommitted"]
+        warn += ["  - The tests ran an installed copy of the brick, not the checkout."] * n["installed"]
+        warn += [f"  - **The test run was not complete** (pytest's exit code {n['exit']})."] * (n["exit"] not in (0, 1))
+        lines += warn
     return lines
 
 
@@ -144,6 +164,7 @@ def impact_markdown(result: dict, limit: int = 60) -> str:
                   + (", ".join(f"{k} {n}" for k, n in kinds.most_common()) or "none") + "."]
     if result.get("areas", ["src"]) != ["src"]:
         lines += ["", f"Changes counted in: {', '.join(result['areas'])}."]
+    lines += records_section(result.get("records", []))
     lines += _not_followed(result["not_followed"])
     lines += ["", "## Changed", ""]
     for nid, why in sorted(result["changed"].items()):
@@ -214,9 +235,14 @@ def callers_markdown(result: dict) -> str:
             used = ", ".join(f"`{u}`" for u in row["used_by"][:5])
             more = f" and {len(row['used_by']) - 5} more" if len(row["used_by"]) > 5 else ""
             out.append(f"| `{nid}` | `{row['file']}:{row['line']}` | {used}{more} |")
+        for nid, row in lost.items():
+            if row.get("recorded"):
+                out += ["", f"A record of calls has `{nid}` called by " + ", ".join(f"`{c}`" for c in row["recorded"][:5])
+                        + ". Those callers' code is unchanged, so look there first; it does not prove a call today."]
         out += ["", "For each: call it again, remove it, or say in the pull request why it stays "
                     "(for example \"kept for Python users\")."]
     others = ", ".join(result["with"]) or "none"
     out += ["", f"Other bricks read: {others}. Tests do not count as callers; methods are not checked."]
     out += [f"- **Not read (does not parse):** `{f}`" for f in result["unparsed"]]
+    out += records_section(result.get("records", []))
     return "\n".join(out) + "\n"
