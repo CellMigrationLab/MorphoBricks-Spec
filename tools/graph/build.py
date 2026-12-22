@@ -86,9 +86,11 @@ def is_register_file(path: str) -> bool:
 
 
 class Graph:
-    def __init__(self, doc_modules: re.Pattern | None = DOC_MODULES, dynamic: bool = False) -> None:
+    def __init__(self, doc_modules: re.Pattern | None = DOC_MODULES, dynamic: bool = False,
+                 calls: dict | None = None) -> None:
         self.doc_modules = doc_modules
         self.with_dynamic = dynamic
+        self.calls = calls  # recorded calls (graph.calls), read with ``dynamic`` only
         self.dynamic: dict[str, dict[str, DynamicEdge]] = defaultdict(dict)  # edges GR3 adds (--dynamic)
         self.mechanisms: dict[str, dict[str, DynamicEdge]] = defaultdict(dict)  # GR3's labels on static edges
         self.dynamic_stats: dict[str, dict[str, int]] = {}
@@ -178,7 +180,7 @@ class Graph:
                         if self.edges[src].get(target) != "call":
                             self.edges[src][target] = how
         if self.with_dynamic:
-            linker = Linker(self, self._dynamic_facts, self._dynamic_data)
+            linker = Linker(self, self._dynamic_facts, self._dynamic_data, self.calls)
             linker.link()
             self.dynamic_stats = {brick: linker.stats(brick) for brick in self.bricks}
         else:
@@ -488,7 +490,7 @@ class Graph:
             for scope, prefix in (("brick", ""), ("package", "package ")):
                 n = {k: s.get(prefix + k, 0) for k in (
                     "static", *(f"{a} {b}" for a in ("weak", "unknown", "chain") for b in (
-                        "typed", "data", "external", "local", "module_name", "name_only", "left")))}
+                        "typed", "data", "external", "local", "module_name", "name_only", "recorded", "left")))}
                 gap = sum(v for k, v in n.items() if k.startswith(("weak", "unknown")))
                 total = n["static"] + gap
                 left, guess = n["weak left"] + n["unknown left"], n["weak name_only"]
@@ -497,9 +499,11 @@ class Graph:
                     "references": total, "before": round(gap / total, 4) if total else 0.0,
                     "after": round((left + guess) / total, 4) if total else 0.0,
                     "typed": n["weak typed"], "own data": n["weak data"], "external": n["weak external"],
-                    "module names": n["unknown module_name"], "guessed by name": guess, "left": left,
+                    "module names": n["unknown module_name"],
+                    "recorded": n["weak recorded"] + n["unknown recorded"], "guessed by name": guess, "left": left,
                     "chained receivers": chains, "chained left": n["chain left"] + n["chain name_only"]}
             share[brick]["computed"] = {k: v for k, v in s.items() if k.startswith("computed")}
+            share[brick]["calls"] = {k: v for k, v in s.items() if k.startswith("recorded")}
         kinds: dict[str, Counter] = defaultdict(Counter)
         for origin, table in (("dynamic", self.dynamic), ("label on a static edge", self.mechanisms)):
             for src, found in table.items():
@@ -577,9 +581,10 @@ def warn_unparsed(files: list[str]) -> None:
 
 
 def build(trees, cache: FactCache | None = None, doc_modules: re.Pattern | None = DOC_MODULES,
-          dynamic: bool = False) -> Graph:
-    """The linked graph of ``trees``; ``dynamic`` adds GR3's edges (:mod:`graph.dynamic_edges`)."""
-    graph = Graph(doc_modules, dynamic)
+          dynamic: bool = False, calls: dict | None = None) -> Graph:
+    """The linked graph of ``trees``; ``dynamic`` adds GR3's edges (:mod:`graph.dynamic_edges`), with those of
+    recorded ``calls`` (:mod:`graph.calls`)."""
+    graph = Graph(doc_modules, dynamic, calls)
     cache = cache or FactCache()
     for tree in trees:
         graph.add_brick(tree, cache)

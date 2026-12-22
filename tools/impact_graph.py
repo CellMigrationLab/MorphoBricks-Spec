@@ -24,6 +24,7 @@ Commands::
 ``--dynamic`` (any command) adds GR3's edges: methods of objects whose class is inferred, overrides,
 registries, entry points, fixtures... Every edge says what it is: ``call``, ``load`` and ``init`` are
 static, ``dynamic:<kind>`` is not (``graph/dynamic_edges.py``, ``docs/gr/GR3-DYNAMIC-EDGES-2026-12-21.md``).
+``--calls FILE...`` adds the calls a brick's tests really made (``tools/record_calls.py``).
 ``impact --areas src,tests,tools,notebooks`` counts changes outside the package too.
 
 Report-only (exit 0, or 2 on unusable input). Not a gate: ``callers`` warns, and nothing here blocks (ADR 0018).
@@ -44,6 +45,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from graph import history, report  # noqa: E402
 from graph import build as build_mod  # noqa: E402
 from graph.build import build  # noqa: E402
+from graph.calls import load  # noqa: E402
 from graph.facts import FactCache  # noqa: E402
 from graph.impact import AREAS, affected, affected_outputs, blind_spots, changed_scopes, lost_callers, writers  # noqa: E402
 from graph.trees import GitTree, WorkTree, merge_base  # noqa: E402
@@ -52,6 +54,12 @@ from graph.trees import GitTree, WorkTree, merge_base  # noqa: E402
 def _cache(arg: str | None) -> FactCache:
     """On disk only when ``--cache`` names a folder; otherwise in memory (nothing is written)."""
     return FactCache(Path(arg)) if arg else FactCache()
+
+
+def _calls(args) -> dict | None:
+    if args.calls and not args.dynamic:
+        raise SystemExit("--calls adds edges of --dynamic: give both")
+    return load(args.calls) if args.calls else None
 
 
 def _doc_modules(arg: str):
@@ -77,7 +85,8 @@ def _write(path: str | None, text: str) -> None:
 
 def cmd_graph(args) -> int:
     cache = _cache(args.cache)
-    graph = build(_trees(args.bricks, args.rev), cache, _doc_modules(args.doc_modules), args.dynamic)
+    graph = build(_trees(args.bricks, args.rev), cache, _doc_modules(args.doc_modules), args.dynamic,
+                  _calls(args))
     build_mod.warn_unparsed(graph.unparsed())
     if args.markdown or not args.json:
         _write(args.markdown, report.graph_markdown(graph))
@@ -101,12 +110,12 @@ def cmd_impact(args) -> int:
     # from the merge base, so what ``--base origin/main`` gained since the branch left it is not "removed"
     base_tree = GitTree(repo, merge_base(repo, args.base, args.head or "HEAD"))
     head_tree = GitTree(repo, args.head) if args.head else WorkTree(repo)
-    doc = _doc_modules(args.doc_modules)
+    doc, calls = _doc_modules(args.doc_modules), _calls(args)
     areas = tuple(dict.fromkeys(a.strip() for a in args.areas.split(",") if a.strip()))
     if not areas or set(areas) - set(AREAS):
         raise SystemExit(f"--areas {args.areas!r}: choose from {', '.join(AREAS)}")
-    base = build([base_tree, *others], cache, doc, args.dynamic)
-    head = build([head_tree, *others], cache, doc, args.dynamic)
+    base = build([base_tree, *others], cache, doc, args.dynamic, calls)
+    head = build([head_tree, *others], cache, doc, args.dynamic, calls)
     brick = head_tree.name
     changes = changed_scopes(base, head, brick, areas)
     seeds = [n for n, why in changes.items() if why != "removed"]
@@ -141,9 +150,9 @@ def cmd_callers(args) -> int:
         head_tree = GitTree(repo, args.head) if args.head else WorkTree(repo)
     except subprocess.CalledProcessError as exc:
         raise SystemExit(f"{repo}: {exc.stderr.decode('utf-8', 'replace').strip()}") from exc
-    doc = _doc_modules(args.doc_modules)
-    base = build([base_tree, *others], cache, doc, args.dynamic)
-    head = build([head_tree, *others], cache, doc, args.dynamic)
+    doc, calls = _doc_modules(args.doc_modules), _calls(args)
+    base = build([base_tree, *others], cache, doc, args.dynamic, calls)
+    head = build([head_tree, *others], cache, doc, args.dynamic, calls)
     lost = lost_callers(base, head, head_tree.name)
     unparsed = [f for f in head.unparsed() if f not in base.unparsed()]
     result = {"brick": head_tree.name, "base": base_tree.label, "head": head_tree.label,
@@ -209,11 +218,17 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--markdown", help="write the Markdown report here (default: standard output)")
         p.add_argument("--json", help="write the JSON report here")
 
+    def recorded(p):
+        p.add_argument("--calls", nargs="+", metavar="FILE",
+                       help="with --dynamic: calls recorded while tests ran (tools/record_calls.py), as edges of the "
+                            "kind dynamic:recorded")
+
     g = sub.add_parser("graph", help="graph sizes, cross-brick edges and outputs")
     g.add_argument("bricks", nargs="+")
     g.add_argument("--rev", help="read this git revision of every brick instead of the working tree")
     g.add_argument("--full-json", help="write every node, edge and output link here")
     common(g)
+    recorded(g)
     g.set_defaults(func=cmd_graph)
 
     i = sub.add_parser("impact", help="what BASE..HEAD of one brick affects")
@@ -225,6 +240,7 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--areas", default="src",
                    help=f"folders whose changed scopes count, comma-separated, of {','.join(AREAS)} (default src)")
     common(i)
+    recorded(i)
     i.set_defaults(func=cmd_impact)
 
     c = sub.add_parser("callers", help="functions that BASE..HEAD of one brick leaves without a caller")
@@ -233,6 +249,7 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--head", help="default: the working tree")
     c.add_argument("--with", dest="with_", nargs="*", default=[], help="other bricks that may call it (working trees)")
     common(c)
+    recorded(c)
     c.set_defaults(func=cmd_callers)
 
     v = sub.add_parser("validate", help="validation on merged pull requests")

@@ -73,18 +73,27 @@ def _dynamic_section(found: dict) -> list[str]:
     lines = ["", "## Dynamic edges (`--dynamic`)", "",
              "What becomes of GR2's unresolved references (weak with a known method name + unknown). `typed`: a "
              "method or property of the bricks (an edge). `own data`: a field of a class of the bricks, no method. "
-             "`external`: an object from outside the bricks. `module names`: bound in a module's body. `guessed`: "
+             "`external`: an object from outside the bricks. `module names`: bound in a module's body. `recorded`: "
+             "the scope called a function of that name while the tests ran (`--calls`). `guessed`: "
              "only one method has that name (an edge, `low`). After = (guessed + left) / the same references. "
              "`chained`: attributes read on a call or an item (`f().x`), which GR2 does not count at all.", "",
              "| Brick | Code | References | Unresolved before | after | typed | own data | external | module names | "
-             "guessed | left | chained | chained, left |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+             "recorded | guessed | left | chained | chained, left |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for brick, scopes in found["unresolved"].items():
         for name in ("brick", "package"):
             s = scopes[name]
             lines.append(f"| {brick} | {'all' if name == 'brick' else 'package'} | {s['references']} | "
                          f"{100 * s['before']:.1f}% | {100 * s['after']:.1f}% | {s['typed']} | {s['own data']} | "
-                         f"{s['external']} | {s['module names']} | {s['guessed by name']} | {s['left']} | "
+                         f"{s['external']} | {s['module names']} | {s['recorded']} | {s['guessed by name']} | {s['left']} | "
                          f"{s['chained receivers']} | {s['chained left']} |")
+    if calls := {b: s["calls"] for b, s in found["unresolved"].items() if s["calls"]}:
+        kinds = [f"recorded {how}, {kind}" for how in ("direct", "through") for kind in ("static", "dynamic", "missing")]
+        kinds.append("recorded, not in the graph")
+        lines += ["", "Recorded calls (`--calls`), by the caller's brick. `direct`: one function of the bricks called the "
+                  "other; `through`: other code stood between them. `missing`: the graph had no such edge.", "",
+                  "| Brick | " + " | ".join(k.removeprefix("recorded").strip(", ") for k in kinds) + " |",
+                  "|---|" + "---|" * len(kinds)]
+        lines += [f"| {b} | " + " | ".join(str(n.get(k, 0)) for k in kinds) + " |" for b, n in calls.items()]
     computed = Counter()
     for scopes in found["unresolved"].values():
         computed.update(scopes["computed"])

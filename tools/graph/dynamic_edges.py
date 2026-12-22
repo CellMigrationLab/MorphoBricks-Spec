@@ -59,6 +59,7 @@ KINDS = {
     "beside": "a test, tool or notebook -> a scope of a file it imports from its own folder",
     "module_name": "a name a module binds in a tuple, a loop or a with -> that module's body",
     "file_read": "a scope that names a file only another brick ships or writes -> that file or its writer",
+    "recorded": "a call the brick's own tests made (tools/record_calls.py), which nothing else explains",
     "name_only": "a method of unknown receiver whose compound name only one method of the bricks has",
 }
 """Every dynamic kind. ``via`` on an edge names the call, table, class or file that carries it."""
@@ -166,11 +167,12 @@ class Linker:
     namespace, ``("?",)`` unknown. A value's types are a set: every binding of a name counts.
     """
 
-    def __init__(self, graph, facts: dict[str, dict], data: dict[str, dict]) -> None:
+    def __init__(self, graph, facts: dict[str, dict], data: dict[str, dict], calls: dict | None = None) -> None:
         self.g = graph
         self.facts = facts
         self.data = data  # brick -> {"projects": {file: text}, "files": {rel: (blob, text)}}
         self.static = {key: {s["qual"]: s for s in m.facts["scopes"]} for key, m in graph.modules.items()}
+        self.calls = calls or {}  # caller -> callee -> "direct" or "through" (graph.calls)
         self.memo: dict = {}
         self.busy: dict[tuple, int] = {}  # values being computed -> their depth
         self.partial: dict[tuple, Types] = {}  # inside an open cycle: the last round's values
@@ -224,6 +226,7 @@ class Linker:
             self._protocols()
             self._entry_points()
             self._files()
+            self._recorded()
         finally:
             sys.setrecursionlimit(limit)
 
@@ -978,6 +981,8 @@ class Linker:
                     self.add(src, found, "beside", "high", dotted, line)
             if outcome == "unknown":
                 became = self._unknown(mod, scope, src, dotted, target, line)
+                if became == "left" and self._was_called(src, parts[-1], dotted, line):
+                    became = "recorded"
                 self._count(mod, "unknown " + became)
                 if became == "left":
                     g.left[src][parts[-1]] += 1
@@ -1040,6 +1045,8 @@ class Linker:
             return "typed"
         if not how["unknown"] and how:
             return "data" if how["data"] else "external"
+        if self._was_called(src, name, via, line):
+            return "recorded"
         methods = self.g._methods[name]
         if len(methods) == 1 and "_" in name.strip("_") and not self.fields[name] and name not in STANDARD_NAMES \
                 and self.g.nodes[methods[0]].area == "src" \
@@ -1048,6 +1055,41 @@ class Linker:
             return "name_only"
         self.g.left[src][name] += 1
         return "left"
+
+    def _was_called(self, src: str, name: str, via: str, line: int) -> bool:
+        """Did the scope call a function of that name while the tests ran? Then the reference is that call."""
+        found = [dst for dst, how in self.calls.get(src, {}).items()
+                 if how == "direct" and dst in self.g.nodes and re.split(r"[.:]", dst)[-1] == name]
+        for dst in found:
+            self.add(src, dst, "recorded", "high", via, line)
+        return bool(found)
+
+    def _recorded(self) -> None:
+        """The recorded calls that no reference explains, and how the record and the graph agree."""
+        g = self.g
+        for src, found in self.calls.items():
+            for dst, how in found.items():
+                if src not in g.nodes or dst not in g.nodes:
+                    if (brick := self._brick_of(src)) in g.bricks:
+                        self.counts[brick]["recorded, not in the graph"] += 1
+                    continue
+                brick = g.nodes[src].brick
+                have = g.edges[src].get(dst)
+                if have is None and dst.rpartition(".")[2] in CONSTRUCTORS and any(
+                        dst in (self.method(c, dst.rpartition(".")[2]) for c in [to])
+                        for to in g.edges[src] if g.nodes[to].kind == "class"):
+                    have = "init"  # the scope calls the class, and the class has the edge to its constructor
+                if have is None:
+                    self.add(src, dst, "recorded", "high" if how == "direct" else "medium", f"tests, {how}",
+                             g.nodes[src].line)
+                kind = "missing" if have in (None, PREFIX + "recorded") else (
+                    "dynamic" if have.startswith(PREFIX) else "static")
+                self.counts[brick][f"recorded {how}, {kind}"] += 1
+
+    def _brick_of(self, nid: str) -> str:
+        key = nid.rpartition(":")[0]
+        mod = self.g.modules.get(key) or self.g.modules.get(key.partition(".")[0])
+        return mod.brick if mod else key.partition("/")[0]
 
     def _reads(self, brick: str) -> set[str]:
         """The brick itself and the bricks its code imports from."""
