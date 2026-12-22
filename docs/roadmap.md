@@ -31,7 +31,7 @@ are the experiment-metadata plan (Stages 0 to 4); goal 5 continues its Stage 4 (
 |---|---|---|---|
 | 1 | PP1–PP4 | v0.11.1 to v0.11.3 tagged; the remaining refusals reviewed one by one (register MAN-031 to MAN-042); the Z-stack pull requests are written and reviewed, not merged | the real-volume test ([VOL-026](register/volumes-z.md)), then the Z-stack set, then preprocessing v0.12.0 (Stable 2) |
 | 2 | FF1–FF11, MC1–MC2 | #357 and #361 merged; the settings score is in MorphoCoverage v0.4.0; the fiberfeatures release is being prepared, with bend/splay and the settings search marked experimental ([REL-019](register/release-pins.md)) | the reference and #137, then fiberfeatures 0.11.0; the rest of #341 and of the search after it |
-| 3 | GR1–GR6 | the tools for GR1, GR2 and the dynamic edges of GR3 are in this repository ([`docs/gr/`](gr/)); the [topology study](gr/TOPOLOGY-2026-12-21.md) with its clean-up steps | its clean-up steps; the rest of GR3, then GR4 and GR5, then GR6 on every brick |
+| 3 | GR1–GR6 | the tools for GR1, GR2, the dynamic edges of GR3 and GR4 are in this repository, report only ([`docs/gr/`](gr/)); the [topology study](gr/TOPOLOGY-2026-12-21.md) with its clean-up steps | its clean-up steps; the rest of GR3, then GR5, then GR6 on every brick |
 | 4 | MC3–MC4 | v0.4.0 tagged | the remaining open work |
 | 5 | LIVE1–LIVE2 | the first defaults decided (22 December) | work starts after the releases |
 | 6 | MR1–MR2 | — | the plan is discussed with the owner first; nothing starts before |

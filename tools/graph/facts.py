@@ -14,7 +14,10 @@ the module body (``<module>``, with ``if __name__ == "__main__":``). For each sc
   ``dict(k=v)``, ``.assign(k=v)``, ``.setdefault("k")``, ``columns=[...]``), refusal/warning
   **codes** (a whole string ``WORD_WORD``), and **file** names (``"features.csv"``, f-strings as
   patterns ``{}_maps.npz``), each with ``written`` when the scope also calls a writer
-  (``to_csv``, ``write_text``, ``json.dump``, ``open(..., "w")``...).
+  (``to_csv``, ``write_text``, ``json.dump``, ``open(..., "w")``...);
+- ``work``: what GR4 (:mod:`graph.roles`) judges a role by: how often each name is called, methods
+  called on an expression (``f(x).mean()``), arithmetic, statements, decisions, words of prose and HTML. What a
+  ``raise`` or a warning says is left out.
 
 The facts of a file depend on its bytes only, so they are cached by the file's git blob id
 (:func:`blob_id`): the same id for a working tree file and for ``git ls-tree`` of any revision.
@@ -32,7 +35,7 @@ import re
 import threading
 from pathlib import Path
 
-FACTS_VERSION = 10
+FACTS_VERSION = 11
 """Bump when the facts change shape or meaning: the cache keys include it."""
 
 KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{1,80}$")
@@ -54,6 +57,16 @@ CODE_CALL_RE = re.compile(r"^(error|warning|warn|issue|refuse|refusal|\w*_issue|
 """Calls whose first argument (or ``code=``) is a code: ``warning(LINK_OUTSIDE, ...)``, ``SetupError("X")``."""
 KEY_CALLS = frozenset({"dict", "assign", "update"})
 """Calls whose keyword arguments are keys written (``dict(k=v)``, ``df.assign(k=v)``)."""
+
+
+PATH_NAME_RE = re.compile(r"(path|root|folder|dir|directory|parent|base|home|cwd|file|filename|output|dest|destination)s?$",
+                          re.IGNORECASE)
+"""A name that holds a path or a file's name: ``output / REPORT_FILENAME`` is not a division."""
+HTML_RE = re.compile(r"</?[a-z][a-z0-9]*[\s>/]")
+MATHS_OPS = (ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Pow, ast.MatMult)
+LOGIC = (ast.Compare, ast.BoolOp, ast.IfExp, ast.comprehension, ast.Dict, ast.JoinedStr)
+"""Expressions that make or decide something in the scope itself."""
+NOT_NUMBERS = (ast.JoinedStr, ast.List, ast.Tuple, ast.Dict, ast.Set, ast.ListComp, ast.SetComp)
 
 
 @functools.lru_cache(maxsize=1)
@@ -184,10 +197,21 @@ class _ScopeReader(ast.NodeVisitor):
         self.types: dict[str, str] = {}  # local name -> dotted class (``x = K(...)``, ``x: K``)
         self.code_refs: set[str] = set()  # names passed as a code (``warning(LINK_OUTSIDE, ...)``)
         self.key_refs: set[str] = set()  # constants written as a header (``columns=``, ``fieldnames=``)
+        self.calls: dict[str, int] = {}  # dotted -> how often it is called, outside ``raise``
+        self.chained: dict[str, int] = {}  # method called on an expression (``f(x).mean()``) -> times
+        self.maths = self.adds = self.statements = self.words = self.html = self.logic = 0
+        self._message = 0  # inside a ``raise`` or a warning
         self._parent: dict[ast.AST, ast.AST] = {}
+        self.paths: set[str] = set()  # names divided by a text somewhere in the scope, so paths
         for node in ast.walk(root):
             for child in ast.iter_child_nodes(node):
                 self._parent[child] = node
+            if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div) and _string_of(node.right):
+                self.paths.add(_dotted(node.left) or "")
+            elif isinstance(node, ast.arg) and node.annotation is not None and "Path" in ast.dump(node.annotation):
+                self.paths.add(node.arg)
+            elif isinstance(node, ast.Assign) and isinstance(node.value, ast.Call) and _dotted(node.value.func) == "Path":
+                self.paths.update(t.id for t in node.targets if isinstance(t, ast.Name))
 
     # -- structure
     def _nested_def(self, node) -> None:
@@ -295,9 +319,55 @@ class _ScopeReader(ast.NodeVisitor):
     def visit_comprehension(self, node):
         self.generic_visit(node)
 
+    # -- work
+    def visit(self, node):
+        if isinstance(node, ast.stmt) and node is not self.root:
+            self.statements += 1
+        self.logic += isinstance(node, LOGIC) and not self._message
+        return super().visit(node)
+
+    def visit_Raise(self, node):
+        self._message += 1
+        self.generic_visit(node)
+        self._message -= 1
+
+    def _arithmetic(self, op: ast.operator, left: ast.AST, right: ast.AST) -> None:
+        """One operation on numbers; an index or a counter (``i + 1``), text and paths do not count."""
+        sides = (left, right)
+        if any(isinstance(s, NOT_NUMBERS) or (isinstance(s, ast.Constant) and isinstance(s.value, str | bytes))
+               for s in sides) or (isinstance(op, ast.Add | ast.Sub)
+                                   and any(isinstance(s, ast.Constant) and s.value == 1 for s in sides)):
+            return
+        if isinstance(op, ast.Div) and (_dotted(left) in self.paths or any(
+                PATH_NAME_RE.search((_dotted(s) or "").rsplit(".", 1)[-1]) for s in sides)):
+            return
+        if isinstance(op, MATHS_OPS):
+            self.maths += 1
+        elif isinstance(op, ast.Add):  # numbers, or two texts or lists: not known here
+            self.adds += 1
+
+    def visit_BinOp(self, node):
+        self._arithmetic(node.op, node.left, node.right)
+        self.generic_visit(node)
+
+    def visit_AugAssign(self, node):
+        self._arithmetic(node.op, node.target, node.value)
+        self.generic_visit(node)
+
     # -- calls and outputs
     def visit_Call(self, node):
         dotted = _dotted(node.func)
+        warns = (dotted or "").rsplit(".", 1)[-1] in ("warn", "warning")
+        self._message += warns
+        if not self._message or warns:
+            if dotted is not None:
+                self.calls[dotted] = self.calls.get(dotted, 0) + 1
+            elif isinstance(node.func, ast.Attribute):
+                self.chained[node.func.attr] = self.chained.get(node.func.attr, 0) + 1
+        self._call(node, dotted)
+        self._message -= warns
+
+    def _call(self, node, dotted: str | None) -> None:
         if dotted is not None:
             self._add_ref(dotted, "call")
             last = dotted.rsplit(".", 1)[-1]
@@ -369,6 +439,13 @@ class _ScopeReader(ast.NodeVisitor):
         if not isinstance(node.value, str) or _is_docstring(node, self._parent.get(node)):
             return
         self._literal(node.value)
+        self._prose(node.value)
+
+    def _prose(self, text: str) -> None:
+        if not self._message:
+            words = len(re.findall(r"[A-Za-z]{2,}", text))
+            self.words += words if " " in text and words >= 2 else 0
+            self.html += len(HTML_RE.findall(text))
 
     def visit_JoinedStr(self, node):
         p = _pattern(node)
@@ -434,6 +511,9 @@ def _scope_record(qual: str, kind: str, node: ast.AST, reader: _ScopeReader, h: 
         "key_refs": sorted(reader.key_refs),
         "files": sorted(reader.files),
         "writes": reader.writes,
+        "work": {"calls": dict(sorted(reader.calls.items())), "chained": dict(sorted(reader.chained.items())),
+                 "maths": reader.maths, "adds": reader.adds, "statements": reader.statements, "logic": reader.logic,
+                 "words": reader.words, "html": reader.html},
     }
 
 
