@@ -90,7 +90,7 @@ CONSTRUCTORS = ("__init__", "__post_init__", "__new__", "__call__")
 SEQUENCES = frozenset({
     "list", "set", "frozenset", "tuple", "List", "Set", "FrozenSet", "Sequence", "MutableSequence", "Iterable",
     "Iterator", "Collection", "Container", "Generator", "AbstractSet", "MutableSet", "deque", "Deque", "KeysView",
-    "ValuesView", "Reversible"})
+    "ValuesView", "Reversible", "AsyncIterable", "AsyncIterator", "AsyncGenerator"})
 MAPPINGS = frozenset({"dict", "Dict", "Mapping", "MutableMapping", "defaultdict", "OrderedDict", "DefaultDict",
                       "MappingProxyType", "Counter", "ChainMap"})
 UNKNOWN_CALLS = frozenset({
@@ -160,7 +160,8 @@ class Linker:
 
     Types are tuples: ``("I", class)`` an instance, ``("C", class)`` the class, ``("F", function)``,
     ``("M", module)``, ``("E", name)`` something from outside the bricks, ``("L", types)`` a sequence,
-    ``("T", (types, ...))`` a tuple, ``("D", keys, values)`` a mapping, ``("W", types)`` a context
+    ``("T", (types, ...))`` a tuple, ``("D", keys, values)`` a mapping
+    (a literal's has a fourth part, ``((text key, types), ...)``), ``("W", types)`` a context
     manager giving those, ``("R", types)`` a callable returning those, ``("S", ((name, types), ...))`` a
     namespace, ``("?",)`` unknown. A value's types are a set: every binding of a name counts.
     """
@@ -555,8 +556,12 @@ class Linker:
                 return _list(frozenset(t for p in parts for t in p))
             return frozenset({("T", parts)}) if _nesting(frozenset({("T", parts)})) <= MAX_NESTING else _list(ANY)
         if op == "d":
-            keys, values = self._any(key, qual, e[1]), self._any(key, qual, e[2])
-            return frozenset({("D", keys, values if _nesting(values) < MAX_NESTING else ANY)})
+            keys, each = self._any(key, qual, e[1]), [self.value(key, qual, v) for v in e[2]]
+            values = frozenset(t for types in each for t in types)
+            if _nesting(values) >= MAX_NESTING:
+                return frozenset({("D", keys, ANY)})
+            entries = tuple(sorted((k, each[n]) for k, n in e[3].items())) if len(e) > 3 else ()
+            return frozenset({("D", keys, values, entries) if entries else ("D", keys, values)})
         if op == "u":
             return self._any(key, qual, e[1])
         if op in ("b", "o"):
@@ -613,8 +618,8 @@ class Linker:
         for t in types:
             if t[0] == "T" and isinstance(key, int) and -len(t[1]) <= key < len(t[1]):
                 out |= t[1][key]
-            elif t[0] == "D":
-                out |= t[2]
+            elif t[0] == "D":  # a key the literal does not have may have been added since: any value
+                out |= dict(t[3]).get(key, t[2]) if len(t) > 3 else t[2]
             elif t[0] in ("L", "T"):
                 out |= self.elements(frozenset({t}))
             elif t[0] == "I":
@@ -673,7 +678,8 @@ class Linker:
         if owner[0] == "D":
             if name in ("get", "pop", "setdefault"):
                 extra = self.value(key, qual, args[1]) if len(args) > 1 else NOTHING
-                return (owner[2] | extra) or ANY
+                known = dict(owner[3]) if len(owner) > 3 and args and args[0][0] == "q" else {}
+                return (known.get(args[0][1] if known else "", owner[2]) | extra) or ANY
             if name == "values":
                 return _list(owner[2])
             if name == "keys":
@@ -1185,7 +1191,7 @@ class Linker:
             if not wanted:
                 continue
             for cid in classes:
-                if cid in protocols or proto in self.mro(cid)[0]:
+                if cid in protocols:
                     continue
                 fits = {name: self.method(cid, name) for name in wanted}
                 if all(nid and self._takes(nid, wanted[name]) for name, nid in fits.items()) and all(
