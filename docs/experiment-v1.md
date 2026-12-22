@@ -390,7 +390,8 @@ accepted, **declared** image type, per imaging unit:
   - **The key is part of the confirmed layout.** Adding, removing or changing it reopens the N35
     confirmation of the repeat, like a change of `image_type` or of the channel list (§10).
 - The spec gives RGB **no scientific meaning**: no grey conversion, luminance, stain separation
-  or joint-channel rule. Each brick owns the meaning and MUST declare whether it supports RGB;
+  or joint-channel rule. Each brick owns the meaning (MorphoEmbed: one image, one embedding,
+  [MAN-033](register/consumer-manifest.md)) and MUST declare whether it supports RGB;
   undeclared means unsupported. An analysis request that includes an RGB unit's channels for a
   brick without RGB support is refused at analysis (`A_RGB_NOT_SUPPORTED`, §8), never converted or
   split into grey channels silently.

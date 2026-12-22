@@ -67,6 +67,7 @@ One line per ADR section whose rule is superseded, trimmed or restated by the re
 - ADR 0009 P-1, P-2, P-3 prerequisites (L233-286) -> MAN-018, CAL-008 (met, historical (R17))
 - ADR 0009 P-4 and runtime snapshot verification (L287-316) -> MAN-028 (R13: ships, snapshot by file hash)
 - ADR 0009 consumer-discovery hardening (meta_path proofs, dir_fd reads, RECORD grammar, P-4, refconsumer P41-P130) (L287-316, L580-721, L725-808, L825-839, L1407-1410) -> MAN-044 (R4)
+- ADR 0009 whole-run guard refuses a mask-only request on an RGB run (l1271-1273), P122, modelling choice 29 (I11) -> MAN-026 (allowed: standing default (JT-Q2, 22 Dec))
 - ADR 0009 runtime guard uses "its own" code (L1206-1252) -> MAN-026 (one code via check_consumer (D2))
 
 ### ADR 0010
