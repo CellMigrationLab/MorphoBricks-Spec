@@ -55,13 +55,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("brick")
     parser.add_argument("--python", default=sys.executable, help="the brick's environment (default: this Python)")
     parser.add_argument("--out", required=True)
-    parser.add_argument("arguments", nargs="*", help="passed to pytest, after --")
-    args = parser.parse_args(argv)
+    parser.epilog = "What follows -- is passed to pytest."
+    argv = sys.argv[1:] if argv is None else argv
+    own = argv.index("--") if "--" in argv else len(argv)  # argparse before Python 3.13 does not split here
+    args, arguments = parser.parse_args(argv[:own]), argv[own + 1:]
     root = Path(args.brick).resolve()
     try:
         if not root.is_dir():
             raise SystemExit(f"{args.brick}: not a folder")
-        found, status = record(root, os.path.abspath(args.python), args.arguments)
+        found, status = record(root, os.path.abspath(args.python), arguments)
         if not found["calls"]:
             raise SystemExit("no call was recorded: does this environment have pytest and the brick?")
     except SystemExit as exc:
