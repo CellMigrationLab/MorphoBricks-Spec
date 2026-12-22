@@ -186,16 +186,20 @@ def src_edges(graph) -> dict[str, set[str]]:
             for a, targets in graph.edges.items() if graph.nodes[a].area == "src"}
 
 
+def reached(edges: dict[str, set[str]], starts: list[str]) -> set[str]:
+    """``starts`` and every scope they reach, directly or through others."""
+    seen, stack = set(starts), list(starts)
+    while stack:
+        for target in edges.get(stack.pop(), ()):
+            if target not in seen:
+                seen.add(target)
+                stack.append(target)
+    return seen
+
+
 def dependents(edges: dict[str, set[str]], node: str) -> int:
     """How many scopes reach ``node`` directly or through others."""
-    back = edges if isinstance(edges, _Reversed) else reverse(edges)
-    seen, stack = {node}, [node]
-    while stack:
-        for caller in back.get(stack.pop(), ()):
-            if caller not in seen:
-                seen.add(caller)
-                stack.append(caller)
-    return len(seen) - 1
+    return len(reached(edges if isinstance(edges, _Reversed) else reverse(edges), [node])) - 1
 
 
 class _Reversed(dict):

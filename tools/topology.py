@@ -34,7 +34,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from graph import duplicates, roles, topology  # noqa: E402
-from graph.build import build  # noqa: E402
+from graph.build import build, warn_unparsed  # noqa: E402
 from graph.facts import FactCache  # noqa: E402
 from graph.trees import WorkTree  # noqa: E402
 
@@ -122,6 +122,7 @@ def read_reports(folder: str | None, bricks: list[str]) -> tuple[dict, dict, dic
 def cmd_risk(args) -> dict:
     trees = [WorkTree(Path(folder)) for folder in args.bricks]
     graph = build(trees, FactCache(Path(args.cache)) if args.cache else FactCache())
+    warn_unparsed(graph.unparsed())
     edges = topology.src_edges(graph)
     back, rank = topology.reverse(edges), topology.pagerank(edges)
     functions = {n.id for n in graph.nodes.values() if n.kind in ("function", "method", "class")}
@@ -155,6 +156,7 @@ def _projects(folders: list[str]) -> dict[str, str]:
 def cmd_roles(args) -> dict:
     graph = build([WorkTree(Path(folder)) for folder in args.bricks],
                   FactCache(Path(args.cache)) if args.cache else FactCache(), dynamic=args.dynamic)
+    warn_unparsed(graph.unparsed())
     projects, layers = _projects(args.bricks), {}
     for text in projects.values():
         rules = tomllib.loads(text).get("tool", {}).get("morphobricks", {}).get("code-rules", {})

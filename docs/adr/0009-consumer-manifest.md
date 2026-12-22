@@ -1211,12 +1211,13 @@ values:
 | RGB | 1 | `RGB__Cells__dinov2_vits14_reg4_000` to `_383` (384 columns; the name is a default, not an owner answer, changed on 22 December from `R__G__B__...`: [RGB-1](../register/OPEN-QUESTIONS.md)) |
 | Channels `DNA` and `Actin` | 2 | `DNA__Cells__dinov2_vits14_reg4_000` to `_383`, and `Actin__Cells__dinov2_vits14_reg4_000` to `_383` (768 columns) |
 
-**What must change:** MorphoEmbed only. On its `main` an RGB image gives three embeddings: `R`, `G` and `B` are each
-copied into the three inputs of the model. The new embedding has other values and fewer columns, so MorphoEmbed raises
-its definition version and never reuses an old RGB result. Multi-channel results do not change. MorphoObjects and
-MorphoRelate need no change: the resolver allows mask-only requests on RGB images and neither has a guard against them.
-Through MorphoFeature, RGB images do not reach MorphoEmbed yet: its provider manifest declares no RGB support. Adding
-that is a separate change, under the same rule.
+**What changed:** MorphoEmbed only, on its `main` since #121 (22 December 2026, `12e71523`; not in v0.10.0). An RGB image
+gives one embedding, with the columns `RGB__<objects>__<model>_<i>`, on both routes: MorphoEmbed alone and through
+MorphoFeature. Before, `R`, `G` and `B` were each copied into the three inputs of the model, which gave three embeddings.
+RGB embeddings have their own, higher definition versions; multi-channel results do not change. Through MorphoFeature the
+settings need the normalization scope `plane` for now, because MorphoFeature fits no intensity scaling for RGB images;
+the values do not depend on it. MorphoObjects and MorphoRelate need no change: the resolver allows mask-only requests on
+RGB images and neither has a guard against them.
 
 #### The consumer's own runtime guards: every declared restriction, every route
 

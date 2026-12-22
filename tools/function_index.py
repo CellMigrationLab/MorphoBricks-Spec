@@ -5,6 +5,8 @@
            [--brick NAME] [--role compute|files|settings|show|pass] [--public] [--top 10] [--json]
 
     # what looks like the function you just drafted: a file, or module:name of an existing function
+    # (a FILE that lies inside a brick given is left out whole: a copy in that same file is not reported;
+    # to look for one, name the function as module:name)
     python tools/function_index.py twins draft.py BRICK_DIR [BRICK_DIR ...]
 
     # the whole list
@@ -13,8 +15,10 @@
 Run it on checkouts of every brick you can read (``~/bricks/*``). The index is made from the files as they
 are now and is not committed anywhere; the facts are cached by file content in ``~/.cache/morphobricks/graph``
 (``--cache``), outside every repository. The output names functions of every brick given: a private brick's names do not
-belong in a public issue, commit or pull request. ``--output`` therefore refuses a file inside a git checkout, unless
-it is the checkout of the only brick listed.
+belong in a public issue, commit or pull request. ``--output`` and ``--cache`` therefore refuse a place inside a git
+checkout, unless it is the checkout of the only brick listed.
+
+Files of the bricks that do not parse are left out and named on stderr.
 
 Exit 0, or 2 on unusable input. Report only.
 """
@@ -73,16 +77,17 @@ def cmd_twins(args, folders: list[Path]) -> str:
     return "\n".join([f"{len(chosen)} functions compared with {len(others)}; {len(found)} look alike", *lines[: args.top]])
 
 
-def allowed(output: Path, folders: list[Path]) -> bool:
-    """Outside every git checkout, or inside the only brick listed."""
-    home = next((p for p in output.resolve().parents if (p / ".git").exists()), None)
-    return home is None or [f.resolve() for f in folders] == [home]
+def check_place(place: Path, folders: list[Path]) -> None:
+    """Refuse a file or folder inside a git checkout, unless it is the only brick listed."""
+    home = next((p for p in (place.resolve(), *place.resolve().parents) if (p / ".git").exists()), None)
+    if home is not None and [f.resolve() for f in folders] != [home]:
+        raise UsageError(f"{place}: inside a git checkout that is not the only brick listed; what is read from a "
+                         "private brick stays out of other repositories")
 
 
 def cmd_list(args, folders: list[Path]) -> str:
-    if args.output and not allowed(args.output, folders):
-        raise UsageError(f"{args.output}: inside a git checkout that is not the only brick listed; an index of a "
-                         "private brick stays in that brick")
+    if args.output:
+        check_place(args.output, folders)
     rows = index.index(folders, args.cache)
     if args.counts:
         kinds = {r["brick"]: Counter() for r in rows}
@@ -103,7 +108,9 @@ def main(argv: list[str] | None = None) -> int:
     for name, run in (("find", cmd_find), ("twins", cmd_twins), ("list", cmd_list)):
         sub = commands.add_parser(name)
         if name != "list":
-            sub.add_argument("query")
+            sub.add_argument("query", help="words of the task" if name == "find" else
+                             "a Python file, or module:name of an existing function; a file inside a brick is left out "
+                             "whole, so a copy in that same file is not reported (use module:name)")
             sub.add_argument("--top", type=int, default=10)
         sub.add_argument("bricks", nargs="+", type=Path)
         sub.add_argument("--cache", type=Path, default=default_cache())
@@ -131,6 +138,7 @@ def answer(args) -> str:
         print(f"{skipped}: no package, skipped", file=sys.stderr)
     if not folders:
         raise UsageError("no brick to read")
+    check_place(args.cache, folders)
     return args.run(args, folders)
 
 
