@@ -13,7 +13,7 @@ The owner's rule (MAN-033) is "one image is one embedding". It leaves these poin
 | RGB-3 | Some microscopy models read a fixed set of channels together and give one embedding for all. The rule asks for one per channel | Keep them as they are, for users who choose such a model. They never take RGB |
 | RGB-4 | A colour photo is stored as three separate channels, or its unit is not declared `rgb` | The declared type decides: three channels are three images. The user declares `image_type = "rgb"` (with `rgb_header_override` where the header differs); never guessed from names or pixels |
 | RGB-5 | A request names only one or two of `R`, `G`, `B` | Refuse and ask for all three: a part of an RGB image is not an image |
-| RGB-6 | Before the model, are the three colours scaled together or each on its own? | Together, with one range: separate ranges change the colours. To be measured in the MorphoEmbed pull request |
+| RGB-6 | Before the model, are the three colours scaled together or each on its own? | Together, with one range: separate ranges change the colours. Done and measured in MorphoEmbed #121: every colour is divided by 255 |
 | RGB-7 | Preprocessing's early check (`describe --consumer`) does not know whether a request will be mask-only, so it refuses an RGB image for a consumer with `rgb_support = false` | Keep it. For mask-only work, describe the experiment without choosing a consumer |
 | JT-Q2 | May a request that uses only masks run on an RGB image, for a consumer with `rgb_support = false`? | Yes: it reads no colour. Standing default, already applied in MAN-026 and MAN-032; the owner did not answer it separately |
 

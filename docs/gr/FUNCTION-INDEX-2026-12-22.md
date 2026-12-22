@@ -5,6 +5,8 @@ read from the same graph as [GR2](GR2-IMPACT-2026-12-21.md), with the roles of [
 
 ## Use it in two steps
 
+**Update your clones first** (`git pull` in each brick): the index shows the files on your disk, not the bricks' `main`.
+
 ```bash
 # 1. before writing: words of the task, not a guessed name; try two wordings
 python tools/function_index.py find "read the pixel size of a field" ~/bricks/*
@@ -14,6 +16,9 @@ python tools/function_index.py twins draft.py ~/bricks/*
 ```
 
 `find` also takes `--public`, `--brick NAME`, `--role compute` (or `files`, `settings`, `show`, `pass`), `--top` and `--json`. `list` gives the whole index.
+
+- `twins FILE` on a file inside a brick leaves out that whole file, so a copy in the same file is not reported. Name the function instead: `twins module:name`.
+- A package file that does not parse is not in the index; one line on stderr names it.
 
 ## Summary
 
@@ -76,10 +81,10 @@ taken for a fair figure: 30 random pairs of look-alikes between bricks, kept whe
 |---|---|---|---|---|
 | A file committed in each brick | only with a commit for every code change | stay in the brick | MorphoCoverage does this: its index is 2.3 MB and 183 commits changed it since 10 October. No search across bricks | no |
 | One file in this repository | needs a job that reads nine repositories | **would publish five private bricks** | – | no |
-| **Made on demand from the checkouts** | always: it reads the files as they are | stay on the computer that has the checkout | first run about a minute for nine bricks, then 2 s, or 8 s after a change | **chosen** |
+| **Made on demand from the checkouts** | always: it reads the files as they are | stay on the computer that has the checkout | first run about 2 minutes for nine bricks, then 2 s, or 8 s after a change; `twins` 41 s the first time, then 15 s | **chosen** |
 
 - Facts are kept by file content in `~/.cache/morphobricks/graph`, outside every repository (about 180 MB for nine bricks). It can be deleted at any time.
-- `list --output FILE` refuses to write inside a git checkout, unless it is the checkout of the only brick listed. So a private index cannot land in this repository or in another
+- `list --output FILE` and `--cache FOLDER` refuse a place inside a git checkout, unless it is the checkout of the only brick listed. So a private index cannot land in this repository or in another
   brick by accident. The printed results can: do not paste private names into a public issue or pull request.
 - An agent sees only the bricks it has checkouts of. Without access to a private brick it cannot find what is there.
 - Nothing to vendor and nothing to change in a brick. MorphoCoverage's own index and its test keep working; whether to retire them is for GR6.

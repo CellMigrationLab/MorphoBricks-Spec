@@ -35,7 +35,7 @@ from code_rules import IO_CALLS, IO_MODULES, UI_MODULES  # noqa: E402
 
 from .duplicates import NUMERIC_ROOTS, PLUMBING  # noqa: E402
 from .facts import WRITE_CALLS  # noqa: E402
-from .topology import reverse  # noqa: E402
+from . import topology  # noqa: E402
 
 ROLES = ("compute", "files", "settings", "show", "pass", "unsure")
 
@@ -266,16 +266,6 @@ def entries(graph, projects: dict[str, str]) -> dict[str, list[str]]:
     return {kind: sorted(set(ids)) for kind, ids in out.items()}
 
 
-def _reached(edges: dict[str, set[str]], starts: list[str]) -> set[str]:
-    seen, stack = set(starts), list(starts)
-    while stack:
-        for target in edges.get(stack.pop(), ()):
-            if target not in seen:
-                seen.add(target)
-                stack.append(target)
-    return seen
-
-
 def meeting_points(edges: dict[str, set[str]], starts: list[str]) -> dict[str, str]:
     """Scope -> the last scope every path from ``starts`` to it goes through (its immediate dominator),
     ``""`` when the paths share none (Cooper, Harvey and Kennedy's algorithm)."""
@@ -326,9 +316,9 @@ def several_routes(graph, found: dict[str, Role], starts: dict[str, list[str]]) 
     """
     edges = {a: {b for b in targets if graph.nodes[b].area == "src"} for a, targets in graph.edges.items()
              if graph.nodes[a].area in ("src", "notebooks")}
-    reached = {kind: _reached(edges, ids) for kind, ids in starts.items()}
+    reached = {kind: topology.reached(edges, ids) for kind, ids in starts.items()}
     dom = meeting_points(edges, [i for ids in starts.values() for i in ids])
-    back = reverse(edges)
+    back = topology.reverse(edges)
     out = []
     for nid, role in found.items():
         kinds = [k for k, seen in reached.items() if nid in seen]

@@ -102,7 +102,7 @@ class FunctionIndex(unittest.TestCase):
     def call(self, *args) -> tuple[int, str]:
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            code = cli.main([*map(str, args), "--cache", str(self.cache)])
+            code = cli.main([*map(str, args), *([] if "--cache" in args else ["--cache", str(self.cache)])])
         return code, out.getvalue()
 
     def test_a_row_says_what_it_does_takes_returns_and_who_uses_it(self):
@@ -159,6 +159,33 @@ class FunctionIndex(unittest.TestCase):
         self.assertEqual(self.call("list", self.home, "--output", inside)[0], 0)
         self.assertEqual(self.call("list", self.home, self.user, "--output", self.root / "all.jsonl")[0], 0)
         self.assertEqual({json.loads(line)["brick"] for line in inside.read_text().splitlines()}, {"home"})
+
+    def test_the_cache_stays_out_of_other_repositories(self):
+        (self.home / ".git").mkdir()
+        for place in (self.home, self.home / "cache"):
+            for command in (["find", "spread"], ["list"]):
+                code, text = self.call(*command, self.home, self.user, "--cache", place)
+                self.assertEqual((code, "inside a git checkout" in text), (2, True))
+        self.assertFalse((self.home / "cache").exists())
+        self.assertEqual(self.call("list", self.home, "--cache", self.home / "cache")[0], 0)
+
+    def test_files_that_do_not_parse_are_named(self):
+        (self.home / "src/home/broken.py").write_text("def f(:\n", encoding="utf-8")
+        (self.home / "src/home/bytes.py").write_bytes(b"x = '\xff'\n")
+        for command in (["find", "spread"], ["find", "spread"], ["twins", "home.maths:spread"], ["list", "--counts"]):
+            code, text = self.call(*command, self.home, self.user)  # the second find reads the kept index
+            self.assertEqual(code, 0)
+            named = [line for line in text.splitlines() if "do not parse" in line]
+            self.assertEqual(len(named), 1, command)
+            self.assertIn("home/src/home/broken.py (SyntaxError)", named[0])
+            self.assertIn("home/src/home/bytes.py", named[0])
+        self.assertNotIn("do not parse", self.call("find", "spread", self.user)[1])
+
+    def test_a_copy_in_the_same_file_needs_the_function_by_name(self):
+        path = self.home / "src/home/maths.py"
+        path.write_text(path.read_text(encoding="utf-8") + "\n\n" + DRAFT.partition("\n\n\n")[2], encoding="utf-8")
+        self.assertIn("0 look alike", self.call("twins", path, self.home)[1])
+        self.assertIn("as home.maths:robust", self.call("twins", "home.maths:spread", self.home)[1])
 
     def test_counts_name_no_function(self):
         self.assertNotIn("spread", self.call("list", self.home, "--counts")[1])

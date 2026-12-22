@@ -19,12 +19,12 @@ from pathlib import Path
 import public_imports
 
 from . import duplicates, roles, topology
-from .build import build
-from .facts import FACTS_VERSION, FactCache
+from .build import build, unparsed_name, warn_unparsed
+from .facts import FACTS_VERSION, FactCache, parse
 from .trees import WorkTree
 
 VENDORED = ("_brick_settings.py",)
-UNITS_VERSION = f"units 1.{FACTS_VERSION}"
+UNITS_VERSION = f"units 2.{FACTS_VERSION}"
 
 
 def _access(brick: public_imports.Brick, module: str, name: str) -> str:
@@ -70,17 +70,23 @@ def _key(trees: list[WorkTree]) -> str:
 
 
 def index(folders: list[Path], cache: Path | None = None) -> list[dict]:
-    """The rows of the bricks as they are on disk; ``cache`` keeps the facts of each file and the last index."""
+    """The rows of the bricks as they are on disk; ``cache`` keeps the facts of each file and the last index.
+
+    Package files that do not parse are named on stderr, also when the last index is used again."""
     trees = [WorkTree(Path(f)) for f in folders]
     kept = cache / "index" / f"{_key(trees)}.json" if cache else None
     if kept and kept.is_file():
-        return json.loads(kept.read_text(encoding="utf-8"))
-    rows = rows_of(build(trees, FactCache(cache) if cache else FactCache()), folders)
+        last = json.loads(kept.read_text(encoding="utf-8"))
+        warn_unparsed(last["unparsed"])
+        return last["rows"]
+    graph = build(trees, FactCache(cache) if cache else FactCache())
+    rows, unparsed = rows_of(graph, folders), graph.unparsed("src")
+    warn_unparsed(unparsed)
     if kept:
         kept.parent.mkdir(parents=True, exist_ok=True)
         for old in sorted(kept.parent.glob("*.json"), key=lambda p: p.stat().st_mtime)[:-4]:
             old.unlink(missing_ok=True)  # an index is a few megabytes and is made again in seconds
-        kept.write_text(json.dumps(rows), encoding="utf-8")
+        kept.write_text(json.dumps({"rows": rows, "unparsed": unparsed}), encoding="utf-8")
     return rows
 
 
@@ -88,8 +94,10 @@ def index(folders: list[Path], cache: Path | None = None) -> list[dict]:
 
 
 def units(folders: list[Path], cache: Path | None = None) -> list[duplicates.Unit]:
-    """Every package function as :mod:`graph.duplicates` compares it, kept in the same cache by blob."""
-    facts, out = FactCache(cache) if cache else FactCache(), []
+    """Every package function as :mod:`graph.duplicates` compares it, kept in the same cache by blob.
+
+    Files that do not parse are named on stderr, as :func:`index` does."""
+    facts, out, unparsed = FactCache(cache) if cache else FactCache(), [], []
     for folder in folders:
         tree = WorkTree(Path(folder))
         files = tree.files()
@@ -102,12 +110,19 @@ def units(folders: list[Path], cache: Path | None = None) -> list[duplicates.Uni
             module = rel[len(base) + 1 if base else 0:-3].removesuffix("/__init__").replace("/", ".")
             read = facts.get(blob, module, rel.endswith("/__init__.py"), lambda rel=rel: tree.read(rel),
                              _unit_facts, UNITS_VERSION)
+            if "error" in read:
+                unparsed.append(unparsed_name(tree.name, rel, read))
             out += [duplicates.Unit(**{**u, "brick": tree.name, "file": rel, "ops": frozenset(u["ops"]),
                                        "formulas": [tuple(f) for f in u["formulas"]]}) for u in read["units"]]
+    warn_unparsed(sorted(unparsed))
     return out
 
 
 def _unit_facts(source: str, module: str, is_package: bool) -> dict:
+    try:
+        parse(source)
+    except (SyntaxError, ValueError) as exc:  # as facts.file_facts, so both routes name the same files
+        return {"error": exc.__class__.__name__, "units": []}
     return {"units": [{**vars(u), "ops": sorted(u.ops)} for u in duplicates.units_of(source, "", "", module)]}
 
 

@@ -74,6 +74,7 @@ def _write(path: str | None, text: str) -> None:
 def cmd_graph(args) -> int:
     cache = _cache(args.cache)
     graph = build(_trees(args.bricks, args.rev), cache, _doc_modules(args.doc_modules), args.dynamic)
+    build_mod.warn_unparsed(graph.unparsed())
     if args.markdown or not args.json:
         _write(args.markdown, report.graph_markdown(graph))
     if args.json:

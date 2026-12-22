@@ -20,6 +20,7 @@ import ast
 import builtins
 import json
 import re
+import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -363,9 +364,10 @@ class Graph:
 
     # ------------------------------------------------------------------ queries
 
-    def unparsed(self) -> list[str]:
-        """The files that do not parse (or are not text): none of their code is in the graph."""
-        return sorted(f"{m.brick}/{m.file} ({m.facts['error']})" for m in self.modules.values() if "error" in m.facts)
+    def unparsed(self, area: str = "") -> list[str]:
+        """The files that do not parse (or are not text), of one ``area`` or all: none of their code is in the graph."""
+        return sorted(unparsed_name(m.brick, m.file, m.facts) for m in self.modules.values()
+                      if "error" in m.facts and area in ("", m.area))
 
     def is_register(self, nid: str) -> bool:
         """The ``DEFINITION_VERSIONS`` record of a brick's definition register: its keys name features."""
@@ -562,6 +564,16 @@ def _notebook_source(data: bytes) -> bytes:
                 continue  # a cell that does not parse is left out, as GR1 does
             chunks.append(text)
     return "\n\n".join(chunks).encode("utf-8")
+
+
+def unparsed_name(brick: str, file: str, facts: dict) -> str:
+    return f"{brick}/{file} ({facts['error']})"
+
+
+def warn_unparsed(files: list[str]) -> None:
+    """One line on stderr that names the files left out (:meth:`Graph.unparsed`); nothing when there are none."""
+    if files:
+        print(f"{len(files)} file(s) that do not parse are left out: {', '.join(files)}", file=sys.stderr)
 
 
 def build(trees, cache: FactCache | None = None, doc_modules: re.Pattern | None = DOC_MODULES,
