@@ -1244,6 +1244,33 @@ definition that every reader must implement identically. Listed as modelling cho
 
 ### Interactions
 
+#### Amendment of 22 December 2026: RGB images
+
+**Owner answer of 22 December 2026:** "one image is one embedding. an RGB image is one image. a multi channel image is
+multiple images so should generate an embedding per channel". In force: [MAN-033, MAN-026](../register/consumer-manifest.md).
+
+- **An RGB image gives one embedding.** `R`, `G` and `B` of a unit declared `image_type = "rgb"` go into the model
+  together. This is the default.
+- **A multi-channel image gives one embedding per channel**, as today.
+- **Mask-only requests on RGB images stay allowed**, also for a consumer with `rgb_support = false` (MorphoObjects,
+  MorphoRelate): they read no colour. A request that names the RGB channels is refused as before
+  (`A_RGB_NOT_SUPPORTED`).
+
+The table has one row per object in both cases; only the columns differ. For the object set `Cells` and a model with 384
+values:
+
+| Image | Embeddings per object | Columns |
+|---|---|---|
+| RGB | 1 | `R__G__B__Cells__dinov2_vits14_reg4_000` to `_383` (384 columns; the name is a default, [RGB-1](../register/OPEN-QUESTIONS.md)) |
+| Channels `DNA` and `Actin` | 2 | `DNA__Cells__dinov2_vits14_reg4_000` to `_383`, and `Actin__Cells__dinov2_vits14_reg4_000` to `_383` (768 columns) |
+
+**What must change:** MorphoEmbed only. On its `main` an RGB image gives three embeddings: `R`, `G` and `B` are each
+copied into the three inputs of the model. The new embedding has other values and fewer columns, so MorphoEmbed raises
+its definition version and never reuses an old RGB result. Multi-channel results do not change. MorphoObjects and
+MorphoRelate need no change: the resolver allows mask-only requests on RGB images and neither has a guard against them.
+Through MorphoFeature, RGB images do not reach MorphoEmbed yet: its provider manifest declares no RGB support. Adding
+that is a separate change, under the same rule.
+
 #### The consumer's own runtime guards: every declared restriction, every route
 
 A consumer still declares its `Capabilities` when it opens `RunInputs`, and is refused there as today
@@ -1280,6 +1307,8 @@ Z-stacks, and no resolver code exists for `T`, `C` counts or a mix. So, normativ
   run the guard refuses (P122-P126). A consumer that wants a restriction to apply only to the subset
   an analysis selects is declaring a different admission policy, which v1 does not have and which is
   never introduced implicitly.
+  *Amended 22 Dec 2026, owner answer on RGB images:* the RGB example above is withdrawn. A `rgb_support = false`
+  consumer accepts a mask-only request on an RGB run ([amendment](#amendment-of-22-december-2026-rgb-images)).
 - A restriction declared without that guard is a defect of the consumer, found by its conformance
   row: for each restricted dimension and each route above, a run made with *No consumer check* is
   refused by the consumer.
@@ -1582,7 +1611,7 @@ Conformance plan, proposed rows on acceptance: a §2 row *Consumer manifest* (pr
 | P119 | (after P-1, P-2, #438) A `volume` offence before any projection method is chosen (I8) | Projection controls reachable with an empty method and unset range; no plan run, no copy action, no default method; choosing a method and range runs the planner; the copy is enabled only after the plan passes, and is disabled again when the masks or range change until re-planned |
 | P120 | (after P-1, P-2, #438) Z-stacks that are also time-lapses; a consumer with `volume_support = "none"` and `time_support = false` (I8) | The refusal lists both kinds; the projection message says it resolves `volume` only; after the copy the check still refuses `time` |
 | P121 | Every included image offends a consumer restriction (I9) | Excluding them all is proposed with the units it would empty; after it, `R_UNIT_NOT_FOUND` for every unit; nothing published; the consumer offence is not reported as resolved |
-| P122 | A consumer with `rgb_support = false`, *No consumer check*, an RGB run; the consumer makes a mask-only request (I11) | Its own guard refuses at whole-run level before any read, although the resolver exempts mask-only requests from `A_RGB_NOT_SUPPORTED` |
+| P122 | A consumer with `rgb_support = false`, *No consumer check*, an RGB run; the consumer makes a mask-only request (I11) | Its own guard refuses at whole-run level before any read, although the resolver exempts mask-only requests from `A_RGB_NOT_SUPPORTED`. *Amended 22 Dec 2026:* reversed. The mask-only request is accepted; a request that names `R`, `G` or `B` is refused (`A_RGB_NOT_SUPPORTED`) |
 | P123 | (after P-1, P-2, #438) A `none` consumer on a volume run tries a `z_indices` request and a direct plane read (I11) | Refused by its guard before any pixel read (as ADR 0010 P95) |
 | P124 | (after P-1, P-2, #438) A `planes` consumer tries a direct whole-volume read (I11) | Refused by its guard (as ADR 0010 P96) |
 | P125 | (after P-1, P-2, #438) A `mixed_volume_support = false` consumer on a mixed run with an explicit `fov_subset` holding planes only (I11) | Refused at whole-run level; the subset does not bypass the declared restriction |
@@ -1768,7 +1797,8 @@ Choices 18-29 are new after the external review of 30 November 2026; each may be
 28. **Locked environments** (I12; now owner answer O12): two supported workflows; never editing
     installed files; the changed-environment limitation documented.
 29. **Whole-run guards on every route** (I11): direct reads, subsets, mask-only requests, reuse and
-    notebook routes included; the guard precedes reuse and pixel reads.
+    notebook routes included; the guard precedes reuse and pixel reads. *Amended 22 Dec 2026:* except a mask-only
+    request on an RGB image, which is allowed.
 
 ## Review *at* — responses
 
