@@ -6,7 +6,7 @@ Built on 21 Dec 2026 from the 17 ADRs at Spec `9612e51` and every owner answer o
 
 ## Files
 
-- One file per category (table below). Each has a **Current** table (status `current`, `open`, `experimental`) and a **Superseded** table at the bottom.
+- One file per category (table below). Each has a **Current** table (status `current`, `open`, `experimental`, `done`) and a **Superseded** table at the bottom.
 - [`ADR-POINTERS.md`](ADR-POINTERS.md): for every ADR section whose rule is superseded or trimmed, one line to the register ID.
 - [`OPEN-QUESTIONS.md`](OPEN-QUESTIONS.md): what the owner's answers do not settle, with a recommended default.
 
@@ -22,7 +22,7 @@ Built on 21 Dec 2026 from the 17 ADRs at Spec `9612e51` and every owner answer o
   - `H07:<line>`: `docs/restart/HANDOFF-2026-12-07.md` at `00ee4b63`;
   - `DR` and `DA`: `docs/restart/DECISIONS-REVIEW-2026-12-21.md` and `docs/restart/DUPLICATION-AUDIT-2026-12-21.md` at `1e95af26`.
 - **Superseded by**: the register ID of the winning row (superseded rows only).
-- **Enforced by**: a code symbol or test, where an ADR names one; blank means nothing named is known to enforce it.
+- **Enforced by**: a code symbol or test. Required for rules that change a computed value, a refusal or a cross-brick format; others say `review`. Blank means the row has not been checked for this yet (no gate until that pass is done).
 - **Notes**: scope, what is not implemented, what the row replaced.
 
 ## Status
@@ -30,6 +30,7 @@ Built on 21 Dec 2026 from the 17 ADRs at Spec `9612e51` and every owner answer o
 - `current`: in force. "Not implemented" in Notes means accepted but not built yet; the rule still stands.
 - `experimental`: shipped but marked experimental by the owner (fiberfeatures bend/splay, optimizer); not a release blocker.
 - `open`: an item the owner has not decided, or a gate whose state is unverified. It binds nothing until answered.
+- `done`: a one-off instruction or authorisation that has been carried out (one pull request, one release). It binds nothing any more; skip it.
 - `superseded`: replaced by the row named in `Superseded by`; kept only for traceability. Trimmed material (R4 consumer-discovery hardening, R11 EW11 details) is one `superseded` row each, noted "archived as not adopted".
 
 Reading rules: the owner's newer answer wins over ADR text; where a row says "in CI" read "in the local gate" (the venue since 20 Dec, GAT rows).
@@ -43,23 +44,23 @@ Reading rules: the owner's newer answer wins over ADR text; where a row says "in
 
 ## Counts
 
-| Category | Prefix | Current | Open | Experimental | Superseded | Rows |
-|---|---|---|---|---|---|---|
-| [Consumer manifest](consumer-manifest.md) | MAN | 41 | 3 | 0 | 3 | 47 |
-| [Calibration and pixels](calibration-pixels.md) | CAL | 20 | 2 | 0 | 6 | 28 |
-| [Volumes and Z](volumes-z.md) | VOL | 31 | 2 | 0 | 2 | 35 |
-| [Settings and --set](settings-set.md) | SET | 60 | 0 | 0 | 1 | 61 |
-| [Masks and inspection](masks-inspection.md) | MSK | 63 | 3 | 0 | 8 | 74 |
-| [Run folder and manifest](run-folder-manifest.md) | RUN | 66 | 1 | 0 | 3 | 70 |
-| [Histograms and normalization](histograms-normalization.md) | NRM | 36 | 0 | 0 | 4 | 40 |
-| [Release and pins](release-pins.md) | REL | 23 | 0 | 0 | 14 | 37 |
-| [Gates and process](gates-process.md) | GAT | 46 | 1 | 0 | 1 | 48 |
-| [Codes and messages](codes-messages.md) | COD | 32 | 0 | 3 | 4 | 39 |
-| [Optimizer and coverage](optimizer-coverage.md) | OPT | 29 | 0 | 3 | 2 | 34 |
-| [Docs](docs.md) | DOC | 30 | 0 | 0 | 6 | 36 |
-| [Experiment description and IDs](experiment-ids.md) | EXP | 49 | 0 | 0 | 3 | 52 |
-| [Resolver contract](resolver-contract.md) | RES | 20 | 0 | 0 | 4 | 24 |
-| **Total** | | **546** | **12** | **6** | **61** | **625** |
+| Category | Prefix | Current | Open | Experimental | Done | Superseded | Rows |
+|---|---|---|---|---|---|---|---|
+| [Consumer manifest](consumer-manifest.md) | MAN | 40 | 3 | 0 | 1 | 3 | 47 |
+| [Calibration and pixels](calibration-pixels.md) | CAL | 20 | 2 | 0 | 0 | 6 | 28 |
+| [Volumes and Z](volumes-z.md) | VOL | 32 | 1 | 0 | 0 | 2 | 35 |
+| [Settings and --set](settings-set.md) | SET | 60 | 0 | 0 | 0 | 1 | 61 |
+| [Masks and inspection](masks-inspection.md) | MSK | 63 | 3 | 0 | 0 | 8 | 74 |
+| [Run folder and manifest](run-folder-manifest.md) | RUN | 66 | 1 | 0 | 0 | 3 | 70 |
+| [Histograms and normalization](histograms-normalization.md) | NRM | 36 | 0 | 0 | 0 | 4 | 40 |
+| [Release and pins](release-pins.md) | REL | 20 | 0 | 0 | 3 | 14 | 37 |
+| [Gates and process](gates-process.md) | GAT | 45 | 1 | 0 | 1 | 1 | 48 |
+| [Codes and messages](codes-messages.md) | COD | 32 | 0 | 3 | 0 | 4 | 39 |
+| [Optimizer and coverage](optimizer-coverage.md) | OPT | 29 | 0 | 3 | 0 | 2 | 34 |
+| [Docs](docs.md) | DOC | 30 | 0 | 0 | 0 | 6 | 36 |
+| [Experiment description and IDs](experiment-ids.md) | EXP | 49 | 0 | 0 | 0 | 3 | 52 |
+| [Resolver contract](resolver-contract.md) | RES | 20 | 0 | 0 | 0 | 4 | 24 |
+| **Total** | | **542** | **11** | **6** | **5** | **61** | **625** |
 
 
 ## Owner answers of 21 Dec applied (where to find them)
@@ -71,10 +72,11 @@ Reading rules: the owner's newer answer wins over ADR text; where a row says "in
 - R9 context_bounds in preprocessing: CAL-022. R10 window_histograms.csv by CellPatcher: RUN-058. R11 EW11 trimmed: NRM-036, NRM-040. R12 BM15 identity: MSK-066.
 - R13 MorphoFeature manifest ships, snapshot by file hash: MAN-028. R14 one code-identity rule: MSK-066, RUN-031, RUN-036. R15 tag check: DOC-029, REL-012. R16 inactive gates count as run: DOC-018. R17 P-1 to P-3 met, historical: MAN-045, CAL-024. R18 D-B migration policy dropped: DOC-033, DOC-034. R19 reason codes in the registry: COD-028. R20 tiled route trimmed: MSK-065, MSK-074. R21 pyarrow check as one queued script: REL-009.
 - P1 (21 Dec) Claude merges Spec drafts #144-#148 after independent review MERGE + Spec tests: GAT-046. P2 WAVE1 tags after full validation, P3 re-pins and their local-gate merges: REL-014, REL-013, GAT-042. P4 Claude may push the OpticalFlow3D re-pin branch and open the PR: GAT-041.
+- 22 Dec, ST-Q1 to ST-Q7 (review of these tables): GAT-042; REL-013; RUN-048, RUN-054; SET-060; CAL-008, CAL-022, RES-020, SET-055, VOL-004, VOL-031; DOC-030 and the status `done`; DOC-029, REL-012. Replay takes no default (Spec #153): SET-059.
 - Applied without asking: see the rows citing "applied without asking" in Source.
 
 ## Open rows and open questions
 
-[`OPEN-QUESTIONS.md`](OPEN-QUESTIONS.md) has no pending question: all were answered on 21 Dec (R13-R19) and applied. The rows with status `open` (12 of them) are undecided or unbuilt items (for example a later PP2 question, the time-lapse mask layout), not questions waiting on this PR; they bind nothing. The file also lists a few cost candidates for a later batch.
+[`OPEN-QUESTIONS.md`](OPEN-QUESTIONS.md) lists the questions waiting for the owner, each with a default. Those of 21 Dec (R13-R19) are answered and applied. The rows with status `open` (11 of them) are undecided or unbuilt items (for example a later PP2 question, the time-lapse mask layout); they bind nothing. The questions file also lists a few cost candidates for a later batch.
 
 Input: 677 draft rows (256 + 197 + 118 + 106). Output: 625 register rows; the difference is rows merged into another row (same rule stated twice, or an owner answer restating an ADR rule). Every input ID appears in exactly one `Was` cell.

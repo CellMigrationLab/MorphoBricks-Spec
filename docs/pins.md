@@ -59,6 +59,10 @@ issue #103). Read from each brick's `main` on 21 December 2026:
 | MorphoEmbed | `f67d9d4` | `54ce5a6` |
 | MorphoCoverage | `9ae7ae2` | `ce80b0d` |
 
+The documentation checker (`documentation.py`, `documentation_usage.py`) changed after these pins, on 22 December 2026:
+it no longer needs the tag to exist and refuses the `Upcoming release` line ([DOC-029](register/docs.md)). Every brick
+needs this revision before its next release commit, whose version is not tagged yet.
+
 ## The changelog tool
 
 The shared changelog tool `tools/changelog.py` has its own pin, `tools/changelog.PIN`, written by

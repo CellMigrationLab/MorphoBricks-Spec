@@ -57,7 +57,7 @@ python -m pip install "fiberfeatures @ git+https://github.com/CellMigrationLab/f
 
 This example illustrates the syntax; a brick must choose the tag that matches its documented behaviour and tested dependency set, not blindly reuse this tag. Extras are permitted inside the quoted requirement, for example `fiberfeatures[notebook]`. Use `python -m pip` to install into the intended Python interpreter. Do not use a bare PyPI package, an untagged repository, a moving branch, or a development SHA as the primary user installation. If the required compatible release is not available, record a release blocker; do not invent a tag. Development installation, private-repository access instructions and special dependency/GPU setup may be explained in advanced documentation, with necessary prerequisites linked locally. Never include a token or credential in an example.
 
-The draft recognises stable `vMAJOR.MINOR.PATCH` tags, one quoted direct GitHub requirement per shell line, with optional extras. It verifies the named repository and distribution match after name normalisation and that at least one command in **Installation** installs the current brick (from static `pyproject.toml` metadata or a literal legacy `setup.py` name). The brick's tag must equal its package version and exist among the checkout's `git tag` tags; a version that is not tagged yet needs the exact visible line `Upcoming release: vX.Y.Z is not tagged yet.` in **Installation**, and must be newer than every existing tag ([ADR 0016 D-E, S1](adr/0016-federated-documentation.md#d-e-initial-mechanical-gates-d1-and-d2)). Without tags D2 fails, so CI fetches them. The only index flag allowed is `--extra-index-url https://download.pytorch.org/whl/cpu`, right after `install` on the same line (S7). Canonical pins must be coordinated with the notebook and dependency pins. No special-case guessed version.
+The draft recognises stable `vMAJOR.MINOR.PATCH` tags, one quoted direct GitHub requirement per shell line, with optional extras. It verifies the named repository and distribution match after name normalisation and that at least one command in **Installation** installs the current brick (from static `pyproject.toml` metadata or a literal legacy `setup.py` name). The install names `vX.Y.Z` equal to the package version; the tag need not exist yet ([DOC-029](register/docs.md)). The former `Upcoming release` line is dropped, and refused where it is left. The only index flag allowed is `--extra-index-url https://download.pytorch.org/whl/cpu`, right after `install` on the same line (S7). Canonical pins must be coordinated with the notebook and dependency pins. No special-case guessed version.
 
 ### Python first, notebooks directly linked, CLI advanced
 
@@ -107,7 +107,7 @@ These rules apply to prose, examples, figures, captions and notebooks. They are 
 
 ## Release readiness of the documentation
 
-Development documentation and published release documentation differ. On a development branch, a version that is not tagged yet is allowed with the exact line `Upcoming release: vX.Y.Z is not tagged yet.` (S1). Before a version is tagged, the commit to be tagged passes D1/D2 (S11), and its documentation has:
+Development documentation and published release documentation differ. On a development branch the install may name a version that is not tagged yet, as long as it is the package version (S1). Before a version is tagged, the commit to be tagged passes D1/D2 (S11), and its documentation has:
 
 - installation commands that name the tag about to be created, `vX.Y.Z`;
 - consistent installation instructions in the README, the entry guide, the advanced installation page, the notebooks' index and the notebooks' installation cells;
@@ -115,9 +115,9 @@ Development documentation and published release documentation differ. On a devel
 - notebook installation references that match the release tag;
 - executable documentation examples that run (the brick's tests);
 - working local and cross-repository documentation links;
-- no upcoming-release instruction other than the S1 line, and no obsolete version note.
+- no upcoming-release instruction and no obsolete version note.
 
-The tag is created only after this list holds, never to satisfy it. Once it exists, check that the installation tag resolves and that the S1 line is gone: D2 refuses the line from then on.
+The tag is created only after this list holds, never to satisfy it. Once it exists, check that the installation tag resolves; D2 does not check this.
 
 ## What the draft enforces
 
@@ -129,7 +129,7 @@ The tag is created only after this list holds, never to satisfy it. Once it exis
 - Get started contains a direct, plain inline Markdown link to the entry guide, rather than a code sample, image or comment.
 - Documentation links `docs/advanced/README.md` when it exists (S9).
 - Every fence is labelled (S3); every relative link and image resolves, anchors included (S5).
-- Installation contains a canonical tagged GitHub pip command for the brick's own distribution whose tag equals the package version and exists, or is marked as the upcoming release (S1); every other install of the brick that names a version, anywhere in either page, names the same tag; with no noncanonical commands in shell fences in either essential page (the entry guide may also run the brick's console commands, S3) and no index flag but the PyTorch CPU one (S7).
+- Installation contains a canonical tagged GitHub pip command for the brick's own distribution whose tag equals the package version (S1; the tag need not exist); every other install of the brick that names a version, anywhere in either page, names the same tag; with no noncanonical commands in shell fences in either essential page (the entry guide may also run the brick's console commands, S3) and no index flag but the PyTorch CPU one (S7).
 - Your first analysis has a marked `python` block that imports the brick and calls a name of its `__all__`, without shelling out (S2).
 - The register classifies every notebook; Your first analysis links a user notebook, or states the absence when there is none (S6).
 - Every `[documentation] protected_anchors` entry resolves; the `[documentation]` table is well formed (S9, S10).
@@ -138,7 +138,7 @@ The scanner deliberately supports literal column-zero ATX headings, not HTML or 
 
 ## A failing D1 or D2 blocks the release
 
-Owner decision of 15 December 2026, in force: a brick's version is not tagged while D1 or D2 fails on the commit to be tagged ([ADR 0016 D-E, S11](adr/0016-federated-documentation.md#d-e-initial-mechanical-gates-d1-and-d2)). Before tagging, run the audit below in the brick, with its tags fetched. This does not make D1/D2 blocking for every pull request.
+Owner decision of 15 December 2026, in force: a brick's version is not tagged while D1 or D2 fails on the commit to be tagged ([ADR 0016 D-E, S11](adr/0016-federated-documentation.md#d-e-initial-mechanical-gates-d1-and-d2)). Before tagging, run the audit below in the brick. This does not make D1/D2 blocking for every pull request.
 
 ## Run the draft
 

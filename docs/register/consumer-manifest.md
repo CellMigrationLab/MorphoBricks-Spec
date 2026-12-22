@@ -48,7 +48,7 @@ Rules in force for this category. Read `README.md` first for the columns and sta
 | MAN-040 | MAN-OW-12 | Unknown/empty/duplicate advisory channel names give an advisory note, not a refusal. | current | H:152 (20 Dec ~17:40, iu-Q1) |  |  |  |
 | MAN-041 | MAN-OW-13 | Nested single-image OME-Zarr labels: not supported in v0.11.1 (deferred, documented). | current | H:87, H:135 (20 Dec) |  |  |  |
 | MAN-042 | MAN-OW-14 | An all-tiles-omitted sparse TIFF mask is refused; regression test on both tifffile releases. | current | H:135 (20 Dec, im-Q1) |  |  |  |
-| MAN-043 | MAN-OW-15 | Consumer discovery (fc) fixed in v0.11.1. | current | H:51 (19 Dec morning) |  |  | Release-scoped. |
+| MAN-043 | MAN-OW-15 | Consumer discovery (fc) fixed in v0.11.1. | done | H:51 (19 Dec morning); owner 22 Dec, ST-Q6 |  |  | Release-scoped. v0.11.1 is tagged. |
 | MAN-044 | MAN-A2-16, MAN-A2-17, MAN-OW-16 | Consumer manifests are read as data and never imported: discovery calls no `EntryPoint.load`, imports and executes no consumer or provider code; Python callers of the discovery API are trusted (discovery is not a sandbox against an already-instrumented interpreter). | current | owner 21 Dec, R4; ADR 0009 L551-563, O11 L228, L567-578; H:160; ADR 0009 L551–L563; L580–L721; ADR 0009 O11 L228; L567–L578 |  |  | Trimmed to the core rule. The archived hardening (MAN-047) is not contract, but preprocessing implements it (`consumer_finders.py`, `consumer_files.py`, `consumer_inventory.py`); keep or remove is a follow-up (ADR 0009). |
 
 ### Superseded

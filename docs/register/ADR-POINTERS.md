@@ -80,7 +80,7 @@ One line per ADR section whose rule is superseded, trimmed or restated by the re
 
 - ADR 0011 Two files / common section (entry keys in a section of the brick's choosing) (L92, L174-198) -> SET-024 (ADR 0013 [entry])
 - ADR 0011 Migration (old names removed before 1.0) (L172) -> REL-023
-- ADR 0011 Migration (percentile copies held equal by tests) (L172) -> SET-060 (folded into the M2 settings re-vendor)
+- ADR 0011 Migration (percentile copies held equal by tests) (L172) -> SET-060 (the default lives in normalization)
 
 ### ADR 0012
 
