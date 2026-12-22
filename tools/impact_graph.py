@@ -41,7 +41,7 @@ from graph import history, report  # noqa: E402
 from graph import build as build_mod  # noqa: E402
 from graph.build import build  # noqa: E402
 from graph.facts import FactCache  # noqa: E402
-from graph.impact import AREAS, affected, affected_outputs, changed_scopes, writers  # noqa: E402
+from graph.impact import AREAS, affected, affected_outputs, blind_spots, changed_scopes, writers  # noqa: E402
 from graph.trees import GitTree, WorkTree, merge_base  # noqa: E402
 
 
@@ -119,7 +119,7 @@ def cmd_impact(args) -> int:
               "affected_count": len(dist),
               "affected_by_brick": dict(Counter(head.nodes[n].brick for n in dist)),
               "affected": dict(sorted(dist.items(), key=lambda kv: (kv[1], kv[0]))), "outputs": outs,
-              "outputs_removed": gone}
+              "outputs_removed": gone, "not_followed": blind_spots(head, changes, dist)}
     if args.json:
         Path(args.json).write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     _write(args.markdown, report.impact_markdown(result))

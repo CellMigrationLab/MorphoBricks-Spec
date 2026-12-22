@@ -28,7 +28,7 @@ from public_imports import cell_source, find_packages  # GR1: same package layou
 
 from .dynamic_edges import DynamicEdge, Linker, edge_rows, read_data
 from .dynamic_facts import DYNAMIC_FACTS_VERSION, dynamic_facts
-from .facts import CODE_RE, FactCache, _key_ok
+from .facts import CODE_RE, FACTS_VERSION, FactCache, _key_ok
 
 INIT_METHODS = ("__init__", "__post_init__", "__new__", "__call__")
 BUILTINS = frozenset(dir(builtins))
@@ -86,6 +86,7 @@ class Graph:
         self.dynamic: dict[str, dict[str, DynamicEdge]] = defaultdict(dict)  # edges GR3 adds (--dynamic)
         self.mechanisms: dict[str, dict[str, DynamicEdge]] = defaultdict(dict)  # GR3's labels on static edges
         self.dynamic_stats: dict[str, dict[str, int]] = {}
+        self.left: dict[str, Counter] = defaultdict(Counter)  # src -> name -> references no edge stands for
         self._dynamic_facts: dict[str, dict] = {}
         self._dynamic_data: dict[str, dict] = {}
         self.nodes: dict[str, Node] = {}
@@ -127,7 +128,7 @@ class Graph:
                 continue  # the same package in two places (should not happen across bricks)
             self.modules[key] = Module(key, name, rel, area, bool(dotted), facts)
             if self.with_dynamic:
-                self._dynamic_facts[key] = cache.get(*args, dynamic_facts, f"dynamic {DYNAMIC_FACTS_VERSION}")
+                self._dynamic_facts[key] = cache.get(*args, dynamic_facts, f"dynamic {DYNAMIC_FACTS_VERSION}.{FACTS_VERSION}")
             for scope in facts["scopes"]:
                 nid = f"{key}:{scope['qual']}"
                 self.nodes[nid] = Node(nid, name, area, rel, scope["qual"], scope["kind"], scope["line"],
@@ -157,6 +158,8 @@ class Graph:
                 for dotted, how in scope["refs"]:
                     outcome, target = self._resolve_ref(mod, scopes, scope, dotted)
                     stats[outcome] += 1
+                    if outcome == "unknown" and not self.with_dynamic:
+                        self.left[src][target.rpartition(".")[2]] += 1
                     if outcome == "weak":
                         self.weak[src][target] += 1
                     elif outcome in ("internal", "cross-brick") and target != src:
@@ -166,6 +169,9 @@ class Graph:
             linker = Linker(self, self._dynamic_facts, self._dynamic_data)
             linker.link()
             self.dynamic_stats = {brick: linker.stats(brick) for brick in self.bricks}
+        else:
+            for src, names in self.weak.items():
+                self.left[src].update({name: n for name, n in names.items() if name in self._methods})
 
     # ------------------------------------------------------------------ resolution
 
@@ -345,6 +351,10 @@ class Graph:
         return "unknown", ".".join(parts)
 
     # ------------------------------------------------------------------ queries
+
+    def unparsed(self) -> list[str]:
+        """The files that do not parse (or are not text): none of their code is in the graph."""
+        return sorted(f"{m.brick}/{m.file} ({m.facts['error']})" for m in self.modules.values() if "error" in m.facts)
 
     def is_register(self, nid: str) -> bool:
         """The ``DEFINITION_VERSIONS`` record of a brick's definition register: its keys name features."""
@@ -527,9 +537,9 @@ def _area(rel: str, packages: dict[str, str]) -> str:
 
 def _notebook_source(data: bytes) -> bytes:
     try:
-        cells = json.loads(data.decode("utf-8")).get("cells", [])
+        cells = json.loads(data.decode("utf-8-sig")).get("cells", [])
     except (ValueError, UnicodeDecodeError, AttributeError):
-        return b""
+        return b"("  # recorded as a file that does not parse
     chunks = []
     for cell in cells:
         if isinstance(cell, dict) and cell.get("cell_type") == "code":

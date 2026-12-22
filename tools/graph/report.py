@@ -95,6 +95,27 @@ def _dynamic_section(found: dict) -> list[str]:
     return lines
 
 
+def _not_followed(gaps: dict, limit: int = 20) -> list[str]:
+    """What an impact may be missing."""
+    names, computed, files = gaps["unresolved"], gaps["computed_names"], gaps["files_not_parsed"]
+    total = sum(e["references"] for e in names.values())
+    lines = ["", "## This answer may be incomplete", "",
+             f"- Unresolved references to a name that is also a changed or affected function, in scopes not reached: "
+             f"{total}, of {len(names)} names." + (" All of them are in the JSON." if len(names) > limit else ""),
+             "- Names computed at run time, in all bricks given: " + (
+                 "not counted without `--dynamic`" if computed is None else
+                 ", ".join(f"{k} {v}" for k, v in computed.items()) or "none") + ".",
+             f"- Files that do not parse, so are not in the graph: {len(files)}."]
+    lines += [f"  - `{f}`" for f in files]
+    if names:
+        lines += ["", "| Name | Same name as a | References | In |", "|---|---|---|---|"]
+        for name, e in list(names.items())[:limit]:
+            more = f" (+{len(e['scopes']) - 3})" if len(e["scopes"]) > 3 else ""
+            lines.append(f"| `{name}` | {e['matches']} scope | {e['references']} | "
+                         + ", ".join(f"`{s}`" for s in e["scopes"][:3]) + more + " |")
+    return lines
+
+
 def impact_markdown(result: dict, limit: int = 60) -> str:
     lines = [f"# Impact of `{result['base']}`..`{result['head']}` in {result['brick']}", "",
              f"Changed scopes: {len(result['changed'])}; scopes that reach them: {result['affected_count']} "
@@ -106,6 +127,7 @@ def impact_markdown(result: dict, limit: int = 60) -> str:
                   + (", ".join(f"{k} {n}" for k, n in kinds.most_common()) or "none") + "."]
     if result.get("areas", ["src"]) != ["src"]:
         lines += ["", f"Changes counted in: {', '.join(result['areas'])}."]
+    lines += _not_followed(result["not_followed"])
     lines += ["", "## Changed", ""]
     for nid, why in sorted(result["changed"].items()):
         lines.append(f"- `{nid}` ({why})")

@@ -24,12 +24,15 @@ from __future__ import annotations
 
 import ast
 import builtins
+import hashlib
+import json
 import re
 import sys
-import tomllib
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
+
+from public_imports import entry_point_groups  # GR1 reads the same declarations
 
 from .dynamic_facts import HOOK_STRING
 
@@ -93,10 +96,10 @@ MAPPINGS = frozenset({"dict", "Dict", "Mapping", "MutableMapping", "defaultdict"
 UNKNOWN_CALLS = frozenset({
     "getattr", "vars", "globals", "locals", "eval", "exec", "__import__", "importlib.import_module",
     "importlib.util.module_from_spec", "runpy.run_path", "pickle.load", "pickle.loads", "joblib.load",
-    "copy.replace", "object", "inspect.getattr_static"})
+    "copy.replace", "object", "inspect.getattr_static", "importlib.metadata.EntryPoint.load"})
 """External calls that can give back an object of the bricks the reader cannot name."""
 SAME_AS_ARGUMENT = frozenset({"copy.copy", "copy.deepcopy", "dataclasses.replace", "functools.partial",
-                              "functools.wraps", "weakref.proxy", "contextlib.closing", "typing.cast"})
+                              "functools.wraps", "weakref.proxy", "contextlib.closing"})
 TO_SEQUENCE = frozenset({"list", "set", "frozenset", "tuple", "sorted", "reversed", "iter", "filter",
                          "itertools.chain", "collections.deque", "itertools.islice", "tqdm.tqdm",
                          "tqdm.auto.tqdm", "concurrent.futures.as_completed"})
@@ -107,7 +110,12 @@ DATA_SUFFIXES = (".json", ".jsonl", ".toml", ".csv", ".tsv", ".parquet", ".yaml"
 MAX_NESTING = 4
 MAX_DEPTH = 70
 MAX_CALL_SITES = 40
+MAX_ROUNDS = 12
+"""How often a cycle of inferred values is recomputed; it settles in two or three rounds."""
+ENTRY_POINT = "importlib.metadata.EntryPoint"
+GROUP_KIND = "entry-point group"
 
+NO_CYCLE = sys.maxsize
 UNKNOWN = ("?",)
 EXTERNAL = ("E", "")
 Types = frozenset
@@ -163,7 +171,11 @@ class Linker:
         self.data = data  # brick -> {"projects": {file: text}, "files": {rel: (blob, text)}}
         self.static = {key: {s["qual"]: s for s in m.facts["scopes"]} for key, m in graph.modules.items()}
         self.memo: dict = {}
-        self.busy: set = set()
+        self.busy: dict[tuple, int] = {}  # values being computed -> their depth
+        self.partial: dict[tuple, Types] = {}  # inside an open cycle: the last round's values
+        self.round: dict[tuple, tuple[Types, int]] = {}  # and this round's, with the depth they hang on
+        self.low = NO_CYCLE
+        self.changes = 0
         self.depth = 0
         self.counts: dict[str, Counter] = defaultdict(Counter)
         self.sites: dict[str, list] = defaultdict(list)
@@ -208,6 +220,7 @@ class Linker:
                     self._marks(mod, scope)
                 self._classes(mod)
                 self._decorated(mod)
+            self._protocols()
             self._entry_points()
             self._files()
         finally:
@@ -219,20 +232,44 @@ class Linker:
         return self.facts.get(key, {}).get("scopes", {}).get(qual, {})
 
     def _once(self, key: tuple, compute) -> Types:
-        """Memoised; a value that depends on itself (recursion) adds nothing to itself."""
+        """Memoised. Values that depend on each other are recomputed together until none changes, and only
+        then stored: a value read halfway through a cycle would depend on where the cycle was entered."""
         if key in self.memo:
             return self.memo[key]
         if key in self.busy:
-            return NOTHING
+            self.low = min(self.low, self.busy[key])
+            return self.partial.get(key, NOTHING)
+        if key in self.round:
+            found, low = self.round[key]
+            self.low = min(self.low, low)
+            return found
         if self.depth > MAX_DEPTH:
             return ANY
-        self.busy.add(key)
+        outer, start, here = self.low, len(self.round), self.depth
+        self.busy[key] = here
         self.depth += 1
         try:
-            found = frozenset(compute())
+            for _ in range(MAX_ROUNDS):
+                self.low, before = NO_CYCLE, self.changes
+                found, low = frozenset(compute()), self.low
+                if low == NO_CYCLE:
+                    break
+                if self.partial.get(key, NOTHING) != found:
+                    self.partial[key] = found
+                    self.changes += 1
+                if low < here or self.changes == before:
+                    break
+                for inner in list(self.round)[start:]:
+                    del self.round[inner]
         finally:
-            self.busy.discard(key)
+            del self.busy[key]
             self.depth -= 1
+        self.low = min(outer, low) if low < here else outer
+        if low < here:  # part of a cycle that is still open
+            self.round[key] = (found, low)
+            return found
+        for inner in list(self.round)[start:]:
+            self.memo[inner] = self.round.pop(inner)[0]
         self.memo[key] = found
         return found
 
@@ -438,10 +475,7 @@ class Linker:
         if self._constant(key, qual, e):
             return ANY
         types = self.value(key, qual, e)
-        for t in types:
-            if t[0] in ("C", "E"):
-                return t
-        return types
+        return min((t for t in types if t[0] in ("C", "E")), default=types)
 
     def _generic(self, key: str, qual: str, base, args: list | None, e: list) -> Types:
         if isinstance(base, tuple) and base[0] == "C":
@@ -649,7 +683,8 @@ class Linker:
                 return _list(pair) if name == "items" else pair
         if name in ("pop", "popleft") and owner[0] == "L":
             return owner[1] or ANY
-        if name in ("copy", "union", "intersection", "difference", "symmetric_difference", "__copy__"):
+        if name in ("copy", "union", "intersection", "difference", "symmetric_difference", "__copy__",
+                    "select"):
             return frozenset({owner})
         return OUT
 
@@ -665,6 +700,10 @@ class Linker:
             return found | arg(2)
         if last in ("import_module", "importorskip") and args and args[0][0] == "q":
             return self.dotted(key, args[0][1])
+        if name == "importlib.metadata.entry_points":
+            return _list(frozenset({("E", ENTRY_POINT)}))
+        if name == ENTRY_POINT:
+            return frozenset({("E", ENTRY_POINT)})
         if name in UNKNOWN_CALLS:
             return ANY
         if name in SAME_AS_ARGUMENT:
@@ -792,8 +831,7 @@ class Linker:
     def field(self, class_id: str, name: str) -> Types | None:
         """The types a class's attribute is given; None when no class of the bricks sets it."""
         for cid in self.mro(class_id)[0]:
-            key, _, qual = cid.rpartition(":")
-            found = self.facts.get(key, {}).get("classes", {}).get(qual, {}).get("fields", {}).get(name)
+            key, found = cid.rpartition(":")[0], self._fields(cid).get(name)
             if found:
                 return self._once(("field", cid, name), lambda: frozenset(
                     t for squal, e in found for t in self.value(key, squal, e)))
@@ -825,9 +863,6 @@ class Linker:
                 elif self.outside(t[1]) or name.startswith("__"):
                     how["external"] += 1
                     out.add(EXTERNAL)
-                elif self.method(t[1], "__getattr__"):
-                    how["unknown"] += 1
-                    out.add(UNKNOWN)
                 elif below := self.below(t[1], name):
                     how["found" if below[0] else "data"] += 1
                     targets |= below[0]
@@ -936,19 +971,24 @@ class Linker:
                     self._count(mod, "import beside")
                     self.add(src, found, "beside", "high", dotted, line)
             if outcome == "unknown":
-                self._count(mod, "unknown " + self._unknown(mod, scope, src, dotted, target, line))
+                became = self._unknown(mod, scope, src, dotted, target, line)
+                self._count(mod, "unknown " + became)
+                if became == "left":
+                    g.left[src][parts[-1]] += 1
                 continue
             if len(parts) == 1:
                 if outcome == "local" and how == "call":
-                    for t in self.name(key, qual, parts[0]):
+                    for t in sorted(self.name(key, qual, parts[0]), key=str):
                         found = self.method(t[1], "__call__") if t[0] == "I" else None
                         if found:
                             self.add(src, found, "typed", "medium", dotted, line)
+                        elif t[0] in ("F", "C"):  # ``on_result(row)``: what its callers hand over
+                            self.add(src, t[1], "callback", "medium", dotted, line)
                 continue
             weak = outcome == "weak" and target in g._methods
             if not weak and not any(p in g._methods for p in parts[1:]):
                 continue
-            types, last = self.name(key, qual, parts[0]), Counter()
+            types, last = self._narrowed(key, qual, dotted) or self.name(key, qual, parts[0]), Counter()
             for n, part in enumerate(parts[1:], start=2):
                 owner = types
                 types, targets, last = self.read(types, part)
@@ -970,6 +1010,12 @@ class Linker:
             if names[0] in g._methods:
                 self._count(mod, "chain " + self._settle(src, last, names[0], f"(...).{names[0]}", at))
 
+    def _narrowed(self, key: str, qual: str, dotted: str) -> Types:
+        """The classes of ``x`` where every ``x.m`` of the scope sits under ``if isinstance(x, K)``."""
+        guards = self._scope(key, qual).get("within", {}).get(dotted, [])
+        found = frozenset(t for g in guards for t in self.annotation(key, qual, g))
+        return NOTHING if UNKNOWN in found else found
+
     def _count(self, mod, what: str) -> None:
         self.counts[mod.brick][what] += 1
         if mod.area == "src":
@@ -978,8 +1024,8 @@ class Linker:
     def _reach(self, src: str, targets: set[str], how: Counter, via: str, line: int, kind: str | None = None) -> None:
         confidence = "high" if sum(how.values()) == 1 and len(targets) == 1 else "medium"
         for nid in sorted(targets):
-            node = self.g.nodes[nid]
-            self.add(src, nid, kind or ("property" if self.is_property(nid) else "module_name" if node.kind == "module" else "typed"),
+            module = self.g.nodes[nid].kind == "module"
+            self.add(src, nid, kind or ("property" if self.is_property(nid) else "module_name" if module else "typed"),
                      confidence, via, line)
 
     def _settle(self, src: str, how: Counter, name: str, via: str, line: int) -> str:
@@ -994,6 +1040,7 @@ class Linker:
                 and self.g.nodes[methods[0]].brick in self._reads(self.g.nodes[src].brick):
             self.add(src, methods[0], "name_only", "low", via, line)
             return "name_only"
+        self.g.left[src][name] += 1
         return "left"
 
     def _reads(self, brick: str) -> set[str]:
@@ -1117,11 +1164,51 @@ class Linker:
                         self.add(cid, nid, "dunder", "high", name, line)
                     found = next((f for b in bases[1:] if (f := self.method(b, name)) and f != nid), None)
                     if found:
-                        self.add(found, nid, "override", "medium", "virtual dispatch", line)
+                        self.add(found, nid, "override", "medium", "virtual dispatch", self.g.nodes[found].line)
                 for base in outside:
                     names, prefixes = FRAMEWORK_BASES.get(base, (frozenset(), ()))
                     if name in names or (prefixes and name.startswith(prefixes)):
                         self.add(cid, nid, "framework_hook", "high", f"{base}.{name}", line)
+
+    def _protocols(self) -> None:
+        """A ``Protocol``'s methods to those of the package classes that fit it. Nothing says so in the
+        classes themselves: MorphoFeature's ``Provider.run_fov`` is what every provider defines."""
+        g = self.g
+        classes = {f"{key}:{qual}": info for key, mod in g.modules.items() if mod.area == "src"
+                   for qual, info in mod.facts["classes"].items()}
+        protocols = {cid for cid, info in classes.items()
+                     if any(b.rpartition(".")[2] == "Protocol" for b in info["bases"])}
+        for proto in sorted(protocols):
+            inside = [c for c in self.mro(proto)[0] if c in protocols]
+            wanted = {m: found for c in inside for m in classes[c]["methods"] if (found := self.method(proto, m))}
+            data = {name for c in inside for name in self._fields(c)} - set(wanted)
+            if not wanted:
+                continue
+            for cid in classes:
+                if cid in protocols or proto in self.mro(cid)[0]:
+                    continue
+                fits = {name: self.method(cid, name) for name in wanted}
+                if all(nid and self._takes(nid, wanted[name]) for name, nid in fits.items()) and all(
+                        self.method(cid, name) or self.field(cid, name) is not None for name in data):
+                    for name, nid in fits.items():
+                        self.add(wanted[name], nid, "override", "medium", f"fits {proto.rpartition(':')[2]}",
+                                 g.nodes[wanted[name]].line)
+
+    def _takes(self, nid: str, declared: str) -> bool:
+        """Does a method take the parameters another declares? (A name in common is no contract: a progress
+        display's ``phase(label)`` is not a sink's ``phase(name)``.)"""
+        def params(of: str) -> dict[str, str]:
+            key, _, qual = of.rpartition(":")
+            facts = self._scope(key, qual)
+            return {name.lstrip("_"): star for name, star, _ in facts.get("params", [])[1 if "self" in facts else 0:]}
+
+        own = params(nid)
+        return "**" in own.values() or all(
+            star.startswith("*") or name in own for name, star in params(declared).items())
+
+    def _fields(self, class_id: str) -> dict:
+        key, _, qual = class_id.rpartition(":")
+        return self.facts.get(key, {}).get("classes", {}).get(qual, {}).get("fields", {})
 
     def _decorated(self, mod) -> None:
         """Registries: the table a decorator stores the function in; ``@f.register``."""
@@ -1135,13 +1222,13 @@ class Linker:
                 if outcome not in ("internal", "cross-brick") or g.nodes[found].kind not in ("function", "method"):
                     continue
                 if base != text:
-                    self.add(found, nid, "registry", "high", f"@{text}", facts["line"])
+                    self.add(found, nid, "registry", "high", f"@{text}", g.nodes[found].line)
                     continue
                 dkey, _, dqual = found.rpartition(":")
                 for table in self._scope(dkey, dqual).get("stores", ()):
                     where, tid = g._resolve_ref(g.modules[dkey], self.static[dkey], self.static[dkey][dqual], table)
                     if where in ("internal", "cross-brick") and g.nodes[tid].kind == "constant":
-                        self.add(tid, nid, "registry", "high", f"@{text}", facts["line"])
+                        self.add(tid, nid, "registry", "high", f"@{text}", g.nodes[tid].line)
 
     # -- pytest
 
@@ -1181,7 +1268,7 @@ class Linker:
 
     def group(self, name: str) -> str:
         """The node that stands for an entry-point group."""
-        return self._node(f"entrypoint:{name}", "plugins", "plugins", "", "entry-point group", "")
+        return self._node(f"entrypoint:{name}", "plugins", "plugins", "", GROUP_KIND, "")
 
     def _node(self, nid: str, brick: str, area: str, file: str, kind: str, digest: str) -> str:
         from .build import Node
@@ -1207,8 +1294,10 @@ class Linker:
     def _entry_points(self) -> None:
         for mod in self.g.modules.values():
             self._fixture_edges(mod)
+        declared: dict[str, list] = defaultdict(list)
         for brick, data in self.data.items():
             for group, name, target in declared_entry_points(data["projects"]):
+                declared[group].append([brick, name, target])
                 module, _, attr = target.partition(":")
                 attr = attr.split("[")[0].strip()
                 found = self.hook(f"{module.strip()}:{attr}") if attr else (
@@ -1217,6 +1306,8 @@ class Linker:
                     self.add(self.group(group), found, "entry_point", "high", f"{brick} {name}")
                 else:
                     self.counts[brick]["entry point outside the bricks"] += 1
+        for group, rows in declared.items():  # so a declaration that changes is a change of its group
+            self.g.nodes[self.group(group)].hash = hashlib.sha1(json.dumps(sorted(rows)).encode()).hexdigest()[:16]
 
     def _files(self) -> None:
         """A brick's code that names a data file it neither ships nor writes, and another brick does."""
@@ -1253,7 +1344,7 @@ class Linker:
                     nid = self._file_node(brick, rel, blob)
                     self.add(node.id, nid, "file_read", "high", name, node.line)
                     for writer in written.get(name, {}).get(brick, []):
-                        self.add(nid, writer, "file_read", "medium", f"writes {name}", g.nodes[writer].line)
+                        self.add(nid, writer, "file_read", "medium", f"writes {name}", 1)
                 if name in shipped or len(written.get(name, {})) != 1 or writes(node.id) or any(
                         writes(c) for c in callers.get(node.id, ())):
                     continue  # shipped, written by several bricks, or this brick's own output of that name
@@ -1275,27 +1366,24 @@ PYTEST_FIXTURES = frozenset({
 
 def declared_entry_points(projects: dict[str, str]) -> list[tuple[str, str, str]]:
     """(group, name, target) of every script and entry point ``pyproject.toml`` and ``setup.py`` declare."""
-    out = []
-    try:
-        project = tomllib.loads(projects.get("pyproject.toml", "")).get("project", {})
-    except tomllib.TOMLDecodeError:
-        project = {}
-    groups = {"console_scripts": project.get("scripts", {}), "gui_scripts": project.get("gui-scripts", {}),
-              **project.get("entry-points", {})}
-    out += [(group, name, target) for group, found in groups.items() for name, target in found.items()]
+    out = [(group, name, target) for group, found in entry_point_groups(projects.get("pyproject.toml", "")).items()
+           for name, target in found.items()]
     try:
         tree = ast.parse(projects.get("setup.py", ""))
-    except SyntaxError:
+    except (SyntaxError, ValueError):
         return out
     for node in ast.walk(tree):
         if isinstance(node, ast.keyword) and node.arg == "entry_points":
             try:
                 value = ast.literal_eval(node.value)
-            except ValueError:
+            except (ValueError, TypeError, SyntaxError):
                 continue
             for group, specs in value.items() if isinstance(value, dict) else ():
-                for spec in [specs] if isinstance(specs, str) else specs:
-                    name, _, target = spec.partition("=")
+                for spec in specs.splitlines() if isinstance(specs, str) else specs if isinstance(
+                        specs, list | tuple) else ():
+                    name, _, target = spec.partition("=") if isinstance(spec, str) else ("", "", "")
+                    if not target.strip():
+                        continue
                     out.append((group, name.strip(), target.strip()))
     return out
 
@@ -1303,7 +1391,7 @@ def declared_entry_points(projects: dict[str, str]) -> list[tuple[str, str, str]
 def read_data(tree, files: dict[str, str]) -> dict:
     """The declaration files and JSON package data of one brick."""
     def text(rel: str) -> str:
-        return tree.read(rel, files[rel]).decode("utf-8", "replace")
+        return tree.read(rel, files[rel]).decode("utf-8-sig", "replace")
 
     return {"projects": {rel: text(rel) for rel in ("pyproject.toml", "setup.py") if rel in files},
             "files": {rel: (files[rel], text(rel)) for rel in files if rel.startswith("src/")

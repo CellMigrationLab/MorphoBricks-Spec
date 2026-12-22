@@ -24,12 +24,15 @@ Standard library only.
 from __future__ import annotations
 
 import ast
+import functools
 import hashlib
 import json
+import os
 import re
+import threading
 from pathlib import Path
 
-FACTS_VERSION = 9
+FACTS_VERSION = 10
 """Bump when the facts change shape or meaning: the cache keys include it."""
 
 KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{1,80}$")
@@ -51,6 +54,12 @@ CODE_CALL_RE = re.compile(r"^(error|warning|warn|issue|refuse|refusal|\w*_issue|
 """Calls whose first argument (or ``code=``) is a code: ``warning(LINK_OUTSIDE, ...)``, ``SetupError("X")``."""
 KEY_CALLS = frozenset({"dict", "assign", "update"})
 """Calls whose keyword arguments are keys written (``dict(k=v)``, ``df.assign(k=v)``)."""
+
+
+@functools.lru_cache(maxsize=1)
+def parse(source: str) -> ast.Module:
+    """The tree of one file; the last one is kept, so the two fact readers parse a file once. Do not edit it."""
+    return ast.parse(source)
 
 
 def blob_id(data: bytes) -> str:
@@ -431,7 +440,7 @@ def _scope_record(qual: str, kind: str, node: ast.AST, reader: _ScopeReader, h: 
 def file_facts(source: str, module: str, is_package: bool = False) -> dict:
     """The facts of one file. ``module`` is its dotted name ('' for a file that is not importable)."""
     try:
-        tree = ast.parse(source)
+        tree = parse(source)
     except (SyntaxError, ValueError) as exc:
         return {"version": FACTS_VERSION, "error": exc.__class__.__name__, "scopes": [],
                 "imports": {}, "defs": {}, "classes": {}}
@@ -591,14 +600,14 @@ class FactCache:
         self.misses += 1
         data = read()
         try:
-            text = data.decode("utf-8")
+            text = data.decode("utf-8-sig")  # a byte-order mark is legal in Python source
         except UnicodeDecodeError:
-            text = ""
+            text = "\0"  # not readable: recorded as a file that does not parse, not as an empty one
         facts = (facts_of or file_facts)(text, module, is_package)
         self.memory[key] = facts
         if path is not None:
             path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = path.with_suffix(".tmp")
+            tmp = path.with_suffix(f".{os.getpid()}-{threading.get_ident()}.tmp")  # runs may share the folder
             tmp.write_text(json.dumps(facts, separators=(",", ":")), encoding="utf-8")
             tmp.replace(path)
         return facts

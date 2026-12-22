@@ -23,9 +23,9 @@ from __future__ import annotations
 import ast
 import re
 
-from .facts import WRITE_CALLS, _const_names, _direct_parent_def, _dotted, _top
+from .facts import WRITE_CALLS, _const_names, _direct_parent_def, _dotted, _top, parse
 
-DYNAMIC_FACTS_VERSION = 1
+DYNAMIC_FACTS_VERSION = 2
 """Bump when these facts change shape or meaning: the cache keys include it."""
 
 MAX_BINDINGS = 12
@@ -151,6 +151,8 @@ class _Reader(ast.NodeVisitor):
         self.calls: list = []
         self.self_name = ""
         self.writes = False
+        self.guards: dict[str, list] = {}
+        self.within: dict[str, list] = {}
 
     # -- bindings
     def bind(self, target: ast.AST, value: list) -> None:
@@ -242,6 +244,40 @@ class _Reader(ast.NodeVisitor):
         self.yields.append(["i", expr(node.value)])
         self.generic_visit(node)
 
+    # -- isinstance branches
+    def _assume(self, test: ast.AST) -> None:
+        """What ``isinstance(x, K)``, alone or in an ``and``, says of ``x``."""
+        for part in test.values if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And) else [test]:
+            if isinstance(part, ast.Call) and _last(part.func) == "isinstance" and len(part.args) == 2 \
+                    and isinstance(part.args[0], ast.Name):
+                self.guards[part.args[0].id] = expr(part.args[1])
+
+    def _under(self, test: ast.AST, nodes) -> None:
+        known = dict(self.guards)
+        self._assume(test)
+        for node in nodes:
+            self.visit(node)
+        self.guards = known
+
+    def visit_BoolOp(self, node):
+        known = dict(self.guards)
+        for part in node.values:
+            self.visit(part)
+            if isinstance(node.op, ast.And):
+                self._assume(part)
+        self.guards = known
+
+    def visit_If(self, node):
+        self.visit(node.test)
+        self._under(node.test, node.body)
+        for stmt in node.orelse:
+            self.visit(stmt)
+
+    def visit_IfExp(self, node):
+        self.visit(node.test)
+        self._under(node.test, [node.body])
+        self.visit(node.orelse)
+
     # -- structure
     def _def(self, node):
         if node is not self.root:
@@ -266,6 +302,11 @@ class _Reader(ast.NodeVisitor):
         if _dotted(node) is None and isinstance(node.ctx, ast.Load):
             e = expr(node)
             self.chains.setdefault(repr(e), (e, node.lineno))
+        elif isinstance(node.ctx, ast.Load):
+            dotted = _dotted(node)
+            guard, known = self.guards.get(dotted.partition(".")[0]), self.within.setdefault(dotted, [])
+            if guard not in known:
+                known.append(guard)
         inner = node.value
         while isinstance(inner, ast.Attribute):  # the chain is kept whole
             inner = inner.value
@@ -396,7 +437,8 @@ def _last(node: ast.AST) -> str:
 def _record(reader: _Reader, line: int) -> dict:
     out = {"line": line, "env": reader.env, "returns": reader.returns, "yields": reader.yields,
            "chains": [list(c) for c in reader.chains.values()], "marks": reader.marks,
-           "narrow": reader.narrow, "calls": reader.calls, "writes": reader.writes}
+           "narrow": reader.narrow, "calls": reader.calls, "writes": reader.writes,
+           "within": {k: v for k, v in reader.within.items() if None not in v}}
     return {k: v for k, v in out.items() if v}
 
 
@@ -470,7 +512,7 @@ def _stored_in(node: ast.AST) -> list[str]:
 def dynamic_facts(source: str, module: str = "", is_package: bool = False) -> dict:
     """The dynamic facts of one file, by the scopes of :func:`graph.facts.file_facts`."""
     try:
-        tree = ast.parse(source)
+        tree = parse(source)
     except (SyntaxError, ValueError) as exc:
         return {"version": DYNAMIC_FACTS_VERSION, "error": exc.__class__.__name__, "scopes": {}, "classes": {}}
     scopes: dict[str, dict] = {}
