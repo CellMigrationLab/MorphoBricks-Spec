@@ -17,7 +17,9 @@ the module body (``<module>``, with ``if __name__ == "__main__":``). For each sc
   (``to_csv``, ``write_text``, ``json.dump``, ``open(..., "w")``...);
 - ``work``: what GR4 (:mod:`graph.roles`) judges a role by: how often each name is called, methods
   called on an expression (``f(x).mean()``), arithmetic, statements, decisions, words of prose and HTML. What a
-  ``raise`` or a warning says is left out.
+  ``raise`` or a warning says is left out;
+- ``doc``, ``more`` and ``signature``: the first line of the docstring, its next words, and what goes in and
+  comes out in short.
 
 The facts of a file depend on its bytes only, so they are cached by the file's git blob id
 (:func:`blob_id`): the same id for a working tree file and for ``git ls-tree`` of any revision.
@@ -35,7 +37,7 @@ import re
 import threading
 from pathlib import Path
 
-FACTS_VERSION = 11
+FACTS_VERSION = 13
 """Bump when the facts change shape or meaning: the cache keys include it."""
 
 KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{1,80}$")
@@ -491,6 +493,40 @@ def _read_scope(node: ast.AST, module: str, is_package: bool) -> _ScopeReader:
     return reader
 
 
+def first_line(node: ast.AST) -> str:
+    """The first line of the docstring, ``""`` without one."""
+    if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef | ast.Module):
+        return ""
+    text = (ast.get_docstring(node) or "").strip()
+    return text.splitlines()[0].strip() if text else ""
+
+
+def rest_of_docstring(node: ast.AST, limit: int = 60) -> str:
+    """The next words of the docstring after its first line, for the search only."""
+    if not first_line(node):
+        return ""
+    return " ".join(" ".join((ast.get_docstring(node) or "").strip().splitlines()[1:]).split()[:limit])
+
+
+def signature(node: ast.AST) -> str:
+    """Inputs and output in short: ``(values, weights=None) -> float``; a class gives its annotated fields."""
+    if isinstance(node, ast.ClassDef):
+        return "(" + ", ".join(s.target.id for s in node.body
+                               if isinstance(s, ast.AnnAssign) and isinstance(s.target, ast.Name)) + ")"
+    if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+        return ""
+    args = node.args
+    kept = [*args.posonlyargs, *args.args]
+    if kept and kept[0].arg in ("self", "cls"):
+        kept = kept[1:]
+    first = [None] * max(len(kept) - len(args.defaults), 0) + list(args.defaults)[-len(kept):] if kept else []
+    given = [*zip(kept, first), *([("*" + args.vararg.arg, None)] if args.vararg else ["*"] if args.kwonlyargs else []),
+             *zip(args.kwonlyargs, args.kw_defaults), *([("**" + args.kwarg.arg, None)] if args.kwarg else [])]
+    names = [g if isinstance(g, str) else getattr(g[0], "arg", g[0]) + (f"={ast.unparse(g[1])}" if g[1] else "")
+             for g in given]
+    return f"({', '.join(names)})" + (f" -> {ast.unparse(node.returns)}" if node.returns is not None else "")
+
+
 def _scope_record(qual: str, kind: str, node: ast.AST, reader: _ScopeReader, h: str) -> dict:
     returns = getattr(node, "returns", None)
     return {
@@ -514,6 +550,9 @@ def _scope_record(qual: str, kind: str, node: ast.AST, reader: _ScopeReader, h: 
         "work": {"calls": dict(sorted(reader.calls.items())), "chained": dict(sorted(reader.chained.items())),
                  "maths": reader.maths, "adds": reader.adds, "statements": reader.statements, "logic": reader.logic,
                  "words": reader.words, "html": reader.html},
+        "doc": first_line(node),
+        "more": rest_of_docstring(node),
+        "signature": signature(node),
     }
 
 

@@ -58,6 +58,9 @@ class Node:
     strings: list[str] = field(default_factory=list)
     work: dict = field(default_factory=dict)
     """What the scope does itself, counted (:mod:`graph.facts`); :mod:`graph.roles` reads it."""
+    doc: str = ""
+    more: str = ""
+    signature: str = ""
 
 
 @dataclass
@@ -137,7 +140,8 @@ class Graph:
                 nid = f"{key}:{scope['qual']}"
                 self.nodes[nid] = Node(nid, name, area, rel, scope["qual"], scope["kind"], scope["line"],
                                        scope["end"], scope["hash"], scope["keys"], scope["codes"],
-                                       scope["files"], scope["writes"], scope.get("strings", []), scope["work"])
+                                       scope["files"], scope["writes"], scope.get("strings", []), scope["work"],
+                                       scope["doc"], scope["more"], scope["signature"])
                 if scope["kind"] == "method":
                     self._methods[scope["qual"].rsplit(".", 1)[-1]].append(nid)
 
@@ -507,7 +511,8 @@ class Graph:
             **({"dynamic": edge_rows(self)} if self.with_dynamic else {}),
             "bricks": self.bricks,
             "revisions": self.revisions,
-            "nodes": {nid: {k: v for k, v in vars(n).items() if k not in ("id", "work") and v not in ([], "", False)}
+            "nodes": {nid: {k: v for k, v in vars(n).items() if k not in ("id", "work", "doc", "more", "signature")
+                             and v not in ([], "", False)}
                       for nid, n in sorted(self.nodes.items())},
             "edges": {src: dict(sorted(d.items())) for src, d in sorted(self.edges.items()) if d},
             "outputs": {k: {"bricks": sorted(v["bricks"]), "producers": dict(sorted(v["producers"].items()))}
