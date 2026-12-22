@@ -4,6 +4,9 @@
 - **Status:** evidence for the owner's decision. **Nothing is adopted.** No brick has Flow IDs and no gate is
   turned on. This document proposes nothing on its own: the owner's decisions are the
   [open questions](#open-questions-for-the-owner) at the end.
+- **Update (22 December 2026):** superseded in part. Flow IDs were dropped in favour of the call-graph tools
+  GR1 to GR5 (`docs/gr/`), and the open questions below were answered by the owner's goal 3 in
+  the [roadmap](../roadmap.md). The numbers are those of 15 December.
 - **Issue:** [Spec #118](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/118), its body and its two
   comments (9 December: the dead ends become findings of the shrink-only baseline; 11 December: role tags).
 - **Plan item:** 24 of the 14 December roadmap backlog: show how the gate would work on one brick (preprocessing), as a
