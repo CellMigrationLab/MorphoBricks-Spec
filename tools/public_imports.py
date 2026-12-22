@@ -32,6 +32,14 @@ Not a gate yet: no brick runs it, and wiring it into a brick's checks is an owne
 
     python tools/public_imports.py BRICK_DIR BRICK_DIR [...] [--format text|markdown|json]
 
+``--removed-since REV`` asks another question, before a release (ADR 0018, check 2): which names do the
+other bricks' packages use that the **first** brick had at REV (its last release) and no longer has?
+A warning: it lists them and exits 0::
+
+    python tools/public_imports.py RELEASED_BRICK USER_BRICK [...] --removed-since v0.10.0
+
+It does not see changed arguments, a changed meaning or attributes of objects; the users' own tests do.
+
 Exit status: 0 no private use, 1 a private use or a ``.py`` file that does not parse, 2 the input
 is unusable (fewer than two bricks, a folder without a package).
 """
@@ -40,8 +48,12 @@ from __future__ import annotations
 
 import argparse
 import ast
+import io
 import json
+import subprocess
 import sys
+import tarfile
+import tempfile
 import tomllib
 from collections import Counter
 from collections.abc import Iterable, Iterator
@@ -486,8 +498,8 @@ def uses_in_tree(tree: ast.AST, resolver: _Resolver, importer: Brick, file: str,
 # ---------------------------------------------------------------- reading a brick
 
 
-def _files(root: Path, suffix: str) -> Iterator[Path]:
-    for path in sorted(root.rglob(f"*{suffix}")):
+def _files(root: Path, suffix: str, folders: Iterable[Path] | None = None) -> Iterator[Path]:
+    for path in sorted(p for folder in folders or [root] for p in folder.rglob(f"*{suffix}")):
         if not any(part in SKIP_DIRS for part in path.relative_to(root).parts[:-1]):
             yield path
 
@@ -502,12 +514,16 @@ def cell_source(cell: dict) -> str:
                      for line in text.splitlines())
 
 
-def scan_brick(brick: Brick, resolver: _Resolver) -> tuple[list[Use], list[str], list[str]]:
-    """The brick's uses, the ``.py`` files that do not parse (errors) and notes (warnings)."""
+def scan_brick(brick: Brick, resolver: _Resolver, folders: Iterable[Path] | None = None,
+               ) -> tuple[list[Use], list[str], list[str]]:
+    """The brick's uses, the ``.py`` files that do not parse (errors) and notes (warnings).
+
+    ``folders`` (inside the brick) limits what is read; the default is the whole checkout.
+    """
     uses: list[Use] = []
     errors: list[str] = []
     notes: list[str] = []
-    for path in _files(brick.root, ".py"):
+    for path in _files(brick.root, ".py", folders):
         rel = path.relative_to(brick.root).as_posix()
         try:
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=rel)
@@ -515,7 +531,7 @@ def scan_brick(brick: Brick, resolver: _Resolver) -> tuple[list[Use], list[str],
             errors.append(f"{brick.name}/{rel}: does not parse ({exc.__class__.__name__})")
             continue
         uses += uses_in_tree(tree, resolver, brick, rel)
-    for path in _files(brick.root, ".ipynb"):
+    for path in _files(brick.root, ".ipynb", folders):
         rel = path.relative_to(brick.root).as_posix()
         try:
             cells = json.loads(path.read_text(encoding="utf-8")).get("cells", [])
@@ -607,6 +623,59 @@ def _line_key(line: str) -> tuple[int, ...]:
     return tuple(int(t) for t in line.replace(",", " ").split() if t.isdigit()) or (0,)
 
 
+# ---------------------------------------------------------------- before a release
+
+
+def _export(repo: Path, rev: str, folder: Path) -> Path:
+    """The Python files of ``repo`` at ``rev``, in ``folder/<repo's name>``."""
+    done = subprocess.run(["git", "-C", str(repo), "archive", rev, "--", ":(glob)**/*.py"], capture_output=True)
+    if done.returncode:
+        raise UsageError(f"{repo}: cannot read revision {rev!r}: {done.stderr.decode('utf-8', 'replace').strip()}")
+    out = folder / repo.name
+    with tarfile.open(fileobj=io.BytesIO(done.stdout)) as archive:
+        archive.extractall(out, filter="data")
+    return out
+
+
+def removed_names(home: Path, users: Iterable[Path], since: str) -> tuple[list[Use], list[str]]:
+    """Uses in the packages of ``users`` that ``home`` answered at revision ``since`` and no longer does, and errors.
+
+    Only package code is read: a user's tests, tools and notebooks are left out (ADR 0018, check 2).
+    """
+    home, users = home.resolve(), [u.resolve() for u in users]
+
+    def of_home(root: Path) -> tuple[dict[tuple, Use], list[str]]:
+        bricks = load_bricks([root, *users])
+        resolver = _Resolver(bricks)
+        found: dict[tuple, Use] = {}
+        errors: list[str] = []
+        for brick in bricks:
+            uses, unparsed, _ = scan_brick(brick, resolver, brick.packages.values())
+            errors += unparsed
+            found |= {(u.importer, u.file, u.line, u.target): u for u in uses
+                      if u.home == home.name and u.resolved is not False}
+        return found, errors
+
+    with tempfile.TemporaryDirectory(prefix="public_imports_") as tmp:
+        before, _ = of_home(_export(home, since, Path(tmp)))
+    after, errors = of_home(home)
+    return [u for key, u in before.items() if key not in after], errors
+
+
+def report_removed(uses: list[Use], errors: list[str], home: str, since: str, fmt: str) -> str:
+    if fmt == "json":
+        return json.dumps({"schema": 1, "home": home, "since": since, "errors": errors,
+                           "removed": [asdict(u) | {"target": u.target} for u in uses]}, indent=1) + "\n"
+    names = len({u.target for u in uses})
+    total = f"{names} name(s) of {home} used by another brick's package are gone since {since} ({len(uses)} use(s))"
+    if fmt == "markdown":
+        rows = [f"| `{u.target}` | {u.importer}:`{u.file}:{u.line}` |" for u in uses]
+        table = ["", "| Removed name | Used by |", "|---|---|", *rows] if rows else []
+        return "\n".join([total + ".", *table, *[f"- **Error:** {e}" for e in errors]]) + "\n"
+    return "\n".join([*[f"REMOVED {u.target}: used by {u.importer}/{u.file}:{u.line}" for u in uses],
+                      *[f"ERROR {e}" for e in errors], total]) + "\n"
+
+
 # ---------------------------------------------------------------- reports
 
 
@@ -685,8 +754,18 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
     parser.add_argument("bricks", nargs="+", type=Path, help="brick checkouts (two or more)")
     parser.add_argument("--format", choices=("text", "markdown", "json"), default="text")
+    parser.add_argument("--removed-since", metavar="REV",
+                        help="warn of names the first brick had at this git revision, no longer has, and another "
+                             "brick's package uses (exit 0)")
     args = parser.parse_args(argv)
     try:
+        if args.removed_since:
+            if len(args.bricks) < 2:
+                raise UsageError("give the released brick first, then the bricks that use it")
+            gone, errors = removed_names(args.bricks[0], args.bricks[1:], args.removed_since)
+            sys.stdout.write(report_removed(gone, errors, args.bricks[0].resolve().name, args.removed_since,
+                                            args.format))
+            return 0
         uses, errors, notes = check(args.bricks)
     except UsageError as exc:
         print(f"public_imports: {exc}", file=sys.stderr)

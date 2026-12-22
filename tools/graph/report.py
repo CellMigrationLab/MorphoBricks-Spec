@@ -185,3 +185,21 @@ def validation_markdown(results: list[dict], agg: dict, kinds: str = "registers,
                 f"{_pct(d[k]['precision'])} / {_pct(d[k]['recall'])}" for k in ("0", "1", "2", "all"))
             + f" | {d['all']['affected_scopes']} | {loc['found']}/{loc['changed']} | {missed} |")
     return "\n".join(lines) + "\n"
+
+
+def callers_markdown(result: dict) -> str:
+    """The functions that lost their last caller (``impact_graph.py callers``)."""
+    lost = result["lost_last_caller"]
+    out = [f"{result['brick']}, {result['base']} to {result['head']}: {len(lost)} function(s) lost their last caller."]
+    if lost:
+        out += ["", "| Function | Defined in | Was used by |", "|---|---|---|"]
+        for nid, row in lost.items():
+            used = ", ".join(f"`{u}`" for u in row["used_by"][:5])
+            more = f" and {len(row['used_by']) - 5} more" if len(row["used_by"]) > 5 else ""
+            out.append(f"| `{nid}` | `{row['file']}:{row['line']}` | {used}{more} |")
+        out += ["", "For each: call it again, remove it, or say in the pull request why it stays "
+                    "(for example \"kept for Python users\")."]
+    others = ", ".join(result["with"]) or "none"
+    out += ["", f"Other bricks read: {others}. Tests do not count as callers; methods are not checked."]
+    out += [f"- **Not read (does not parse):** `{f}`" for f in result["unparsed"]]
+    return "\n".join(out) + "\n"

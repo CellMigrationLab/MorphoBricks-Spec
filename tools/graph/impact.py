@@ -62,6 +62,27 @@ def changed_scopes(base: Graph, head: Graph, brick: str, areas=("src",)) -> dict
     return out
 
 
+def lost_callers(base: Graph, head: Graph, brick: str) -> dict[str, list[str]]:
+    """Module-level functions of ``brick``'s package that lost their last caller -> who used them at ``base``.
+
+    A caller is any scope outside ``tests`` other than the function itself, in every brick of the graph. Only
+    functions present in both graphs under the same module and name count; methods are left out, because a call on
+    an object is where the graph is weakest (ADR 0018, check 3).
+    """
+    def used_by(graph: Graph, callers: dict, nid: str) -> list[str]:
+        return sorted(c for c in callers.get(nid, ()) if c != nid and graph.nodes[c].area != "tests")
+
+    before, after = base.callers(), head.callers()
+    out = {}
+    for nid, node in sorted(head.nodes.items()):
+        if (node.brick == brick and node.area == "src" and node.kind == "function" and "." not in node.qual
+                and nid in base.nodes and not used_by(head, after, nid)):
+            users = used_by(base, before, nid)
+            if users:
+                out[nid] = users
+    return out
+
+
 def affected(graph: Graph, seeds, max_depth: int | None = None, follow=FOLLOW,
              steps: dict[str, tuple[str, str]] | None = None) -> dict[str, int]:
     """Scope id -> distance from the nearest changed scope (0 for the changed ones).

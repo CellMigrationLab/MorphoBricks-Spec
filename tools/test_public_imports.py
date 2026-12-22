@@ -9,6 +9,7 @@ from __future__ import annotations
 import io
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import textwrap
@@ -318,6 +319,62 @@ class Reports(Fixture):
         self.write("copy/src/homepkg/__init__.py", "")
         with redirect_stderr(io.StringIO()):
             self.assertEqual(public_imports.main([str(self.root / "home"), str(self.root / "copy")]), 2)
+
+
+class RemovedSince(Fixture):
+    """ADR 0018 check 2: a warning when a release removes a name another brick's package uses."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        for args in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                                                     "commit", "-q", "-m", "x"], ["tag", "v1"]):
+            subprocess.run(["git", "-C", str(self.root / "home"), *args], check=True, capture_output=True)
+
+    def removed(self, *args: str) -> str:
+        code, out, _ = self.run_main("--removed-since", "v1", *args)
+        self.assertEqual(code, 0)  # it warns, it never blocks
+        return out
+
+    def test_a_removed_name_is_reported_and_a_kept_one_is_not(self) -> None:
+        self.user("from homepkg.api import helper, run\n")
+        self.write("home/src/homepkg/api.py", API.replace("def helper():", "def renamed():"))
+        out = self.removed()
+        self.assertIn("REMOVED homepkg.api.helper: used by user/src/userpkg/mod.py:1", out)
+        self.assertNotIn("REMOVED homepkg.api.run", out)
+        self.assertIn("| `homepkg.api.helper` | user:`src/userpkg/mod.py:1` |", self.removed("--format", "markdown"))
+        self.assertEqual([u["target"] for u in json.loads(self.removed("--format", "json"))["removed"]],
+                         ["homepkg.api.helper"])
+
+    def test_nothing_removed(self) -> None:
+        self.user("from homepkg.api import helper, _hidden\n")  # private, but still there
+        self.assertNotIn("REMOVED", self.removed())
+
+    def test_a_name_that_was_already_missing_is_not_news(self) -> None:
+        self.user("from homepkg.api import never_there\n")
+        self.assertNotIn("REMOVED", self.removed())
+
+    def test_a_removed_module_and_a_removed_package(self) -> None:
+        self.user("from homepkg.sub.deep import VALUE\nimport homepkg\n")
+        (self.root / "home/src/homepkg/sub/deep.py").unlink()
+        out = self.removed()
+        self.assertIn("homepkg.sub.deep", out)
+        self.assertNotIn("mod.py:2", out)
+        (self.root / "home/src/homepkg").rename(self.root / "home/src/newpkg")
+        self.assertIn("mod.py:2", self.removed())
+
+    def test_the_user_s_tests_do_not_count(self) -> None:
+        self.user("from homepkg.api import helper\n", "tests/test_x.py")
+        self.write("home/src/homepkg/api.py", API.replace("def helper():", "def renamed():"))
+        self.assertNotIn("REMOVED", self.removed())
+
+    def test_a_file_that_does_not_parse_is_named(self) -> None:
+        self.user("def broken(:\n")
+        self.assertIn("ERROR user/src/userpkg/mod.py", self.removed())
+
+    def test_an_unknown_revision_exits_2(self) -> None:
+        code, _, err = self.run_main("--removed-since", "v9")
+        self.assertEqual(code, 2)
+        self.assertIn("v9", err)
 
 
 class FindPackages(unittest.TestCase):

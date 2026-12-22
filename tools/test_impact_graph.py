@@ -683,5 +683,115 @@ class TestHistory(Base):
         self.assertEqual(every, {"x", "y", "b", "c"})
 
 
+class LostCallers(unittest.TestCase):
+    """ADR 0018 check 3: a warning when a change takes away a function's last caller."""
+
+    FILES = {
+        "src/pkg/__init__.py": "from .units import check_unit\n__all__ = ['check_unit']\n",
+        "src/pkg/units.py": """\
+            def check_unit(x):
+                return x
+
+            def never_called():
+                return 1
+
+            def loop(n):
+                return loop(n - 1) if n else 0
+
+            class Thing:
+                def method(self):
+                    return 1
+            """,
+        "src/pkg/run.py": """\
+            from .units import Thing, check_unit, loop
+
+            def run(x):
+                thing = Thing()
+                thing.method()
+                loop(3)
+                return check_unit(x)
+            """,
+        "tests/test_units.py": """\
+            from pkg.units import check_unit
+
+            def test_it():
+                assert check_unit(1) == 1
+            """,
+    }
+
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.repo = write_tree(self.tmp / "Brick", self.FILES)
+        self.git("init", "-q", "-b", "main")
+        self.commit()
+
+    def git(self, *args: str) -> None:
+        subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+                       check=True, capture_output=True)
+
+    def commit(self) -> None:
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "x")
+
+    def lost(self, *extra: str) -> dict:
+        out = self.tmp / "out.json"
+        with redirect_stdout(io.StringIO()) as text:
+            code = impact_graph.main(["callers", str(self.repo), "--base", "main", "--json", str(out), *extra])
+        self.assertEqual(code, 0)  # it warns, it never blocks
+        self.text = text.getvalue()
+        return json.loads(out.read_text())["lost_last_caller"]
+
+    def rewrite(self, body: str) -> None:
+        (self.repo / "src/pkg/run.py").write_text(textwrap.dedent(body), encoding="utf-8")
+
+    def test_nothing_changed_means_no_warning(self) -> None:
+        self.assertEqual(self.lost(), {})  # never_called had no caller before either
+        self.assertIn("0 function(s) lost their last caller", self.text)
+
+    def test_a_lost_last_caller_is_reported_with_who_used_it(self) -> None:
+        self.rewrite("def run(x):\n    return x\n")
+        lost = self.lost()
+        # its test, its export and its own recursion do not count; the method is left out
+        self.assertEqual(sorted(lost), ["pkg.units:check_unit", "pkg.units:loop"])
+        self.assertEqual(lost["pkg.units:check_unit"],
+                         {"file": "src/pkg/units.py", "line": 1, "used_by": ["pkg.run:run"]})
+        self.assertIn("src/pkg/units.py:1", self.text)
+
+    def test_two_revisions_read_from_git(self) -> None:
+        self.git("switch", "-q", "-c", "change")
+        self.rewrite("from .units import loop\n\ndef run(x):\n    return loop(x)\n")
+        self.commit()
+        self.assertEqual(sorted(self.lost("--head", "change")), ["pkg.units:check_unit"])
+
+    def test_another_caller_keeps_it(self) -> None:
+        self.rewrite("from .units import check_unit, loop\n\ndef other(x):\n    return check_unit(loop(x))\n")
+        self.assertEqual(self.lost(), {})
+
+    def test_a_removed_function_is_not_reported(self) -> None:
+        self.rewrite("def run(x):\n    return x\n")
+        (self.repo / "src/pkg/units.py").write_text("X = 1\n", encoding="utf-8")
+        (self.repo / "src/pkg/__init__.py").write_text("", encoding="utf-8")
+        self.assertEqual(self.lost(), {})
+
+    def test_a_caller_in_another_brick_counts_when_it_is_given(self) -> None:
+        other = write_tree(self.tmp / "Other", {
+            "src/other/__init__.py": "", "src/other/use.py":
+            "from pkg.units import check_unit\n\ndef go():\n    return check_unit(1)\n"})
+        self.rewrite("from .units import loop\n\ndef run(x):\n    return loop(x)\n")
+        self.assertEqual(sorted(self.lost()), ["pkg.units:check_unit"])
+        self.assertEqual(self.lost("--with", str(other)), {})
+
+    def test_a_file_that_no_longer_parses_is_named(self) -> None:
+        self.rewrite("def run(x:\n")
+        self.lost()
+        self.assertIn("Not read (does not parse)", self.text)
+
+    def test_an_unknown_revision_exits_2(self) -> None:
+        for extra in (["--base", "nowhere"], ["--base", "main", "--head", "nowhere"]):
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(impact_graph.main(["callers", str(self.repo), *extra]), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
