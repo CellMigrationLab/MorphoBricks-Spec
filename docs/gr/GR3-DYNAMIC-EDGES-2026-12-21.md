@@ -20,10 +20,11 @@ python tools/impact_graph.py impact   BRICK --base main --areas src,tests,tools,
 **Not as the default for every pull request. Yes on demand, and in a nightly or batch run.**
 
 - On GR2's 100 past pull requests it finds 3 more changed outputs (474 instead of 471, of 3,071), for 15 more wrong ones.
+  Recall stays about 15%.
 - It selects 28% more tests: 43% of them instead of 34%. Whether any of those extra tests would have failed is not known.
 - A run on one brick takes about 18 s instead of 4 s; on nine bricks 74 s and 1.5 GB instead of 10 s and 0.5 GB.
-- What it adds is between bricks, which history cannot show: without it, a change under a provider's `run_fov` reaches
-  nothing in MorphoFeature. Use it before changing something another brick calls, loads or reads.
+- What it adds is between bricks, which history cannot show: without it, only 30 of the 1,659 functions under
+  the providers' `run_fov` reach MorphoFeature's package; with it, all do. Use it before changing something another brick calls, loads or reads.
 
 ## One graph
 
@@ -106,6 +107,9 @@ source.
 | Sample (Python's `random.seed`, over the edges sorted by name) | Read by | False |
 |---|---|---|
 | 42 random edges of the first version | the independent review | 0 of 42 |
+| `typed` and `property` edges, first version | the independent review | 1 of 22, since fixed |
+| calls through a parameter or variable, this version | the independent review | 1 of 42 |
+| edges from a `Protocol`, all of them, this version | the independent review | 0 of 23 |
 | 20 random edges, all code (1221), first version | the author | 0 of 20 |
 | 20 random edges, package code (1222), first version | the author | 0 of 20 |
 | calls through a parameter or variable, all code (2212) | the author | 0 of 20 |
@@ -114,7 +118,10 @@ source.
 | `file_read`, all of them | the author | 0 of 12 |
 | `name_only`, 25 (2026), judged from the line and the object's name only | the author | 0 of 25 |
 
-Zero of 42 still allows a true rate of up to about 7% (95%). The samples also shaped the rules, so the later ones flatter
+The one still false: `counting` in MorphoFeature's `tests/test_trials.py` (`_counting_scaling`) is linked to
+`morphofeature.fits:crop_extents`, because unpacking `FITS["repeat_scaling"]` loses the key.
+
+Zero of 42 still allows a true rate of up to about 7% (95%), and 1 of 42 up to about 13%. The samples also shaped the rules, so the later ones flatter
 them: a first `file_read` linked files a brick writes itself, 2 of 8 `name_only` guesses were false, and one of 24
 `Protocol` edges was a class that only shared a method name. Each rule was narrowed and read again. Most random edges are
 fixtures and test helpers, which are easy; the package samples are the harder test.
@@ -174,7 +181,12 @@ without its dynamic edges. A few totals differ slightly from `validate`, which b
 MorphoFeature calls each provider through a `Protocol` that no provider inherits from. In this version, `Provider.run_fov`
 reaches the class in each provider brick that has its members and takes its parameters. All 1,659 functions under the four
 `run_fov` (MorphoEmbed 205, MorphoObjects 179, MorphoRelate 947, fiberfeatures 328) then reach MorphoFeature: 613 of its
-scopes, 43 of them in the package. Before, none did.
+scopes, 43 of them in the package.
+
+With static edges only, 30 of the 1,659 already reached MorphoFeature's package (36 of its scopes). All 30 are in
+MorphoRelate (`config`, `config_values`, `config_rings`, `math.backends`, `registry._spec`), through `brick_backend`. 1,057
+reached some scope of MorphoFeature, mostly outside the package: MorphoEmbed 28, MorphoObjects 154, MorphoRelate 875,
+fiberfeatures 0. No `run_fov` itself reached any.
 
 ## A real change
 
