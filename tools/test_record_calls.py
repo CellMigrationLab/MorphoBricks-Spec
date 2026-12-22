@@ -252,6 +252,21 @@ class Reading(unittest.TestCase):
             self.assertEqual(through.left["maker:f"], {"go": 1})  # other code made that call, not ``x.go()``
             self.assertEqual(through.dynamic["maker:f"]["maker:B.go"].confidence, "medium")
 
+    def test_a_tests_stand_in_settles_nothing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "maker"
+            for rel, text in (("src/maker/__init__.py", "class A:\n    def go(self): ...\n\ndef f(x):\n    return x.go()\n"),
+                              ("tests/test_a.py", "class Spy:\n    def go(self): ...\n\ndef test_f():\n    pass\n")):
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel).write_text(text)
+            spy = "maker/tests/test_a.py:Spy.go"
+            graph = build([WorkTree(root)], dynamic=True, calls={
+                "maker:f": {spy: "direct"}, "maker/tests/test_a.py:test_f": {spy: "direct"}})
+            self.assertEqual((graph.left["maker:f"], graph.edges["maker:f"]), ({"go": 1}, {}))
+            self.assertEqual(graph.edges["maker/tests/test_a.py:test_f"], {spy: "dynamic:recorded"})
+            self.assertEqual(graph.dynamic_summary()["unresolved"]["maker"]["calls"],
+                             {"recorded direct, missing": 1, "recorded, a test's stand-in": 1})
+
     def test_a_brick_installed_beside_and_a_cut_line(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / "maker"

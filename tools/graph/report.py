@@ -88,9 +88,10 @@ def _dynamic_section(found: dict) -> list[str]:
                          f"{s['chained receivers']} | {s['chained left']} |")
     if calls := {b: s["calls"] for b, s in found["unresolved"].items() if s["calls"]}:
         kinds = [f"recorded {how}, {kind}" for how in ("direct", "through") for kind in ("static", "dynamic", "missing")]
-        kinds.append("recorded, not in the graph")
+        kinds += ["recorded, a test's stand-in", "recorded, not in the graph"]
         lines += ["", "Recorded calls (`--calls`), by the caller's brick. `direct`: one function of the bricks called the "
-                  "other; `through`: other code stood between them. `missing`: the graph had no such edge.", "",
+                  "other; `through`: other code stood between them. `missing`: the graph had no such edge. A test's "
+                  "stand-in, called by code outside the tests, gives no edge.", "",
                   "| Brick | " + " | ".join(k.removeprefix("recorded").strip(", ") for k in kinds) + " |",
                   "|---|" + "---|" * len(kinds)]
         lines += [f"| {b} | " + " | ".join(str(n.get(k, 0)) for k in kinds) + " |" for b, n in calls.items()]

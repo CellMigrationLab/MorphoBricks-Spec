@@ -1059,10 +1059,15 @@ class Linker:
     def _was_called(self, src: str, name: str, via: str, line: int) -> bool:
         """Did the scope call a function of that name while the tests ran? Then the reference is that call."""
         found = [dst for dst, how in self.calls.get(src, {}).items()
-                 if how == "direct" and dst in self.g.nodes and re.split(r"[.:]", dst)[-1] == name]
+                 if how == "direct" and dst in self.g.nodes and not self._stand_in(src, dst)
+                 and re.split(r"[.:]", dst)[-1] == name]
         for dst in found:
             self.add(src, dst, "recorded", "high", via, line)
         return bool(found)
+
+    def _stand_in(self, src: str, dst: str) -> bool:
+        """Code outside the tests that calls into them met a test's stand-in (a spy, a fake): no call it makes in use."""
+        return self.g.nodes[dst].area == "tests" != self.g.nodes[src].area
 
     def _recorded(self) -> None:
         """The recorded calls that no reference explains, and how the record and the graph agree."""
@@ -1074,6 +1079,9 @@ class Linker:
                         self.counts[brick]["recorded, not in the graph"] += 1
                     continue
                 brick = g.nodes[src].brick
+                if self._stand_in(src, dst):
+                    self.counts[brick]["recorded, a test's stand-in"] += 1
+                    continue
                 have = g.edges[src].get(dst)
                 if have is None and dst.rpartition(".")[2] in CONSTRUCTORS and any(
                         dst in (self.method(c, dst.rpartition(".")[2]) for c in [to])
