@@ -246,8 +246,10 @@ def twin_groups(units: list[Unit], key: str, minimum: int) -> list[list[Unit]]:
 
 
 def near_twins(units: list[Unit], minimum: int = 60, share: float = 0.6, width: int = 5,
-               common: int = 40) -> list[tuple[float, Unit, Unit]]:
+               common: int = 40, only: frozenset[str] | None = None) -> list[tuple[float, Unit, Unit]]:
     """Pairs whose token shingles overlap by at least ``share`` (Jaccard), exact twins left out.
+
+    ``only`` keeps the pairs with one of these unit ids (one function against all, much faster).
 
     A shingle found in more than ``common`` functions does not open a pair (it is boilerplate) but still
     counts in the ratio.
@@ -261,13 +263,15 @@ def near_twins(units: list[Unit], minimum: int = 60, share: float = 0.6, width: 
             index[s].append(i)
     shared: Counter = Counter()
     for holders in index.values():
-        if 1 < len(holders) <= common:
+        if 1 < len(holders) <= common and (only is None or any(chosen[i].id in only for i in holders)):
             for a in range(len(holders)):
                 for b in range(a + 1, len(holders)):
                     shared[(holders[a], holders[b])] += 1
     out = []
     for (a, b), n in shared.items():
         small, large = sorted((len(sets[a]), len(sets[b])))
+        if only is not None and chosen[a].id not in only and chosen[b].id not in only:
+            continue
         if small < share * large or n < 0.25 * small or chosen[a].exact == chosen[b].exact:
             continue
         ratio = len(sets[a] & sets[b]) / len(sets[a] | sets[b])
