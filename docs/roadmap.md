@@ -58,6 +58,13 @@ of the changed measurements go up.
    MO1–MO2), and the kept items beyond the goals. Read-only studies and the fiberfeatures packages may take a slot
    that the first three priorities cannot fill.
 
+**Two warnings to run (owner, 22 December 2026).** They never block; [how to run them and what they miss](gr/GR5-WARNINGS-2026-12-22.md).
+
+- **On a brick's pull request that changes `src/`:** `impact_graph.py callers` lists the functions that lost their last
+  caller. The author answers each one in the pull request.
+- **On a brick's release pull request:** `public_imports.py --removed-since LAST_TAG` lists the names other bricks still
+  use that the release removes. The release pull request quotes the result.
+
 Each brick is tagged when its re-pin passes the local gate, without named release waves
 ([REL-015](register/release-pins.md)). The work packages (PP, FF, MC, GR, LIVE, MR, MO; what each needs, where it is
 done and what can run in parallel) are the owner's work order of 19 December 2026; brick roadmaps name the packages they
