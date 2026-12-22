@@ -1,15 +1,15 @@
 # ADR 0018: which findings of the call graph become checks (GR5)
 
-- **Status:** **Proposed** (22 December 2026). The owner answered the [four questions](#owner-questions-answered-22-december-2026) the same day, each with
-  the default. **Nothing here is built yet, and nothing blocks**: G15 comes in its own pull request, which the owner merges.
-- **Would amend:** [ADR 0014](0014-single-route.md): one more gate, G15, and three reports that run from this repository. No accepted text, gate, contract or
-  register row changes with this proposal.
+- **Status:** **Accepted** (owner decision of 22 December 2026), with the default answer to each of the [four questions](#owner-questions-answered-22-december-2026).
+  **Nothing blocks yet**: the two warnings are built first, report only; G15 comes in its own pull request, which the owner merges.
+- **Amends:** [ADR 0014](0014-single-route.md): one more gate, G15, and three reports that run from this repository. The note in ADR 0014 and the register rows
+  come with G15; this pull request changes no other accepted text, gate, contract or register row.
 - **Base:** MorphoBricks-Spec `main` `d3fd002`. Measured on `main` of the nine bricks on 22 December 2026 (revisions [below](#how-it-was-measured)).
 - **Builds on:** [GR1](../gr/GR1-SURVEY-2026-12-21.md), [GR2](../gr/GR2-IMPACT-2026-12-21.md), [GR3](../gr/GR3-DYNAMIC-EDGES-2026-12-21.md), the
   [topology study](../gr/TOPOLOGY-2026-12-21.md), GR4 ([pull request 164](https://github.com/CellMigrationLab/MorphoBricks-Spec/pull/164)) and the function index
   ([pull request 166](https://github.com/CellMigrationLab/MorphoBricks-Spec/pull/166)).
 
-## Proposal in one minute
+## Decision in one minute
 
 Start with four checks. One blocks, two warn, one reports.
 
@@ -20,8 +20,8 @@ Start with four checks. One blocks, two warn, one reports.
 | **3** | A pull request takes away the last caller of a function | **Warn**, on the pull request | fiberfeatures `dc7d123` (5 December): the documented check `check_unit_column` lost its last caller. Two wells with the same image name were averaged together until today's fix |
 | **4** | A function is written again in another brick | **Report**, once per batch | 9 of the 19 known copies, among them the memory limit read twice (F9) and the library list (F6) |
 
-Five other candidates are **not** proposed: undeclared names, the whole list of unreached functions, changed output without a version change, modules that mix maths and files, and
-several routes to one calculation. The reasons are [below](#the-candidates-that-are-not-proposed).
+Five other candidates do **not** become checks: undeclared names, the whole list of unreached functions, changed output without a version change, modules that mix maths and files, and
+several routes to one calculation. The reasons are [below](#the-candidates-that-do-not-become-checks).
 
 **What these four would not have caught.** The break that started GR1, `RunInputs.records` becoming private, was an attribute of an object, not an import, so check 1 and check 2
 both miss it. Rewritten copies, such as the calibration readers (F3) that carried the near-square mistake (F2) along, are missed by check 4.
@@ -93,7 +93,7 @@ Candidates 3 and 8 look at a change, so they have no list for today; 9 and 10 ar
   brick that holds the copy, and a public brick writes "a private brick" for the other side.
 - **Why not more:** it finds half of the known copies, and removing one is a change in two bricks with a release between them.
 
-## The candidates that are not proposed
+## The candidates that do not become checks
 
 - **Undeclared names (5).** 711 uses is too many to start with. The owner first has to say which modules are public; GR1's survey holds the proposal. A shrink-only count could follow.
 - **Unreached functions (6, 7).** 12 of the 24 are false alarms: 5 public functions offered to users and 7 fast kernels reached by a computed name. The test on preprocessing in
