@@ -758,6 +758,8 @@ every version after 6. Version 6 itself has one recorded exception: the optional
 added after version 6's release by preprocessing v0.10.1 (accepted 3 December 2026, tagged 10 December
 2026). That is the last additive change to version 6; a reader of version 6 treats `ignored_masks` as
 optional, and any further field takes a new version.
+*Corrected 22 December 2026 (owner, ST-Q3):* the bump was not combined. Version 6 is ADR 0008 plus `ignored_masks`;
+version 7 adds the ADR 0009 and 0010 fields ([RUN-054](../register/run-folder-manifest.md)).
 
 **VC16. The resolver version everywhere (I11).** Resolver contract version 5 is written into ADR 0005's
 BM10 and fixture F13 as well as ADR 0002 ([normative text](#proposed-normative-text)), and on

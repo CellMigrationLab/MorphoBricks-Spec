@@ -21,11 +21,6 @@ def register(user=(), other=(), extra=""):
     return REGISTER + f"user_notebooks = {list(user)!r}\nother_notebooks = {list(other)!r}\n".replace("'", '"') + extra
 
 
-def git(root, *args):
-    subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.org", *args],
-                   check=True, capture_output=True)
-
-
 def page(name: str) -> str:
     title = "Toy" if name == docs.README else "How to use Toy"
     chunks = [f"# {title}"]
@@ -51,10 +46,6 @@ class DocumentationTests(unittest.TestCase):
         self.write("pyproject.toml", '[project]\nname = "fiberfeatures"\nversion = "0.9.0"\n')
         self.write("src/fiberfeatures/__init__.py", '__all__ = ["run_folder"]\n')
         self.write("tools/gates_register.toml", register())
-        git(self.root, "init", "-q")
-        git(self.root, "commit", "-q", "--allow-empty", "-m", "fixture")
-        git(self.root, "tag", "v0.8.0")
-        git(self.root, "tag", "v0.9.0")
         for name in docs.REQUIRED:
             self.write(name, page(name))
         self.write("docs/images/application.svg", '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><circle cx="5" cy="5" r="3"/></svg>')
@@ -406,40 +397,26 @@ class DocumentationTests(unittest.TestCase):
         self.assertIn('D2 docs/usage.md::Installation tagged-install', self.keys())
 
     # ADR 0016 S1-S7, S9, S10 (owner decision of 8 December 2026).
-    def test_s1_install_tag_must_equal_version_and_exist(self):
+    def test_s1_install_tag_must_equal_version(self):
         for bad in (INSTALL.replace("@v0.9.0", "@v9.9.9"), INSTALL.replace("@v0.9.0", "@v0.8.0")):
             with self.subTest(bad=bad):
                 self.write(docs.GUIDE, page(docs.GUIDE).replace(INSTALL, bad))
                 self.assertIn("D2 docs/usage.md::Installation install-tag", self.keys())
 
-    def test_s1_untagged_version_needs_upcoming_marker(self):
+    def test_s1_the_tag_need_not_exist(self):
+        """Owner answers R7 and R15: the package version passes before its tag, with no tag, and without git."""
         self.write("pyproject.toml", '[project]\nname = "fiberfeatures"\nversion = "0.10.0"\n')
-        text = page(docs.GUIDE).replace("@v0.9.0", "@v0.10.0")
-        self.write(docs.GUIDE, text)
-        self.assertIn("D2 docs/usage.md::Installation install-tag", self.keys())
-        marked = text.replace("Install the released brick with pip:", "Upcoming release: v0.10.0 is not tagged yet.\n\nInstall the brick with pip:")
-        self.write(docs.GUIDE, marked)
+        self.write(docs.GUIDE, page(docs.GUIDE).replace("@v0.9.0", "@v0.10.0"))
         self.assertEqual(self.keys(), set())
-        for bad in ("Upcoming release: v0.11.0 is not tagged yet.", "upcoming release: v0.10.0 is not tagged yet.",
-                    "<!-- Upcoming release: v0.10.0 is not tagged yet. -->"):
-            with self.subTest(bad=bad):
-                self.write(docs.GUIDE, marked.replace("Upcoming release: v0.10.0 is not tagged yet.", bad))
-                self.assertIn("D2 docs/usage.md::Installation install-tag", self.keys())
-
-    def test_s1_marker_refused_when_tag_exists_or_version_is_old(self):
-        marker = "Upcoming release: v0.9.0 is not tagged yet.\n\n"
-        self.write(docs.GUIDE, page(docs.GUIDE).replace("Install the released", marker + "Install the released"))
-        self.assertIn("D2 docs/usage.md::Installation install-tag", self.keys())
-        git(self.root, "tag", "-d", "v0.9.0")
-        git(self.root, "tag", "v1.0.0")
+        self.write(docs.GUIDE, page(docs.GUIDE))
         self.assertIn("D2 docs/usage.md::Installation install-tag", self.keys())
 
-    def test_s1_tags_must_be_readable(self):
-        git(self.root, "tag", "-d", "v0.8.0", "v0.9.0")
-        self.assertIn("D2 docs/usage.md::Installation install-tag", self.keys())
-        import shutil
-        shutil.rmtree(self.root / ".git")
-        self.assertIn("D2 docs/usage.md::Installation install-tag", self.keys())
+    def test_s1_the_upcoming_line_is_refused(self):
+        for version in ("0.9.0", "0.10.0"):
+            with self.subTest(version=version):
+                line = f"Upcoming release: v{version} is not tagged yet.\n\n"
+                self.write(docs.GUIDE, page(docs.GUIDE).replace("Install the released", line + "Install the released"))
+                self.assertEqual(self.keys(), {"D2 docs/usage.md::Installation install-tag"})
 
     def test_s2_public_call_forms_pass(self):
         for code in ("from fiberfeatures import run_folder\nrun_folder('RUN')",
@@ -679,12 +656,6 @@ class DocumentationTests(unittest.TestCase):
                 self.write(file, page(file))
         self.write(docs.README, page(docs.README).replace(limitations, f"{limitations}\n\n```bash\n{INSTALL}\n```"))
         self.assertEqual(self.keys(), set())
-        # The upcoming release that the guide marks may be named in the README too.
-        git(self.root, "tag", "-d", "v0.9.0")
-        self.write(docs.GUIDE, page(docs.GUIDE).replace("Install the released", "Upcoming release: v0.9.0 is not tagged yet.\n\nInstall the released"))
-        self.assertEqual(self.keys(), set())
-        self.write(docs.GUIDE, page(docs.GUIDE))
-        self.assertIn("D1 README.md::<page> install-tag", self.keys())
 
     # Re-check of ac879a2 (8 December 2026).
     def test_s3_console_prompts_and_output(self):
