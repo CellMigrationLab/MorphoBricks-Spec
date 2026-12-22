@@ -32,11 +32,11 @@ both miss it. Rewritten copies, such as the calibration readers (F3) that carrie
 
 | Candidate | Findings today | False alarms in what was read | Time | Verdict |
 |---|---|---|---|---|
-| **1. Private import between bricks** | 5, all in tests | 0 of 5 | 4 s for nine bricks | **Block** |
-| **2. Import broken by a new version** | 0 in packages; 6 in scripts kept as evidence | 1 of 60 past re-pins fired, and it was real. The 6 scripts are false alarms, so only `src/` counts | 4 s | **Warn** |
-| **3. Last caller taken away** | per pull request | 1 of 40 random past pull requests fired: a public reader kept for Python users, so a false alarm. `dc7d123` gave 2, both real | 1 to 10 s | **Warn** |
+| **1. Private import between bricks** | 5, all in tests | 0 of 5 | 20 s for nine bricks | **Block** |
+| **2. Import broken by a new version** | 0 in packages; 6 in scripts kept as evidence | 1 of 60 past re-pins fired, and it was real. The 6 scripts are false alarms, so only `src/` counts | 14 s for nine bricks | **Warn** |
+| **3. Last caller taken away** | per pull request | 1 of 40 random past pull requests fired: a public reader kept for Python users, so a false alarm. `dc7d123` gave 2, both real | 1 to 10 s; about a minute with all nine bricks | **Warn** |
 | **4. New copy between bricks** | 57 groups | 7 of 57: 4 look alike by chance, 3 are thin wrappers kept on purpose. About 10 more are real but one line long | 16 s | **Report** |
-| 5. Name used but not declared public | 711 uses, 258 in packages | not wrong, but nothing is broken | 4 s | No check |
+| 5. Name used but not declared public | 711 uses, 258 in packages | not wrong, but nothing is broken | 20 s | No check |
 | 6. Function nobody calls | 113; 24 when methods are left out | 12 of 24 | 30 s | No check; list on request |
 | 7. Function only tests call | 328; 174 without methods | read in part only; most are public functions offered to Python users | 30 s | No check |
 | 8. Output changed without a version change | per pull request | fired on 6 of 36 pull requests that recorded no change; whether their values moved is not known. It **misses 69 of 100** that did change one | under 10 s | No check |
