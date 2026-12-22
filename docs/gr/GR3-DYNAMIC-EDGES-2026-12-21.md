@@ -53,33 +53,43 @@ python tools/impact_graph.py impact   BRICK --base main --areas src,tests,tools,
 are above it over package code. The measure is GR2's: (weak references whose method name exists + unknown names) over
 (resolved + those). Same references before and after; guesses (`name_only`) count as **unresolved**.
 
-@@SHARE@@
+| Brick | All code: before | after | Package only: before | after |
+|---|---|---|---|---|
+| CellPatcher | 30.0% | 4.0% | 31.3% | **5.1%** |
+| MorphoCoverage | 30.3% | 4.2% | 29.9% | **5.3%** |
+| MorphoEmbed | 27.5% | **5.2%** | 26.6% | **6.5%** |
+| MorphoFeature | 28.5% | 4.6% | 33.0% | **6.5%** |
+| MorphoObjects | 31.1% | 3.7% | 25.4% | 3.5% |
+| MorphoRelate | 26.6% | 1.8% | 25.1% | 1.3% |
+| fiberfeatures | 22.7% | 2.2% | 26.6% | 2.4% |
+| morphobricks-normalization | 31.5% | 2.8% | 29.4% | 2.8% |
+| morphobricks-preprocessing | 34.2% | 3.1% | 32.1% | 2.6% |
 
 Bold is 5% or more.
 
 Read the drop with care:
 
-- **Most of it is not new edges.** Of @@REFS@@ unresolved references, @@DATA@@ turn out to be plain fields of the
-  bricks' classes and @@EXT@@ objects from outside (numpy, pandas, `str`, `Path`). Those were never missing edges.
-  @@TYPED@@ are methods or properties of the bricks: those are the real gain.
+- **Most of it is not new edges.** Of 58,672 unresolved references, 20,170 turn out to be plain fields of the
+  bricks' classes and 23,713 objects from outside (numpy, pandas, `str`, `Path`). Those were never missing edges.
+  5,726 are methods or properties of the bricks: those are the real gain.
 - **"Outside" and "field" can be wrong**, and a wrong one hides a missing edge. In random samples of the first version, 1
   of 45 "outside" verdicts was wrong (its cause is fixed) and none of 35 "field" verdicts. In a subset picked because
   it looked suspicious (228 references), about 8 of 45 were wrong, and not all of those are fixed. They were drawn
   (seeds 7, 7 and 11) from a temporary log of every verdict that is no longer in the code, so they cannot be redrawn.
-- **GR2's measure does not count `f().x` or `rows[0].x`.** There are @@CHAINS@@; @@CHAINLEFT@@ of them stay unresolved.
+- **GR2's measure does not count `f().x` or `rows[0].x`.** There are 13,089; 1,750 of them stay unresolved.
 
-What remains (@@LEFT@@ references, @@GUESS@@ of them guessed), and why reading source cannot settle it:
+What remains (6,597 references, 162 of them guessed), and why reading source cannot settle it:
 
 - untyped parameters, `object` and `Mapping` records passed through several layers (most of MorphoFeature and
   MorphoCoverage);
 - values from torch and pandas that arrive through untyped parameters (most of MorphoEmbed);
 - names that exist only after a notebook cell or documented block is `exec`-uted (tests);
 - attributes of a caught generic exception (`error.code`), and what a loaded plugin returns;
-- names computed at run time: @@COMPUTED@@. They get no edge and are counted in the report.
+- names computed at run time: 370 getattr on a module or class, 46 import_module. They get no edge and are counted in the report.
 
 ## Are the edges right?
 
-@@EDGES@@ dynamic edges on the nine bricks, @@PKG@@ from package code; the full table is in
+31,200 dynamic edges on the nine bricks, 3,013 from package code; the full table is in
 [GR3-DYNAMIC-EDGES-2026-12-21-graph.md](GR3-DYNAMIC-EDGES-2026-12-21-graph.md). Each sampled edge was read against the
 source.
 
@@ -101,12 +111,28 @@ fixtures and test helpers, which are easy; the package samples are the harder te
 
 An edge that is right is not a call that always happens: an `override` edge says it can.
 
-The edges do not depend on the order the bricks are given in: all @@EDGES@@ are the same with the list reversed. Values
+The edges do not depend on the order the bricks are given in: all 31,038 at the older revisions below are the same with the
+list reversed. Values
 that depend on each other (two functions that call each other) are computed together until they settle.
 
 ## Does it find more on history?
 
-@@VALIDATION@@
+A little. GR2's 100 pull requests, all depths:
+
+| | static | `--dynamic` |
+|---|---|---|
+| Changed outputs found | 471 | 474 |
+| Wrongly predicted | 759 | 774 |
+| Missed | 2,600 | 2,597 |
+| Recall (micro, macro) | 15.3%, 35.3% | 15.4%, 36.4% |
+| Precision (micro, macro) | 38.3%, 56.5% | 38.0%, 56.6% |
+| Pull requests with any hit | 37 | 37 |
+| Changed scopes found back from the changed outputs | 1,605 of 7,468 | 1,717 of 7,483 |
+
+No output found without the flag is lost, at any depth. The three new ones are in MorphoCoverage (#406 and #53). GR2's
+misses are mostly names built at run time and constants followed as data, which these edges do not address. The median
+pull request reaches 15% more scopes. The static column is the same as GR2's report; the dynamic run is in
+[GR3-DYNAMIC-EDGES-2026-12-21-validation.md](GR3-DYNAMIC-EDGES-2026-12-21-validation.md).
 
 `validate` builds one brick at a time, as in GR2. It says nothing about edges between bricks: a provider's `run_fov`
 reaching MorphoFeature is checked by a test and by the count below, not by history.
@@ -150,7 +176,15 @@ A notebook cell that does not parse is still left out without a word, as in GR1'
 
 ## Run time and memory
 
-@@TIMING@@
+All nine bricks, one process, on a laptop that was busy with other jobs, so the times are upper bounds.
+
+| | static | `--dynamic` |
+|---|---|---|
+| `graph`, empty cache | 125 s, 266 MB | 228 s, 958 MB |
+| `graph`, filled cache | 11 s, 385 MB | 169 s, 1.3 GB (57 to 74 s when less busy) |
+| `validate`, 100 pull requests | 584 s, 606 MB | 1,556 s, 2.4 GB |
+
+The static times are from the version before the review.
 
 ## Two follow-ups from GR2's review
 
@@ -196,6 +230,10 @@ From the roadmap: the hand check of each brick's list of dead functions was not 
 
 `BRICKS` is the nine clones in the order of the table; revisions are those of the graph report unless a section says
 otherwise.
+
+The bricks moved during the work. The author's samples, the reversed-order check and the counts for the providers are at
+older revisions: morphobricks-preprocessing 4ee3e39, morphobricks-normalization 8fe8d4f, CellPatcher afe1d95, MorphoEmbed 97c1d15, MorphoObjects fa06549, MorphoRelate 21382ce, MorphoFeature 8109c83, fiberfeatures 0d8c557, MorphoCoverage 522e4af.
+`--rev` takes one name for all bricks, so check these out, or tag them, first.
 
 ```bash
 # unresolved share, edge counts, run time (cold: empty folder; warm: the same command again)

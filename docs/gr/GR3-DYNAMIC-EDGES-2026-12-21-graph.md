@@ -2,54 +2,55 @@
 
 | Brick | Revision | Files | Functions + methods | Classes | Scopes in the package | Edges inside | Cross-brick edges out | Unresolved share | Keys | Codes | Files written |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| morphobricks-preprocessing | `4ee3e39875d0` | 1113 | 14894 | 780 | 8033 | 58225 | 635 | 34% | 604 | 293 | 16 |
-| morphobricks-normalization | `8fe8d4ff1d97` | 134 | 1895 | 65 | 704 | 5697 | 0 | 31% | 75 | 7 | 1 |
-| CellPatcher | `afe1d95a30d9` | 228 | 3077 | 103 | 908 | 8709 | 630 | 30% | 149 | 22 | 6 |
-| MorphoEmbed | `97c1d159c208` | 137 | 1528 | 63 | 720 | 5064 | 186 | 28% | 326 | 5 | 8 |
-| MorphoObjects | `fa06549f00ba` | 112 | 1258 | 73 | 525 | 3870 | 293 | 31% | 158 | 2 | 7 |
-| MorphoRelate | `21382ceff7b6` | 491 | 5921 | 229 | 2053 | 20683 | 497 | 27% | 248 | 1 | 4 |
-| MorphoFeature | `8109c830dc64` | 343 | 4193 | 271 | 1827 | 15213 | 652 | 28% | 337 | 14 | 30 |
-| fiberfeatures | `0d8c557aa486` | 284 | 3942 | 107 | 1787 | 12805 | 962 | 23% | 676 | 31 | 10 |
-| MorphoCoverage | `522e4af46447` | 630 | 8841 | 339 | 5105 | 30434 | 57 | 30% | 1096 | 7 | 34 |
+| morphobricks-preprocessing | `a097a9df0318` | 1116 | 14929 | 780 | 8041 | 58754 | 635 | 34% | 604 | 293 | 16 |
+| morphobricks-normalization | `b535df67868d` | 136 | 1913 | 66 | 704 | 5749 | 0 | 32% | 75 | 7 | 1 |
+| CellPatcher | `db031462f6f4` | 230 | 3095 | 104 | 908 | 8792 | 639 | 30% | 149 | 22 | 6 |
+| MorphoEmbed | `910851729c6d` | 137 | 1534 | 63 | 722 | 5102 | 197 | 28% | 326 | 5 | 7 |
+| MorphoObjects | `f489bb9c35a9` | 114 | 1282 | 74 | 526 | 3940 | 302 | 31% | 158 | 2 | 7 |
+| MorphoRelate | `532ed6120ee8` | 493 | 5953 | 230 | 2058 | 20872 | 507 | 27% | 248 | 1 | 4 |
+| MorphoFeature | `e7827036536a` | 345 | 4229 | 272 | 1832 | 15347 | 682 | 28% | 337 | 14 | 30 |
+| fiberfeatures | `b9e09dd3a67b` | 288 | 3994 | 107 | 1796 | 13128 | 980 | 23% | 679 | 31 | 10 |
+| MorphoCoverage | `046dee967fa8` | 637 | 8997 | 348 | 5171 | 31067 | 57 | 30% | 1101 | 7 | 34 |
 
-## Cross-brick edges (3929)
+## Cross-brick edges (4016)
 
 An edge from a scope of the importing brick to a scope of the home brick it reads.
 
 | Importer | Home | Edges |
 |---|---|---|
-| fiberfeatures | morphobricks-preprocessing | 733 |
+| fiberfeatures | morphobricks-preprocessing | 747 |
 | morphobricks-preprocessing | morphobricks-normalization | 616 |
-| CellPatcher | morphobricks-preprocessing | 496 |
-| MorphoRelate | morphobricks-preprocessing | 436 |
-| MorphoFeature | morphobricks-preprocessing | 408 |
-| MorphoObjects | morphobricks-preprocessing | 274 |
-| fiberfeatures | CellPatcher | 159 |
+| CellPatcher | morphobricks-preprocessing | 505 |
+| MorphoRelate | morphobricks-preprocessing | 446 |
+| MorphoFeature | morphobricks-preprocessing | 431 |
+| MorphoObjects | morphobricks-preprocessing | 283 |
+| fiberfeatures | CellPatcher | 162 |
 | CellPatcher | morphobricks-normalization | 128 |
-| MorphoEmbed | morphobricks-preprocessing | 122 |
-| MorphoFeature | CellPatcher | 109 |
+| MorphoEmbed | morphobricks-preprocessing | 126 |
+| MorphoFeature | CellPatcher | 111 |
 | MorphoFeature | MorphoCoverage | 70 |
 | MorphoCoverage | morphobricks-preprocessing | 53 |
-| MorphoEmbed | CellPatcher | 32 |
+| MorphoEmbed | CellPatcher | 37 |
 | fiberfeatures | morphobricks-normalization | 31 |
-| MorphoFeature | MorphoRelate | 29 |
+| MorphoFeature | MorphoRelate | 30 |
+| MorphoEmbed | morphobricks-normalization | 26 |
 | MorphoRelate | CellPatcher | 26 |
-| MorphoEmbed | morphobricks-normalization | 25 |
 | MorphoFeature | morphobricks-normalization | 25 |
 | MorphoRelate | morphobricks-normalization | 21 |
-| fiberfeatures | MorphoFeature | 18 |
+| fiberfeatures | MorphoFeature | 19 |
 | fiberfeatures | MorphoCoverage | 17 |
 | MorphoObjects | morphobricks-normalization | 12 |
 | MorphoRelate | MorphoCoverage | 11 |
-| MorphoEmbed | MorphoFeature | 7 |
+| MorphoEmbed | MorphoFeature | 8 |
 | morphobricks-preprocessing | fiberfeatures | 7 |
 | CellPatcher | MorphoFeature | 6 |
-| MorphoFeature | MorphoEmbed | 5 |
+| MorphoFeature | MorphoEmbed | 6 |
+| MorphoFeature | fiberfeatures | 5 |
 | MorphoObjects | MorphoFeature | 4 |
 | morphobricks-preprocessing | CellPatcher | 4 |
 | morphobricks-preprocessing | MorphoFeature | 4 |
 | MorphoCoverage | MorphoFeature | 3 |
-| MorphoFeature | fiberfeatures | 3 |
+| MorphoFeature | MorphoObjects | 3 |
 | MorphoObjects | CellPatcher | 3 |
 | MorphoRelate | MorphoFeature | 3 |
 | fiberfeatures | plugins | 3 |
@@ -57,7 +58,6 @@ An edge from a scope of the importing brick to a scope of the home brick it read
 | plugins | MorphoObjects | 3 |
 | plugins | MorphoRelate | 3 |
 | plugins | fiberfeatures | 3 |
-| MorphoFeature | MorphoObjects | 2 |
 | plugins | CellPatcher | 2 |
 | MorphoCoverage | morphobricks-normalization | 1 |
 | MorphoFeature | plugins | 1 |
@@ -74,26 +74,26 @@ By the importer's folder:
 
 | Importer | Folder | Edges |
 |---|---|---|
-| CellPatcher | src | 336 |
-| CellPatcher | tests | 294 |
+| CellPatcher | src | 337 |
+| CellPatcher | tests | 302 |
 | MorphoCoverage | tests | 34 |
 | MorphoCoverage | src | 23 |
-| MorphoEmbed | tests | 103 |
+| MorphoEmbed | tests | 114 |
 | MorphoEmbed | src | 80 |
 | MorphoEmbed | tools | 3 |
-| MorphoFeature | tests | 400 |
-| MorphoFeature | src | 200 |
-| MorphoFeature | tools | 35 |
+| MorphoFeature | tests | 425 |
+| MorphoFeature | src | 204 |
+| MorphoFeature | tools | 36 |
 | MorphoFeature | notebooks | 17 |
-| MorphoObjects | tests | 224 |
+| MorphoObjects | tests | 233 |
 | MorphoObjects | src | 68 |
 | MorphoObjects | tools | 1 |
-| MorphoRelate | tests | 248 |
-| MorphoRelate | src | 225 |
+| MorphoRelate | tests | 254 |
+| MorphoRelate | src | 229 |
 | MorphoRelate | tools | 24 |
-| fiberfeatures | tests | 508 |
-| fiberfeatures | src | 411 |
-| fiberfeatures | tools | 23 |
+| fiberfeatures | tests | 520 |
+| fiberfeatures | src | 415 |
+| fiberfeatures | tools | 25 |
 | fiberfeatures | docs | 10 |
 | fiberfeatures | notebooks | 10 |
 | morphobricks-preprocessing | src | 332 |
@@ -105,16 +105,16 @@ Most-read scopes across bricks (top 15):
 
 | Scope | Brick | Read by other bricks' scopes |
 |---|---|---|
-| `morphobricks_preprocessing.run_inputs:RunInputs` | morphobricks-preprocessing | 244 |
-| `morphobricks_preprocessing.run_inputs:RunInputs.open` | morphobricks-preprocessing | 177 |
-| `morphobricks_preprocessing.run_inputs:RunInputs.fovs` | morphobricks-preprocessing | 98 |
+| `morphobricks_preprocessing.run_inputs:RunInputs` | morphobricks-preprocessing | 247 |
+| `morphobricks_preprocessing.run_inputs:RunInputs.open` | morphobricks-preprocessing | 179 |
+| `morphobricks_preprocessing.run_inputs:RunInputs.fovs` | morphobricks-preprocessing | 110 |
 | `morphobricks_preprocessing.entry_errors:EntryError` | morphobricks-preprocessing | 96 |
 | `cellpatcher.config:CellPatcherConfig` | CellPatcher | 92 |
 | `morphobricks_preprocessing.run_inputs_error:RunInputsError` | morphobricks-preprocessing | 78 |
-| `morphobricks_preprocessing.run_inputs:Fov` | morphobricks-preprocessing | 73 |
-| `morphobricks_preprocessing.run_inputs_request:MaskRequest` | morphobricks-preprocessing | 73 |
+| `morphobricks_preprocessing.run_inputs:Fov` | morphobricks-preprocessing | 74 |
+| `morphobricks_preprocessing.run_inputs_request:MaskRequest` | morphobricks-preprocessing | 74 |
 | `morphobricks_preprocessing.testing_described:CleanRun` | morphobricks-preprocessing | 73 |
-| `morphobricks_preprocessing.entry_errors:InvalidSetting` | morphobricks-preprocessing | 71 |
+| `morphobricks_preprocessing.entry_errors:InvalidSetting` | morphobricks-preprocessing | 72 |
 | `morphobricks_normalization.table_format:OUTPUT_FILENAME` | morphobricks-normalization | 57 |
 | `morphobricks_normalization.records:PlaneRecord` | morphobricks-normalization | 52 |
 | `morphobricks_preprocessing.entry_publish:ENTRY_FILENAME` | morphobricks-preprocessing | 49 |
@@ -127,15 +127,15 @@ Most-read scopes across bricks (top 15):
 
 | Brick | internal | cross-brick | external | local | weak, method exists | weak, no such method | unknown |
 |---|---|---|---|---|---|---|---|
-| morphobricks-preprocessing | 45301 | 583 | 49144 | 59520 | 22455 | 19406 | 1463 |
-| morphobricks-normalization | 5081 | 0 | 9446 | 8406 | 2207 | 2199 | 115 |
-| CellPatcher | 7795 | 576 | 12048 | 12852 | 3460 | 4015 | 112 |
-| MorphoEmbed | 4465 | 128 | 7847 | 7037 | 1675 | 2204 | 73 |
-| MorphoObjects | 3276 | 279 | 6899 | 6081 | 1496 | 1588 | 93 |
-| MorphoRelate | 17151 | 449 | 30363 | 26134 | 5937 | 5689 | 434 |
-| MorphoFeature | 12674 | 540 | 20206 | 18123 | 5030 | 4316 | 206 |
-| fiberfeatures | 11478 | 906 | 19117 | 19656 | 3329 | 4082 | 324 |
-| MorphoCoverage | 25469 | 52 | 38802 | 45725 | 10036 | 9893 | 1012 |
+| morphobricks-preprocessing | 45407 | 583 | 49267 | 59683 | 22487 | 19442 | 1471 |
+| morphobricks-normalization | 5121 | 0 | 9547 | 8499 | 2234 | 2246 | 117 |
+| CellPatcher | 7835 | 576 | 12149 | 12945 | 3487 | 4062 | 114 |
+| MorphoEmbed | 4483 | 128 | 7875 | 7057 | 1678 | 2207 | 73 |
+| MorphoObjects | 3326 | 284 | 7049 | 6220 | 1531 | 1645 | 96 |
+| MorphoRelate | 17227 | 453 | 30530 | 26281 | 5976 | 5750 | 436 |
+| MorphoFeature | 12750 | 545 | 20375 | 18306 | 5078 | 4381 | 210 |
+| fiberfeatures | 11674 | 911 | 19377 | 20003 | 3364 | 4129 | 336 |
+| MorphoCoverage | 25936 | 52 | 39396 | 46459 | 10264 | 10144 | 1038 |
 
 ## Dynamic edges (`--dynamic`)
 
@@ -143,57 +143,59 @@ What becomes of GR2's unresolved references (weak with a known method name + unk
 
 | Brick | Code | References | Unresolved before | after | typed | own data | external | module names | guessed | left | chained | chained, left |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| morphobricks-preprocessing | all | 69802 | 34.3% | 3.2% | 3470 | 9278 | 7522 | 1117 | 36 | 2178 | 4441 | 513 |
-| morphobricks-preprocessing | package | 28061 | 32.2% | 2.7% | 1143 | 4262 | 2483 | 360 | 21 | 730 | 800 | 67 |
-| morphobricks-normalization | all | 7403 | 31.4% | 3.1% | 145 | 890 | 949 | 45 | 5 | 224 | 426 | 55 |
-| morphobricks-normalization | package | 1675 | 29.4% | 2.9% | 46 | 221 | 148 | 18 | 0 | 49 | 57 | 3 |
-| CellPatcher | all | 11943 | 29.9% | 4.1% | 156 | 1268 | 1551 | 18 | 2 | 492 | 683 | 98 |
-| CellPatcher | package | 2872 | 31.3% | 5.4% | 40 | 357 | 338 | 6 | 2 | 153 | 86 | 20 |
-| MorphoEmbed | all | 6341 | 27.6% | 5.5% | 101 | 358 | 870 | 27 | 9 | 337 | 441 | 107 |
-| MorphoEmbed | package | 1895 | 26.7% | 6.9% | 24 | 104 | 237 | 8 | 5 | 126 | 102 | 34 |
-| MorphoObjects | all | 5144 | 30.9% | 3.9% | 30 | 434 | 831 | 37 | 1 | 200 | 404 | 70 |
-| MorphoObjects | package | 1404 | 25.3% | 3.6% | 4 | 142 | 146 | 4 | 1 | 49 | 25 | 7 |
-| MorphoRelate | all | 23971 | 26.6% | 1.9% | 322 | 2075 | 3109 | 167 | 3 | 444 | 1751 | 134 |
-| MorphoRelate | package | 7146 | 25.1% | 1.4% | 118 | 839 | 708 | 15 | 0 | 100 | 102 | 5 |
-| MorphoFeature | all | 18450 | 28.4% | 4.8% | 436 | 1915 | 1810 | 84 | 43 | 837 | 1290 | 210 |
-| MorphoFeature | package | 5918 | 33.0% | 6.7% | 140 | 767 | 634 | 14 | 10 | 385 | 177 | 43 |
-| fiberfeatures | all | 16037 | 22.8% | 2.4% | 117 | 810 | 2021 | 128 | 3 | 388 | 1027 | 186 |
-| fiberfeatures | package | 4780 | 26.7% | 2.8% | 32 | 341 | 707 | 24 | 0 | 134 | 168 | 21 |
-| MorphoCoverage | all | 36569 | 30.2% | 4.3% | 911 | 3006 | 4570 | 800 | 59 | 1515 | 2526 | 361 |
-| MorphoCoverage | package | 17234 | 29.8% | 5.4% | 206 | 1262 | 2177 | 543 | 44 | 893 | 464 | 80 |
+| morphobricks-preprocessing | all | 69948 | 34.2% | 3.1% | 3478 | 9289 | 7586 | 1125 | 37 | 2126 | 4445 | 515 |
+| morphobricks-preprocessing | package | 28083 | 32.1% | 2.6% | 1143 | 4263 | 2514 | 360 | 21 | 700 | 799 | 67 |
+| morphobricks-normalization | all | 7472 | 31.5% | 2.8% | 145 | 892 | 993 | 45 | 5 | 205 | 433 | 55 |
+| morphobricks-normalization | package | 1675 | 29.4% | 2.8% | 46 | 221 | 151 | 18 | 0 | 46 | 57 | 3 |
+| CellPatcher | all | 12012 | 30.0% | 4.0% | 156 | 1276 | 1588 | 18 | 2 | 474 | 690 | 98 |
+| CellPatcher | package | 2872 | 31.3% | 5.1% | 40 | 362 | 340 | 6 | 2 | 146 | 86 | 20 |
+| MorphoEmbed | all | 6362 | 27.5% | 5.2% | 101 | 359 | 888 | 27 | 9 | 321 | 441 | 107 |
+| MorphoEmbed | package | 1899 | 26.6% | 6.5% | 24 | 104 | 244 | 8 | 5 | 119 | 102 | 34 |
+| MorphoObjects | all | 5237 | 31.1% | 3.7% | 30 | 437 | 871 | 37 | 1 | 193 | 413 | 70 |
+| MorphoObjects | package | 1407 | 25.4% | 3.5% | 4 | 142 | 149 | 4 | 1 | 48 | 25 | 7 |
+| MorphoRelate | all | 24092 | 26.6% | 1.8% | 323 | 2083 | 3158 | 167 | 3 | 425 | 1759 | 134 |
+| MorphoRelate | package | 7161 | 25.1% | 1.3% | 118 | 842 | 716 | 15 | 0 | 90 | 103 | 5 |
+| MorphoFeature | all | 18583 | 28.5% | 4.6% | 436 | 1927 | 1866 | 85 | 43 | 817 | 1298 | 210 |
+| MorphoFeature | package | 5950 | 33.0% | 6.5% | 140 | 774 | 649 | 15 | 10 | 375 | 178 | 43 |
+| fiberfeatures | all | 16285 | 22.7% | 2.2% | 122 | 818 | 2069 | 139 | 3 | 362 | 1043 | 190 |
+| fiberfeatures | package | 4808 | 26.6% | 2.4% | 32 | 343 | 727 | 24 | 0 | 116 | 168 | 21 |
+| MorphoCoverage | all | 37290 | 30.3% | 4.2% | 935 | 3089 | 4694 | 823 | 59 | 1512 | 2567 | 371 |
+| MorphoCoverage | package | 17471 | 29.9% | 5.3% | 207 | 1291 | 2214 | 556 | 44 | 890 | 470 | 83 |
 
-Names computed at run time (no edge): computed getattr on a module or class 363, computed import_module 46.
+Names computed at run time (no edge): computed getattr on a module or class 370, computed import_module 46.
 
 | Edge | All | From package code |
 |---|---|---|
-| dynamic: beside (high) | 16516 | 0 |
-| dynamic: callable_arg (medium) | 35 | 6 |
+| dynamic: beside (high) | 16567 | 0 |
+| dynamic: callable_arg (medium) | 36 | 6 |
 | dynamic: callback (high) | 2 | 2 |
-| dynamic: dispatch (medium) | 5 | 0 |
-| dynamic: dunder (high) | 151 | 83 |
+| dynamic: callback (medium) | 886 | 61 |
+| dynamic: dispatch (medium) | 6 | 0 |
+| dynamic: dunder (high) | 153 | 83 |
 | dynamic: entry_point (high) | 17 | 0 |
 | dynamic: file_read (high) | 9 | 9 |
 | dynamic: file_read (medium) | 3 | 3 |
-| dynamic: fixture (high) | 4118 | 0 |
+| dynamic: fixture (high) | 4155 | 0 |
 | dynamic: framework_hook (high) | 59 | 20 |
-| dynamic: getattr (high) | 12 | 7 |
+| dynamic: getattr (high) | 11 | 6 |
 | dynamic: getattr (medium) | 4 | 0 |
 | dynamic: higher_order (high) | 1 | 1 |
-| dynamic: import_module (high) | 45 | 0 |
+| dynamic: import_module (high) | 46 | 0 |
 | dynamic: import_string (high) | 22 | 6 |
-| dynamic: module_name (high) | 1397 | 594 |
-| dynamic: name_only (low) | 163 | 87 |
-| dynamic: override (medium) | 209 | 172 |
+| dynamic: module_name (high) | 1424 | 602 |
+| dynamic: name_only (low) | 164 | 87 |
+| dynamic: override (medium) | 232 | 195 |
 | dynamic: plugin_loader (high) | 5 | 1 |
-| dynamic: property (high) | 2325 | 554 |
+| dynamic: property (high) | 2343 | 555 |
 | dynamic: property (medium) | 279 | 94 |
 | dynamic: super (high) | 90 | 36 |
-| dynamic: typed (high) | 4373 | 1110 |
-| dynamic: typed (medium) | 296 | 136 |
-| label on a static edge: callable_arg (medium) | 805 | 266 |
-| label on a static edge: callback (high) | 202 | 169 |
-| label on a static edge: dispatch (medium) | 541 | 78 |
-| label on a static edge: executor (high) | 60 | 22 |
-| label on a static edge: higher_order (high) | 197 | 144 |
+| dynamic: typed (high) | 4402 | 1125 |
+| dynamic: typed (medium) | 284 | 121 |
+| label on a static edge: callable_arg (medium) | 800 | 266 |
+| label on a static edge: callback (high) | 203 | 170 |
+| label on a static edge: callback (medium) | 461 | 100 |
+| label on a static edge: dispatch (medium) | 509 | 77 |
+| label on a static edge: executor (high) | 61 | 22 |
+| label on a static edge: higher_order (high) | 194 | 141 |
 | label on a static edge: import_string (high) | 2 | 0 |
 | label on a static edge: module_name (high) | 47 | 0 |
