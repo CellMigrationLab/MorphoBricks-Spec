@@ -1190,6 +1190,9 @@ class Review(Bricks):
                                              "src/maker/__init__.py": ""})
                 self.assertEqual([k for k in graph.nodes if k.startswith("entrypoint:")], [])
 
+    def test_a_setup_file_python_cannot_encode_is_left_out(self):
+        self.assertEqual(declared_entry_points({"setup.py": "'\\ud800'".encode().decode("unicode_escape")}), [])
+
     def test_a_byte_order_mark_does_not_hide_a_file_and_an_unreadable_one_is_named(self):
         folder = write_tree(self.tmp / "marks" / "maker", {"src/maker/__init__.py": "", "src/maker/bad.py": "def f(:\n",
                                                            "notebooks/n.ipynb": "not json"})

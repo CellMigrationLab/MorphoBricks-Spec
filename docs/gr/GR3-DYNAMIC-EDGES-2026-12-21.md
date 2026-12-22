@@ -5,7 +5,8 @@
 
 GR2 links `f -> g` when it can resolve the name `f` reads. It cannot when the name hangs on an object
 (`run.masks()`), or when something else makes the call (a plugin loader, pytest, an override, a hook string).
-`--dynamic` adds those edges. Without it, every command gives what it gave before.
+`--dynamic` adds those edges. Without it, the graph and its numbers are what they
+were; `impact` gains one section, on what it may be missing.
 
 ```bash
 python tools/impact_graph.py graph    BRICK... --dynamic
@@ -32,9 +33,10 @@ python tools/impact_graph.py impact   BRICK --base main --areas src,tests,tools,
 | Kind | What makes the edge | Confidence |
 |---|---|---|
 | `typed`, `property` | a method or property on an object whose class is inferred: constructor, annotation, return value, `with`, loop, container, `isinstance`, or the arguments its callers pass | high; medium when several classes fit |
-| `super`, `override` | `super().m()`; a base method to the methods that override it | high; medium |
+| `super`, `override` | `super().m()`; a base method to those that override it, and a `Protocol`'s method to the package classes that fit it | high; medium |
 | `dunder`, `framework_hook` | a class to its special methods; to the methods a framework calls (`logging.Filter.filter`, `torch.nn.Module.forward`, module `__getattr__`) | high |
 | `callback`, `executor`, `higher_order` | a function given to `on_click`, `atexit.register`...; to a pool or thread; to `map`, `sorted(key=)`, `partial` | high |
+| `callback`, on the calling side | a function or class called through a parameter, a variable or a table (`on_result(row)`) | medium |
 | `callable_arg`, `dispatch` | a function passed to any other call; stored in a table | medium |
 | `registry` | a decorator that stores the function (none in the nine bricks today) | high |
 | `getattr` | `getattr(x, "name")`; `getattr(x, f"on_{kind}")` gives every member with that prefix | high; medium |
@@ -47,69 +49,74 @@ python tools/impact_graph.py impact   BRICK --base main --areas src,tests,tools,
 
 ## The unresolved share
 
-The aim is under 5%. The measure is GR2's: (weak references whose method name exists + unknown names) over
+**GR2's done criterion, under 5% in every brick, is not met.** MorphoEmbed is above it over all code, and four bricks
+are above it over package code. The measure is GR2's: (weak references whose method name exists + unknown names) over
 (resolved + those). Same references before and after; guesses (`name_only`) count as **unresolved**.
 
-| Brick | All code: before | after | Package only: before | after |
-|---|---|---|---|---|
-| morphobricks-preprocessing | 34.3% | 3.2% | 32.2% | 2.7% |
-| morphobricks-normalization | 31.4% | 3.1% | 29.4% | 2.9% |
-| CellPatcher | 29.9% | 4.1% | 31.3% | **5.4%** |
-| MorphoEmbed | 27.6% | **5.5%** | 26.7% | **6.9%** |
-| MorphoObjects | 30.9% | 3.9% | 25.3% | 3.6% |
-| MorphoRelate | 26.6% | 1.9% | 25.1% | 1.4% |
-| MorphoFeature | 28.4% | 4.8% | 33.0% | **6.7%** |
-| fiberfeatures | 22.8% | 2.4% | 26.7% | 2.8% |
-| MorphoCoverage | 30.2% | 4.3% | 29.8% | **5.4%** |
+@@SHARE@@
 
-**Over all code, eight of nine bricks meet the aim; over package code, five of nine.** Bold is above it.
+Bold is 5% or more.
 
 Read the drop with care:
 
-- **Most of it is not new edges.** Of about 58,000 unresolved references, some 20,000 turn out to be plain fields of
-  the bricks' classes and 23,000 objects from outside (numpy, pandas, `str`, `Path`). Those were never missing edges.
-  About 5,700 are methods or properties of the bricks: those are the real gain.
-- **"Outside" and "field" can be wrong**, and a wrong one hides a missing edge. In random samples 1 of 45 "outside"
-  verdicts was wrong (its cause is fixed) and none of 35 "field" verdicts. In a subset picked because it looked
-  suspicious (228 references), about 8 of 45 were wrong and not all of those are fixed.
-- **GR2's measure does not count `f().x` or `rows[0].x`.** There are about 13,000; 12,000 are now settled and 1,750
-  are not.
+- **Most of it is not new edges.** Of @@REFS@@ unresolved references, @@DATA@@ turn out to be plain fields of the
+  bricks' classes and @@EXT@@ objects from outside (numpy, pandas, `str`, `Path`). Those were never missing edges.
+  @@TYPED@@ are methods or properties of the bricks: those are the real gain.
+- **"Outside" and "field" can be wrong**, and a wrong one hides a missing edge. In random samples of the first version, 1
+  of 45 "outside" verdicts was wrong (its cause is fixed) and none of 35 "field" verdicts. In a subset picked because
+  it looked suspicious (228 references), about 8 of 45 were wrong, and not all of those are fixed. They were drawn
+  (seeds 7, 7 and 11) from a temporary log of every verdict that is no longer in the code, so they cannot be redrawn.
+- **GR2's measure does not count `f().x` or `rows[0].x`.** There are @@CHAINS@@; @@CHAINLEFT@@ of them stay unresolved.
 
-What remains (about 6,800 references, 161 of them guessed), and why reading source cannot settle it:
+What remains (@@LEFT@@ references, @@GUESS@@ of them guessed), and why reading source cannot settle it:
 
 - untyped parameters, `object` and `Mapping` records passed through several layers (most of MorphoFeature and
   MorphoCoverage);
 - values from torch and pandas that arrive through untyped parameters (most of MorphoEmbed);
 - names that exist only after a notebook cell or documented block is `exec`-uted (tests);
-- attributes of a caught generic exception (`error.code`);
-- names computed at run time: 363 `getattr` on a module or class, 46 `import_module`. They get no edge and are counted
-  in the report.
-
-Annotating those parameters, or a run-time trace, would be the next step; more static rules would mostly guess.
+- attributes of a caught generic exception (`error.code`), and what a loaded plugin returns;
+- names computed at run time: @@COMPUTED@@. They get no edge and are counted in the report.
 
 ## Are the edges right?
 
-30,136 dynamic edges on the nine bricks, 2,921 from package code; the full table is in
+@@EDGES@@ dynamic edges on the nine bricks, @@PKG@@ from package code; the full table is in
 [GR3-DYNAMIC-EDGES-2026-12-21-graph.md](GR3-DYNAMIC-EDGES-2026-12-21-graph.md). Each sampled edge was read against the
-source by the author of the code, not by a second reader.
+source.
 
-| Sample | False |
-|---|---|
-| 20 random edges, all code | 0 of 20 |
-| 20 random edges, package code | 0 of 20 |
-| `file_read`, all of them | 0 of 12 |
-| `name_only`, random (judged from the line and the object's name only) | 0 of 25 |
+| Sample (Python's `random.seed`, over the edges sorted by name) | Read by | False |
+|---|---|---|
+| 42 random edges of the first version | the independent review | 0 of 42 |
+| 20 random edges, all code (1221), first version | the author | 0 of 20 |
+| 20 random edges, package code (1222), first version | the author | 0 of 20 |
+| calls through a parameter or variable, all code (2212) | the author | 0 of 20 |
+| the same, package code (2213) | the author | 0 of 20 |
+| edges from a `Protocol`, all of them, most judged from the names of both classes | the author | 0 of 23 |
+| `file_read`, all of them | the author | 0 of 12 |
+| `name_only`, 25 (2026), judged from the line and the object's name only | the author | 0 of 25 |
 
-Zero of 40 random edges still allows a true rate of up to about 7% (95%). The samples also shaped the rules: a first
-version linked files that a brick writes itself (`report.html`, `settings_used.toml`) to another brick writing the same
-name, mostly wrongly, and 2 of 8 `name_only` guesses were false. Both rules were narrowed, then sampled again. The
-random edges are mostly fixtures and test helpers, which are easy; the package sample is the harder test.
+Zero of 42 still allows a true rate of up to about 7% (95%). The samples also shaped the rules, so the later ones flatter
+them: a first `file_read` linked files a brick writes itself, 2 of 8 `name_only` guesses were false, and one of 24
+`Protocol` edges was a class that only shared a method name. Each rule was narrowed and read again. Most random edges are
+fixtures and test helpers, which are easy; the package samples are the harder test.
 
 An edge that is right is not a call that always happens: an `override` edge says it can.
 
+The edges do not depend on the order the bricks are given in: all @@EDGES@@ are the same with the list reversed. Values
+that depend on each other (two functions that call each other) are computed together until they settle.
+
 ## Does it find more on history?
 
-*Pending: the run on GR2's 100 pull requests is queued.*
+@@VALIDATION@@
+
+`validate` builds one brick at a time, as in GR2. It says nothing about edges between bricks: a provider's `run_fov`
+reaching MorphoFeature is checked by a test and by the count below, not by history.
+
+## Across bricks: the providers
+
+MorphoFeature calls each provider through a `Protocol` that no provider inherits from. In this version, `Provider.run_fov`
+reaches the class in each provider brick that has its members and takes its parameters. All 1,659 functions under the four
+`run_fov` (MorphoEmbed 205, MorphoObjects 179, MorphoRelate 947, fiberfeatures 328) then reach MorphoFeature: 613 of its
+scopes, 43 of them in the package. Before, none did.
 
 ## A real change
 
@@ -117,17 +124,33 @@ Preprocessing #780 stopped at a callback in GR2. With `--dynamic`:
 
 | | static | `--dynamic` |
 |---|---|---|
-| Affected scopes | 2,060 | 7,161 |
-| of them in packages | 148 | 476 |
-| Affected outputs | 35, all in preprocessing | 191, in seven bricks |
+| Affected scopes | 2,060 | 7,225 |
+| of them in packages | 148 | 483 |
+| Affected outputs | 35, all in preprocessing | 192, in seven bricks |
+| Unresolved references that might add to it | 2,133 | 1,469 |
 
-Everything found without the flag is still found. It now reaches MorphoFeature, CellPatcher and fiberfeatures, but
-five times as many outputs are named; how many of them really changed was not checked. Use it to ask "what could this touch", with
-`--depth` or `reached_through` to narrow it, not as a list of what changed.
+Everything found without the flag is still found. It now reaches MorphoFeature, CellPatcher and fiberfeatures, but five
+times as many outputs are named; how many of them really changed was not checked. Use it to ask "what could this touch",
+with `--depth` or `reached_through` to narrow it, not as a list of what changed.
+
+Base `79c1ea6c1566`, head `7556aea2f8fd`. The other bricks were working trees at normalization 1bdeb81, CellPatcher
+f652e56, MorphoEmbed 21e456f, MorphoObjects 6d73065, MorphoRelate a36958e, MorphoFeature b9d775f, fiberfeatures eb402bc
+and MorphoCoverage c1aea67, older than the revisions of the other tables.
+
+## What an impact does not know
+
+`impact` now ends its summary with "This answer may be incomplete", with or without `--dynamic`, and the JSON has the full
+lists (`not_followed`):
+
+- unresolved references, in scopes it did not reach, to a name that is also a changed or affected function;
+- how many names are computed at run time (counted with `--dynamic` only);
+- files that do not parse, whose code is not in the graph. A byte-order mark no longer hides a file.
+
+A notebook cell that does not parse is still left out without a word, as in GR1's reader.
 
 ## Run time and memory
 
-*Pending: same queued job.*
+@@TIMING@@
 
 ## Two follow-ups from GR2's review
 
@@ -139,11 +162,50 @@ five times as many outputs are named; how many of them really changed was not ch
   `coverage.json` (MorphoFeature) and `morphobricks_entry.json` (preprocessing). A file that several bricks write, or
   whose name is built at run time, is not linked.
 
+With `--dynamic`, an entry point added, removed or changed in `pyproject.toml` or `setup.py` is a change too: it seeds the
+group's node, which the code that loads the group reads.
+
+## Still open
+
+From GR2's list of what GR3 must add:
+
+- the **runtime trace** of preprocessing, MorphoFeature and MorphoCoverage (item 1), the most likely way under 5%;
+- **keys through constants** (item 4): a constant followed through a list or a loop into the table that is written;
+- **names built at run time** (item 5): a `produced_by` field, or data files read as sources of names;
+- **value-level truth for preprocessing** (item 6);
+- **precision** (item 7): stopping at helpers whose result reaches no output, or weighing outputs by distance.
+
+From the roadmap: the hand check of each brick's list of dead functions was not done.
+
 ## Limits
 
-- Inference ignores order: a variable has every class it is given anywhere in the function.
+- **Two walks of base classes.** GR2's resolver has its own (`_method`, `_attr_type`); the linker's (`mro`) also follows
+  bases imported from a file beside a test. Files are parsed once, and GR1's reader of entry points is reused.
+- Inference ignores order: a variable has every class it is given anywhere in the function. The exception is
+  `if isinstance(x, K):`, whose class holds in its branch only.
+- A `Protocol` fits by its members and its parameter names, not by its types. Two unrelated classes with the same
+  members would be linked. `Protocol[T]` is not seen, because GR2's facts drop subscripted bases.
 - A wrong annotation is believed.
 - The callback, executor and framework names are lists; a library that is not in them gives `callable_arg` at best.
 - `monkeypatch.setattr("pkg.mod.f", ...)`, `globals()[name]` and `pickle` by name give no edge.
-- Each brick's vendored `tools/gates/` is counted in that brick.
+- **Vendored copies are not linked to their source**: a change in the Spec's `tools/gates/` does not reach the copies in
+  the bricks. Each brick's copy is counted in that brick.
 - A bare `getattr(self, name)` over many fields is counted, not linked.
+
+## How to redo each table
+
+`BRICKS` is the nine clones in the order of the table; revisions are those of the graph report unless a section says
+otherwise.
+
+```bash
+# unresolved share, edge counts, run time (cold: empty folder; warm: the same command again)
+python tools/impact_graph.py graph BRICKS --rev origin/main --dynamic --cache DIR --markdown graph.md --json graph.json
+# history: the pull requests are the "Brick | PR" columns of the two validation reports
+python tools/impact_graph.py validate BRICKS --limit 400 --prs BRICK:N,BRICK:N,... --cache DIR             # static
+python tools/impact_graph.py validate BRICKS --limit 400 --prs BRICK:N,BRICK:N,... --cache DIR --dynamic
+# preprocessing #780
+python tools/impact_graph.py impact morphobricks-preprocessing --base 79c1ea6c1566 --head 7556aea2f8fd \
+    --with OTHER_EIGHT [--dynamic] --json impact.json
+# the edges the samples are drawn from: the list "dynamic", origin "dynamic"
+python tools/impact_graph.py graph BRICKS --rev origin/main --dynamic --full-json full.json
+```
