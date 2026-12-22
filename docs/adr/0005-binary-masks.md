@@ -59,7 +59,8 @@ Since 21 December 2026 the rules in force are in the [decision register](../regi
 (DOC-030). The table that stood here was removed on 22 December 2026 (owner decision); this ADR keeps the decisions and
 their reasons.
 
-Kept here because the register does not hold it in full (this ADR's text rules until it does):
+Kept here because the register does not hold it in full (this ADR's text rules until it does, except where
+the register says otherwise):
 
 | Rule | In force as | Where | Status |
 |---|---|---|---|

@@ -76,11 +76,12 @@ Since 21 December 2026 the rules in force are in the [decision register](../regi
 (DOC-030). The table that stood here was removed on 22 December 2026 (owner decision); this ADR keeps the decisions and
 their reasons.
 
-Kept here because the register does not hold it in full (this ADR's text rules until it does):
+Kept here because the register does not hold it in full (this ADR's text rules until it does, except where
+the register says otherwise: MAN-026, MAN-028, MAN-044, MAN-047, CAL-008):
 
 | Rule | In force as | Where | Status |
 |---|---|---|---|
-| Modelling choices 1-29 | The encoding choices, accepted as written on 3 December 2026 | [modelling choices](#modelling-choices-for-the-owners-review) | In force, not implemented; 6, 11, 12, 18 and 28 encode O2, O3, O1, O11 and O12 |
+| Modelling choices 1-29 | The encoding choices, accepted as written on 3 December 2026 | [modelling choices](#modelling-choices-for-the-owners-review) | In force except where the register says otherwise. Not adopted: the discovery hardening in 5 and 19-22 (MAN-044, MAN-047); lifted: the P-4 block of 19 (MAN-028); changed: 17 (CAL-008), 15 and 29 (MAN-026). Implemented in preprocessing since v0.11.0; MorphoFeature's own manifest (14, 16) is not yet. 6, 11, 12, 18 and 28 encode O2, O3, O1, O11 and O12 |
 
 ## Context
 

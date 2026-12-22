@@ -79,7 +79,8 @@ are the settings of [ADR 0011](0011-brick-settings.md): a choice is a setting; `
 ([A1](#a1-where-the-entrys-declaration-lives)); no brick built `entry_choices.json`. "#66" and "#84" are the
 MorphoBricks-Spec issues that hold the owner decisions cited in the status and in the italic notes.
 
-Kept here because the register does not hold them in full (this ADR's text rules until it does):
+Kept here because the register does not hold them in full (this ADR's text rules until it does, except where
+the register says otherwise):
 
 | Rule | In force as | Where | Status |
 |---|---|---|---|
