@@ -320,7 +320,7 @@ writer or a brick that consumes the description.
   labelled exploratory; no change to `morphobricks.toml`.
 
 - [ADR 0018](docs/adr/0018-graph-checks.md) (**proposed**, 22 December 2026): which findings of the call graph become checks. One new
-  gate (a private import between bricks), two warnings and one report; nothing is built or blocks before the owner decides.
+  gate (a private import between bricks), two warnings and one report; the owner answered its four questions the same day; nothing is built yet.
 
 ### Fixtures and goldens
 

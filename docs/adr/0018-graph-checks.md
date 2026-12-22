@@ -1,7 +1,7 @@
 # ADR 0018: which findings of the call graph become checks (GR5)
 
-- **Status:** **Proposed** (22 December 2026). **Nothing here is built, and nothing blocks, before the owner decides** the
-  [four questions](#owner-questions).
+- **Status:** **Proposed** (22 December 2026). The owner answered the [four questions](#owner-questions-answered-22-december-2026) the same day, each with
+  the default. **Nothing here is built yet, and nothing blocks**: G15 comes in its own pull request, which the owner merges.
 - **Would amend:** [ADR 0014](0014-single-route.md): one more gate, G15, and three reports that run from this repository. No accepted text, gate, contract or
   register row changes with this proposal.
 - **Base:** MorphoBricks-Spec `main` `d3fd002`. Measured on `main` of the nine bricks on 22 December 2026 (revisions [below](#how-it-was-measured)).
@@ -113,7 +113,7 @@ Candidates 3 and 8 look at a change, so they have no list for today; 9 and 10 ar
   `impact_graph.py`, as commands that end with exit 0.
 - **No new mechanism:** no new register, no Flow IDs, no tags, no bot, no new dependency.
 
-**Order, if accepted:** (a) check 3 as a command and check 2 as an option of `public_imports.py`, both report only; (b) G15 in the Spec with its tests; (c) G15 in the bricks at their next re-pin; (d) check 4's reviewed lists. Each step is a pull request
+**Order:** (a) check 3 as a command and check 2 as an option of `public_imports.py`, both report only; (b) G15 in the Spec with its tests; (c) G15 in the bricks at their next re-pin; (d) check 4's reviewed lists. Each step is a pull request
 of its own, and (b) and (c) are merged by the owner.
 
 ## What remains of GR3, and can GR4 and GR5 live with it?
@@ -131,12 +131,14 @@ a record of real calls while the test suites run.
 
 So GR3 need not be finished first. The record of real calls is worth doing before anyone deletes code from the unreached list (GR6), and before any output check is tried again.
 
-## Owner questions
+## Owner questions, answered 22 December 2026
 
-1. **May a private import between bricks block (check 1)?** *Default: yes, with today's 5 cases in the baseline, at the next re-pin of the gates that happens anyway.*
-2. **A release that removes a name another brick still imports (check 2): warn or stop?** *Default: warn. The release pull request must quote the result. Look again after two releases.*
-3. **A function that loses its last caller (check 3): warn on the pull request?** *Default: yes, warn only; the author answers in one line.*
-4. **Copies between bricks (check 4): a report per batch, against a list that may only shrink, kept in the brick that holds the copy?** *Default: yes, report only. One-line helpers are left out.*
+The owner chose the default each time.
+
+1. **May a private import between bricks block (check 1)?** **Yes**, with today's 5 cases in the baseline, at the next re-pin of the gates that happens anyway.
+2. **A release that removes a name another brick still imports (check 2): warn or stop?** **Warn.** The release pull request must quote the result. Look again after two releases.
+3. **A function that loses its last caller (check 3): warn on the pull request?** **Yes, warn only**; the author answers in one line.
+4. **Copies between bricks (check 4)?** **A report per batch, nothing is stopped**, against a list that may only shrink, kept in the brick that holds the copy. One-line helpers are left out.
 
 ## How it was measured
 
