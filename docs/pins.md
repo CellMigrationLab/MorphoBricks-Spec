@@ -20,11 +20,11 @@ Update a row in the same Spec pull request (or a follow-up) whenever a brick's r
 | morphobricks-normalization | [`1167108`](https://github.com/CellMigrationLab/MorphoBricks-Spec/commit/1167108ffb5b71f5d8f4fb9ef685988e328a78ba) | read 2026-12-21 | not traced (corrected from the brick's `tests/spec_fixtures/PIN.toml` on `main`, ADR 0011 audit) | Standard |
 | MorphoFeature | [`69a58b3`](https://github.com/CellMigrationLab/MorphoBricks-Spec/commit/69a58b3e2f89b318364c4c1252c54caf676fb6bb) | 2026-11-13 | [MorphoFeature #219](https://github.com/CellMigrationLab/MorphoFeature/pull/219) (merged as `b83cc9a`; W3: preprocessing `v0.5.2`, normalization `v0.5.0`, CellPatcher `v0.5.0`; providers at their W3 merge commits; was `cc9820f`) | Standard (P24 `rgb_support` and PL1 `parent_labels_support` read from provider manifests, absent is unsupported; a `parent_labels` mask never an object set, refused by the resolver; a provider patch region or CellPatcher sampling mask read as its area, `parent_labels_as_area` recorded with the mask ID and shown; channels by canonical ID per image, Spec `v04`; P25 `repeat_group`; P27 `binary_mask_policy`) |
 | fiberfeatures | [`cfc6990`](https://github.com/CellMigrationLab/MorphoBricks-Spec/commit/cfc6990568609a46cdc3501e762e4ed07c22e420) | read 2026-12-21 | not traced (read from `tests/spec_fixtures/PIN.toml` on `main`; was `69a58b3` from fiberfeatures #211) | Standard (PL1 `parent_labels`: no `parent_labels_support` declared; objects refused by the resolver, never CellPatcher's cells; the direct route's analysis-mask region read as its area, `parent_labels_as_area` shown and recorded; channels by canonical ID per image, Spec `v04`) |
-| MorphoCoverage | [`b4b1008`](https://github.com/CellMigrationLab/MorphoBricks-Spec/commit/b4b10087bf1da4bc192c73c274a53812f7668f4f) | read 2026-12-21 | not traced (corrected from the brick's `tests/spec_fixtures/PIN.toml` on `main`, ADR 0011 audit) | Standard |
+| MorphoCoverage | [`33ea916`](https://github.com/CellMigrationLab/MorphoBricks-Spec/commit/33ea916ee9be446c5dbc70616f7859e10d0b723b) | 2026-12-21 | [MorphoCoverage #755](https://github.com/CellMigrationLab/MorphoCoverage/pull/755) (was `b4b1008`) | Standard |
 | MorphoRelate | [`69a58b3`](https://github.com/CellMigrationLab/MorphoBricks-Spec/commit/69a58b3e2f89b318364c4c1252c54caf676fb6bb) | 2026-11-13 | [MorphoRelate #246](https://github.com/CellMigrationLab/MorphoRelate/pull/246) (merged as `eb9af6b`; MR-3 on W3: preprocessing `v0.5.2`, CellPatcher `v0.5.0`, normalization `v0.5.0`; was `cc9820f` from MorphoRelate #239) | Standard (PL1 `parent_labels`: the direct route declares `parent_labels_support`, a structure mask read as its groups from the described run with the in-memory route's values, which is removed; objects refused by the resolver; the provider manifest declares none; channels by canonical ID per image, Spec `v04`) |
 | MorphoObjects | [`69a58b3`](https://github.com/CellMigrationLab/MorphoBricks-Spec/commit/69a58b3e2f89b318364c4c1252c54caf676fb6bb) | 2026-11-12 | [MorphoObjects #76](https://github.com/CellMigrationLab/MorphoObjects/pull/76) (merged as `edd1b40`; W3: preprocessing `v0.5.2`, CellPatcher `v0.5.0`, normalization `v0.5.0` through them; was `cc9820f` from MorphoObjects #70) | Standard (PL1 `parent_labels`: no `parent_labels_support` declared; objects refused by the resolver, a patch region read as its area; MorphoObjects reads no run itself) |
 | MorphoEmbed | [`69a58b3`](https://github.com/CellMigrationLab/MorphoBricks-Spec/commit/69a58b3e2f89b318364c4c1252c54caf676fb6bb) | 2026-11-13 | [MorphoEmbed #64](https://github.com/CellMigrationLab/MorphoEmbed/pull/64) (merged as `c9aa6be`; W3: preprocessing `v0.5.2`, CellPatcher `v0.5.0`, normalization `v0.5.0` declared there, D-h; was `cc9820f` from MorphoEmbed #56) | Standard (PL1 `parent_labels`: no `parent_labels_support` declared; objects refused by the resolver, a patch region read as its area; channels and scaling by canonical ID, Spec `v04`; MorphoEmbed reads no run itself) |
-| CellPatcher | [`69a58b3`](https://github.com/CellMigrationLab/MorphoBricks-Spec/commit/69a58b3e2f89b318364c4c1252c54caf676fb6bb) | 2026-11-12 | [CellPatcher #104](https://github.com/CellMigrationLab/CellPatcher/pull/104) (merged as `63e8f5e`; W3: preprocessing `v0.5.2`, normalization `v0.5.0`; was `b4b1008` from CellPatcher #99, `6d22761` from #97) | Standard (P32 `condition_id`/`technical_repeat_id` and P25 tests; P27; PL1 `parent_labels`: objects refused, random-mode area `parent_labels_as_area`) |
+| CellPatcher | [`0a51664`](https://github.com/CellMigrationLab/MorphoBricks-Spec/commit/0a51664103fa9477ba1ee464a24efc612b794435) | 2026-12-22 | [CellPatcher #188](https://github.com/CellMigrationLab/CellPatcher/pull/188) (was `69a58b3` from CellPatcher #104) | Standard (P32 `condition_id`/`technical_repeat_id` and P25 tests; P27; PL1 `parent_labels`: objects refused, random-mode area `parent_labels_as_area`) |
 
 ## The settings module (ADR 0011)
 The vendored runtime module `src/<pkg>/_brick_settings.py` has its own pin, `src/<pkg>/_brick_settings.PIN`, written by [`tools/vendor_settings.py`](../tools/vendor_settings.py) and independent of the fixtures pin above. Read from each brick's `main` on 21 December 2026; update the line when a brick re-pins.
@@ -67,11 +67,21 @@ needs this revision before its next release commit, whose version is not tagged 
 
 The shared changelog tool `tools/changelog.py` has its own pin, `tools/changelog.PIN`, written by
 [`tools/vendor_changelog.py`](../tools/vendor_changelog.py) ([vendoring.md](vendoring.md#the-changelog-tool-one-tool-its-own-pin)).
-Read on 21 December 2026; add a row when a brick's adoption pull request merges.
+Read from each brick's `main` on 23 December 2026; update the row when a brick re-pins. fiberfeatures holds no copy yet.
 
 | Brick | `main` | PR |
 |---|---|---|
-| morphobricks-preprocessing | `c466e26` (blob `034cdbe`) | on `main` |
+| morphobricks-preprocessing | `c466e26` (blob `034cdbe`) | [morphobricks-preprocessing #789](https://github.com/CellMigrationLab/morphobricks-preprocessing/pull/789) |
+| morphobricks-normalization | `131339a` (blob `3996701`) | [morphobricks-normalization #156](https://github.com/CellMigrationLab/morphobricks-normalization/pull/156) |
+| CellPatcher | `131339a` (blob `3996701`) | [CellPatcher #177](https://github.com/CellMigrationLab/CellPatcher/pull/177) |
+| MorphoFeature | `131339a` (blob `3996701`) | [MorphoFeature #376](https://github.com/CellMigrationLab/MorphoFeature/pull/376) |
+| MorphoObjects | `131339a` (blob `3996701`) | [MorphoObjects #111](https://github.com/CellMigrationLab/MorphoObjects/pull/111) |
+| MorphoRelate | `131339a` (blob `3996701`) | [MorphoRelate #303](https://github.com/CellMigrationLab/MorphoRelate/pull/303) |
+| MorphoEmbed | `e28b2e1` (blob `3996701`) | [MorphoEmbed #122](https://github.com/CellMigrationLab/MorphoEmbed/pull/122) |
+| MorphoCoverage | `131339a` (blob `3996701`) | [MorphoCoverage #742](https://github.com/CellMigrationLab/MorphoCoverage/pull/742) |
+
+The tool changed after these pins ([#183](https://github.com/CellMigrationLab/MorphoBricks-Spec/pull/183): it refuses a heading whose
+version does not read back). Every brick's own heading is accepted, so each re-vendors with its next pull request.
 
 ## The benchmark tool
 
