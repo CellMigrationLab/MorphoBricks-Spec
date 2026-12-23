@@ -294,4 +294,4 @@ python tools/benchmark_tool.py compare old.json new.json
   and Windows. On another system it is recorded as not measured.
 - The first call, with its compilation and cold caches, is made but not timed.
 - The machine's load is recorded only on Linux and macOS.
-- The Windows and macOS branches are written from the systems' documentation and were not run there.
+- The Windows and macOS branches were not run on those systems when this was written.
