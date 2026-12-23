@@ -78,3 +78,9 @@ Read on 21 December 2026; add a row when a brick's adoption pull request merges.
 The shared benchmark tool, `tools/benchmark_tool.py` and `tools/benchmark_measure.py`, has its own pins beside the files, written by
 [`tools/vendor_benchmark.py`](../tools/vendor_benchmark.py) ([vendoring.md](vendoring.md#the-benchmark-tool-one-tool-its-own-pins)).
 No brick holds it yet (23 December 2026); add a table with the brick's row when an adoption pull request merges.
+
+## The glossary tool
+
+The shared glossary tool `tools/glossary_tool.py` has its own pin, `tools/glossary_tool.PIN`, written by
+[`tools/vendor_glossary.py`](../tools/vendor_glossary.py) ([vendoring.md](vendoring.md#the-glossary-tool-one-tool-its-own-pin)).
+No brick holds it yet (23 December 2026); add a table with the brick's row when an adoption pull request merges.
