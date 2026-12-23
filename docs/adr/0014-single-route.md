@@ -18,6 +18,9 @@
   G6 compares a literal's type as well as its value (an `int` never restates a `float` constant) and no longer scans
   a widget's `step`; an `Owner-decision:` trailer admits only the items it names in backticks (G2); an `_at` record
   key is volatile only when it names an event of the run (G10). Bricks re-pin the tool (S9).
+  **Amendment S11 of 22 December 2026: accepted (owner decision of 22 December 2026, [ADR 0018](0018-graph-checks.md)):
+  [S11](#s11-one-more-gate-private-names-of-other-bricks).** One more gate, G15, in `tools/gates/cross_brick.py`; each
+  brick baselines what it holds at its next re-pin.
 - **Applies to:** every brick (CellPatcher, MorphoObjects, MorphoEmbed, MorphoRelate, fiberfeatures, MorphoCoverage,
   MorphoFeature, preprocessing, normalization).
 - **Complements:** [ADR 0002](0002-shared-request-resolver.md) AR2 and AR4 (two routes kept; cross-route conformance between
@@ -111,6 +114,13 @@ stricter tools, never weaker ones.
 **G1. Where the gates run.** Every gate runs in the brick's check command **and** in CI on every pull request, and it
 blocks the merge. A gate that cannot run (a missing tool or file) **fails**; it does not skip. A skipped route or
 equivalence test counts as a failure in CI.
+*Amended 21 Dec 2026 (owner answers of 21 Dec afternoon, text alignment):* where CI cannot run, the venue is
+the **local gate**: an independent review, the brick's full test suite run locally at the pull request's head,
+and its lint and rules (these gates) run locally. The rules are unchanged: every gate must pass, a gate that
+cannot run fails (except a gate inactive until adopted, next note), and a skipped route or equivalence test is a failure.
+*Amended 21 Dec 2026, owner answer R16 (21 Dec afternoon (2)):* a gate that is inactive until a brick adopts it (the D1/D2
+documentation gates, [ADR 0016](0016-federated-documentation.md) S10) counts as run: it exits 0 with a notice. This is the
+only exception to "a gate that cannot run fails". Removing `adopted` is a loosening, which the pull request states.
 
 **G2. Baselines only shrink.** A gate that allows known exceptions reads them from a checked-in baseline:
 
@@ -124,6 +134,12 @@ equivalence test counts as a failure in CI.
   7 December 2026 ``). An item no trailer names is refused; a trailer that names nothing (free text) admits
   nothing (amendment of 7 December 2026, L36);
 - a gate that edits its own baseline in a normal run is refused; regeneration is an explicit command.
+
+*Amended 21 Dec 2026, owner answers C4 (21 Dec midday) and R2 (21 Dec afternoon):* an `Owner-decision:` trailer
+is needed only when a change alters a computed result or a refusal. A change that alters neither (a constant,
+a route-table row, a gate loosening that changes no computed result or refusal) needs no trailer; the pull
+request body states the choice. The gate tool (`tools/gates/gates.py`) follows in its own change; until then
+it still asks for the trailer.
 
 **G3. Register of canonical math.** Each brick keeps a machine-readable register (for example MorphoCoverage's
 `function_index`) of its canonical math: each formula, statistic, edge rule and scientific constant, with its home
@@ -279,7 +295,7 @@ at its next re-pin (G2) and the baseline only shrinks.
 
 | Gate | Rule (accepted) | What it reads | What it refuses |
 |---|---|---|---|
-| **G11. Entry defaults from the closed list** | [ADR 0007](0007-run-folder-entry.md) RE5, the declaration's `default` field and row E5 | Each `entry_settings.json` of the package, against `spec_defaults.toml` (ADR 0007's closed list) | A `default` whose setting is not a closed-list row, has another type or value (a boolean `false`, not `0`), has no `spec` citation, or is the device (its default belongs to the notebook card only, AR9). A default in the brick's defaults TOML (ADR 0011: documentation and form hints) is not read: only what the entry applies |
+| **G11. Entry defaults from the closed list** | [ADR 0007](0007-run-folder-entry.md) RE5, the declaration's `default` field and row E5 | Each `entry_settings.json` of the package, against `spec_defaults.toml` (ADR 0007's closed list) | A `default` whose setting is not a closed-list row, has another type or value (a boolean `false`, not `0`), has no `spec` citation, or is the device (its default belongs to the notebook card only, AR9; *amended 15 December 2026, owner decision: but in fiberfeatures, where it is `"cuda"`, [ADR 0002](0002-shared-request-resolver.md#a-default-device-cuda-owner-decision-of-15-december-2026)*). A default in the brick's defaults TOML (ADR 0011: documentation and form hints) is not read: only what the entry applies |
 | **G12. Shared settings keep their constraints** | [ADR 0002](0002-shared-request-resolver.md) AR9, [ADR 0004](0004-execution-windows.md) EW9 as amended by owner decision 3 of 1 December 2026, ADR 0007 R1, [ADR 0013](0013-one-entry-settings-section.md) (accepted 6 December 2026), owner decision 2 below | The same declarations, against `shared_keys.toml` | A shared key (`device`, `keep_border_objects`, `channel_ids`) declared outside `[common]` (ADR 0013); a `device` with another type or with `affects_values: false` (the device is identity); a `keep_border_objects` that is not a boolean; a `channel_ids` that is not `list[string]`, not `required: "always"`, not identity, or has a `default`. A brick that does not use a key need not declare it |
 | **G13. Refusal codes from the catalogue** | ADR 0007's `RUN_FOLDER_*` and `ENTRY_*` tables and R2 | Every string constant of the package that is, as a whole, an `ENTRY_...` or `RUN_FOLDER_...` code (not a docstring, not a name the module binds, as in `__all__`), and the register's `[[refusals]]`, against `refusal_codes.toml` | A code no accepted ADR defines, and a superseded one (`ENTRY_CHOICE_*`, named with its replacement). It does not require every code in every brick: `[[refusals]]` lists the codes that apply to the brick's routes (G10) |
 | **G14. Route tests compare** | S6, G10; S9 helper 1 | The tests of each `[[routes]]` row, with the helpers, fixtures and tables of their file G10 follows | A row none of whose tests calls `equivalence.assert_routes_identical` or asserts `equivalence.route_differences(...)` empty (a discarded result compares nothing); an output a `Volatile(files=...)` leaves out without an `[[excluded_outputs]]` row (`pattern`, `why`); a pattern computed at run time. Adding an `[[excluded_outputs]]` row is a loosening (G2) |
@@ -293,6 +309,18 @@ channel IDs (`list[string]`), required (`required: "always"`), never defaulted (
 identity (`affects_values: true`). (3) G14 recognises the shared comparison only: a brick's own comparison (CellPatcher's
 byte comparison of patches among them) moves to `equivalence` (S8). (4) ADR 0013 is accepted, so G12 checks that a shared
 key is declared in `[common]`.
+
+### S11. One more gate: private names of other bricks
+
+**Accepted (owner decision of 22 December 2026,** [ADR 0018](0018-graph-checks.md) **check 1).** Enforced like G1-G14.
+
+| Gate | Rule (accepted) | What it reads | What it refuses |
+|---|---|---|---|
+| **G15. No private name of another brick** | S8; ADR 0018, check 1 | Every Python file of the brick that git tracks (package, tests, tools; not `tools/gates/` or the register's `exclude`), its notebooks, and `pyproject.toml`'s entry points | An import, an attribute, a `getattr` or an `import_module` with a constant name, or an entry point for another brick, whose path has a part starting with one underscore. The brick that owns the name gives it a public one. A brick's own private names and those of other packages are not its concern |
+
+**What it cannot see.** `y = x` and then `y._name`; members of a call's result or of an object; a path inside a string
+(`monkeypatch.setattr("pkg._x", ...)`); a name built at run time. A public name that changes or goes is not its concern either
+(ADR 0018, check 2).
 
 ## Rule owners
 

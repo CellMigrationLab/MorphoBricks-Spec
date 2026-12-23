@@ -2,7 +2,7 @@
 
 ADR 0016 S1-S7, S9 and S10 (owner decision of 8 December 2026): the release-tag install, the Python
 example, the notebook register, the PyTorch CPU index, protected anchors and the ``[documentation]``
-table of the brick's register. Standard library and the local ``git`` only; no network.
+table of the brick's register. Standard library only; no network.
 """
 
 from __future__ import annotations
@@ -11,7 +11,6 @@ import ast
 import json
 import posixpath
 import re
-import subprocess
 import tomllib
 from collections.abc import Iterable
 from pathlib import Path
@@ -43,9 +42,19 @@ INSTALL = re.compile(
     r"(?:\[[A-Za-z0-9_,.-]+\])? @ git\+https://github\.com/CellMigrationLab/([A-Za-z0-9_.-]+)\.git"
     r"@v([0-9]+\.[0-9]+\.[0-9]+)\1"
 )
-# S1: the exact visible line, in Installation, for a version that is not tagged yet.
+# S3, owner decision of 11 December 2026: in the entry guide a shell line may also run a MorphoBricks brick's
+# console command (the brick's own ``[project.scripts]`` or one of ``BRICK_COMMANDS``), as written, with no
+# shell operator, redirection, expansion or substitution. A ``<placeholder>`` (``<run folder>``) is not one.
+# The console scripts the bricks declare, read from each brick's ``main`` on 11 December 2026
+# (``[project.scripts]``, or CellPatcher's ``setup.py`` ``console_scripts``); normalization declares none.
+BRICK_COMMANDS = frozenset({
+    "cellpatcher", "fiberfeatures", "morphobricks-preprocessing", "morphocoverage", "morphoembed",
+    "morphofeature", "morphoobjects", "morphorelate",
+})
+PLACEHOLDER = re.compile(r"<[A-Za-z][A-Za-z0-9_ .-]*>")
+SHELL_OPERATOR = re.compile(r"[;&|`$<>]")
+# S1: the dropped line (owner answer R7); a page that still holds it is refused, tagged or not.
 UPCOMING = re.compile(r"Upcoming release: v([0-9]+\.[0-9]+\.[0-9]+) is not tagged yet\.")
-TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
 # S1 everywhere in the two pages: any GitHub requirement or ``==`` pin of the brick names a version.
 GIT_REF = re.compile(r"git\+(?:https?://|ssh://git@)(?:www\.)?github\.com[/:]CellMigrationLab/([A-Za-z0-9_.-]+?)(?:\.git)?"
                      r"@v?([0-9][^\s\"'`#)>\]]*)", re.I)
@@ -114,22 +123,6 @@ def installed_brick(line: str) -> tuple[str, str] | None:
         return None
     package, repo = name(match[2]), name(match[3])
     return (package, match[4]) if package == repo and package in BRICKS else None
-
-
-def git_tags(root: Path) -> list[str] | None:
-    """The brick's ``vX.Y.Z`` tags, read with ``git tag`` in the checkout; None when git cannot list them."""
-    try:
-        result = subprocess.run(["git", "-C", str(root), "tag", "--list"], capture_output=True, text=True,
-                                timeout=60, check=False)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if result.returncode != 0:
-        return None
-    return [tag for tag in result.stdout.split() if TAG.fullmatch(tag)]
-
-
-def _version(text: str) -> tuple[int, ...]:
-    return tuple(int(part) for part in text.split("."))
 
 
 def read_register(root: Path) -> tuple[dict | None, list[str]]:
@@ -288,25 +281,14 @@ def notebook_register(root: Path, register: dict | None) -> list[str]:
     return problems
 
 
-def install_problems(version: str | None, versions: list[str], prose: list[str], tags: list[str] | None) -> list[str]:
-    """S1: the brick's install tag equals its package version and exists, or is marked as the upcoming release."""
+def install_problems(version: str | None, versions: list[str], prose: list[str]) -> list[str]:
+    """S1: the brick's install names ``vX.Y.Z`` equal to its package version; the tag need not exist (R15)."""
     if version is None:
         return ["Cannot read the static package version ([project].version or setup.py version=)."]
     problems = [f"Install tag v{found} differs from the package version {version}."
                 for found in sorted(set(versions)) if found != version]
-    marked = {match[1] for line in prose if (match := UPCOMING.fullmatch(line.strip()))}
-    if tags is None:
-        return problems + ["Cannot list the brick's git tags (git tag); D2 never skips this check."]
-    if not tags:
-        return problems + ["The checkout holds no vX.Y.Z tag: fetch the tags (git fetch --tags) before D2."]
-    if f"v{version}" in tags:
-        if marked:
-            problems.append(f"v{version} exists: remove the 'Upcoming release' line.")
-    elif marked != {version}:
-        problems.append(f"v{version} is not a tag of the brick: tag it, or write exactly "
-                        f"'Upcoming release: v{version} is not tagged yet.'")
-    elif _version(version) <= max(_version(tag[1:]) for tag in tags):
-        problems.append(f"v{version} is not newer than every existing tag, so it is not the upcoming release.")
+    if any(UPCOMING.fullmatch(line.strip()) for line in prose):
+        problems.append("Remove the 'Upcoming release' line: the install names the package version, tagged or not.")
     return problems
 
 
@@ -329,24 +311,14 @@ def own_versions(lines: list[str], project: str | None) -> list[tuple[int, str]]
     return found
 
 
-def mention_problems(version: str | None, mentions: list[tuple[int, str]], upcoming: list[str],
-                     tags: list[str] | None) -> list[str]:
-    """S1 for an install of the brick outside the guide's checked Installation: never an invented tag.
-
-    The named version is the package version, and that version is a tag or the upcoming release that
-    the guide's **Installation** marks. Unreadable or missing tags are reported by D2's install check.
-    """
+def mention_problems(version: str | None, mentions: list[tuple[int, str]]) -> list[str]:
+    """S1 for an install of the brick outside the guide's checked Installation: it names the package version."""
     if not mentions:
         return []
     if version is None:
         return ["Cannot read the static package version ([project].version or setup.py version=)."]
-    problems = [f"line {number}: install of v{found} differs from the package version {version}."
-                for number, found in mentions if found != version]
-    marked = {match[1] for line in upcoming if (match := UPCOMING.fullmatch(line.strip()))}
-    if tags and f"v{version}" not in tags and marked != {version} and any(f == version for _, f in mentions):
-        problems.append(f"v{version} is not a tag of the brick, and the guide's Installation does not mark it "
-                        "as the upcoming release.")
-    return problems
+    return [f"line {number}: install of v{found} differs from the package version {version}."
+            for number, found in mentions if found != version]
 
 
 def notebook_link(raw: str, page: str = "docs/usage.md") -> str | None:
@@ -402,7 +374,9 @@ def session_commands(lines: list[str], commands: Iterable[str] = ()) -> list[str
     known = COMMANDS | BRICKS | set(commands)
     kept = []
     for line in lines:
-        if match := PROMPT.match(line):
+        if kept and kept[-1].rstrip().endswith("\\") and not PROMPT.match(line):
+            kept.append(line)  # the continuation of a command, never output
+        elif match := PROMPT.match(line):
             kept.append(line[match.end():])
         elif ((words := line.split()) and posixpath.basename(words[0]) in known
               and not (len(words) > 1 and VERSION_WORD.fullmatch(words[1]))):
@@ -410,12 +384,40 @@ def session_commands(lines: list[str], commands: Iterable[str] = ()) -> list[str
     return kept if any(PROMPT.match(line) for line in lines) else lines
 
 
+def brick_commands(lines: list[str], scripts: set[str]) -> list[str]:
+    """``lines`` without the brick console commands (S3, entry guide only), continued lines included.
+
+    A command is one whose first word, exactly as written, is in ``scripts`` and that holds no ``;``, ``&``,
+    ``|``, backtick, ``$`` (expansion, substitution), ``<`` or ``>`` (redirection, process substitution)
+    once its ``<placeholder>`` words are removed. A line ending in ``\\`` continues it.
+    """
+
+    def operator(text: str) -> bool:
+        return SHELL_OPERATOR.search(PLACEHOLDER.sub("", text)) is not None
+
+    kept, continued, joined = [], False, ""
+    for line in lines:
+        if continued:
+            joined += " " + line.rstrip().removesuffix("\\")
+            continued = line.rstrip().endswith("\\")
+            if not continued and operator(joined):
+                kept.append(joined)
+            continue
+        words = line.split()
+        if words and words[0] in scripts and not operator(line):
+            joined, continued = line.rstrip().removesuffix("\\"), line.rstrip().endswith("\\")
+            continue
+        kept.append(line)
+    if continued:
+        kept.append(joined)  # a continuation with nothing after it is refused
+    return kept
+
+
 def content_findings(root: Path, file: str, blocks: list[Block], prose: dict[str, list[str]],
-                     register: dict | None, source: list[str] = (), upcoming: list[str] | None = None) -> list[Problem]:
+                     register: dict | None, source: list[str] = ()) -> list[Problem]:
     """Check canonical installs, Python-first examples and notebook discovery.
 
-    ``source`` holds the page's lines, searched for every install of the brick (S1 everywhere);
-    ``upcoming`` is the guide's **Installation** prose, where an upcoming release is marked.
+    ``source`` holds the page's lines, searched for every install of the brick (S1 everywhere).
     """
     problems: list[Problem] = []
     versions: list[str] = []
@@ -425,7 +427,10 @@ def content_findings(root: Path, file: str, blocks: list[Block], prose: dict[str
     for section, language, lines, _ in blocks:
         if language not in SHELL:
             continue
-        for line in session_commands(lines, scripts) if language in SESSIONS else lines:
+        lines = session_commands(lines, scripts) if language in SESSIONS else lines
+        if file == "docs/usage.md":
+            lines = brick_commands(lines, console_scripts(root) | BRICK_COMMANDS)
+        for line in lines:
             if not line.strip() or line.lstrip().startswith("#"):
                 continue
             found = installed_brick(line)
@@ -434,11 +439,10 @@ def content_findings(root: Path, file: str, blocks: list[Block], prose: dict[str
             elif section == "Installation" and found[0] == project:
                 versions.append(found[1])
     for section, count in sorted(bad_shell.items()):
-        problems.append((section, "shell-example", f"{count} noncanonical shell line(s): keep only tagged brick pip installs; move CLI and development commands to advanced documentation.", count))
+        problems.append((section, "shell-example", f"{count} noncanonical shell line(s): keep only tagged brick pip installs and, in docs/usage.md, the brick console commands; move development and other shell commands to advanced documentation.", count))
     mentions = own_versions(list(source), project)
     if file != "docs/usage.md":
-        tags = git_tags(root) if mentions else None
-        for detail in mention_problems(version, mentions, upcoming or [], tags):
+        for detail in mention_problems(version, mentions):
             problems.append(("<page>", "install-tag", detail, 1))
         return problems
     if project not in BRICKS or not versions:
@@ -446,11 +450,11 @@ def content_findings(root: Path, file: str, blocks: list[Block], prose: dict[str
     else:
         # The checked install of Installation, and every other install of the brick in the guide (S1).
         versions += [found for _, found in mentions]
-        for detail in install_problems(version, versions, prose.get("Installation", []), git_tags(root)):
+        for detail in install_problems(version, versions, prose.get("Installation", [])):
             problems.append(("Installation", "install-tag", detail, 1))
     examples = [block for block in blocks if block[0] == "Your first analysis" and block[1] == "python"]
     detail = example_problem(examples[0], *public_names(root, register, project)) if examples else (
-        "Include a python fenced example; CLI examples belong in advanced documentation.")
+        "Include a python fenced example; a command-line example may follow it, never replace it.")
     if detail is not None:
         problems.append(("Your first analysis", "python-example", detail, 1))
     for rule, detail in notebook_problems(root, register, prose.get("Your first analysis", [])):

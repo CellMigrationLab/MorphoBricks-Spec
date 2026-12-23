@@ -22,6 +22,8 @@ TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 sys.path.insert(0, str(TOOLS / "gates"))
 
+import cross_brick  # noqa: E402
+import entry_gates  # noqa: E402
 import gates  # noqa: E402
 import scan  # noqa: E402
 
@@ -1062,6 +1064,23 @@ class EntryGates(Toy):
         self.assertEqual([k for k in self.entry() if k.startswith("G11")],
                          ["G11 src/toy/entry_settings.json::run.keep_border_objects default"])
 
+    def test_g11_the_device_has_a_default_in_fiberfeatures_only(self) -> None:
+        """Owner decision of 15 December 2026 (ADR 0002, default device cuda)."""
+        good = {"type": "string", "default": "cuda", "spec": "ADR 0002 AR9"}
+
+        def refused(file: str, field: dict) -> bool:
+            return bool(entry_gates.default_findings({file: {"run.device": field}}))
+
+        ours = "src/fiberfeatures/entry_settings.json"
+        self.assertFalse(refused(ours, good))
+        self.assertTrue(refused("src/toy/entry_settings.json", good))
+        self.assertTrue(refused("src/fiberfeatures_tools/entry_settings.json", good))
+        self.assertTrue(refused("src/fiberfeatures/toy/entry_settings.json", good))
+        self.assertTrue(refused("src/morphoembed/entry_settings.json", good))
+        self.assertTrue(refused(ours, {**good, "default": "cpu"}))
+        self.assertTrue(refused(ours, {**good, "type": "boolean"}))
+        self.assertTrue(refused(ours, {**good, "spec": ""}))
+
     def test_g12_a_shared_key_keeps_its_type_and_the_device_is_identity(self) -> None:
         self.settings({"common.device": {"type": "string", "affects_values": False},
                        "common.keep_border_objects": {"type": "string"},
@@ -1156,6 +1175,85 @@ class EntryGates(Toy):
         self.assertEqual(self.run_gates("--write-baseline", "--reason", "debt before S10")[0], 0)
         self.assertEqual(self.run_gates()[0], 0)
 
+
+
+class CrossBrickGate(Toy):
+    """G15 (ADR 0018): no private name of another brick."""
+
+    def g15(self) -> list[str]:
+        return self.keys("G15")
+
+    def test_a_private_import_in_the_package_is_refused(self) -> None:
+        self.append("src/toy/flow.py", "\n\ndef cut(x):\n    from cellpatcher.patch_sets import _config\n    return _config(x)\n")
+        self.assertEqual(self.g15(), ["G15 src/toy/flow.py::cut cellpatcher.patch_sets._config"])
+        self.assertEqual(self.run_gates()[0], 1)
+
+    def test_every_form_of_use_is_refused(self) -> None:
+        for code, path in {
+            "import cellpatcher._core\n": "cellpatcher._core",
+            "import cellpatcher as cp\ncp.patch_sets._config()\n": "cellpatcher.patch_sets._config",
+            "from cellpatcher import patch_sets\npatch_sets._config = None\n": "cellpatcher.patch_sets._config",
+            "from cellpatcher import Patch\nPatch._cache.clear()\n": "cellpatcher.Patch._cache",
+            "import cellpatcher\ngetattr(cellpatcher, '_config')\n": "cellpatcher._config",
+            "import importlib\nimportlib.import_module('cellpatcher._core')\n": "cellpatcher._core",
+        }.items():
+            with self.subTest(code):
+                self.write("tests/helper.py", code)  # not a test file: G15 reads every Python file of the brick
+                self.assertEqual(self.g15(), [f"G15 tests/helper.py::<module> {path}"])
+
+    def test_public_names_and_the_brick_s_own_private_names_pass(self) -> None:
+        self.write("tests/helper.py", """\
+            import importlib
+            import cellpatcher
+            import numpy._core
+            from cellpatcher import __version__, patch_sets
+            from toy import _helpers
+            importlib.import_module("toy._helpers")
+            importlib.import_module("numpy._core")
+            patch_sets.cut(_helpers._x)
+
+            def f(patch_sets):
+                return patch_sets._mine
+            """)
+        self.assertEqual(self.g15(), [])
+
+    def test_the_uses_of_one_function_are_one_finding_with_their_count(self) -> None:
+        self.write("tests/helper.py", "import cellpatcher as cp\n\ndef f():\n    cp._a()\n    cp._a()\n")
+        sizes = {f.key: f.size for f in self.findings()[0] if f.gate == "G15"}
+        self.assertEqual(sizes, {"G15 tests/helper.py::f cellpatcher._a": 2})
+
+    def test_a_notebook_cell_is_named_by_its_title(self) -> None:
+        self.write("notebooks/demo.ipynb", notebook("# @title Load\nfrom cellpatcher import _config\n"))
+        self.assertEqual(self.g15(), ["G15 notebooks/demo.ipynb::#Load cellpatcher._config"])
+
+    def test_an_entry_point_that_hands_out_a_private_name_is_refused(self) -> None:
+        for target, expected in {"toy.flow:_hook": 1, "toy.flow:run": 0}.items():
+            for group, factor in {"morphofeature.providers": 1, "other.plugins": 0}.items():
+                with self.subTest(target=target, group=group):
+                    self.write("pyproject.toml", PYPROJECT + f'\n[project.entry-points."{group}"]\na = "{target}"\n')
+                    self.assertEqual(len(self.g15()), expected * factor)
+
+    def test_the_vendored_gates_and_excluded_fixtures_are_not_read(self) -> None:
+        self.write("tools/gates/x.py", "from cellpatcher import _config\n")
+        self.write("tests/data/x.py", "from cellpatcher import _config\n")
+        self.write("tools/gates_register.toml", REGISTER.replace('package = "toy"\n',
+                                                                 'package = "toy"\nexclude = ["tests/data/*"]\n'))
+        self.assertEqual(self.g15(), [])
+
+    def test_a_file_that_does_not_parse_fails(self) -> None:
+        self.write("tests/helper.py", "def broken(:\n")
+        self.assertTrue(any("tests/helper.py does not parse" in p for p in self.findings()[1]))
+
+    def test_a_baselined_use_passes_and_a_second_one_does_not(self) -> None:
+        self.write("tests/helper.py", "from cellpatcher import _config\n")
+        self.run_gates("--write-baseline", "--reason", "ADR 0018")
+        self.assertEqual(self.run_gates()[0], 0)
+        self.append("tests/helper.py", "from cellpatcher import _other\n")
+        self.assertEqual(self.run_gates()[0], 1)
+
+    def test_the_spec_tool_reads_uses_with_the_gate_s_functions(self) -> None:
+        import public_imports
+        self.assertIs(public_imports.uses_in_tree, cross_brick.uses_in_tree)
 
 
 class Issue105LiteralTypes(Toy):

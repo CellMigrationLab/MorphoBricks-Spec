@@ -4,7 +4,11 @@
   its normative text is written into the normative files and the resolver version 5 reference
   rules and goldens are updated in the same change (VC16). Proposed on 24 November 2026.
   Implemented as a draft in CellMigrationLab/morphobricks-preprocessing#617 (owner request of
-  2 December 2026), not merged: it lands only after ADR 0009's P-2 is implemented in MorphoFeature. The owner decisions it encodes
+  2 December 2026), not merged: it lands only after ADR 0009's P-2 is implemented in MorphoFeature. *Amended 21 Dec 2026, owner answers of 21 Dec afternoon (stale status line):* draft #617 is not
+  merged and is superseded; its record and hand-off parts (run manifest 7 with the extended `pixel_sizes`,
+  `checks` and `W_AXIS_UNCALIBRATED`; resolver contract 5 with `z_indices`; `RunInputs.check_consumer`) are on
+  preprocessing `main`, released from v0.11.0. What remains for Z-stacks is tracked in the preprocessing
+  roadmap (PP4). The owner decisions it encodes
   (preprocessing#438, owner comments of 23 and 24 November 2026, the order decided for this
   work, and the owner decisions of 26 November 2026) are recorded below as accepted inputs and are not reopened. What this ADR adds is their
   encoding: what a described volume is, its Z calibration, how a volume is recorded in a run,
@@ -250,7 +254,7 @@ reverses an earlier decision.
 | VZ32 | **The keep-or-project choice is recorded.** The run manifest records `z_handling`: `null` (no Z-stack to choose for), `"kept"` (volumes kept, without projection) or `{"projected": <method>}` (a run on projected copies). Keeping is an explicit choice with no default: a run with volumes needs it (notebook *Keep the 3-D stacks*, command line `run --keep-z-stacks`, `RunMode(keep_z_stacks=True)`), given or recorded by the earlier run; without it the run stops before any read (`z_stacks_not_chosen`, a preprocessing issue code) | [How a volume is recorded](#how-a-volume-is-recorded-in-a-run), VC3, VC15 |
 | VZ33 | **The `VOLUME_STATISTICS_NOT_COMPUTED` message names what is not computed in words**: "Plane histograms are", "Normalization is", "QC metrics are not computed for volumes" | VC6 |
 | VZ34 | **VC11 is implemented on the confirmed roles, as written**, so a plain stack confirmed `ZYX` joins a unit of `YX` images | VC11 (unchanged) |
-| VZ35 | **Accepted as built:** modelling choices 17-20; ADR 0002 AR12 implemented in the same wave (resolver contract version 3 to 5, VZ27); `convert` without `--project` keeps volumes as named-axis copies; `RunInputs.check_consumer` is public (a consumer's own guard of its `volume_support`, `mixed_volume_support` and `requires_calibration`, VC10) | Modelling choices, VC10, the refusal table |
+| VZ35 | **Accepted as built:** modelling choices 17-20; ADR 0002 AR12 implemented in the same wave (resolver contract version 3 to 5, VZ27); `convert` without `--project` keeps volumes as named-axis copies; `RunInputs.check_consumer` is public (a consumer's own guard of its `volume_support`, `mixed_volume_support` and `requires_calibration`, VC10). *Amended 21 Dec 2026, owner answer D2: it is every consumer's runtime dimension guard, with the one code `R_CONSUMER_DIMENSIONS_NOT_ALLOWED` (VC10)* | Modelling choices, VC10, the refusal table |
 | VZ36 | **First volume consumers (owner answer of 2 December 2026, before acceptance).** fiberfeatures takes full 3-D volumes: it declares `volume_support = "volumes"` (ADR 0009) and its own whole-run guards, in its own reviewed change in the resolver-version-5 wave. The 3-D optical-flow brick (guijacquemet/LabConstrictor-OpticalFlow3D, to become a MorphoBricks consumer) supports volumes the same way once it consumes preprocessing runs. Both work on stored values: no plane statistics, normalization or QC metric of a volume is computed or applied (VC6, unchanged). Replaces "no consumer declares `volume_support` in Stage 2" | Roadmap §5, §6, §9 (normative text) |
 | VZ37 | **Resolver version 3 to 5, as built (owner choice of 3 December 2026, at acceptance).** v0.10.0 shipped resolver contract version 3; AR12 and this ADR ship together in version 5 (VZ27, VZ35) and version 4 is never released. This supersedes decision 2 of 1 December 2026 (MorphoBricks-Spec #66, "the v0.10.0 wave ships the accepted v4"); ADR 0007's status and ADR 0005 BM10 say so | ADR 0005 BM10, ADR 0007 status, VZ27 |
 
@@ -682,11 +686,23 @@ refuses first (P96).
   requires_calibration)` refuses the run as `R_CONSUMER_DIMENSIONS_NOT_ALLOWED` (kinds `volume`,
   `mixed_volumes`, `calibration`, read from `Fov.z_count` and `pixel_sizes`), and
   `capabilities_for(volume_support)` gives the resolver's boolean.
+  *Amended 21 Dec 2026, owner answer D2:* this call is **every** consumer's runtime dimension guard,
+  with the single code `R_CONSUMER_DIMENSIONS_NOT_ALLOWED`; a brick's own code for the same purpose (for
+  example a brick-raised `A_VOLUME_NOT_SUPPORTED`) is retired, each brick switching at its re-pin to
+  preprocessing v0.11.3. The resolver's own refusals keep their codes: `A_VOLUME_NOT_SUPPORTED` raised by
+  preprocessing, including the conversion of a binary mask on a Z-stack (ADR 0005 BM5), is unchanged.
 - **Anisotropy.** `requires_calibration` asserts that the steps exist, not that they are equal,
   isotropic or usable by the consumer's algorithm. A consumer that takes volumes supports the
   recorded X, Y and Z steps as they are, or refuses the calibrations it cannot use; it never collapses
   them into one scalar size. A consumer that reads explicit XY planes uses the X and Y steps for its
   calibration-dependent settings (ADR 0011 `section_by`), and still enforces what it declared.
+- **Square pixels.** *Amended 21 Dec 2026, owner answers D4 (21 Dec morning) and B2 (21 Dec midday).*
+  An image's pixels are square when its X and Y steps satisfy |x − y| ≤ 1e-3 × max(x, y). Inside this
+  tolerance a consumer computes at the exact per-axis sizes and records both; it never replaces them
+  by their mean or by any single size. Outside it, each consumer applies its own non-square policy.
+  One shared reader in preprocessing decides it, and the bricks call that reader instead of their own
+  copies (preprocessing implements it in its own pull request). This replaces MorphoFeature's
+  averaging of near-square sizes to their mean (owner decision of 27 November 2026, #278).
 
 **VC11. Unit homogeneity, as an algorithm (I8).** For `R_UNIT_NOT_HOMOGENEOUS`, each image's roles are
 first confirmed as today (the axis review's confirmations of missing roles and its refusals of
@@ -736,6 +752,14 @@ release that introduces the new version writes **every** field of ADRs 0008, 000
 (VZ32), `consumer_check`,
 the two table digests), even while the description-step Z gate is still closed (every image then is a
 plane image). A field added by a later release takes a further version.
+*Scope (13 December 2026, owner decision in chat, recorded in [#126](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/126)):* VZ27's
+combined bump introduced run-manifest version 6 (the next integer after `"5"`), and VC15 holds for
+every version after 6. Version 6 itself has one recorded exception: the optional key `ignored_masks`,
+added after version 6's release by preprocessing v0.10.1 (accepted 3 December 2026, tagged 10 December
+2026). That is the last additive change to version 6; a reader of version 6 treats `ignored_masks` as
+optional, and any further field takes a new version.
+*Corrected 22 December 2026 (owner, ST-Q3):* the bump was not combined. Version 6 is ADR 0008 plus `ignored_masks`;
+version 7 adds the ADR 0009 and 0010 fields ([RUN-054](../register/run-folder-manifest.md)).
 
 **VC16. The resolver version everywhere (I11).** Resolver contract version 5 is written into ADR 0005's
 BM10 and fixture F13 as well as ADR 0002 ([normative text](#proposed-normative-text)), and on
@@ -744,6 +768,11 @@ acceptance the AR12 reference rules (`tools/fov_scope_spec.py`) and their golden
 `scope_digest` values) are updated in the same Spec PR.
 
 ### Refusals and warnings that change, and their precedence
+
+*Amended 21 Dec 2026, owner answers of 21 Dec midday (one registry generated from the code) and R19 (21 Dec afternoon (2)):*
+the warning codes of this section and the lower-case reason codes (for example `few_repeats_per_arm`, `no_variance`,
+`provider_option_missing`, `missing_repeat_group`) are in the one registry generated from the code, with a gate that every
+code is documented; the hand-written lists of codes are replaced by it.
 
 Refusals block; warnings and recorded reasons are written to the run manifest's `checks` and the run
 report and never block. The table says which each code is.
@@ -815,12 +844,12 @@ added: a mask's Z comes from its file and is checked against its image.
   this ADR that land in the same preprocessing release share **one** new run-manifest version (the
   next integer after `"5"`, today's `MANIFEST_VERSION`), so a run folder is re-run once, not once
   per ADR; an ADR that lands in a later release takes the next integer then. The implementing PR
-  states the number. One published version is one schema, never extended later (VC15). New
+  states the number. One published version is one schema, never extended later (VC15; version 6's one recorded exception is in VC15's scope note). New
   **required** fields per image: `z_count`, `t_count`, `c_count`, `shape`, `image_kind`,
   `plane_statistics`, `statistics_rows`, and `plane_count` redefined (VC2); each `pixel_sizes`
   entry gains the required key `reason` and writes `source = "unknown"` in place of `null`, with the
   matrix of VC4; new required top-level keys `checks` (VC5) and `statistics_artifacts` (VC1). Read
-  strictly (closed field set, unknown or missing refused) and checked field against field (VC3). Older run-manifest versions stay readable (ADR 0002 AR11 (7) as amended by owner
+  strictly (closed field set, unknown or missing refused) and checked field against field (VC3). Older run-manifest versions (5 and later, [#125](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/125)) stay readable (ADR 0002 AR11 (7) as amended by owner
   decision 10 of 1 December 2026, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)):
   an older manifest is read as it was written, never upgraded, and no reader ever infers `z_count` from histogram rows;
   a preprocessing that does not know the new version refuses it (`RUN_FOLDER_VERSION`). This is the guard that keeps any consumer pinned to an older preprocessing from meeting a
@@ -905,6 +934,10 @@ added: a mask's Z comes from its file and is checked against its image.
   manifest lists the axis), and never reads `unknown` as `pixels`. A FOV whose axes mix a length
   and `pixels` is refused the same way. MorphoFeature, which compiles the settings and passes the
   set values, applies the same choice, since both go through `request_parameters` (ADR 0011).
+  *Amended 21 Dec 2026, owner answer B1:* this is the reading of ADR 0009 O10 for such a brick: an axis
+  stated as `pixels` is satisfied through the `[pixels]` section, only `unknown` axes and partly
+  calibrated runs (a length mixed with `pixels`) are refused, and the units are stated in every output
+  ([ADR 0009 O10 note](0009-consumer-manifest.md#owner-answers-of-26-november-2026-o9-o10-recorded-accepted-not-reopened-by-this-adr)).
 
 ## Proposed normative text
 

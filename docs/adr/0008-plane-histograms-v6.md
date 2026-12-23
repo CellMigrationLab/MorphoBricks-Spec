@@ -135,6 +135,9 @@ mismatch). ADR 0004's text says so (amended 30 November 2026).
 
 Normative; owner decision of 19 November 2026.
 
+*Amended 21 Dec 2026, owner answer R21:* the check across two `pyarrow` versions is one queued script run at releases only
+(not on every change).
+
 `pyarrow>=18` has no upper bound, so compatibility with each new `pyarrow` is shown before each
 release, never assumed. **Before every release** of a brick that reads or writes plane histograms
 (normalization, preprocessing, CellPatcher, MorphoFeature), the release candidate runs, under **at
@@ -212,7 +215,7 @@ CellPatcher `de5b5ae`, MorphoFeature `b9a6734`.
   **and** `histogram_table_content_sha256` (PQ6), both mandatory and no `csv_sha256` alias, plus
   `pyarrow`'s version, a new manifest version
   (`manifest_versions.py`, today 5; older ones refused, AR11 (7); *amended 1 December 2026, owner decision 10, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279): older
-  run-manifest versions stay readable*); staging (`run/staging.py`)
+  run-manifest versions, 5 and later ([#125](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/125)), stay readable*); staging (`run/staging.py`)
   writes each file's rows with the same writer (a small `.parquet` per file; its SHA-256 stays an
   integrity check of the staged file); the byte goldens (`tests/test_run_workers_bytes.py`, the
   Spec fixture trees) compare content digests across modes and bytes within one environment;
