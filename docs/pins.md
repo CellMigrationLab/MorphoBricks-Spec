@@ -40,6 +40,10 @@ file with `Path.read_bytes`: a brick test that patches `Path.read_text` must pat
 (morphobricks-preprocessing `tests/test_run_settings_intent.py`: `test_the_settings_file_is_read_once` and
 `test_a_file_replaced_while_it_is_read_is_not_applied_unchecked`).
 
+**Changed again on 23 December 2026 (issues #116 and #174; no name or signature changed):** a file system that refuses a
+`chmod` no longer stops a file from being saved, the umask is read without setting it, and the replay compares the types
+of two records and never replaces an existing replay record. All nine bricks re-vendor once, with the changes above.
+
 ## The gates (ADR 0014 S9)
 
 The shared gates `tools/gates/` have their own pin, `tools/gates.PIN`, written by

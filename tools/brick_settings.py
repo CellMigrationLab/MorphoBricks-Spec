@@ -33,6 +33,7 @@ new output folder that :func:`write_replay` records; :func:`write_atomic` and
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import hashlib
 import json
@@ -40,16 +41,12 @@ import math
 import os
 import stat
 import tempfile
-import threading
 import tomllib
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 SETTINGS_VERSION = 1
-
-_UMASK_LOCK = threading.Lock()
-"""Serialises reading the umask by setting it, the only portable way to read it."""
 COMMON = "common"
 _ENTRY_KEYS = {"default", "unit", "help"}
 SETTING_INVALID = "ENTRY_SETTING_INVALID"
@@ -353,7 +350,8 @@ def write_atomic(path: str | os.PathLike, data: str | bytes, *, sync: bool = Fal
     the same folder replaces ``path``, so a reader sees the old file or the new one, never a part;
     on a failure to write or replace, the old file is left as it was and no temporary file remains.
     A new file gets the mode a plain ``open()`` gives (:func:`output_mode`), never the temporary
-    file's 0600. ``sync`` flushes the file and its folder to disk before returning; the folder is
+    file's 0600; where the file system refuses a mode, the file is written all the same.
+    ``sync`` flushes the file and its folder to disk before returning; the folder is
     flushed after the replace, so an error there leaves the new file in place, its folder entry
     perhaps not yet on disk.
     """
@@ -378,7 +376,9 @@ def write_via_temp(
     try:
         writer(temporary)
         if os.name == "posix":
-            os.chmod(temporary, output_mode(path))
+            mode = output_mode(path)
+            with contextlib.suppress(OSError):  # vfat, exFAT, some network mounts have no modes
+                os.chmod(temporary, mode)
         if sync:
             _fsync(temporary)
         os.replace(temporary, path)
@@ -412,11 +412,11 @@ def _fsync(path: Path) -> None:
 
 
 def _umask() -> int:
-    """Return the process's umask, reading it without changing it where the system can.
+    """Return the process's umask, reading it without ever changing it.
 
-    Linux gives it in ``/proc/self/status``. Elsewhere it is read by setting it, under a lock;
-    while it is set it is the most restrictive one, so a file another thread creates meanwhile is
-    never more readable than asked.
+    Linux gives it in ``/proc/self/status``. Elsewhere it is read from the mode the system gives a
+    new empty file in a temporary folder: setting the umask to read it would change it for every
+    thread. Where no such file can be made, the answer is the owner-only ``0o077``.
     """
     try:
         with open("/proc/self/status", encoding="ascii") as status:
@@ -425,10 +425,15 @@ def _umask() -> int:
                     return int(line.split()[1], 8)
     except (OSError, ValueError, IndexError):
         pass
-    with _UMASK_LOCK:
-        umask = os.umask(0o077)
-        os.umask(umask)
-    return umask
+    try:
+        with tempfile.TemporaryDirectory() as folder:
+            fd = os.open(Path(folder) / "mode", os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666)
+            try:
+                return 0o666 & ~stat.S_IMODE(os.fstat(fd).st_mode)
+            finally:
+                os.close(fd)
+    except OSError:
+        return 0o077
 
 
 def _split_item(item: str) -> tuple[str, list[str], str]:
@@ -475,11 +480,12 @@ def _set_item(item: str) -> tuple[tuple[str, ...], object]:
 def parse_set(items: Iterable[str]) -> dict:
     """Return the changes ``--set SECTION.KEY=VALUE`` items make, shaped like a settings file.
 
-    The one ``--set`` parser (owner answer D1, 21 December 2026): each item is one TOML line, a
-    dotted key of at least two parts (deeper parts name nested keys) and a TOML value. Text that
-    is not TOML is refused, never taken as a string, and so is a value :func:`save_settings`
-    cannot write to TOML (a date, ``nan``, ``inf``); no section is dropped or guessed. One
-    :class:`SetError` names every bad item, a key set twice, and a key set whole and in part.
+    The one ``--set`` parser (owner answer D1, 21 December 2026): each item is a TOML dotted
+    key of at least two parts (deeper parts name nested keys), on one line, ``=`` and one TOML
+    value, which may span lines where TOML allows it (an array). Text that is not TOML is refused,
+    never taken as a string, and so is a value :func:`save_settings` cannot write to TOML (a date,
+    ``nan``, ``inf``); no section is dropped or guessed. One :class:`SetError` names every bad
+    item, a key set twice, and a key set whole and in part.
     """
     changes: dict = {}
     problems, claimed = [], {}
@@ -547,9 +553,9 @@ def replay_settings(
     that neither holds is refused, never given today's default. A key inside a setting that is a
     table is not refused, as it may not apply (``percentiles`` with ``method = "minmax"``): the
     table is returned as recorded plus the overrides, no default merged in, and the brick resolves
-    it as in any settings file. When both record files exist they must agree. The brick checks
-    that ``parent`` is a complete run; this module reads settings only. Every refusal is a
-    :class:`SetError`.
+    it as in any settings file. When both record files exist they must agree, in the type of each
+    value too (``false`` is not ``0``). The brick checks that ``parent`` is a complete run; this
+    module reads settings only. Every refusal is a :class:`SetError`.
     """
     parent, output, items = Path(parent).absolute(), Path(output).absolute(), list(items)
     found = [parent / f"{record}{s}" for s in (".toml", ".json")]
@@ -569,7 +575,7 @@ def replay_settings(
         checked = load_settings(recorded[0], defaults, [])
     except (SettingsError, OSError) as exc:
         raise SetError([f"the parent run's record {found[0]}: {exc}"]) from exc
-    if recorded[-1] != recorded[0]:
+    if _typed(recorded[-1]) != _typed(recorded[0]):
         raise SetError([f"{parent}: {found[0].name} and {found[1].name} hold different settings"])
     settings = apply_set(checked, items, defaults)
     changes = parse_set(items)
@@ -601,6 +607,11 @@ def replay_settings(
     return Replay(_as_given(settings, given), parent, found[0], output, text)
 
 
+def _typed(record: Mapping) -> str:
+    """Return ``record`` as text that tells ``false`` from ``0`` and ``1`` from ``1.0``."""
+    return json.dumps(record, sort_keys=True, default=repr)
+
+
 def _as_given(settings: Mapping, given: Iterable[Mapping]) -> dict:
     """Return ``settings`` with only the keys, nested ones included, that ``given`` holds.
 
@@ -619,17 +630,26 @@ def _as_given(settings: Mapping, given: Iterable[Mapping]) -> dict:
 def write_replay(replay: Replay) -> Path:
     """Write ``<output>/settings_replay.json`` (the parent run and the overrides); return it.
 
-    The brick calls it once it has made the new output folder. An existing record is refused, and
-    so is an ``output`` that is no folder, a link, or now leads into the parent run.
+    The brick makes the new output folder first, with an exclusive ``mkdir`` (``exist_ok=False``),
+    and stops when that fails: this function cannot tell the folder the brick made from one that
+    somebody else made after :func:`replay_settings` checked. An existing record is refused, never
+    replaced, and so is an ``output`` that is no folder, a link, or now leads into the parent run.
     """
     output = replay.output
     inside = output.resolve().is_relative_to(replay.parent.resolve())
     if output.is_symlink() or not output.is_dir() or inside:
         raise SetError([f"{output} is not the new output folder of this replay: make it first"])
-    target = replay.output / REPLAY_RECORD
-    if target.exists() or target.is_symlink():
-        raise SetError([f"{target} exists: a replay record is never written over a run"])
-    return write_atomic(target, replay.text)
+    target = output / REPLAY_RECORD
+    try:
+        with open(target, "x", encoding="utf-8", newline="\n") as record:  # refuses a link too
+            record.write(replay.text)
+    except FileExistsError as exc:
+        problem = f"{target} exists: a replay record is never written over a run"
+        raise SetError([problem]) from exc
+    except BaseException:
+        target.unlink(missing_ok=True)
+        raise
+    return target
 
 
 __all__ = [

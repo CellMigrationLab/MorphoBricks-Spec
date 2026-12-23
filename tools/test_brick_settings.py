@@ -176,7 +176,7 @@ class BrickSettingsTest(unittest.TestCase):
             for line in text.splitlines()
             if line.startswith(("import ", "from ")) and not line.startswith("from __future__")
         }
-        allowed = {"copy", "json", "math", "os", "stat", "tempfile", "threading", "tomllib"}
+        allowed = {"contextlib", "copy", "json", "math", "os", "stat", "tempfile", "tomllib"}
         allowed |= {"collections", "hashlib"}
         self.assertLessEqual(imports, allowed | {"dataclasses", "pathlib"})
 
@@ -251,6 +251,33 @@ class SaveSettingsModeTest(unittest.TestCase):
             bs.save_settings(self.settings, self.tmp / "noproc.toml")
         self.assertEqual(self.mode(self.tmp / "noproc.toml"), 0o640)
         self.assertEqual(os.umask(0o027), 0o027)
+
+    def test_the_umask_is_never_set_so_no_other_thread_sees_a_change(self) -> None:
+        """Spec issue #116: ``os.umask`` changes the whole process, whatever lock is held."""
+        os.umask(0o027)
+        no_proc = mock.patch.object(bs, "open", side_effect=OSError, create=True)
+        with no_proc, mock.patch.object(bs.os, "umask", side_effect=AssertionError("set")):
+            bs.save_settings(self.settings, self.tmp / "noproc.toml")
+        self.assertEqual(self.mode(self.tmp / "noproc.toml"), 0o640)
+
+    def test_a_system_that_shows_no_umask_gives_an_owner_only_file(self) -> None:
+        no_proc = mock.patch.object(bs, "open", side_effect=OSError, create=True)
+        no_folder = mock.patch.object(bs.tempfile, "TemporaryDirectory", side_effect=OSError)
+        with no_proc, no_folder:
+            bs.save_settings(self.settings, self.tmp / "new.toml")
+        self.assertEqual(self.mode(self.tmp / "new.toml"), 0o600)
+
+    def test_a_refused_chmod_does_not_stop_the_file_from_being_saved(self) -> None:
+        """Spec issue #116: vfat, exFAT and some network mounts refuse every ``chmod``."""
+        old = self.tmp / "old.toml"
+        old.write_text("settings_version = 1\n", encoding="utf-8")
+        refused = mock.patch.object(bs.os, "chmod", side_effect=PermissionError("EPERM"))
+        with refused:
+            for path in (old, self.tmp / "new.toml"):
+                bs.save_settings(self.settings, path)
+        for path in (old, self.tmp / "new.toml"):
+            self.assertIn("device", path.read_text(encoding="utf-8"))
+        self.assertEqual(sorted(p.name for p in self.tmp.iterdir()), ["new.toml", "old.toml"])
 
     def test_a_failed_replace_leaves_the_old_file_and_no_temporary_file(self) -> None:
         path = self.tmp / "keep.toml"
@@ -331,6 +358,9 @@ class StrictSetTest(unittest.TestCase):
         # ``common.`` is never stripped: it stays a section (MorphoFeature used to drop it).
         self.assertEqual(bs.parse_set(["common.common.x=1"]), {"common": {"common": {"x": 1}}})
 
+    def test_an_array_may_span_lines(self) -> None:
+        self.assertEqual(bs.parse_set(["um.scales=[1.0,\n 2.0]"]), {"um": {"scales": [1.0, 2.0]}})
+
     def test_every_bad_item_is_named_and_a_key_set_twice_is_refused(self) -> None:
         problem = self.refused("common.a=x", "common.b=1", "c=2")
         self.assertEqual(len(problem.problems), 2)
@@ -372,6 +402,13 @@ class ReplayTest(unittest.TestCase):
         self.record = bs.save_settings(used, self.parent / "settings_used.toml")
         self.edited = self.tmp / "mine.toml"  # the file a person edits, never replayed
         self.edited.write_text('settings_version = 1\n[common]\ndevice = "edited"\n', "utf-8")
+
+    def need_links(self) -> None:
+        try:
+            (self.tmp / "probe").symlink_to(self.tmp)
+        except (OSError, NotImplementedError) as exc:  # Windows without the right to make links
+            self.skipTest(f"this system makes no symbolic links: {exc}")
+        (self.tmp / "probe").unlink()
 
     def snapshot(self) -> dict:
         files = [p for p in self.tmp.rglob("*") if p.is_file()]
@@ -496,7 +533,31 @@ class ReplayTest(unittest.TestCase):
         with self.assertRaisesRegex(bs.SetError, "hold different settings"):
             self.replay()
 
+    def test_two_records_whose_values_differ_in_type_are_refused(self) -> None:
+        """Spec issue #174: ``false`` in the ``.toml`` and ``0`` in the ``.json`` are not equal."""
+        settings = bs.load_settings(self.record, self.defaults, [])
+        bs.save_settings(settings, self.parent / "settings_used.json")
+        self.replay()
+        flag = settings["common"]["cellpatcher"]["apply_mask"]
+        self.assertIs(flag, False)
+        settings["common"]["cellpatcher"]["apply_mask"] = 0
+        bs.save_settings(settings, self.parent / "settings_used.json")
+        with self.assertRaisesRegex(bs.SetError, "hold different settings"):
+            self.replay()
+
+    def test_a_record_made_meanwhile_is_never_replaced(self) -> None:
+        """Spec issue #174: another process may write the record between a check and the write."""
+        replay = self.replay()
+        replay.output.mkdir()
+        target = replay.output / bs.REPLAY_RECORD
+        target.write_text("theirs", encoding="utf-8")
+        unseen = mock.patch.object(Path, "exists", return_value=False)
+        with unseen, self.assertRaisesRegex(bs.SetError, "never written over a run"):
+            bs.write_replay(replay)
+        self.assertEqual(target.read_text(encoding="utf-8"), "theirs")
+
     def test_an_output_that_leads_into_the_parent_is_refused(self) -> None:
+        self.need_links()
         link = self.tmp / "link"
         link.symlink_to(self.parent, target_is_directory=True)
         for output in (self.parent / "new", link / "new"):
