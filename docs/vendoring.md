@@ -104,6 +104,46 @@ same code. Its pin is separate from the fixtures pin, so neither forces the othe
 - **In the brick's `pyproject.toml`:** the layer `"<pkg>._brick_settings" = "io"`. The file
   already fits a line length of 100 and the shared code rules.
 
+## The table module (ADR 0007 A15): runtime code, its own pin
+
+How a program writes a table, as Parquet or as CSV, is one module too (owner, 23 December 2026: it lives in one shared
+place). [`tools/brick_tables.py`](../tools/brick_tables.py) is tested once in the Spec
+([`tools/test_brick_tables.py`](../tools/test_brick_tables.py)) and vendored into the package as
+`src/<pkg>/_brick_tables.py`, beside `_brick_settings.py`, whose atomic writer it uses. It is for the
+programs that write the tables of an entry output; the plane histograms keep their own exact format (ADR 0008).
+
+- **Vendor:** `python tools/vendor_tables.py --into <brick root> --package <pkg> [--commit <sha>]`
+  writes the module and `src/<pkg>/_brick_tables.PIN` (repository, full commit, git blob ID). It refuses a package
+  that does not hold the settings module of the same Spec commit, and names the command to run first.
+- **Offline check:** copy [`tools/brick_templates/test_brick_tables_pin.py`](../tools/brick_templates/test_brick_tables_pin.py)
+  to `tests/` and set `PACKAGE`. It fails on any byte changed (CRLF compared as LF).
+- **Against the Spec:** `python spec/tools/vendor_tables.py --into . --package <pkg> --check`.
+- **In the brick's `pyproject.toml`:** the layer `"<pkg>._brick_tables" = "io"`, `_brick_tables.PIN` in the package
+  data where the settings PIN is listed, and `pandas>=2.2.2` (the oldest that works with
+  NumPy 2) and `pyarrow>=18`. Both are imported only when a table is written.
+
+```python
+from ._brick_tables import require_pyarrow, write_table
+
+if table_format == "parquet":
+    require_pyarrow()  # before the measurement, not after it
+written = write_table(table, folder / f"features.{table_format}", {"label_id": "int64", "area": "float64"})
+written.name, written.format, written.sha256, written.rows  # for the run's record
+```
+
+- **The format** is the file's extension, `.parquet` or `.csv`. Another one is refused.
+- **Declare the types** (`string`, `int64`, `float64`, `float32`, `bool`) of every column that can be empty or whose type
+  can change with the data. Text needs no declaration, and a category counts
+  as its values. A declared column that the table does not have is refused.
+- **Refused in both formats,** with the column named: a float that may be a rounded integer, an integer beyond 64 bits, a value of another kind than
+  declared, a float of another width than declared, an undeclared date, period or complex number, and text that is not Unicode.
+- **The CSV** has pandas' shortest round-trip floats, and an empty cell for a missing value, NaN or an empty text. A
+  declaration changes one thing: an integer is written whole (`2`, not `2.0`).
+- **Two arguments** keep what programs write today: `line_end` (`"\n"`; `os.linesep` for a program that writes the
+  system's line end) and `empty_text_as_null` (`False` keeps an empty text apart from a missing one in Parquet; a CSV
+  column that holds both is then refused).
+- **Reading back** is not in the module: one program does it, with a record of its own.
+
 ## The ADR 0014 gates: a tool, its own pin
 
 The gates of [ADR 0014](adr/0014-single-route.md) S7 are one tool shared by every brick (S9). Like the settings

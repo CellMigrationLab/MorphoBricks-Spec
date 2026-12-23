@@ -42,7 +42,7 @@ from graph.build import build, warn_not_used, warn_unparsed  # noqa: E402
 from graph.facts import FactCache  # noqa: E402
 from graph.trees import WorkTree  # noqa: E402
 
-VENDORED = ("_brick_settings.py",)
+VENDORED = ("_brick_settings.py", "_brick_tables.py")
 """Byte-exact copies of Spec files, checked by a pin test in each brick: duplicates by design."""
 
 
