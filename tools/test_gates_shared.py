@@ -27,6 +27,7 @@ import code_rules  # noqa: E402
 import equivalence as eq  # noqa: E402
 import fast_variants as fv  # noqa: E402
 import notebooks  # noqa: E402
+import scan  # noqa: E402
 
 
 class Temporary(unittest.TestCase):
@@ -353,6 +354,31 @@ class Notebooks(Temporary):
             ["G9 register: notebooks/gpu.ipynb is excluded from execution without a 'why'"])
         self.write("tools/gates_register.toml", '[brick]\npackage = "toy"\n')
         self.assertEqual(notebooks.main(["--root", str(self.root)]), 1)
+
+
+class CloneSizes(unittest.TestCase):
+    """G5: the size of a clone is the same on every Python (Spec issue 103)."""
+
+    def words(self, source: str) -> list[str]:
+        return [word for word, _ in scan.code_tokens(source)]
+
+    def test_an_f_string_is_one_token_that_holds_its_source(self) -> None:
+        for literal in ('f"a{b}c"', "f'{x!r:>{width}}'", "rf'\\d{n}'", 'f"{{}}"', 'f""', "f\"{f'{x}'}\"",
+                        'f"""a\n{b}\n  c"""', 'f"é{b}é"'):
+            with self.subTest(literal):
+                self.assertEqual(self.words(f"y = g({literal}, 1)"), ["y", "=", "g", "(", literal, ",", "1", ")"])
+
+    def test_the_lines_and_the_neighbours_stay(self) -> None:
+        source = 'def f(b):\n    f"""bare {b}\n    text"""\n    return f"{b}" f"{b}x" "y"  # end\n'
+        self.assertEqual(scan.code_tokens(source),
+                         [("def", 1), ("f", 1), ("(", 1), ("b", 1), (")", 1), (":", 1),
+                          ("return", 4), ('f"{b}"', 4), ('f"{b}x"', 4), ('"y"', 4)])
+
+    def test_the_size_of_a_clone_full_of_f_strings_is_fixed(self) -> None:
+        body = "".join(f'    lines.append(f"{{name}}: {{value{i}:.2f}} of {{total}}")\n' for i in range(12))
+        units = [scan.Unit(f"{name}.py", source) for name, source in
+                 (("one", f"def first(lines):\n{body}"), ("two", f"def second(names):\n{body}"))]
+        self.assertEqual([finding.size for finding in scan.token_clones(units)], [74])
 
 
 class CodeRules(unittest.TestCase):
