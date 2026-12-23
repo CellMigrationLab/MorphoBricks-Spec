@@ -67,7 +67,7 @@ needs this revision before its next release commit, whose version is not tagged 
 
 The shared changelog tool `tools/changelog.py` has its own pin, `tools/changelog.PIN`, written by
 [`tools/vendor_changelog.py`](../tools/vendor_changelog.py) ([vendoring.md](vendoring.md#the-changelog-tool-one-tool-its-own-pin)).
-Read from each brick's `main` on 23 December 2026; update the row when a brick re-pins. fiberfeatures holds no copy yet.
+Read from each brick's `main` on 23 December 2026; update the row when a brick re-pins.
 
 | Brick | `main` | PR |
 |---|---|---|
@@ -79,6 +79,7 @@ Read from each brick's `main` on 23 December 2026; update the row when a brick r
 | MorphoRelate | `131339a` (blob `3996701`) | [MorphoRelate #303](https://github.com/CellMigrationLab/MorphoRelate/pull/303) |
 | MorphoEmbed | `e28b2e1` (blob `3996701`) | [MorphoEmbed #122](https://github.com/CellMigrationLab/MorphoEmbed/pull/122) |
 | MorphoCoverage | `131339a` (blob `3996701`) | [MorphoCoverage #742](https://github.com/CellMigrationLab/MorphoCoverage/pull/742) |
+| fiberfeatures | `c34b4e5` (blob `3996701`) | [fiberfeatures #419](https://github.com/CellMigrationLab/fiberfeatures/pull/419) |
 
 The tool changed after these pins ([#183](https://github.com/CellMigrationLab/MorphoBricks-Spec/pull/183): it refuses a heading whose
 version does not read back). Every brick's own heading is accepted, so each re-vendors with its next pull request.
