@@ -72,3 +72,9 @@ Read on 21 December 2026; add a row when a brick's adoption pull request merges.
 | Brick | `main` | PR |
 |---|---|---|
 | morphobricks-preprocessing | `c466e26` (blob `034cdbe`) | on `main` |
+
+## The benchmark tool
+
+The shared benchmark tool `tools/benchmark_tool.py` has its own pin, `tools/benchmark_tool.PIN`, written by
+[`tools/vendor_benchmark.py`](../tools/vendor_benchmark.py) ([vendoring.md](vendoring.md#the-benchmark-tool-one-tool-its-own-pin)).
+No brick holds it yet (23 December 2026); add a table with the brick's row when an adoption pull request merges.

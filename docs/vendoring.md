@@ -199,3 +199,99 @@ date_format = "%-d %B %Y"
   sections around it); the pin test runs it.
 - The configured `heading` starts with `## `, then `{version}`, `v{version}` or `[{version}`: a
   heading the tool could not find again would let a release be written twice.
+
+## The benchmark tool: one tool, its own pin
+
+Speed and memory are recorded and compared the same way in every brick (owner decision of
+23 December 2026, issue #178). The tool is [`tools/benchmark_tool.py`](../tools/benchmark_tool.py),
+tested once in the Spec ([`tools/test_benchmark_tool.py`](../tools/test_benchmark_tool.py)); a brick
+holds a byte-exact copy with a pin of its own. Only the workloads and the budget numbers belong to
+the brick. It is not a gate: no brick has to adopt it, and no check times anything.
+
+- **Vendor:** `python tools/vendor_benchmark.py --into <brick root> [--commit <sha>]` writes
+  `tools/benchmark_tool.py` and `tools/benchmark_tool.PIN` (repository, full commit, `source`, git
+  blob ID). `--check` compares the copy with its pin and with the Spec.
+- **Offline check:** copy [`tools/brick_templates/test_benchmark_pin.py`](../tools/brick_templates/test_benchmark_pin.py)
+  to `tests/` unchanged. It fails on any byte changed and on a declaration the tool refuses. It
+  measures nothing.
+- **The brick's own files:** a workload file and a table in `pyproject.toml`, both below. Leave the
+  vendored file out of the brick's formatter and code rules, as for the other vendored files.
+
+### Declare the workloads
+
+```toml
+[tool.morphobricks.benchmark]
+package = "my_brick"
+libraries = ["numpy", "pandas"]
+
+[tool.morphobricks.benchmark.budgets]
+wall = 1.25
+traced = 1.05
+rss = 1.10
+
+[tool.morphobricks.benchmark.workloads]
+"cells/small" = { make = "cells", version = 1, size = 512 }
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `package` | required | The package to import; it must come from the measured checkout, or the workload fails. |
+| `source` | `"src"` | The folder of a checkout that holds the package. |
+| `module` | `"tools/benchmark_workloads.py"` | The brick's file with the `make` functions. |
+| `libraries` | `[]` | Distributions whose versions must be equal in two compared records. |
+| `enforce` | `false` | `true` makes `compare` fail. Only for one designated stable machine. |
+| `budgets` | none | Largest accepted new / old for `wall` (time), `traced` and `rss`. A metric without a budget is shown, never refused. |
+| `workloads` | required | One table per workload: `make`, optional `version`, and the arguments of the function. |
+
+`make` names a function in the workload file. It builds the inputs and returns the call to measure:
+
+```python
+def cells(size):
+    mask = build_mask(size)
+    return lambda: my_brick.measure(mask)
+```
+
+The call returns its results as numbers, text, arrays, tables, dataclasses, mappings or sequences.
+A `Path` stands for the content of the written file or folder. The tool keeps one digest per named
+part, such as `cells.area`, so that a changed column is named. Results that differ from one call to
+the next, such as a time stamp, make the workload fail: leave them out. Raise `version` when the
+inputs change and no key does; records of different definitions are not compared.
+
+### Record and compare
+
+```bash
+python tools/benchmark_tool.py record --checkout ../main old.json --checkout . new.json
+python tools/benchmark_tool.py compare old.json new.json
+```
+
+- **`record`** measures one checkout, or two in alternating order, always with the workloads of the
+  repository the tool is in. Each of `--rounds` (default 5) starts a fresh process, which makes one
+  untimed call, `--repeats` (default 3) timed calls and one traced call. Keep the records outside the
+  repository, or ignore them in git.
+- **`compare`** names changed results first, then workloads that could not be compared, then budgets,
+  then every ratio. Paste its text into the pull request.
+- **Noise.** One round gives one number: the median of its timed calls. A metric is `higher` or
+  `lower` only when all rounds of one record lie above all rounds of the other. Two equal versions
+  meet this by chance in 0.8% of comparisons with 5 rounds each, and in 3% with 4. Fewer than 4
+  rounds decide nothing. Over many workloads a few chance results are expected: record again before
+  you believe a small one.
+- **How noisy is this machine?** Give the same checkout twice, with two record files.
+- **Environments.** Records are refused when the system, processor, number of CPUs, Python, thread
+  settings or a listed library differ. Records do not name the machine, so two machines of the same
+  model look alike. `compare` says when the two records were made separately.
+- **Enforcement** (`enforce = true` or `--enforce`) returns 1 for a workload that is over budget, has
+  changed results, failed, is missing (also when it is declared and in neither record) or cannot be
+  decided: a metric with a budget that was not measured, too few rounds, or over budget within the
+  noise.
+- **Always 2**, enforced or not: an empty record, a record in which every workload failed, different
+  environments, or no workload in common.
+
+### What is not measured
+
+- Memory of a GPU, and of worker processes: both memory metrics are of the one measured process.
+- `traced` sees Python objects and NumPy arrays, not what another C library allocates.
+- `rss` is the peak of the whole process: imports and inputs count too. It is read on Linux, macOS
+  and Windows. On another system it is recorded as not measured.
+- The first call, with its compilation and cold caches, is made but not timed.
+- The machine's load is recorded only on Linux and macOS.
+- The Windows and macOS branches are written from the systems' documentation and were not run there.
