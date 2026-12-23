@@ -44,6 +44,8 @@
   `channel_ids` through MorphoFeature ([A13](#amendment-of-16-december-2026-a-bricks-channel_ids-through-morphofeature)).
   Amended on 17 December 2026 by the owner decision of that day (proposed 16 December, PR #138): `RUN_FOLDER_VERSION`
   gives a newer run and an older one their own advice ([A14](#amendment-of-16-december-2026-a-run-of-another-version-says-what-to-do)).
+  An amendment of 23 December 2026 is **proposed** (accepted when its pull request merges): the tables of an entry output
+  are Parquet ([A15](#amendment-of-23-december-2026-the-tables-of-an-entry-output-are-parquet)).
 - **Amends:** nothing normative of experiment-v1, ADR 0001, ADR 0002, ADR 0004 or ADR 0005. It adds
   one row to the [conformance plan](../conformance-plan.md) §4 ("Run-folder entry"). No fixture,
   golden or validator changes (`python -I tools/audit/refval.py fixtures .` unchanged): the entry
@@ -1365,6 +1367,58 @@ holds the code, not the text.
 | A14d | A conversion record and a run report, one version above and one below | The first message for each above; the fourth and the second below |
 | A14e | `run`, its plan and the mask step into the folder of A14a (Q-A14) | Refused before anything is read; every file in the folder is byte-identical |
 | A14f | Each brick that opens a run folder, given A14a | The same code and the same `str()` |
+
+## Amendment of 23 December 2026: the tables of an entry output are Parquet
+
+***Proposed** 23 December 2026, for the owner's decision of 2 December 2026 ("CSV in v0.10.0, Parquet in the next minor",
+[#86](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/86)) and the owner's request of 23 December to build it.
+The owner accepts it by merging its pull request.*
+
+**The problem.** Three entries (MorphoObjects, MorphoEmbed, fiberfeatures) write their tables as CSV only. A CSV keeps no
+types: `01` can come back as `1`, and an empty column has none. The plane histograms
+([ADR 0008](0008-plane-histograms-v6.md)) are Parquet already; the entries of MorphoFeature and MorphoRelate ask for the
+format (`format`: `"parquet"` or `"csv"`).
+
+### A15. The format
+
+1. **Which tables.** Every table that the entry of MorphoObjects, MorphoEmbed or fiberfeatures writes into its output, the
+   lists of what was not measured included. Each file keeps its name with the extension `.parquet`; no CSV is written
+   beside it. The other files (`settings_used.toml`, the JSON records) do not change.
+2. **Content.** The same rows and columns in the same order as the CSV, without an index column.
+3. **Types.** Identifiers, statuses and reasons are `string`; planes, time points, labels and counts are `int64`; measured
+   values keep their floating-point type. They do not depend on the data: a table without rows, or a column without a value,
+   has the same types. A missing value and an undefined (NaN) one are null; an empty text is null, as a CSV reader sees it.
+4. **No new setting.** These three entries gain no `format` setting. That of MorphoFeature and MorphoRelate stays as it is:
+   both values allowed, no Spec default.
+5. **Digests.** `outputs` keeps each file's SHA-256, and reuse still verifies it (RE10). There is no second digest: unlike
+   the histogram table's (ADR 0008 PQ6), the content of these tables is not part of an entry's identity.
+   MorphoCoverage keeps the SHA-256 of a table's file in its own identity (A9, T9), so a table that another `pyarrow`
+   wrote is another input there: refused as different, never reused wrongly.
+6. **`pyarrow>=18`** is a dependency of these bricks (ADR 0008 PQ8), imported only when a table is written or read.
+   There is no fallback to CSV.
+
+**Unchanged.** CellPatcher's export (`patches.csv`, `images.csv`, `positions.csv`), which other tools read with the patches;
+`window_histograms.csv` (ADR 0004 EW11); `calibration.csv` and `experiment_design.csv`; the tables MorphoCoverage writes.
+MorphoCoverage already reads Parquet (T2). No refusal code changes.
+
+### Migration of A15
+
+- Each of the three bricks changes in its next minor release, on its own; the changelog names the files.
+- An output written before is not converted. The new release is another code identity, so the same command into the same
+  folder is `ENTRY_OUTPUT_EXISTS`, as for every release, and the old folder stays as it is.
+- A page or notebook that names one of these files names the `.parquet` one. For fiberfeatures with MorphoCoverage (T13):
+  `morphocoverage run features.parquet` with `table.fovs = "fovs.parquet"`.
+- A user who needs a CSV writes one: `pandas.read_parquet(file).to_csv(...)`. The brick's page on outputs says so.
+
+### Conformance of A15 (rows of E3, E6 and E8)
+
+| Row | Case | Expected |
+|---|---|---|
+| A15a | E3 for these tables | Read back, the tables of both routes are equal: column names, order, types, rows and every value bit for bit. The files' bytes are not compared, because they depend on the `pyarrow` version |
+| A15b | A run with no object, one with no failed image, and a measured column with no value | The types of item 3 |
+| A15c | A condition or repeat named `01`, a label above 2^53, a NaN | `01` as text, the exact integer, null |
+| A15d | E6: a second identical call; then one table with a changed byte | Reused; then refused as today |
+| A15e | E8 on `features.parquet` and `fovs.parquet` | The same report as in Python |
 
 ## Open questions for the owner
 
