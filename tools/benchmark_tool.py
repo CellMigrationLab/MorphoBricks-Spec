@@ -120,7 +120,7 @@ def load_config(root: Path) -> Config:
         raise BenchmarkError(f"{TABLE} declares no workloads")
     for name, definition in config.workloads.items():
         if not isinstance(definition, dict) or not isinstance(definition.get("make"), str):
-            raise BenchmarkError(f"workload {name!r} must be a table with make = \"function\"")
+            raise BenchmarkError(f'workload {name!r} must be a table with make = "function"')
     return config
 
 
@@ -408,35 +408,51 @@ def compare(
     if old["workload_file"] != new["workload_file"]:
         print("The workload file differs between the records: check that the inputs are the same.")
     present = [*old["workloads"], *new["workloads"]]
-    names = list(dict.fromkeys(only or [*present, *(config.workloads if enforce else ())]))
-    refused, changed, broken, lines = [], [], [], []
+    names = dict.fromkeys(only or [*present, *(config.workloads if enforce else ())])
+    found = Findings([], [], [], [])
     for name in names:
-        before, after = old["workloads"].get(name), new["workloads"].get(name)
-        reason = incomparable(before, after)
-        if reason:
-            refused.append(f"{name}: {reason}")
-            continue
-        parts = changed_parts(before["results"], after["results"])
-        if parts:
-            changed.append(f"{name}: {some(parts)}")
-        lines.append(name + (" (RESULTS CHANGED)" if parts else ""))
-        for metric, title in METRICS.items():
-            values = (_values(before, metric), _values(after, metric))
-            found = judge(*values, config.budgets.get(metric))
-            lines.append(f"  {title:15} {_row(found)}")
-            if found["problem"]:
-                broken.append(f"{name}: {title} {found['problem']}")
-    _print_list("RESULTS CHANGED, look at these before any time", changed)
-    _print_list("NOT COMPARED", refused)
-    _print_list("BUDGETS", broken)
-    if not lines:
+        _compare_workload(
+            name, old["workloads"].get(name), new["workloads"].get(name), config, found
+        )
+    _print_list("RESULTS CHANGED, look at these before any time", found.changed)
+    _print_list("NOT COMPARED", found.refused)
+    _print_list("BUDGETS", found.broken)
+    if not found.lines:
         print("No workload could be compared.")
         return 2
-    print("\nnew / old (noise: the widest spread of the rounds)\n" + "\n".join(lines))
-    failed = bool(changed or refused or broken)
+    print("\nnew / old (noise: the widest spread of the rounds)\n" + "\n".join(found.lines))
+    failed = bool(found.changed or found.refused or found.broken)
     if failed and not enforce:
         print("\nThis is a report, not a failure: budgets are not enforced.")
     return int(failed and enforce)
+
+
+class Findings(NamedTuple):
+    """What a comparison found, as lines of text."""
+
+    changed: list[str]
+    refused: list[str]
+    broken: list[str]
+    lines: list[str]
+
+
+def _compare_workload(
+    name: str, old: Mapping | None, new: Mapping | None, config: Config, found: Findings
+) -> None:
+    """Add one workload's changed results, refusal, budgets and ratios to ``found``."""
+    reason = incomparable(old, new)
+    if reason or old is None or new is None:
+        found.refused.append(f"{name}: {reason}")
+        return
+    parts = changed_parts(old["results"], new["results"])
+    if parts:
+        found.changed.append(f"{name}: {some(parts)}")
+    found.lines.append(name + (" (RESULTS CHANGED)" if parts else ""))
+    for metric, title in METRICS.items():
+        judged = judge(_values(old, metric), _values(new, metric), config.budgets.get(metric))
+        found.lines.append(f"  {title:15} {_row(judged)}")
+        if judged["problem"]:
+            found.broken.append(f"{name}: {title} {judged['problem']}")
 
 
 def _row(found: Mapping) -> str:
@@ -493,18 +509,20 @@ def _record_command(config: Config, arguments: argparse.Namespace) -> int:
     """Check the arguments before any measuring, record, and write the files."""
     folders = [folder.resolve() for folder, _ in arguments.checkout]
     outs = [out.resolve() for _, out in arguments.checkout]
-    if len(folders) > 2 or len(set(outs)) < len(outs):
-        raise BenchmarkError("one or two checkouts, each with its own record file")
-    if arguments.rounds < 1 or arguments.repeats < 1 or not arguments.timeout > 0:
-        raise BenchmarkError("--rounds and --repeats are at least 1, --timeout is above 0")
-    if not all(folder.is_dir() for folder in folders):
-        raise BenchmarkError("a checkout is not a folder")
-    if not all(out.parent.is_dir() for out in outs):
-        raise BenchmarkError("the folder of a record does not exist")
-    if not (ROOT / config.module).is_file():
-        raise BenchmarkError(f"{config.module} is not a file of this repository")
+    limits = (arguments.rounds, arguments.repeats, arguments.timeout)
+    for bad, reason in (
+        (len(folders) > 2, "one or two checkouts at a time"),
+        (len(set(outs)) < len(outs), "each checkout needs its own record file"),
+        (min(limits[:2]) < 1, "--rounds and --repeats are at least 1"),
+        (not limits[2] > 0, "--timeout is above 0"),
+        (not all(map(Path.is_dir, folders)), "a checkout is not a folder"),
+        (not all(out.parent.is_dir() for out in outs), "the folder of a record does not exist"),
+        (not (ROOT / config.module).is_file(), f"{config.module} is not a file of this repository"),
+    ):
+        if bad:
+            raise BenchmarkError(reason)
     names = [name for name in config.workloads if not arguments.only or name in arguments.only]
-    records = record(config, folders, names, arguments.rounds, arguments.repeats, arguments.timeout)
+    records = record(config, folders, names, *limits)
     for out, found in zip(outs, records, strict=True):
         out.write_text(json.dumps(found, indent=1) + "\n", encoding="utf-8")
     return int(any("error" in case for found in records for case in found["workloads"].values()))

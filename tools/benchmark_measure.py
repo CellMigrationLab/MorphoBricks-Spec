@@ -7,6 +7,7 @@ Never edit a brick's copy: fix the Spec, then re-vendor. Standard library only.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import datetime
 import decimal
@@ -25,6 +26,7 @@ import time
 import tracemalloc
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
+from typing import NoReturn
 
 ROOT = Path(__file__).resolve().parents[1]
 """The repository root: the vendored file sits in ``<root>/tools/``."""
@@ -32,6 +34,8 @@ THREADS = (
     "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMBA_NUM_THREADS",
     "VECLIB_MAXIMUM_THREADS",
 )  # fmt: skip
+PLAIN = (int, str, complex, datetime.date, datetime.time, datetime.timedelta, decimal.Decimal)
+"""Types whose ``repr`` is exact and the same on every run."""
 PART_DEPTH = 3
 """How deep the results are taken apart into named parts."""
 
@@ -46,10 +50,10 @@ class BenchmarkError(Exception):
 def _personal() -> list[tuple[str, str]]:
     """Return this computer's user and machine names with what replaces them, longest first."""
     users = {os.environ.get(key) for key in ("USER", "USERNAME", "LOGNAME")}
-    try:
-        users |= {getpass.getuser(), Path.home().name}
-    except (OSError, KeyError, ImportError, RuntimeError):  # no such account, no home folder
-        pass
+    with contextlib.suppress(OSError, KeyError, ImportError):  # the account has no name
+        users.add(getpass.getuser())
+    with contextlib.suppress(RuntimeError):  # no home folder
+        users.add(Path.home().name)
     nodes = {platform.node(), os.environ.get("COMPUTERNAME"), os.environ.get("HOSTNAME")}
     nodes |= {node.split(".")[0] for node in nodes if node}
     found = [(name, "<machine>") for name in nodes if name]
@@ -70,10 +74,8 @@ def scrub(text: str, folders: Sequence[Path] = ()) -> str:
     """
     text = _QUOTED.sub(r"\1\2\1", text)
     known = {str(folder) for folder in (*folders, ROOT, tempfile.gettempdir(), sys.prefix)}
-    try:
+    with contextlib.suppress(RuntimeError):  # no home folder
         known.add(str(Path.home()))
-    except RuntimeError:  # no home folder
-        pass
     for folder in sorted(known, key=len, reverse=True):
         if len(folder) > 3:  # never "/" or "C:\"
             text = text.replace(folder, "<folder>")
@@ -110,34 +112,49 @@ def _all(values: object) -> list[bytes]:
 
 def _pieces(value: object) -> tuple[str, list[bytes]]:
     """Return the kind of a value and the bytes that define it."""
+    return (
+        _library_pieces(value)
+        or _plain_pieces(value)
+        or _container_pieces(value)
+        or _refuse_type(value)
+    )
+
+
+def _refuse_type(value: object) -> NoReturn:
+    """Raise TypeError: the text of an unknown value could differ on every run."""
+    raise TypeError(
+        f"no digest for a result of type {type(value).__module__}.{type(value).__qualname__}: "
+        "let the workload return numbers, arrays, tables or the written files"
+    )
+
+
+def _plain_pieces(value: object) -> tuple[str, list[bytes]] | None:
+    """Return the pieces of a single value or a path, None for another one."""
     name = type(value).__name__
-    library = _library_pieces(value)
-    if library is not None:
-        return library
     if isinstance(value, enum.Enum):
-        return f"enum {name}", [value.name.encode() if value.name else repr(value.value).encode()]
+        return f"enum {name}", [(value.name or repr(value.value)).encode()]
     if isinstance(value, float):
         return "float", [value.hex().encode()]
     if isinstance(value, bytes | bytearray):
         return "bytes", [bytes(value)]
-    plain = (int, str, complex, datetime.date, datetime.time, datetime.timedelta, decimal.Decimal)
-    if value is None or isinstance(value, plain):
+    if value is None or isinstance(value, PLAIN):
         return name, [repr(value).encode("utf-8", "surrogatepass")]
-    if isinstance(value, Path):
-        return _file_pieces(value)
+    return _file_pieces(value) if isinstance(value, Path) else None
+
+
+def _container_pieces(value: object) -> tuple[str, list[bytes]] | None:
+    """Return the pieces of a dataclass, mapping, sequence or set, None for another value."""
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
         fields = [field.name for field in dataclasses.fields(value)]
-        return f"dataclass {name}", _all([fields, *(getattr(value, field) for field in fields)])
+        parts = [fields, *(getattr(value, field) for field in fields)]
+        return f"dataclass {type(value).__name__}", _all(parts)
     if isinstance(value, Mapping):
         return "mapping", _all(part for item in value.items() for part in item)
     if isinstance(value, list | tuple):
         return "sequence", _all(value)
     if isinstance(value, set | frozenset):
         return "set", sorted(_all(value))
-    raise TypeError(
-        f"no digest for a result of type {type(value).__module__}.{type(value).__qualname__}: "
-        "let the workload return numbers, arrays, tables or the written files"
-    )
+    return None
 
 
 def _library_pieces(value: object) -> tuple[str, list[bytes]] | None:
