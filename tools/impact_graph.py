@@ -47,7 +47,8 @@ from graph import build as build_mod  # noqa: E402
 from graph.build import build  # noqa: E402
 from graph.calls import place, read  # noqa: E402
 from graph.facts import FactCache  # noqa: E402
-from graph.impact import AREAS, affected, affected_outputs, blind_spots, changed_scopes, lost_callers, writers  # noqa: E402
+from graph.impact import (AREAS, affected, affected_outputs, blind_spots, changed_scopes, guesses_across,  # noqa: E402
+                          lost_callers, possible_names, writers)
 from graph.trees import GitTree, WorkTree, merge_base  # noqa: E402
 
 
@@ -88,6 +89,7 @@ def cmd_graph(args) -> int:
     graph = build(_trees(args.bricks, args.rev), cache, _doc_modules(args.doc_modules), args.dynamic,
                   _records(args))
     build_mod.warn_unparsed(graph.unparsed())
+    build_mod.warn_not_used(graph.not_used)
     if args.markdown or not args.json:
         _write(args.markdown, report.graph_markdown(graph))
     if args.json:
@@ -133,7 +135,8 @@ def cmd_impact(args) -> int:
               "affected_count": len(dist),
               "affected_by_brick": dict(Counter(head.nodes[n].brick for n in dist)),
               "affected": dict(sorted(dist.items(), key=lambda kv: (kv[1], kv[0]))), "outputs": outs,
-              "outputs_removed": gone, "not_followed": blind_spots(head, changes, dist), "records": head.record_notes}
+              "outputs_removed": gone, "outputs_removed_maybe": possible_names(gone, after),
+              "guessed_across_bricks": guesses_across(head, steps), "not_followed": blind_spots(head, changes, dist), "records": head.record_notes}
     if args.json:
         Path(args.json).write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     _write(args.markdown, report.impact_markdown(result))
@@ -157,9 +160,9 @@ def cmd_callers(args) -> int:
     # a record never keeps a function "called": it is of the past, and only says where to look
     recorded, notes = place(records, head)
     seen = {n: sorted(src for src, to in recorded.items() if n in to and head.nodes[src].area != "tests") for n in lost}
-    unparsed = [f for f in head.unparsed() if f not in base.unparsed()]
     result = {"brick": head_tree.name, "base": base_tree.label, "head": head_tree.label,
-              "with": [t.name for t in others], "dynamic": args.dynamic, "unparsed": unparsed, "records": notes,
+              "with": [b for b in head.bricks if b != head_tree.name], "dynamic": args.dynamic, "unparsed": head.unparsed(),
+              "folders_not_read": head.not_used, "records": notes,
               "lost_last_caller": {n: {"file": head.nodes[n].file, "line": head.nodes[n].line, "used_by": users,
                                        **({"recorded": seen[n]} if seen[n] else {})}
                                    for n, users in lost.items()}}

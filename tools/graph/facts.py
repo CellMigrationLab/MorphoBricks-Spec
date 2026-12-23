@@ -13,8 +13,9 @@ the module body (``<module>``, with ``if __name__ == "__main__":``). For each sc
 - ``outputs``: the names the scope writes: record/table **keys** (``{"k": v}``, ``row["k"] = v``,
   ``dict(k=v)``, ``.assign(k=v)``, ``.setdefault("k")``, ``columns=[...]``), refusal/warning
   **codes** (a whole string ``WORD_WORD``), and **file** names (``"features.csv"``, f-strings as
-  patterns ``{}_maps.npz``), each with ``written`` when the scope also calls a writer
-  (``to_csv``, ``write_text``, ``json.dump``, ``open(..., "w")``...);
+  patterns ``{}_maps.npz``, texts added together as one: ``"result_" + "score"``), each with
+  ``written`` when the scope also calls a writer (``to_csv``, ``write_text``, ``json.dump``,
+  ``open(..., "w")``...); ``unnamed`` counts the keys whose name is made at run time;
 - ``work``: what GR4 (:mod:`graph.roles`) judges a role by: how often each name is called, methods
   called on an expression (``f(x).mean()``), arithmetic, statements, decisions, words of prose and HTML. What a
   ``raise`` or a warning says is left out;
@@ -37,7 +38,7 @@ import re
 import threading
 from pathlib import Path
 
-FACTS_VERSION = 13
+FACTS_VERSION = 14
 """Bump when the facts change shape or meaning: the cache keys include it."""
 
 KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{1,80}$")
@@ -168,12 +169,54 @@ def _pattern(node: ast.JoinedStr) -> str | None:
     return text if text.replace("{}", "") else None
 
 
+def _terms(node: ast.AST) -> list[ast.AST]:
+    """``a + b + c`` as its parts, in order; any other expression is its own one part."""
+    parts, stack = [], [node]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, ast.BinOp) and isinstance(item.op, ast.Add):
+            stack += [item.right, item.left]
+        else:
+            parts.append(item)
+    return parts
+
+
+def _is_text(node: ast.AST) -> bool:
+    return isinstance(node, ast.JoinedStr) or isinstance(node, ast.Constant) and isinstance(node.value, str)
+
+
 def _string_of(node: ast.AST) -> str | None:
+    """A text the source gives: a literal, an f-string's pattern, or texts added together (``"a_" + x`` -> ``a_{}``)."""
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
     if isinstance(node, ast.JoinedStr):
         return _pattern(node)
+    if isinstance(node, ast.BinOp) and any(map(_is_text, terms := _terms(node))):
+        return _pattern(ast.JoinedStr(values=[v for t in terms for v in (t.values if isinstance(t, ast.JoinedStr) else [t])]))
     return None
+
+
+def _strings_in(value: ast.AST) -> set[str]:
+    """The texts of a constant's value; of texts added together only the whole, not its parts."""
+    found, stack = set(), [value]
+    while stack:
+        node = stack.pop()
+        if text := _string_of(node):
+            found.add(text)
+        if text and isinstance(node, ast.BinOp):
+            stack += [t for t in _terms(node) if not _is_text(t)]
+        else:
+            stack.extend(ast.iter_child_nodes(node))
+    return found
+
+
+def _builds_text(node: ast.AST) -> bool:
+    """The expression makes a text at run time: an f-string, a sum with a text, ``"..." % x``, ``"...".format(x)``."""
+    if isinstance(node, ast.BinOp):
+        return isinstance(node.op, ast.Mod) and _is_text(node.left) or any(map(_is_text, _terms(node)))
+    return isinstance(node, ast.JoinedStr) or (
+        isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and _is_text(node.func.value)
+        and node.func.attr in ("format", "join"))
 
 
 def _key_ok(text: str) -> bool:
@@ -195,6 +238,7 @@ class _ScopeReader(ast.NodeVisitor):
         self.keys: set[str] = set()
         self.codes: set[str] = set()
         self.files: set[str] = set()
+        self.unnamed = 0  # keys written whose name is made at run time and shows no usable pattern
         self.writes = False
         self.types: dict[str, str] = {}  # local name -> dotted class (``x = K(...)``, ``x: K``)
         self.code_refs: set[str] = set()  # names passed as a code (``warning(LINK_OUTSIDE, ...)``)
@@ -350,6 +394,9 @@ class _ScopeReader(ast.NodeVisitor):
 
     def visit_BinOp(self, node):
         self._arithmetic(node.op, node.left, node.right)
+        parent = self._parent.get(node)
+        if not (isinstance(parent, ast.BinOp) and isinstance(parent.op, ast.Add)) and (text := _string_of(node)):
+            self._literal(text)  # the whole of texts added together, once
         self.generic_visit(node)
 
     def visit_AugAssign(self, node):
@@ -357,6 +404,14 @@ class _ScopeReader(ast.NodeVisitor):
         self.generic_visit(node)
 
     # -- calls and outputs
+    def _key(self, node: ast.AST | None) -> None:
+        """``node`` is the name of a key the scope writes."""
+        text = _string_of(node) if node is not None else None
+        if text and _key_ok(text):
+            self.keys.add(text)
+        elif node is not None and _builds_text(node):
+            self.unnamed += 1
+
     def visit_Call(self, node):
         dotted = _dotted(node.func)
         warns = (dotted or "").rsplit(".", 1)[-1] in ("warn", "warning")
@@ -395,22 +450,16 @@ class _ScopeReader(ast.NodeVisitor):
                     if kw.arg and _key_ok(kw.arg):
                         self.keys.add(kw.arg)
             if last == "setdefault" and node.args:
-                s = _string_of(node.args[0])
-                if s and _key_ok(s):
-                    self.keys.add(s)
+                self._key(node.args[0])
             if last == "insert" and len(node.args) >= 2:
-                s = _string_of(node.args[1])
-                if s and _key_ok(s):
-                    self.keys.add(s)
+                self._key(node.args[1])
             header_values = [kw.value for kw in node.keywords if kw.arg in ("columns", "fieldnames")]
             if last in ("writerow", "reindex") and node.args:
                 header_values.append(node.args[0])
             for value in header_values:
                 if isinstance(value, ast.List | ast.Tuple):
                     for elt in value.elts:
-                        s = _string_of(elt)
-                        if s and _key_ok(s):
-                            self.keys.add(s)
+                        self._key(elt)
                 # a constant written as a header (``columns=list(TABLE_COLUMNS)``) lists keys written
                 for sub in ast.walk(value):
                     name = _dotted(sub) if isinstance(sub, ast.Name | ast.Attribute) else None
@@ -425,16 +474,12 @@ class _ScopeReader(ast.NodeVisitor):
 
     def visit_Dict(self, node):
         for k in node.keys:
-            s = _string_of(k) if k is not None else None
-            if s and _key_ok(s):
-                self.keys.add(s)
+            self._key(k)
         self.generic_visit(node)
 
     def visit_Subscript(self, node):
         if isinstance(node.ctx, ast.Store):
-            s = _string_of(node.slice)
-            if s and _key_ok(s):
-                self.keys.add(s)
+            self._key(node.slice)
         self.generic_visit(node)
 
     def visit_Constant(self, node):
@@ -545,6 +590,7 @@ def _scope_record(qual: str, kind: str, node: ast.AST, reader: _ScopeReader, h: 
         "codes": sorted(reader.codes),
         "code_refs": sorted(reader.code_refs),
         "key_refs": sorted(reader.key_refs),
+        "unnamed": reader.unnamed,
         "files": sorted(reader.files),
         "writes": reader.writes,
         "work": {"calls": dict(sorted(reader.calls.items())), "chained": dict(sorted(reader.chained.items())),
@@ -615,7 +661,7 @@ def file_facts(source: str, module: str, is_package: bool = False) -> dict:
                 continue
             reader = _read_scope(ast.Expression(body=value), module, is_package)
             h = hashlib.sha1(ast.dump(value, include_attributes=False).encode()).hexdigest()[:16]
-            strings = sorted({s for s in (_string_of(n) for n in ast.walk(value)) if s})
+            strings = sorted(_strings_in(value))
             for name in names:
                 defs.setdefault(name, "constant")
                 rec = _scope_record(name, "constant", stmt, reader, h)
