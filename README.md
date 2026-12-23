@@ -321,6 +321,7 @@ writer or a brick that consumes the description.
 
 - [ADR 0018](docs/adr/0018-graph-checks.md) (**accepted**, owner decision of 22 December 2026): which findings of the call graph become checks. One new
   gate (a private import between bricks), two warnings and one report; the warnings are built first, and nothing blocks until the gate is adopted.
+  Beside it, report only: [times on the call graph](docs/gr/TIMED-CALLS-2026-12-23.md) show what a brick calculates twice, and where its time goes.
 
 ### Fixtures and goldens
 

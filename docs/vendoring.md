@@ -161,7 +161,7 @@ In the brick's `pyproject.toml`. Every key is optional; an unknown key is refuse
 | `file` | `"CHANGELOG.md"` | The changelog, relative to the repository root. |
 | `dir` | `"changelog.d"` | The fragment folder. |
 | `kinds` | `["added", "changed", "fixed", "removed"]` | The fragment kinds, in the order of their `### Kind` subsections. |
-| `tag_suffix` | `""` | Text appended to the heading, such as `" (the owner tags it)"`. |
+| `tag_suffix` | `""` | Text appended to the heading, such as `" (the owner tags it)"`. A heading its version cannot be read back from (`"## v{version}"` with the suffix `"foo"`) is refused. |
 
 Each brick's values, as its `CHANGELOG.md` headings read on 21 December 2026:
 

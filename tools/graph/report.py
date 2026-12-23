@@ -145,6 +145,10 @@ def _not_followed(gaps: dict, limit: int = 20) -> list[str]:
                  ", ".join(f"{k} {v}" for k, v in computed.items()) or "none") + ".",
              f"- Files that do not parse, so are not in the graph: {len(files)}."]
     lines += [f"  - `{f}`" for f in files]
+    if made := gaps["output_names_made_at_run_time"]:
+        lines.append(f"- Outputs of affected scopes whose name is made at run time, so not listed: {sum(made.values())}, in "
+                     + ", ".join(f"`{n}`" for n in list(made)[:5]) + (f" (+{len(made) - 5})" if len(made) > 5 else "") + ".")
+    lines += [f"- **Folder not read:** {f}." for f in gaps["folders_not_read"]]
     if names:
         lines += ["", "| Name | Common | Same name as a | References | In |", "|---|---|---|---|---|"]
         for name, e in list(names.items())[:limit]:
@@ -163,6 +167,11 @@ def impact_markdown(result: dict, limit: int = 60) -> str:
         kinds = Counter(s["edge"] for s in result["reached_through"].values())
         lines += ["", "Edges followed (the last step of each scope): "
                   + (", ".join(f"{k} {n}" for k, n in kinds.most_common()) or "none") + "."]
+        if guessed := result["guessed_across_bricks"]:
+            lines += ["", f"**{len(guessed)} step(s) from one brick to another rest on a method's name alone** (no other method "
+                      "has it), so the two may have nothing to do with each other:", ""]
+            lines += [f"- `{n}` reads something named like `{to}`" for n, to in list(guessed.items())[:10]]
+            lines += [f"- ({len(guessed) - 10} more in the JSON.)"] * (len(guessed) > 10)
     if result.get("areas", ["src"]) != ["src"]:
         lines += ["", f"Changes counted in: {', '.join(result['areas'])}."]
     lines += records_section(result.get("records", []))
@@ -171,8 +180,12 @@ def impact_markdown(result: dict, limit: int = 60) -> str:
     for nid, why in sorted(result["changed"].items()):
         lines.append(f"- `{nid}` ({why})")
     if result.get("outputs_removed"):
-        lines += ["", "## Outputs no longer written by any scope", ""]
+        maybe = result["outputs_removed_maybe"]
+        lines += ["", "## Output names not found any more: check", "",
+                  "No scope writes these under a literal name now. Either the output is gone, or its name is now computed or "
+                  "returned by a function, which this report cannot follow.", ""]
         lines += [f"- `{key}` (was: {', '.join(f'`{p}`' for p in prods[:3])})"
+                  + (f"; perhaps written as {', '.join(f'`{k}`' for k in maybe[key][:3])}" if key in maybe else "")
                   for key, prods in result["outputs_removed"].items()]
     lines += ["", "## Outputs affected (nearest first)", "", "| Output | Brick | Distance | Nearest producers |",
               "|---|---|---|---|"]
@@ -244,6 +257,9 @@ def callers_markdown(result: dict) -> str:
                     "(for example \"kept for Python users\")."]
     others = ", ".join(result["with"]) or "none"
     out += ["", f"Other bricks read: {others}. Tests do not count as callers; methods are not checked."]
+    if result["unparsed"] and lost:
+        out += ["", "A file that was not read may still hold a caller:", ""]
     out += [f"- **Not read (does not parse):** `{f}`" for f in result["unparsed"]]
+    out += [f"- **Folder not read:** {f}." for f in result["folders_not_read"]]
     out += records_section(result.get("records", []))
     return "\n".join(out) + "\n"

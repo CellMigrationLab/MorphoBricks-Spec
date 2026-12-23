@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -389,6 +390,45 @@ class CodeRules(unittest.TestCase):
         self.assertEqual(len(code_rules.missing_private_docstrings(private, "m.py")), 1)
         documented = private.replace("def _helper(x):\n", 'def _helper(x):\n    """Add."""\n')
         self.assertEqual(code_rules.missing_private_docstrings(documented, "m.py"), [])
+
+    def test_only_the_suppress_of_contextlib_is_flagged(self) -> None:
+        for safe in ("obj.suppress()\n", "logger.suppress = 1\n", "import contextlib\nobj.suppress()\n"):
+            self.assertEqual(code_rules.check_source(safe, "m.py"), [], safe)
+        for hidden in ("import contextlib as c\nc.suppress(OSError)\n",
+                       "def f():\n    import contextlib\n    contextlib.suppress(OSError)\n",
+                       "from contextlib import suppress as s\n"):
+            self.assertEqual(len(code_rules.check_source(hidden, "m.py")), 1, hidden)
+
+    def test_only_imports_that_run_on_import_make_a_cycle(self) -> None:
+        guard = "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    "
+        safe = ("def f():\n    from toy.b import y\n", "class C:\n    def m(self):\n        import toy.b\n",
+                guard + "from toy.b import y\n", "import typing\nif typing.TYPE_CHECKING:\n    import toy.b\n")
+        cycles = ("try:\n    import toy.b\nexcept ImportError:\n    pass\n", "class C:\n    from toy.b import y\n",
+                  guard + "pass\nelse:\n    from toy.b import y\n", "if not TYPE_CHECKING:\n    import toy.b\n")
+        with tempfile.TemporaryDirectory() as folder:
+            package = Path(folder) / "toy"
+            package.mkdir()
+            (package / "b.py").write_text("from toy.a import x\n")
+            for text in (*safe, *cycles):
+                (package / "a.py").write_text(text)
+                self.assertEqual(bool(code_rules.import_cycles(package)), text in cycles, text)
+
+    def test_the_documented_limits_of_suppress_and_cycles(self) -> None:
+        """Known misses, written in the docstrings of ``code_rules.py``: update both together."""
+        for missed in ("import contextlib\nc = contextlib\nc.suppress(OSError)\n",
+                       "import other\nother.contextlib.suppress(OSError)\n",
+                       "import importlib\nimportlib.import_module('contextlib').suppress(OSError)\n"):
+            self.assertEqual(code_rules.check_source(missed, "m.py"), [], missed)
+        with tempfile.TemporaryDirectory() as folder:
+            package = Path(folder) / "toy"
+            package.mkdir()
+            (package / "__init__.py").write_text("")
+            (package / "a.py").write_text("def f():\n    from toy.b import y\nf()\nx = 1\n")
+            (package / "b.py").write_text("from toy.a import x\ny = 1\n")
+            self.assertEqual(code_rules.import_cycles(package), [])
+            run = subprocess.run([sys.executable, "-c", "import toy.a"], cwd=folder,
+                                 capture_output=True, text=True)
+            self.assertIn("ImportError", run.stderr)
 
     def test_layers_and_reserved_names(self) -> None:
         self.assertEqual(code_rules.layer_problems("import os\nopen('x')\n", "m.py", "pure"),

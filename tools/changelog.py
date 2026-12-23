@@ -111,6 +111,15 @@ def _validate(config: Config) -> None:
         raise ValueError("the heading starts with '## ', then {version}, v{version} or [{version}")
     if len((config.heading + config.date_format + config.tag_suffix).splitlines()) != 1:
         raise ValueError("the heading, its date and its tag_suffix are one line")
+    try:
+        sample = heading_line("1.2.3", "2026-01-02", config)
+    except (IndexError, KeyError) as exc:
+        raise ValueError(f"the heading may use {{version}} and {{date}} only ({exc})") from exc
+    if [version for _, version in released(sample)] != ["1.2.3"] or len(sample.splitlines()) != 1:
+        raise ValueError(
+            f"the version does not read back from the heading {sample!r}: "
+            "one release could be written twice"
+        )
     kinds = config.kinds
     if not kinds or len(set(kinds)) != len(kinds) or not all(
         isinstance(kind, str) and re.fullmatch(r"[a-z]+", kind) for kind in kinds
@@ -193,12 +202,17 @@ def fragments(folder: Path, kinds: tuple[str, ...] = KINDS) -> dict[str, list[Pa
     return found
 
 
+def heading_line(version: str, date: str, config: Config) -> str:
+    """Return the heading of a release section, its ``tag_suffix`` included."""
+    text = config.heading.format(version=version, date=format_date(date, config.date_format))
+    return text + config.tag_suffix
+
+
 def section(
     version: str, date: str, found: dict[str, list[Path]], config: Config, intro: str = ""
 ) -> str:
     """Return the release section the fragments make."""
-    heading = config.heading.format(version=version, date=format_date(date, config.date_format))
-    parts = [heading + config.tag_suffix + "\n"]
+    parts = [heading_line(version, date, config) + "\n"]
     if intro.strip():
         parts.append(entry_text(intro, "the intro") + "\n")
     for kind in config.kinds:

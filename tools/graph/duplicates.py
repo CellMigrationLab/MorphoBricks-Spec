@@ -15,7 +15,8 @@ not linked. This module finds them from the syntax tree alone (standard library,
 - **numeric constants**: module-level numbers by name and by value (:func:`numeric_constants`).
 
 Every result is a candidate for a reader, never proof: two functions can share a shape and mean
-different things, and a copy rewritten with other operations is not found.
+different things, and a copy rewritten with other operations, or with another shape and other names, is
+not found.
 """
 
 from __future__ import annotations

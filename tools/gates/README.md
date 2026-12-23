@@ -141,6 +141,10 @@ index), `env`, `cwd` (`"{work}"`: run in the temporary folder, for a notebook th
 identical by a SHA-256 test. The brick's `tools/check.py` imports it from `tools/gates/`, and the pin test
 replaces the SHA-256 test.
 
+It does not catch two things. A function called while its module loads, whose import closes a cycle: the
+package then fails with `ImportError` on import, and no cycle is reported. And `contextlib.suppress` reached
+through another name (`c = contextlib`), another module's `contextlib`, or `importlib`.
+
 ## Owner decisions (G2)
 
 A change that `--check-against` refuses (a baseline entry new or grown, a register loosening) is admitted by an
