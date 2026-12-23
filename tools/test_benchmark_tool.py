@@ -6,6 +6,7 @@ recording is of a tiny brick made here; no test depends on how fast the machine 
 
 from __future__ import annotations
 
+import collections
 import contextlib
 import dataclasses
 import enum
@@ -19,6 +20,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -27,6 +29,7 @@ TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 import benchmark_measure as bm  # noqa: E402
 import benchmark_tool as bt  # noqa: E402
+import pytest  # noqa: E402
 import vendor_benchmark as vb  # noqa: E402
 
 TABLE = """
@@ -68,9 +71,16 @@ def unstable():
 def per_process():
     return lambda: os.getpid()
 
-def slow():
-    import time
-    return lambda: time.sleep(60)
+def nothing(kind):
+    return lambda: {"none": None, "empty": {"a": [], "b": {}}}[kind]
+
+def slow(marker):
+    import subprocess, time
+    text = f"import time; time.sleep(3); open({marker!r}, 'w').close()"
+    def call():
+        subprocess.Popen([sys.executable, "-c", text])
+        time.sleep(60)
+    return call
 
 def noisy():
     print("text on standard output")
@@ -98,7 +108,7 @@ def case(wall=(1.0, 1.01, 1.02, 1.03, 1.04), traced=100, rss=1000, results=None)
 def record(session: str = "s", **cases: dict) -> dict:
     """Return a whole record."""
     return {
-        "schema": bt.SCHEMA, "session": session, "commit": {"sha": "abc", "dirty": False},
+        "schema": bt.SCHEMA, "session": session, "tool": "t", "commit": {"sha": "abc", "dirty": False},
         "workload_file": "f", "environment": {"python": "3.13", "processor": "one"},
         "load": [1.0, None], "workloads": cases,
     }  # fmt: skip
@@ -188,10 +198,8 @@ class BrickTest(unittest.TestCase):
         status, found, messages = brick.record(rounds=2)
         self.assertEqual(status, 1)
         errors = {name: one["error"] for name, one in found["workloads"].items()}
-        self.assertIn("ValueError", errors["f"])
-        self.assertIn("x.tif", errors["f"])
-        self.assertIn("status 7", errors["d"])
-        self.assertIn("y.tif", errors["d"])
+        self.assertRegex(errors["f"], r"^ValueError: no file <path> \(benchmark_workloads.py:\d+\)$")
+        self.assertEqual(errors["d"], "the process ended with status 7: lost at <path>")
         self.assertIn("status 0", errors["l"])
         self.assertIn("one call to the next: count", errors["u"])
         self.assertIn("absent", errors["x"])
@@ -202,11 +210,26 @@ class BrickTest(unittest.TestCase):
             self.assertEqual(done.returncode, 2)
             self.assertIn("every workload failed", done.stdout)
 
-    def test_a_workload_that_never_ends_is_stopped(self) -> None:
-        brick = self.brick('"s" = { make = "slow" }\n')
+    def test_a_stopped_workload_takes_its_own_processes_with_it(self) -> None:
+        brick = self.brick('"s" = { make = "slow", marker = "left-over" }\n')
+        here = os.getcwd()
+        os.chdir(brick.root)
+        self.addCleanup(os.chdir, here)
         status, found, _ = brick.record("--timeout", 2)
         self.assertEqual(status, 1)
         self.assertEqual(found["workloads"]["s"]["error"], "stopped after 2 s")
+        time.sleep(4)
+        self.assertFalse((brick.root / "left-over").exists())
+
+    def test_a_workload_that_returns_nothing_is_refused(self) -> None:
+        brick = self.brick(
+            '"n" = { make = "nothing", kind = "none" }\n"e" = { make = "nothing", kind = "empty" }\n'
+        )
+        status, found, _ = brick.record()
+        self.assertEqual(status, 1)
+        self.assertFalse(bm.is_empty({"a": 0}))
+        for name in "ne":
+            self.assertIn("returned nothing", found["workloads"][name]["error"])
 
     def test_two_checkouts_name_the_changed_result(self) -> None:
         brick = self.brick('"n" = { make = "numbers", size = 50 }\n')
@@ -336,6 +359,22 @@ class CompareTest(unittest.TestCase):
             bigger = case(**{metric: 5000})
             self.assertEqual(self.compare(record(w=case()), record(w=bigger))[0], 1)
 
+    def test_too_noisy_has_its_own_exit_code(self) -> None:
+        loud = case(wall=(1.0, 1.1, 1.2, 2.2, 2.4))
+        for new in (loud, case(wall=(1.05, 1.1, 1.2, 2.2, 2.4))):
+            status, text = self.compare(record(w=loud), record(w=new))
+            self.assertEqual(status, bt.TOO_NOISY, text)
+            self.assertIn("TOO NOISY TO TELL: repeat on a quiet machine (1)\n  w: time", text)
+            self.assertEqual(self.compare(record(w=loud), record(w=new), enforce=False)[0], 0)
+        self.assertEqual(self.compare(record(w=loud), record(w=loud), budgets={"rss": 2})[0], 0)
+        worse = case(wall=(1.0, 1.1, 1.2, 2.2, 2.4), traced=500)  # a real failure comes first
+        self.assertEqual(self.compare(record(w=loud), record(w=worse))[0], 1)
+
+    def test_records_of_two_tool_versions_are_refused(self) -> None:
+        status, text = self.compare(record(w=case()), {**record(w=case()), "tool": "u"}, False)
+        self.assertEqual(status, 2)
+        self.assertIn("different versions of this tool", text)
+
     def test_enforced_two_empty_records_fail(self) -> None:
         status, text = self.compare(record(), record())
         self.assertEqual(status, 2)
@@ -360,7 +399,7 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(self.compare(*pair, budgets={"wall": 1.25})[0], 0)
 
     def test_a_value_that_is_not_a_positive_number_is_not_a_measurement(self) -> None:
-        for bad in (None, math.nan, math.inf, 0, -1, "5", True):
+        for bad in (None, math.nan, math.inf, 0, -1, "5", True, 10**400):
             status, text = self.compare(record(w=case(rss=bad)), record(w=case()))
             self.assertEqual(status, 1, bad)
             self.assertIn("process memory not measured", text)
@@ -378,7 +417,10 @@ class CompareTest(unittest.TestCase):
         broken = record(w=case())
         del broken["workloads"]["w"]["definition"]
         with mock.patch.object(bt, "load_config", lambda _root: config()):
-            for text in ("", "[]", '{"schema": 9}', '{"schema": 1}', json.dumps(broken)):
+            odd = {**record(w=case()), "load": ["busy"]}
+            texts = [json.dumps(one) for one in (broken, odd)]
+            texts += ["", "[]", '{"schema": 9}', '{"schema": 1}', "9" * 9999, "[" * 99999]
+            for text in texts:
                 path.write_text(text, encoding="utf-8")
                 status, said = quiet(bt.main, ["compare", str(path), str(path)])
                 self.assertEqual(status, 2, text)
@@ -398,10 +440,17 @@ class NoiseTest(unittest.TestCase):
         self.assertEqual(close["verdict"], "no change beyond noise")
         self.assertAlmostEqual(close["noise"], 0.3 / 1.15)
 
-    def test_over_budget_within_the_noise_is_undecided_not_passed(self) -> None:
-        found = bt.judge([1.0, 1.0, 1.0, 9.0], [2.0, 2.0, 2.0, 2.0], 1.25)
-        self.assertEqual(found["verdict"], "no change beyond noise")
-        self.assertIn("undecided", found["problem"])
+    def test_over_budget_or_loud_within_the_noise_is_undecided_not_passed(self) -> None:
+        for old, new in (
+            ([1.0, 1.0, 1.0, 9.0], [2.0, 2.0, 2.0, 2.0]),  # over budget, overlapping
+            ([1.0, 1.0, 1.0, 1.3], [1.0, 1.0, 1.0, 1.0]),  # the same, but noise above 25%
+            ([1.0, 1.0, 1.0, 1.0], [1.1, 1.1, 1.1, 2.0]),  # higher, and perhaps over budget
+        ):
+            found = bt.judge(old, new, 1.25)
+            self.assertTrue(found["noisy"])
+            self.assertIsNone(found["problem"])
+        self.assertFalse(bt.judge([1.0, 1.0, 1.0, 1.2], [1.0] * 4, 1.25)["noisy"])
+        self.assertFalse(bt.judge([1.0, 1.0, 1.0, 9.0], [0.1] * 4, 1.25)["noisy"])  # lower
 
     def test_few_rounds_decide_nothing(self) -> None:
         found = bt.judge([1.0] * 3, [5.0] * 9, 1.25)
@@ -481,31 +530,71 @@ class DigestTest(unittest.TestCase):
         self.assertEqual(bm.changed_parts(old, new), ["left.x (gone)", "left.z (added)"])
         turned = bm.result_parts(Pair({"y": 2, "x": 1}, [3]))
         self.assertEqual(bm.changed_parts(old, turned), ["(the order of the parts)"])
-        self.assertEqual(len(bm.result_parts({1: "a", "1": "b", "/x/1": "c"})), 3)
+        self.assertEqual(list(bm.result_parts({1: "a", "1": "b"})), ["[1]", "1"])
+        hidden = bm.result_parts({"/x/1": 1, "/y/1": 2})
+        self.assertEqual(list(hidden), ["<path>", "<path>#2"])
+        self.assertNotEqual(hidden, bm.result_parts({"/x/1": 1, "/z/1": 2}))
+
+    def test_no_two_different_results_are_equal(self) -> None:
+        one, two = collections.namedtuple("T", "a b"), collections.namedtuple("T", "a c")
+        for old, new in (
+            ({"a#2": 1, "a": 5}, {"a#2": 2, "a": 5}),
+            ({"a.b": 1}, {"a": {"b": 1}}),
+            ({1: 5}, {"1": 5}),
+            (one(1, 2), two(1, 2)),
+            ([one(1, 2)], [two(1, 2)]),
+            ([one(1, 2)], [(1, 2)]),
+        ):
+            self.assertTrue(bm.changed_parts(bm.result_parts(old), bm.result_parts(new)), (old, new))
+
+    def test_table_names_count(self) -> None:
+        pd = pytest.importorskip("pandas")
+        frame = pd.DataFrame({"a": [1, 2]})
+        named = frame.rename_axis(columns="x")
+        for old, new in (
+            (pd.DataFrame({1: [5]}), pd.DataFrame({"1": [5]})),
+            (frame, frame.rename_axis(index="x")),
+            (frame, named),
+            (frame["a"], frame["a"].rename("b")),
+            (frame["a"], frame["a"].set_axis([3, 4])),
+            (frame.index, frame.index.rename("x")),
+        ):
+            for wrap in (lambda value: value, lambda value: [value]):
+                pair = bm.result_parts(wrap(old)), bm.result_parts(wrap(new))
+                self.assertTrue(bm.changed_parts(*pair), (old, new))
+
+    def test_every_nan_is_alike_in_complex_and_structured_arrays(self) -> None:
+        np = pytest.importorskip("numpy")
+        odd = np.array([0x7FF8000000000001, 0x7FF8000000000000], dtype="u8").view("f8")
+        plain = np.array([np.nan, np.nan])
+        self.assertEqual(bm.digest(odd.view("c16")), bm.digest(plain.view("c16")))
+        kind = [("x", "f8"), ("y", "i4")]
+        rows = [np.zeros(2, dtype=kind) for _ in range(3)]
+        rows[0]["x"], rows[1]["x"] = odd, plain
+        self.assertEqual(bm.digest(rows[0]), bm.digest(rows[1]))
+        self.assertNotEqual(bm.digest(rows[0]), bm.digest(rows[2]))
 
 
 class ScrubTest(unittest.TestCase):
     """Nothing personal in a message, on any system."""
 
-    def test_folders_and_names_are_removed(self) -> None:
+    def test_a_message_is_cut_where_a_path_starts(self) -> None:
         with (
             mock.patch.object(bm.getpass, "getuser", lambda: "marie"),
             mock.patch.object(bm.platform, "node", lambda: "LAB-PC-7.example.org"),
-            mock.patch.object(bm.Path, "home", classmethod(lambda _cls: Path("/home/marie"))),
         ):
             for text, kept in (
-                ("no file '/home/marie/my data/a b.tif' here", "no file 'a b.tif' here"),
-                ("no file /home/marie/my data/a.tif", "a.tif"),
-                ("at /Users/other/x/y.py:12", "y.py:12"),
-                (r"no 'C:\Users\Marie\my data\a.tif'", "no 'a.tif'"),
-                (r"no 'C:\\Users\\Marie\\a.tif'", "no 'a.tif'"),
-                (r"at D:\lab\marie\a.tif", "a.tif"),
+                ("no file '/home/marie/my data/a b.tif' here", "no file <path>"),
+                ("no file /data/My Project/a b.tif", "no file <path>"),
+                ("open file:///srv/Secret Lab/a.tif", "open <path>"),
+                (r"no 'C:\Users\Marie\my data\a.tif'", "no <path>"),
+                (r"at \\server\Secret Lab\a.tif", "at <path>"),
+                ("in ~/Secret Lab", "in <path>"),
+                ("first line\n/home/marie/x", "first line"),
                 ("lost lab-pc-7 for marie_data", "lost <machine> for <user>_data"),
-                ("ratio new/old 3/4 stays", "ratio new/old 3/4 stays"),
+                ("", ""),
             ):
-                found = bm.scrub(text)
-                self.assertIn(kept, found)
-                self.assertNotRegex(found.lower(), r"marie|lab-pc|users|/home|other")
+                self.assertEqual(bm.scrub(text), kept)
 
     def test_a_short_user_name_does_not_eat_words(self) -> None:
         with mock.patch.object(bm, "_personal", lambda: [("al", "<user>")]):
@@ -542,6 +631,7 @@ class ConfigTest(unittest.TestCase):
 
     def test_a_good_table(self) -> None:
         found = self.load(TABLE + '"w" = { make = "m" }\n')
+        self.assertEqual(self.load(TABLE + '"w" = { make = "m", x = "a/b" }\n').package, "tinybrick")
         self.assertEqual((found.source, found.enforce, found.libraries), ("src", False, ("numpy",)))
 
     def test_a_bad_table_is_refused(self) -> None:
@@ -556,6 +646,11 @@ class ConfigTest(unittest.TestCase):
             ("wall = 1.25", "time = 1.25"),
             ('{ make = "m" }', '"m"'),
             ('"w" = { make = "m" }', ""),
+            ('"m" }', '"m", x = "/data/a" }'),
+            ('"m" }', '"m", x = ["b", "/data/My Lab/a"] }'),
+            ('"m" }', '"m", x = { y = "file:///a" } }'),
+            ('"m" }', r'"m", x = "C:\\lab" }'),
+            ('"m" }', '"m", x = 2026-12-23 }'),
             ("[tool.morphobricks.benchmark.budgets]", 'enforce = "no"\n[tool.morphobricks.benchmark.budgets]'),
             ("[tool.morphobricks.benchmark]", "[tool.other]"),
         ):

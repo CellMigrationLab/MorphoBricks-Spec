@@ -18,9 +18,9 @@ import importlib.metadata
 import os
 import platform
 import re
+import signal
 import subprocess
 import sys
-import tempfile
 import time
 import tracemalloc
 from collections.abc import Callable, Mapping, Sequence
@@ -46,14 +46,6 @@ class BenchmarkError(Exception):
 # --- nothing personal in a record or a message -------------------------------------------
 
 
-def _home() -> str:
-    """Return the home folder, "" when this account has none."""
-    try:
-        return str(Path.home())
-    except RuntimeError:
-        return ""
-
-
 def _account() -> str:
     """Return the account's name, "" when the system knows none."""
     try:
@@ -65,7 +57,7 @@ def _account() -> str:
 def _personal() -> list[tuple[str, str]]:
     """Return this computer's user and machine names with what replaces them, longest first."""
     users = {os.environ.get(key) for key in ("USER", "USERNAME", "LOGNAME")}
-    users |= {_account(), Path(_home()).name}
+    users |= {_account(), Path(os.path.expanduser("~")).name}
     nodes = {platform.node(), os.environ.get("COMPUTERNAME"), os.environ.get("HOSTNAME")}
     nodes |= {node.split(".")[0] for node in nodes if node}
     found = [(name, "<machine>") for name in nodes if name]
@@ -73,28 +65,28 @@ def _personal() -> list[tuple[str, str]]:
     return sorted(found, key=lambda pair: -len(pair[0]))
 
 
-_START = r"(?:[A-Za-z]:[\\/]|\\\\|/)"
-_QUOTED = re.compile(rf"(['\"`]){_START}[^'\"`\n]*?([^'\"`\n\\/]*)[\\/]*\1")
-_BARE = re.compile(rf"(?<![\w.\\/>]){_START}(?:[^\s'\"`:;,()<>|\\/]+[\\/]+)*")
-
-
-def scrub(text: str, folders: Sequence[Path] = ()) -> str:
-    """Return ``text`` without folders, user names and machine names; file names stay.
-
-    A quoted absolute path is cut to its last part, then ``folders``, the home and the temporary
-    folder are removed (they may hold spaces), then the folders of any other absolute path.
-    """
-    text = _QUOTED.sub(r"\1\2\1", text)
-    known = {str(folder) for folder in (*folders, ROOT, tempfile.gettempdir(), sys.prefix)}
-    for folder in sorted({*known, _home()}, key=len, reverse=True):
-        if len(folder) > 3:  # never "/" or "C:\"
-            text = text.replace(folder, "<folder>")
-    text = _BARE.sub("", text)
+def without_names(text: str) -> str:
+    """Return ``text`` with this computer's user and machine names replaced."""
     for name, instead in _personal():
         # A short name only as a whole word: "al" must not change "equal".
         pattern = re.escape(name) if len(name) > 3 else rf"(?<!\w){re.escape(name)}(?!\w)"
         text = re.sub(pattern, instead, text, flags=re.IGNORECASE)
     return text
+
+
+def scrub(text: str) -> str:
+    """Return the first line of a message, cut at the first word with a slash or backslash.
+
+    Where a path ends cannot be known (it may hold spaces and quotes), so nothing after its start
+    is kept.
+    """
+    line = (text.strip().splitlines() or [""])[0]
+    return without_names(re.sub(r"\S*[\\/].*", "<path>", line))[:500]
+
+
+def holds_path(text: str) -> bool:
+    """Return whether ``text`` holds an absolute path, a home folder or a file address."""
+    return bool(re.search(r"(?:^|[^\w.])(?:~?[\\/]|[A-Za-z]:[\\/]|file:)", text))
 
 
 # --- the results: a digest that is the same for the same values --------------------------
@@ -160,6 +152,8 @@ def _container_pieces(value: object) -> tuple[str, list[bytes]] | None:
         return f"dataclass {type(value).__name__}", _all(parts)
     if isinstance(value, Mapping):
         return "mapping", _all(part for item in value.items() for part in item)
+    if isinstance(value, tuple) and hasattr(value, "_fields"):
+        return f"named tuple {type(value).__name__}", _all([value._fields, *value])
     if isinstance(value, list | tuple):
         return "sequence", _all(value)
     if isinstance(value, set | frozenset):
@@ -177,8 +171,10 @@ def _library_pieces(value: object) -> tuple[str, list[bytes]] | None:
         if isinstance(value, pd.DataFrame):
             children = _children(value) or []
             return "table", _all(part for child in children for part in child)
-        if isinstance(value, pd.Series | pd.Index):
-            return "column", _all([str(value.dtype), value.to_numpy()])
+        if isinstance(value, pd.Series):
+            return "column", _all([value.name, str(value.dtype), value.index, value.to_numpy()])
+        if isinstance(value, pd.Index):
+            return "index", _all([list(value.names), str(value.dtype), value.to_numpy()])
         if value is pd.NA:
             return "missing", []
     return _array_pieces(value)
@@ -192,8 +188,11 @@ def _array_pieces(value: object) -> tuple[str, list[bytes]] | None:
     if isinstance(value, np.ma.MaskedArray):
         return "masked array", _all([np.ma.getmaskarray(value), value.filled()])
     array = np.asarray(value)
-    layout = array.dtype.str if array.dtype.names is None else repr(array.dtype.descr)
-    head = f"array {layout} {array.shape}"
+    head = f"array {array.dtype.str} {array.shape}"
+    if array.dtype.names is not None:
+        return head, _all([list(array.dtype.names), *(array[name] for name in array.dtype.names)])
+    if array.dtype.kind == "c":  # its two halves, so that every NaN is alike there too
+        return head, _all([array.real, array.imag])
     if array.dtype.hasobject or array.dtype.kind == "T":
         return head, _all(array.ravel().tolist())
     if array.dtype.kind == "f" and np.isnan(array).any():
@@ -211,36 +210,65 @@ def _file_pieces(path: Path) -> tuple[str, list[bytes]]:
     )
 
 
+def _key(key: object) -> str:
+    """Return a key as part of a name: ``a``, but ``'a.b'`` and ``[1]``, so that none are alike."""
+    if isinstance(key, str):
+        return key if re.fullmatch(r"[^.#'\"\[\]]+", key) else repr(str(key))
+    return f"[{key!r}]"
+
+
 def _children(value: object) -> list[tuple[str, object]] | None:
-    """Return the named parts of a mapping, dataclass or table, None for another value."""
+    """Return the named parts of a mapping, dataclass, named tuple or table, else None."""
     pd = sys.modules.get("pandas")
     if pd is not None and isinstance(value, pd.DataFrame):
         columns = [
-            (str(name), value.iloc[:, place].reset_index(drop=True))
+            (_key(name), value.iloc[:, place].reset_index(drop=True))
             for place, name in enumerate(value.columns)
         ]
-        return [("[index]", value.index), *columns]
+        return [("[index]", (value.index, list(value.columns.names))), *columns]
     if isinstance(value, Mapping):
-        return [(key if isinstance(key, str) else repr(key), item) for key, item in value.items()]
+        return [(_key(key), item) for key, item in value.items()]
+    if isinstance(value, tuple) and hasattr(value, "_fields"):
+        return list(zip(value._fields, value, strict=True))
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
         return [(field.name, getattr(value, field.name)) for field in dataclasses.fields(value)]
     return None
 
 
+def is_empty(value: object) -> bool:
+    """Return whether a result holds nothing to check: None, no rows, or only empty parts."""
+    if hasattr(value, "shape"):
+        return 0 in value.shape
+    if isinstance(value, Path):
+        return value.is_dir() and not any(value.iterdir())
+    children = _children(value)
+    if children is not None:
+        return all(is_empty(child) for _, child in children)
+    if isinstance(value, list | tuple | set | frozenset):
+        return all(is_empty(item) for item in value)
+    return value is None or (isinstance(value, str | bytes) and not value)
+
+
 def result_parts(value: object) -> dict[str, str]:
-    """Return a digest per named part (``table.column``), so that a change can be named."""
+    """Return a digest per named part (``table.column``), so that a change can be named.
+
+    The digest covers the part's full name: a name that is shortened here still counts.
+    """
     found: dict[str, str] = {}
 
     def add(name: str, item: object, depth: int) -> None:
         """Add ``item``, or its named parts down to ``depth`` levels."""
         children = _children(item) if depth else None
-        if not children:
-            name = scrub(name or "result")
-            used = sum(1 for other in found if other == name or other.startswith(f"{name}#"))
-            found[f"{name}#{used + 1}" if used else name] = digest(item)
-            return
-        for key, child in children:
+        for key, child in children or []:
             add(f"{name}.{key}" if name else key, child, depth - 1)
+        if children:
+            return
+        shown = "<path>" if holds_path(name) else without_names(name or "result")
+        unique, count = shown, 1
+        while unique in found:
+            count += 1
+            unique = f"{shown}#{count}"
+        found[unique] = digest((name, item))
 
     add("", value, PART_DEPTH)
     return found
@@ -262,7 +290,33 @@ def some(names: Sequence[str], most: int = 5) -> str:
     return ", ".join(names[:most]) + more
 
 
-# --- one process: measure one workload ---------------------------------------------------
+# --- one process: start it, stop it, measure in it ---------------------------------------
+
+
+def run_group(
+    command: Sequence[str], env: Mapping[str, str], log: Path, timeout: float
+) -> int | None:
+    """Run ``command`` in its own process group; return its status, None when stopped.
+
+    Whatever ends the wait early (the time limit, Ctrl-C) stops the group, worker processes too.
+    """
+    with log.open("wb") as stderr:  # a file: a worker that stays cannot keep a pipe open
+        process = subprocess.Popen(
+            command, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=stderr, start_new_session=True,
+        )  # fmt: skip
+        try:
+            return process.wait(timeout)
+        except subprocess.TimeoutExpired:
+            return None
+        finally:
+            if process.returncode is None:  # not collected yet, so its number is still its own
+                if sys.platform == "win32":
+                    stop = ["taskkill", "/F", "/T", "/PID", str(process.pid)]
+                    subprocess.run(stop, capture_output=True, check=False)
+                else:
+                    os.killpg(process.pid, signal.SIGKILL)
+                process.wait()
 
 
 def peak_rss(status: Path = Path("/proc/self/status")) -> int | None:
@@ -339,9 +393,9 @@ def environment(libraries: Sequence[str]) -> dict[str, object]:
     """Return everything that must be equal before two records are compared."""
     usable = getattr(os, "sched_getaffinity", None)
     return {
-        "system": scrub(platform.platform()),
+        "system": without_names(platform.platform()),
         "machine": platform.machine(),
-        "processor": scrub(_processor()),
+        "processor": without_names(_processor()),
         "cpus": os.cpu_count(),
         "usable_cpus": len(usable(0)) if usable else None,
         "python": f"{platform.python_implementation()} {platform.python_version()}",
@@ -366,6 +420,8 @@ def measure(call: Callable[[], object], repeats: int) -> dict[str, object]:
         result = call()
         seconds.append(time.perf_counter() - start)
     rss = peak_rss()
+    if is_empty(result):
+        raise BenchmarkError("the call returned nothing, so its results cannot be checked")
     parts = result_parts(result)
     result = None
     gc.collect()

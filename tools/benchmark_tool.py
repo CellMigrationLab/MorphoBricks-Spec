@@ -36,11 +36,12 @@ timed calls, the process's peak memory, then one call under ``tracemalloc``. Wit
 the order alternates from round to round. All checkouts run the workloads of this repository.
 ``compare`` reports changed results before any time. It calls a difference a change only when the
 rounds of the two records do not overlap. ``docs/vendoring.md`` in the Spec says what is not
-measured. Records hold no path, user name or machine name.
+measured. A message is cut where a path starts, and user and machine names are replaced; the
+workload's own definition is copied as declared, and may hold no absolute path.
 
 Exit codes of ``record``: 0 done, 1 a workload failed, 2 usage error. Of ``compare``: 0 done,
-1 enforced and a workload is over budget, changed, failed, missing or undecided, 2 usage error or
-nothing can be compared.
+1 enforced and a workload is over budget, changed, failed, missing or has too few rounds, 2 usage
+error or nothing can be compared, 3 enforced and otherwise good, but too noisy to tell.
 """
 
 from __future__ import annotations
@@ -69,13 +70,18 @@ from benchmark_measure import (
     BenchmarkError,
     changed_parts,
     environment,
+    holds_path,
     measure,
+    run_group,
     scrub,
     some,
+    without_names,
 )
 
 SCHEMA = 1
 TABLE = "[tool.morphobricks.benchmark]"
+TOO_NOISY = 3
+"""The exit code when enforcement finds nothing wrong but the noise hides a budget."""
 METRICS = {"wall": "time", "traced": "traced memory", "rss": "process memory"}
 MIN_ROUNDS = 4
 """Fewer rounds cannot tell a change from noise: with 4 against 4 identical rounds, the two sides
@@ -121,6 +127,12 @@ def load_config(root: Path) -> Config:
     for name, definition in config.workloads.items():
         if not isinstance(definition, dict) or not isinstance(definition.get("make"), str):
             raise BenchmarkError(f'workload {name!r} must be a table with make = "function"')
+        try:
+            text = json.dumps(definition)
+        except TypeError:
+            raise BenchmarkError(f"workload {name!r} may not hold a date or a time") from None
+        if holds_path(text):
+            raise BenchmarkError(f"workload {name!r} may not hold an absolute path")
     return config
 
 
@@ -141,7 +153,10 @@ def _number(value: object) -> float | None:
     """Return a finite positive number, None for anything else (so NaN never passes a budget)."""
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
-    return float(value) if math.isfinite(value) and value > 0 else None
+    try:
+        return float(value) if math.isfinite(value) and value > 0 else None
+    except OverflowError:  # an integer too large for a float
+        return None
 
 
 def _build(config: Config, name: str, checkout: Path) -> Callable[[], object]:
@@ -153,7 +168,7 @@ def _build(config: Config, name: str, checkout: Path) -> Callable[[], object]:
     path = ROOT / config.module
     spec = importlib.util.spec_from_file_location("_benchmark_workloads", path)
     if spec is None or spec.loader is None or not path.is_file():
-        raise BenchmarkError(f"{config.module} is not a Python file of this repository")
+        raise BenchmarkError("the workload module is not a Python file")
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module  # dataclasses defined there look their module up
     spec.loader.exec_module(module)
@@ -171,8 +186,8 @@ def _child(name: str, checkout: Path, repeats: int, out: Path) -> int:
         """Write what the workload raised (the interpreter calls this, then exits with 1)."""
         frames = traceback.extract_tb(trace)
         where = f" ({Path(frames[-1].filename).name}:{frames[-1].lineno})" if frames else ""
-        text = scrub(f"{kind.__name__}: {' '.join(str(error).split())}", [checkout])[:500]
-        out.write_text(json.dumps({"error": text + scrub(where)}), encoding="utf-8")
+        text = scrub(f"{kind.__name__}: {str(error).strip()}") + without_names(where)
+        out.write_text(json.dumps({"error": text}), encoding="utf-8")
 
     sys.excepthook = failed
     config = load_config(ROOT)
@@ -211,23 +226,24 @@ def run_once(config: Config, name: str, checkout: Path, repeats: int, timeout: f
     """Measure one workload once in a fresh process; return its report or ``{"error": ...}``."""
     paths = [str(checkout / config.source), os.environ.get("PYTHONPATH")]
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, paths))}
-    with tempfile.TemporaryDirectory() as folder:
-        out = Path(folder) / "report.json"
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        out, log = Path(folder) / "report.json", Path(folder) / "stderr.txt"
         command = [sys.executable, str(Path(__file__).resolve()), "_measure", name]
-        command += [str(checkout), str(repeats), str(out)]
-        try:
-            done = subprocess.run(
-                command, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE, timeout=timeout, check=False,
-            )  # fmt: skip
-        except subprocess.TimeoutExpired:
+        status = run_group([*command, str(checkout), str(repeats), str(out)], env, log, timeout)
+        if status is None:
             return {"error": f"stopped after {timeout:g} s"}
         report = json.loads(out.read_text(encoding="utf-8")) if out.is_file() else {}
-        if "error" in report or (report and done.returncode == 0):
+        if "error" in report or (report and status == 0):
             return report
-    lines = done.stderr.decode("utf-8", "replace").strip().splitlines()
-    last = ": " + scrub(lines[-1], [checkout])[:500] if lines else ""
-    return {"error": f"the process ended with status {done.returncode}{last}"}
+        lines = log.read_text(encoding="utf-8", errors="replace").strip().splitlines()
+    last = f": {scrub(lines[-1])}" if lines else ""
+    return {"error": f"the process ended with status {status}{last}"}
+
+
+def _sha(*paths: Path) -> str:
+    """Return one hash of the files, line endings read as LF."""
+    texts = [path.read_bytes().replace(b"\r\n", b"\n") for path in paths]
+    return hashlib.sha256(b"\0".join(texts)).hexdigest()
 
 
 def _load() -> float | None:
@@ -241,13 +257,14 @@ def record(
 ) -> list[dict]:  # fmt: skip
     """Measure the named workloads in every checkout, the order alternating; return the records."""
     session = uuid.uuid4().hex
-    source = (ROOT / config.module).read_bytes().replace(b"\r\n", b"\n")
+    here = Path(__file__).resolve()
     records = [
         {
             "schema": SCHEMA,
             "session": session,
             "commit": commit_of(checkout),
-            "workload_file": hashlib.sha256(source).hexdigest(),
+            "tool": _sha(here, here.with_name("benchmark_measure.py")),
+            "workload_file": _sha(ROOT / config.module),
             "environment": None,
             "load": [_load()],
             "workloads": {},
@@ -255,10 +272,7 @@ def record(
         for checkout in checkouts
     ]
     for name in names:
-        definition = {
-            key: scrub(value) if isinstance(value, str) else value
-            for key, value in {"version": 1, **config.workloads[name]}.items()
-        }
+        definition = {"version": 1, **config.workloads[name]}
         for found in records:
             found["workloads"][name] = {"definition": definition, "rounds": []}
         for turn in range(rounds):
@@ -296,18 +310,10 @@ def _add_round(found: dict, case: dict, report: dict) -> None:
 
 
 def _summary(case: Mapping) -> str:
-    """Return one workload's result in a few words."""
+    """Return one workload's time, or why it failed."""
     if "error" in case:
         return f"FAILED: {case['error']}"
-    shown = []
-    for metric in METRICS:
-        values = _values(case, metric)
-        text = "not measured"
-        if values:
-            middle = statistics.median(values)
-            text = f"{middle:.4g} s" if metric == "wall" else f"{middle / 2**20:.1f} MiB"
-        shown.append(f"{METRICS[metric]} {text}")
-    return ", ".join(shown)
+    return f"{statistics.median(_values(case, 'wall') or [0]):.4g} s"
 
 
 # --- compare -----------------------------------------------------------------------------
@@ -331,35 +337,37 @@ def _unmeasured(old: bool, new: bool, budget: float | None) -> dict[str, object]
     if old or new:
         verdict += f" in the {'new' if old else 'old'} record"
     needed = old or new or budget is not None
-    return {"ratio": None, "verdict": verdict, "problem": verdict if needed else None}
+    problem = verdict if needed else None
+    return {"ratio": None, "verdict": verdict, "problem": problem, "noisy": False}
 
 
 def judge(old: Sequence[float], new: Sequence[float], budget: float | None) -> dict[str, object]:
     """Compare one metric's rounds: ratio, noise, verdict, and whether a budget is broken.
 
-    ``problem`` is what enforcement refuses: over budget, a budget that cannot be decided (not
-    measured, too few rounds, or over budget with overlapping rounds), or, with or without a
-    budget, a metric that only one of the records holds.
+    ``problem`` is what enforcement refuses: over budget, too few rounds or a budgeted metric that
+    was not measured, or, with or without a budget, a metric that only one of the records holds.
+    ``noisy`` says that the noise hides whether the budget is kept.
     """
     if not old or not new:
         return _unmeasured(bool(old), bool(new), budget)
     before, after = statistics.median(old), statistics.median(new)
     ratio = after / before
     noise = max((max(old) - min(old)) / before, (max(new) - min(new)) / after)
-    over = budget is not None and ratio > budget
     problem: str | None = None
+    noisy = False
     if min(len(old), len(new)) < MIN_ROUNDS:
         verdict = "too few rounds to tell"
         problem = f"fewer than {MIN_ROUNDS} rounds" if budget is not None else None
-    elif max(old) < min(new):
-        verdict = "higher"
-        problem = f"over budget ({budget:g})" if over else None
     elif max(new) < min(old):
         verdict = "lower"
     else:
-        verdict = "no change beyond noise"
-        problem = f"over budget ({budget:g}) but within the noise: undecided" if over else None
-    return {"ratio": ratio, "noise": noise, "verdict": verdict, "problem": problem}
+        higher = max(old) < min(new)
+        verdict = "higher" if higher else "no change beyond noise"
+        if budget is not None and higher and ratio > budget:
+            problem = f"over budget ({budget:g})"
+        elif budget is not None:
+            noisy = ratio > budget or noise > budget - 1
+    return {"ratio": ratio, "noise": noise, "verdict": verdict, "problem": problem, "noisy": noisy}
 
 
 def refusals(old: Mapping, new: Mapping) -> list[str]:
@@ -371,6 +379,8 @@ def refusals(old: Mapping, new: Mapping) -> list[str]:
             return [f"every workload failed in the {title} record"]
         if not side["environment"]:
             return [f"the {title} record names no environment"]
+    if old["tool"] != new["tool"]:
+        return ["they were made by different versions of this tool: record both again"]
     before, after = old["environment"], new["environment"]
     return [
         f"{key}: {before.get(key)!r} against {after.get(key)!r}"
@@ -419,7 +429,7 @@ def compare(
         print("The workload file differs between the records: check that the inputs are the same.")
     present = [*old["workloads"], *new["workloads"]]
     names = dict.fromkeys(only or [*present, *(config.workloads if enforce else ())])
-    found = Findings([], [], [], [])
+    found = Findings([], [], [], [], [])
     for name in names:
         _compare_workload(
             name, old["workloads"].get(name), new["workloads"].get(name), config, found
@@ -427,14 +437,16 @@ def compare(
     _print_list("RESULTS CHANGED, look at these before any time", found.changed)
     _print_list("NOT COMPARED", found.refused)
     _print_list("BUDGETS", found.broken)
+    _print_list("TOO NOISY TO TELL: repeat on a quiet machine", found.noisy)
     if not found.lines:
         print("No workload could be compared.")
         return 2
     print("\nnew / old (noise: the widest spread of the rounds)\n" + "\n".join(found.lines))
     failed = bool(found.changed or found.refused or found.broken)
-    if failed and not enforce:
-        print("\nThis is a report, not a failure: budgets are not enforced.")
-    return int(failed and enforce)
+    if not enforce:
+        print("\nThis is a report: budgets are not enforced.")
+        return 0
+    return 1 if failed else TOO_NOISY if found.noisy else 0
 
 
 class Findings(NamedTuple):
@@ -443,6 +455,7 @@ class Findings(NamedTuple):
     changed: list[str]
     refused: list[str]
     broken: list[str]
+    noisy: list[str]
     lines: list[str]
 
 
@@ -463,6 +476,8 @@ def _compare_workload(
         found.lines.append(f"  {title:15} {_row(judged)}")
         if judged["problem"]:
             found.broken.append(f"{name}: {title} {judged['problem']}")
+        if judged["noisy"]:
+            found.noisy.append(f"{name}: {title}")
 
 
 def _row(found: Mapping) -> str:
@@ -482,11 +497,13 @@ def read_record(path: Path) -> dict:
     """Return a record; refuse a file of another kind or another schema."""
     try:
         found = json.loads(path.read_text(encoding="utf-8"))
-    except (ValueError, OSError) as error:
+    except (ValueError, OSError, RecursionError) as error:
         raise BenchmarkError(f"{path.name} cannot be read ({type(error).__name__})") from None
     if not isinstance(found, dict) or found.get("schema") != SCHEMA:
         raise BenchmarkError(f"{path.name} is not a record of schema {SCHEMA}")
-    missing = {"session", "commit", "workload_file", "environment", "workloads"} - set(found)
+    missing = {"session", "commit", "tool", "workload_file", "environment", "workloads"} - set(
+        found
+    )
     if missing:
         raise BenchmarkError(f"{path.name} is not a whole record: no {', '.join(sorted(missing))}")
     return found
@@ -558,10 +575,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         old, new = read_record(arguments.old), read_record(arguments.new)
         try:
             return compare(old, new, config, enforce, arguments.only)
-        except (KeyError, TypeError, AttributeError) as error:
+        except (LookupError, TypeError, AttributeError, ValueError, ArithmeticError) as error:
             reason = f"a record is damaged ({type(error).__name__})"
             raise BenchmarkError(reason) from error
-    except (BenchmarkError, OSError, tomllib.TOMLDecodeError) as error:
+    except BenchmarkError as error:  # its text is written here and names no folder
+        print(f"benchmark_tool.py: {without_names(str(error))}", file=sys.stderr)
+        return 2
+    except (OSError, tomllib.TOMLDecodeError) as error:
         print(f"benchmark_tool.py: {scrub(str(error))}", file=sys.stderr)
         return 2
 

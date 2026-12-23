@@ -253,11 +253,15 @@ def cells(size):
     return lambda: my_brick.measure(mask)
 ```
 
-The call returns its results as numbers, text, arrays, tables, dataclasses, mappings or sequences.
-A `Path` stands for the content of the written file or folder. The tool keeps one digest per named
-part, such as `cells.area`, so that a changed column is named. Results that differ from one call to
-the next, such as a time stamp, make the workload fail: leave them out. Raise `version` when the
-inputs change and no key does; records of different definitions are not compared.
+The call returns its results as numbers, text, arrays, tables, dataclasses, mappings or sequences;
+a workload that returns nothing, or only empty parts, fails. A `Path` stands for the content of the
+written file or folder. The tool keeps one digest per named part, such as `cells.area`, so that a
+changed column is named. Results that differ from one call to the next, such as a time stamp, make
+the workload fail: leave them out. Raise `version` when the inputs change and no key does; records
+of different definitions are not compared.
+
+A workload's table is copied into the record as declared, so an absolute path in it is refused. An
+error message is cut at the first word with a slash or backslash. User and machine names are replaced.
 
 ### Record and compare
 
@@ -282,11 +286,12 @@ python tools/benchmark_tool.py compare old.json new.json
   settings or a listed library differ. Records do not name the machine, so two machines of the same
   model look alike. `compare` says when the two records were made separately.
 - **Enforcement** (`enforce = true` or `--enforce`) returns 1 for a workload that is over budget, has
-  changed results, failed, is missing (also when it is declared and in neither record) or cannot be
-  decided: a metric that only one record holds, a metric with a budget that was not measured, too
-  few rounds, or over budget within the noise.
+  changed results, failed, is missing (also when it is declared and in neither record), has fewer
+  than 4 rounds, or lacks a metric that has a budget or that the other record holds.
+- **Too noisy to tell** has its own code, 3, under enforcement: nothing is wrong, but the noise is
+  wider than a budget allows, or a ratio over budget lies within it. Repeat on a quiet machine.
 - **Always 2**, enforced or not: an empty record, a record in which every workload failed, different
-  environments, or no workload in common.
+  environments, records of different versions of this tool, a damaged record, or no workload in common.
 
 ### What is not measured
 
