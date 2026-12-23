@@ -1952,7 +1952,7 @@ class Issue112Rest(Toy):
             self.both("", "self.cm", before=base + inside + "\n\n", bases="Base")
             self.both("", "self.cm", before=base + inside + "\n\nclass Middle(Base):\n    pass\n\n\n", bases="Middle")
 
-    def test_g14_a_nearer_binding_wins_over_a_base_class(self) -> None:
+    def test_g14_a_harmless_binding_beside_a_base_class_s_is_not_refused(self) -> None:
         def base(given: str, more: str = "") -> str:
             return f"class Base(unittest.TestCase):\n    cm = {given}\n{more}\n\n"
 
@@ -1964,11 +1964,40 @@ class Issue112Rest(Toy):
                                    ("", "", f"self.cm = {self.NULL}\n")):
             with self.subTest(setup=setup, more=more, first=first):
                 self.assertTrue(self.counted(setup, "self.cm", base(self.RAISES, more), "Base", first))
-        with self.subTest("a set-up method the class replaces does not run"):
-            self.assertTrue(self.counted("def setUp(self):\n    pass\n", "self.cm",
-                                         f"class Base(unittest.TestCase):\n    def setUp(self):\n        self.cm = {self.RAISES}\n\n\n", "Base"))
+        with self.subTest("a base class's set-up method binds the instance, after the class's own attribute"):
+            quiet = f"class Base(unittest.TestCase):\n    def setUp(self):\n        self.cm = {self.NULL}\n\n\n"
+            self.assertTrue(self.counted("", "self.cm", quiet, "Base", f"TestRoutes.cm = {self.RAISES}\n"))
+            self.assertFalse(self.counted("", "self.cm", quiet, "Base", f"self.cm = {self.RAISES}\n"))
         with self.subTest("a base from elsewhere may bind it first"):
             self.assertTrue(self.counted("", "self.cm", "from toy import Mixin\n\n\n" + base(self.RAISES), "Mixin, Base"))
+
+    def test_g14_a_class_binding_does_not_outvote_the_instances(self) -> None:
+        own = f"def setUp(self):\n    self.cm = {self.RAISES}\n"
+        for target in ("TestRoutes.cm", "type(self).cm", "self.__class__.cm"):
+            with self.subTest(target):  # ``self.cm`` still raises
+                self.assertFalse(self.counted(f"{own}    {target} = {self.NULL}\n", "self.cm"))
+                self.assertFalse(self.counted(own, "self.cm", first=f"{target} = {self.NULL}\n"))
+        self.assertFalse(self.counted(f"cm, other = {self.NULL}, 1\n{own}", "self.cm"))
+        with self.subTest("a harmless binding through the class is not refused"):
+            self.assertTrue(self.counted(f"c = {self.RAISES}\ncm = c\ndef setUp(self):\n    type(self).cm = {self.NULL}\n", "self.cm"))
+        for context in ("type(self).cm", "self.__class__.cm"):
+            with self.subTest(context):  # the class's own attribute, not the instance's
+                self.assertTrue(self.counted(f"cm = {self.NULL}\n{own}", context))
+                self.assertFalse(self.counted(f"cm = {self.RAISES}\n{own.replace(self.RAISES, self.NULL)}", context))
+
+    def test_g14_base_classes_that_disagree_are_not_refused(self) -> None:
+        def diamond(top: str, right: str) -> str:
+            return (f"class Top(unittest.TestCase):\n    cm = {top}\n\n\nclass Left(Top):\n    pass\n\n\n"
+                    f"class Right(Top):\n    cm = {right}\n\n\n")
+
+        self.assertTrue(self.counted("", "self.cm", diamond(self.RAISES, self.NULL), "Left, Right"))
+        self.assertFalse(self.counted("", "self.cm", diamond(self.RAISES, self.RAISES), "Left, Right"))
+
+    def test_g14_a_method_s_own_names_are_not_the_test_s(self) -> None:
+        helper = "def use(self, c):\n    self.cm = c\n"
+        self.assertTrue(self.counted(helper, "self.cm", first=f"c = {self.RAISES}\nself.use({self.NULL})\n"))
+        twice = f"def setUp(self):\n    c = {self.RAISES}\n    c = {self.NULL}\n    type(self).cm = c\n"
+        self.assertTrue(self.counted(twice, "self.cm", first=f"c = {self.RAISES}\n"))
 
     def test_g14_another_class_s_attribute_is_not_the_tests(self) -> None:
         self.assertTrue(self.counted(f"def setUp(self):\n    Other.cm = {self.RAISES}\n", "self.cm",

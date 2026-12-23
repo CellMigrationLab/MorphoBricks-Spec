@@ -30,7 +30,7 @@ import json
 import re
 import tomllib
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 
 import scan
@@ -281,6 +281,11 @@ def _breaks(statements: list[ast.stmt], jump: type = ast.Break) -> bool:
     return False
 
 
+def _is_name(node: ast.AST, names: Iterable[str]) -> bool:
+    """Return whether a node is one of these bare names."""
+    return isinstance(node, ast.Name) and node.id in names
+
+
 def _of_test(node: ast.AST, classes: Iterable[str]) -> bool:
     """Return whether an attribute's owner is the test or its class: ``self``, ``cls``, one of ``classes``,
     ``type(self)`` or ``self.__class__``."""
@@ -331,31 +336,33 @@ class _Locals(ast.NodeTransformer):
 
 
 def _with_locals(node: ast.AST) -> ast.AST:
-    """Return a class body or set-up method with its once-bound names read as their values, so that
-    ``c = pytest.raises(E)`` then ``self.cm = c`` binds ``self.cm`` to the context (Spec issue 112)."""
+    """Return a class body or method with its once-bound names read as their values, so that
+    ``c = pytest.raises(E)`` then ``self.cm = c`` binds ``self.cm`` to the context (Spec issue 112). Any other
+    local name (a parameter, one bound twice) gets a name that nothing binds."""
     stored = Counter(n.id for n in ast.walk(node) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store))
-    values = {name: value for inner in ast.walk(node) for name, value in _assigned(inner) if stored[name] == 1}
-    return _Locals(values).visit(copy.deepcopy(node)) if values else node
-
-
-def attributes_bound(node: ast.AST, classes: Iterable[str]) -> set[str]:
-    """Return the attributes of the test or its class (one of ``classes``) that a node assigns."""
-    return {n.attr for n in ast.walk(node)
-            if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store) and _of_test(n.value, classes)}
+    stored.update(2 * [n.arg for n in ast.walk(node) if isinstance(n, ast.arg) and n.arg not in {"self", "cls"}])
+    values = {name: ast.Name(id=f"{name} (local)", ctx=ast.Load()) for name in stored}
+    values |= {name: value for inner in ast.walk(node) for name, value in _assigned(inner) if stored[name] == 1}
+    return _Locals(values).visit(copy.deepcopy(node))
 
 
 class _Reader:
     """What G14 reads of one route test: the functions, assignments and imports of the nodes G10 follows."""
 
-    def __init__(self, nodes: Sequence[ast.AST], aliases: Mapping[str, str], context: Sequence[ast.AST] = ()) -> None:
-        """``context`` (a test method's class body and set-up methods) binds ``self.X`` only, never a bare name."""
+    def __init__(self, nodes: Sequence[ast.AST], aliases: Mapping[str, str], context: Sequence[ast.AST] = (),
+                 family: Sequence[ast.AST] = ()) -> None:
+        """``context`` (a test method's class body and set-up methods) binds ``self.X`` only, never a bare name.
+        ``family`` is the body and every method of that class and its base classes."""
         self.aliases = aliases
         owned = {id(node) for node in nodes}
-        self.own = {node.name for node in context if isinstance(node, ast.ClassDef)}  # the test's class
-        nodes = [*nodes, *(_with_locals(node) for node in context)]
+        own = {node.name for node in family if isinstance(node, ast.ClassDef)}
+        family = [*nodes, *(_with_locals(node) for node in family if id(node) not in owned)]
+        nodes = [*nodes, *context]
         self.functions = {node.name: node for node in nodes if isinstance(node, FUNCTIONS)}
         self.values: dict[str, list[ast.AST]] = {}
-        self.attributes: dict[str, list[ast.AST]] = {}  # ``self.X``/``cls.X``/``Class.X``: a class body's or ``self.X = ...``
+        self.attributes: dict[str, list[ast.AST]] = {}  # a class body's ``X = ...``, ``self.X = ...``, ``cls.X = ...``
+        self.every: dict[str, list[ast.AST]] = {}  # every binding in the family, however it is written
+        self.of_class: dict[str, list[ast.AST]] = {}  # every one but ``self.X = ...``
         self.classes = {node.name for node in nodes if isinstance(node, ast.ClassDef)}
         self.tables: dict[str, ast.AST] = {}
         for node in nodes:
@@ -363,35 +370,45 @@ class _Reader:
                 for name in scan._bound_names(node):
                     self.tables[name] = node
             for inner in ast.walk(node):
-                if isinstance(inner, ast.Assign):
-                    for target in inner.targets:
-                        self._bind(target, inner.value, id(node) in owned)
-                elif isinstance(inner, (ast.AnnAssign, ast.NamedExpr)) and inner.value:
-                    self._bind(inner.target, inner.value, id(node) in owned)
+                for target, value in _targets(inner):
+                    if isinstance(target, ast.Name) and id(node) in owned:  # the class context binds no bare name
+                        self.values.setdefault(target.id, []).append(value)
+                    elif isinstance(target, ast.Attribute) and _is_name(target.value, {"self", "cls"}):
+                        self.attributes.setdefault(target.attr, []).append(value)
                 if isinstance(inner, ast.ClassDef):
                     for statement in inner.body:
-                        for name, value in _assigned(statement):
-                            self.attributes.setdefault(name, []).append(value)
+                        for target in getattr(statement, "targets", [getattr(statement, "target", None)]):
+                            if isinstance(target, ast.Name) and getattr(statement, "value", None):
+                                self.attributes.setdefault(target.id, []).append(statement.value)
+        for inner in (inner for node in family for inner in ast.walk(node)):
+            of_body = [pair for s in inner.body for pair in _assigned(s)] if isinstance(inner, ast.ClassDef) else []
+            bound = [(t.attr, value, _is_name(t.value, {"self"})) for t, value in _targets(inner)
+                     if isinstance(t, ast.Attribute) and _of_test(t.value, own)]
+            for name, value, instance in [*((name, value, False) for name, value in of_body), *bound]:
+                self.every.setdefault(name, []).append(value)
+                if not instance:
+                    self.of_class.setdefault(name, []).append(value)
 
-    def _bind(self, target: ast.AST, value: ast.AST, names: bool = True) -> None:
-        """Record what a name (or ``self.X``) is bound to; a tuple target takes its value's items, pairwise.
-        Without ``names`` (the class context), only ``self.X``/``cls.X`` is recorded."""
-        for one, given in _pairs(target, value):
-            if isinstance(one, ast.Name) and names:
-                self.values.setdefault(one.id, []).append(given)
-            elif isinstance(one, ast.Attribute) and _of_test(one.value, self.own):
-                self.attributes.setdefault(one.attr, []).append(given)
-
-    def bound(self, node: ast.AST) -> list[ast.AST]:
-        """Return the values a name, a walrus or a class attribute (``self.cm``, ``cls.cm``, ``Class.cm``,
-        ``type(self).cm``, ``self.__class__.cm``) holds."""
+    def bound(self, node: ast.AST) -> list[list[ast.AST]]:
+        """Return the groups of values a name, a walrus or a class attribute (``self.cm``, ``cls.cm``, ``Class.cm``,
+        ``type(self).cm``, ``self.__class__.cm``) holds. An attribute has two: the plain bindings of its class body
+        and set-up, then every one of the family; ``type(self).cm`` has those of the classes (Spec issue 112)."""
         if isinstance(node, ast.NamedExpr):
-            return [node.value]
+            return [[node.value]]
+        groups = []
         if isinstance(node, ast.Name):
-            return self.values.get(node.id, [])
-        if isinstance(node, ast.Attribute) and _of_test(node.value, self.classes):
-            return self.attributes.get(node.attr, [])
-        return []
+            groups = [self.values.get(node.id)]
+        elif isinstance(node, ast.Attribute) and _is_name(node.value, {"self", "cls", *self.classes}):
+            groups = [self.attributes.get(node.attr), self.every.get(node.attr)]
+        elif isinstance(node, ast.Attribute) and _of_test(node.value, ()):
+            groups = [self.of_class.get(node.attr)]
+        return [group for group in groups if group]
+
+    def agreed(self, node: ast.AST, holds: Callable[[ast.AST], bool]) -> bool:
+        """Return whether what a bound name or attribute holds is of a kind: any value of a name; every value of
+        one group of an attribute, whose bindings may be in other methods."""
+        agree = all if isinstance(node, ast.Attribute) else any
+        return any(agree(holds(value) for value in group) for group in self.bound(node))
 
     def _last(self, node: ast.AST) -> str:
         return scan.dotted(node, self.aliases).rsplit(".", 1)[-1]
@@ -407,9 +424,9 @@ class _Reader:
         if isinstance(node, ast.Starred):
             return self.exceptions(node.value, depth + 1)
         if self.bound(node):
-            found = [self.exceptions(v, depth + 1) for v in self.bound(node)]
-            # an attribute's bindings may be in other methods: only what all of them catch counts
-            return set.intersection(*found) if isinstance(node, ast.Attribute) else set().union(*found)
+            # an attribute's bindings may be in other methods: only what all of a group catch counts
+            join = set.intersection if isinstance(node, ast.Attribute) else set.union
+            return set().union(*(join(*(self.exceptions(v, depth + 1) for v in group)) for group in self.bound(node)))
         if isinstance(node, (ast.Name, ast.Attribute)):
             return {self._last(node)}
         return {"?"}
@@ -423,8 +440,7 @@ class _Reader:
         ``AssertionError``, directly or through a name bound to one (``cm = pytest.raises(...)``, a walrus,
         a tuple target, a class attribute)."""
         if self.bound(node):
-            agree = all if isinstance(node, ast.Attribute) else any  # see :meth:`exceptions`
-            return depth < 8 and agree(self.expects_failure(value, depth + 1) for value in self.bound(node))
+            return depth < 8 and self.agreed(node, lambda value: self.expects_failure(value, depth + 1))
         if not (isinstance(node, ast.Call) and self._last(node.func) in NEUTRALISERS):
             return False
         if self._last(node.func) == "suppress":
@@ -441,8 +457,7 @@ class _Reader:
     def neutraliser(self, node: ast.AST, depth: int = 0) -> bool:
         """Return whether a context is ``pytest.raises`` / ``assertRaises`` / ``suppress`` of any exception."""
         if self.bound(node):
-            agree = all if isinstance(node, ast.Attribute) else any  # see :meth:`exceptions`
-            return depth < 8 and agree(self.neutraliser(value, depth + 1) for value in self.bound(node))
+            return depth < 8 and self.agreed(node, lambda value: self.neutraliser(value, depth + 1))
         return isinstance(node, ast.Call) and self._last(node.func) in NEUTRALISERS
 
     def exits(self, statements: list[ast.stmt], jumps: bool = True, raises: bool = True) -> bool:
@@ -731,7 +746,8 @@ class _Reader:
         return False
 
 
-def compares(nodes: Sequence[ast.AST], aliases: Mapping[str, str], context: Sequence[ast.AST] = ()) -> bool:
+def compares(nodes: Sequence[ast.AST], aliases: Mapping[str, str], context: Sequence[ast.AST] = (),
+             family: Sequence[ast.AST] = ()) -> bool:
     """Return whether a route test asserts that the routes agree, through the shared helpers.
 
     ``assert_routes_identical(...)`` asserts itself; ``route_differences(...)`` counts only when asserted
@@ -741,7 +757,7 @@ def compares(nodes: Sequence[ast.AST], aliases: Mapping[str, str], context: Sequ
     code runs (calls, or hands to a call; a generator only when iterated) (Spec issue 109). A static
     check: it does not prove the routes had the same input; README lists what it cannot see.
     """
-    reader = _Reader(nodes, aliases, context)
+    reader = _Reader(nodes, aliases, context, family)
     roots = [f for f in nodes if isinstance(f, FUNCTIONS) and f.name.startswith("test")] or [
         f for f in nodes if isinstance(f, FUNCTIONS)]
     todo = [(root, False) for root in roots]

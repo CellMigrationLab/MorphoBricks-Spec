@@ -287,6 +287,8 @@ def _test_functions(tests: Sequence[Unit]) -> dict[str, ast.FunctionDef | ast.As
     return found
 
 
+PLAIN_BASES = frozenset({"object", "unittest.TestCase", "unittest.IsolatedAsyncioTestCase"})
+"""The base classes from elsewhere that bind no attribute a test uses as a context."""
 SET_UPS = frozenset({"setUp", "asyncSetUp", "setUpClass", "setup_method", "setup_class"})
 
 
@@ -294,44 +296,37 @@ def _class_context(unit: Unit, key: str) -> list[ast.AST]:
     """G14: for a test method, its class's attribute assignments (as a class without methods) and its set-up
     methods, where a context such as ``self.cm = pytest.raises(...)`` is bound (Spec issue 112)."""
     parts = key.split("::")
+    if len(parts) != 3:
+        return []
+    for node in unit.tree.body:
+        if isinstance(node, ast.ClassDef) and node.name == parts[1]:
+            body = [s for s in node.body if isinstance(s, (ast.Assign, ast.AnnAssign))]
+            shell = ast.ClassDef(name=node.name, bases=[], keywords=[], body=body or [ast.Pass()],
+                                 decorator_list=[])
+            return [shell, *(s for s in node.body if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef))
+                             and s.name in SET_UPS)]
+    return []
+
+
+def _class_family(unit: Unit, key: str) -> list[ast.AST]:
+    """G14: for a test method, what every binding of its class's attributes is read from: the class's attribute
+    assignments (as a class without methods) and each of its methods, then those of its base classes. The base
+    classes are read only when all are in the file, up to ``unittest``'s: another may bind anything."""
+    parts, aliases = key.split("::"), scan.import_aliases(unit)
     classes = {node.name: node for node in unit.tree.body if isinstance(node, ast.ClassDef)}
     if len(parts) != 3 or parts[1] not in classes:
         return []
-    body, set_ups, taken, defined = [], [], set(), set()
-    for node in _bases_in_file(classes[parts[1]], classes):
-        # A base class gives only what no nearer class binds, in any of its methods, and no other method
-        # of its own does; its set-up method runs only where no nearer class defines one of that name.
-        first = node.name == parts[1]
-        assigns = [s for s in node.body if isinstance(s, (ast.Assign, ast.AnnAssign))]
-        methods = [s for s in node.body if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef))]
-        bound = {s: entry_gates.attributes_bound(s, {parts[1], node.name}) for s in methods}
-        elsewhere = taken.union(*(names for s, names in bound.items() if s.name not in SET_UPS))
-        body += [s for s in assigns if first or not scan._bound_names(s) & elsewhere]
-        set_ups += [s for s in methods if s.name in SET_UPS
-                    and (first or not (s.name in defined or bound[s] & elsewhere))]
-        taken = taken.union(*(scan._bound_names(s) for s in assigns), *bound.values())
-        defined |= {s.name for s in methods}
-    shell = ast.ClassDef(name=parts[1], bases=[], keywords=[], body=body or [ast.Pass()], decorator_list=[])
-    return [shell, *set_ups]
-
-
-def _bases_in_file(node: ast.ClassDef, classes: Mapping[str, ast.ClassDef]) -> list[ast.ClassDef]:
-    """Return a class and the base classes of its file, nearest first. A base from elsewhere may bind
-    anything, so what comes after one is not read; a name met twice keeps its last place, as in Python."""
-    found, readable = [], True
-
-    def visit(one: ast.ClassDef, above: frozenset[str]) -> None:
-        nonlocal readable
-        found.append(one)
-        for base in one.bases:
-            name = base.id if isinstance(base, ast.Name) else ""
-            if name in classes and name not in above and readable:
-                visit(classes[name], above | {name})
-            else:
-                readable = False
-
-    visit(node, frozenset({node.name}))
-    return [one for index, one in enumerate(found) if one not in found[index + 1:]]
+    family, bases = [classes[parts[1]]], []
+    for node in family:
+        bases += [base for base in node.bases if scan.dotted(base, aliases) not in PLAIN_BASES]
+        family += [classes[base.id] for base in node.bases
+                   if isinstance(base, ast.Name) and base.id in classes and classes[base.id] not in family]
+    if not all(isinstance(base, ast.Name) and base.id in classes for base in bases):
+        family = family[:1]
+    return [part for node in family for part in (
+        ast.ClassDef(name=node.name, bases=[], keywords=[], decorator_list=[],
+                     body=[s for s in node.body if isinstance(s, (ast.Assign, ast.AnnAssign))] or [ast.Pass()]),
+        *(s for s in node.body if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef))))]
 
 
 def _test_units(tests: Sequence[Unit]) -> dict[str, Unit]:
@@ -678,7 +673,8 @@ def entry_findings(brick: Brick) -> list[Finding]:
     reached = {}
     for key, node in functions.items():
         unit = units[key.split("::")[0]]
-        reached[key] = (_reach(node, unit, brick.package)[2], scan.import_aliases(unit), _class_context(unit, key))
+        reached[key] = (_reach(node, unit, brick.package)[2], scan.import_aliases(unit), _class_context(unit, key),
+                        _class_family(unit, key))
     return merged([*entry_gates.default_findings(declarations), *entry_gates.shared_key_findings(declarations),
                    *entry_gates.refusal_code_findings(brick.units, brick.register, brick.register_name),
                    *entry_gates.comparison_findings(brick.register.get("routes", []), brick.register, brick.register_name,

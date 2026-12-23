@@ -263,9 +263,9 @@ it with `--lower-baseline`), so the baseline always equals the code.
   (`if c: return` / `else: return`, `with nullcontext(): return`, `try: return` / `finally: pass`,
   `for _ in [0]: return`, `while True:` without a `break`); a body under `pytest.raises`/`assertRaises`/
   `suppress` of an `AssertionError` (directly, through a name, a walrus, a tuple target, a class attribute
-  or `self.X` set in `setUp`, also written `Class.X`, `type(self).X` or `self.__class__.X`, or through a name bound
-  once in the class body or set-up method; from a base class of the same file only when no nearer class binds
-  the attribute; an attribute only when every binding of it is one; the class and its set-up
+  or `self.X` set in `setUp`, an attribute only when every binding of it is one; also when every binding in the
+  class's body and methods, and in its base classes when all are in the file, is one, however it is written:
+  `Class.X`, `type(self).X`, `self.__class__.X`, a tuple in the class body, a local name bound once; the class and its set-up
   are read for this only, not for `Volatile(files=...)`, and bind only `self.X`, never a bare name); an `except` that catches it without raising again; a `finally` that returns,
   breaks or continues (it swallows the failures of the body, the handlers and the `else`); a branch a literal
   condition excludes; a `for` over a literal empty collection; an operand a literal one short-circuits
@@ -284,10 +284,9 @@ it with `--lower-baseline`), so the baseline always equals the code.
   (`[f(o) for f in [check]]`) are not counted. Still counted: a lazy wrapper handed to any other call
   (`print(map(check, xs))`); a generator run by `next` whose comparison is in a `finally` (it runs only when the
   generator is closed, where its failure is ignored); a neutraliser held in a loop variable
-  (`for cm in [pytest.raises(AssertionError)]: with cm: ...`); a `self.X` neutraliser set in a helper method
-  or an autouse fixture rather than in a set-up method (only `setUp`, `asyncSetUp`, `setUpClass`, `setup_method`
-  and `setup_class` are followed), or in a base class of another file or listed after one, is not seen, and
-  the test counts. G14 does not prove the routes had the same input.
+  (`for cm in [pytest.raises(AssertionError)]: with cm: ...`); a `self.X` neutraliser beside a harmless binding of `X`
+  anywhere in the class or its base classes, or set by a base class from another file (none of the base classes
+  is then read), is not seen, and the test counts. G14 does not prove the routes had the same input.
   **G10 limits:** a route callable is matched by its bare name (a file-local `def main` counts as the CLI); a
   callable the test monkeypatches still counts; a notebook named but not executed counts, and one found by
   `glob("*.ipynb")` does not; a CLI test that only runs `--help` counts; a route run in code whose reachability
