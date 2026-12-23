@@ -91,9 +91,17 @@ def _methods(tree: ast.AST) -> set[ast.AST]:
 
 def _uses_suppress(tree: ast.AST) -> bool:
     """Return whether the module refers to ``contextlib.suppress`` in any form."""
+    modules = {
+        alias.asname or alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Import)
+        for alias in node.names
+        if alias.name == "contextlib"
+    }
     for node in ast.walk(tree):
         if isinstance(node, ast.Attribute) and node.attr == "suppress":
-            return True
+            if isinstance(node.value, ast.Name) and node.value.id in modules:
+                return True
         if isinstance(node, ast.ImportFrom) and node.module == "contextlib":
             if any(alias.name == "suppress" for alias in node.names):
                 return True
@@ -157,10 +165,21 @@ def duplicate_bodies(sources: Iterable[tuple[str, str]]) -> list[str]:
     return [f"identical bodies: {', '.join(where)}" for where in seen.values() if len(where) > 1]
 
 
+def _import_time_nodes(node: ast.AST) -> Iterator[ast.AST]:
+    """Yield what runs on import: not function bodies, not ``if TYPE_CHECKING:`` bodies."""
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+        return
+    yield node
+    names = ("TYPE_CHECKING", "typing.TYPE_CHECKING")
+    typing_only = isinstance(node, ast.If) and ast.unparse(node.test) in names
+    for child in node.orelse if typing_only else ast.iter_child_nodes(node):
+        yield from _import_time_nodes(child)
+
+
 def _imported_modules(tree: ast.AST, package: str) -> set[str]:
-    """Return the modules of ``package`` that a module imports."""
+    """Return the modules of ``package`` that a module imports when it is imported."""
     imported = set()
-    for node in ast.walk(tree):
+    for node in _import_time_nodes(tree):
         if isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
             imported.add(node.module)
         elif isinstance(node, ast.Import):
