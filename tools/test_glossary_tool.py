@@ -276,6 +276,27 @@ def test_a_wrong_declaration_is_refused(brick: Path, old: str, new: str, message
     assert not (brick / "docs" / "features.md").exists()
 
 
+@pytest.mark.parametrize(
+    ("code", "message"),
+    [
+        ("import no_such_package\n", "ModuleNotFoundError: No module named 'no_such_package'"),
+        ("def features(:\n", "SyntaxError"),
+        ("def features():\n    return {}['area']\n", "KeyError: 'area'"),
+    ],
+)
+def test_a_brick_whose_code_fails_is_not_a_page_that_differs(
+    brick: Path, code: str, message: str
+) -> None:
+    run(brick, "write")
+    (brick / "tools" / "glossary_features.py").write_text(code, encoding="utf-8")
+    for command in ("check", "write"):
+        result = run(brick, command)
+        assert result.returncode == 2
+        assert message in result.stderr
+        assert "Traceback" not in result.stderr
+    assert (brick / "docs" / "features.md").read_bytes() == PAGE.encode()
+
+
 def test_a_refused_feature_leaves_the_page_as_it_was(brick: Path) -> None:
     run(brick, "write")
     package = brick / "src" / "glossary_test_brick" / "__init__.py"

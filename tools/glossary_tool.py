@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write a brick's feature glossary from its code, and check that the page still matches.
 
-The one glossary tool of every MorphoBricks brick, vendored byte for byte with
+For a brick without a generator of its own, vendored byte for byte with
 ``tools/vendor_glossary.py`` (``docs/vendoring.md``, "The glossary tool"). A brick has only a small
 Python file whose ``features()`` lists its features from its own code, and a table in its
 ``pyproject.toml``::
@@ -26,7 +26,7 @@ key are shown as code; every other text is Markdown, in which a word in angle br
 ``<region>`` stays visible instead of being read as an HTML tag.
 
 Exit codes: 0 written, or the page matches; 1 the page differs from the code; 2 a feature, the
-declaration or the page cannot be used. Standard library only.
+declaration, the brick's code or the page cannot be used. Standard library only.
 """
 
 from __future__ import annotations
@@ -36,6 +36,7 @@ import importlib.util
 import re
 import sys
 import tomllib
+import traceback
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -48,6 +49,20 @@ _CODE_SPAN = re.compile(r"((?<!`)(`+)(?!`).+?(?<!`)\2(?!`))")
 _TAG = re.compile(r"<(?=[A-Za-z/!?])(?!https?://)")
 _LABELS = ("Formula", "Unit", "Undefined when", "CellProfiler", "Status")
 """The labels of an entry's own lines: an extra may not take one."""
+_CODE_FAULTS = (
+    ArithmeticError,
+    AssertionError,
+    AttributeError,
+    ImportError,
+    LookupError,
+    NameError,
+    OSError,
+    RuntimeError,
+    SyntaxError,
+    TypeError,
+    ValueError,
+)
+"""What a brick's ``features()`` file may raise: exit code 2, not "the page differs"."""
 
 
 class GlossaryError(ValueError):
@@ -333,6 +348,13 @@ def read_features(root: Path, config: Config) -> list[Mapping]:
         if not callable(getattr(module, "features", None)):
             raise GlossaryError([f"{path} has no function features()"])
         return module.features()
+    except GlossaryError:
+        raise
+    except _CODE_FAULTS as error:
+        last = traceback.extract_tb(error.__traceback__)[-1]
+        where = f"{last.filename}, line {last.lineno}"
+        fault = f"{type(error).__name__}: {error} ({where})"
+        raise GlossaryError([f"{path} cannot list the features: {fault}"]) from error
     finally:
         sys.path.remove(str(root / "src"))
 

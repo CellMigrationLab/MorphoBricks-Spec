@@ -310,7 +310,15 @@ A brick's page of features is written from its code, and a test fails when the t
 [`tools/glossary_tool.py`](../tools/glossary_tool.py), is tested once in the Spec
 ([`tools/test_glossary_tool.py`](../tools/test_glossary_tool.py)); a brick holds a byte-exact copy with
 its own pin. It is documentation only: it sets no way to declare a feature, no list of families or
-units, and no names. Those, the science and the wording stay in the brick. No brick has to adopt it.
+units, and no names. Those, the science and the wording stay in the brick.
+
+**Which bricks:** a brick that lists its features in code and has no generator of its own. A brick that already
+generates its pages keeps its generator. It changes only when this tool gives a page at least as good, which first
+needs, where the brick has them:
+
+- parts that belong to no single feature: status counts, conventions, caveats, open questions;
+- tables built from several features, such as a crosswalk to CellProfiler names;
+- several pages with links between them, instead of one page.
 
 - **Vendor:** `python tools/vendor_glossary.py --into <brick root> [--commit <sha>]` writes
   `tools/glossary_tool.py` and `tools/glossary_tool.PIN`. `--check` compares the copy with its pin and
@@ -354,7 +362,8 @@ def features():
     ]
 ```
 
-- **Required:** the seven fields above. `undefined_when` is one text or a list of texts. A missing or
+- **Required:** the seven fields above, the formula included: a catalogue without formulas cannot use the tool until its
+  features have one. `undefined_when` is one text or a list of texts. A missing or
   empty field and a repeated key are refused; the message names every one of them.
 - **Optional:** `cellprofiler`, `status`, and `extra`, a mapping of label to text for anything else.
 - **Texts** are one line each and are written as given. The key, `column` and `formula` are shown as code.
@@ -370,5 +379,5 @@ python tools/glossary_tool.py write
 python tools/glossary_tool.py check
 ```
 
-`check` returns 0 when the page matches, 1 when it differs, and 2 when a feature or the table is
-refused.
+`check` returns 0 when the page matches, 1 when it differs, and 2 when a feature or the table is refused or the
+brick's code fails, for example on an import.
