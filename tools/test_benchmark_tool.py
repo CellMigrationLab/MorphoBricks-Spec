@@ -25,6 +25,7 @@ from unittest import mock
 
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
+import benchmark_measure as bm  # noqa: E402
 import benchmark_tool as bt  # noqa: E402
 import vendor_benchmark as vb  # noqa: E402
 
@@ -53,6 +54,9 @@ def fails():
 def dies():
     print("lost at " + str(Path.home() / "secret" / "y.tif"), file=sys.stderr, flush=True)
     os._exit(7)
+
+def leaves():
+    raise SystemExit(0)
 
 def unstable():
     calls = []
@@ -112,7 +116,8 @@ class Brick:
     def __init__(self, workloads: str) -> None:
         self.root = Path(tempfile.mkdtemp()).resolve()
         (self.root / "tools").mkdir()
-        shutil.copy(TOOLS / "benchmark_tool.py", self.root / "tools")
+        for name in ("benchmark_tool.py", "benchmark_measure.py"):
+            shutil.copy(TOOLS / name, self.root / "tools")
         (self.root / "tools" / "benchmark_workloads.py").write_text(WORKLOADS, encoding="utf-8")
         (self.root / "pyproject.toml").write_text(TABLE + workloads, encoding="utf-8")
         self.checkout("", "return list(range(size))")
@@ -178,7 +183,7 @@ class BrickTest(unittest.TestCase):
     def test_a_failure_is_recorded_without_anything_personal(self) -> None:
         brick = self.brick(
             '"f" = { make = "fails" }\n"d" = { make = "dies" }\n"u" = { make = "unstable" }\n'
-            '"x" = { make = "absent" }\n"p" = { make = "per_process" }\n'
+            '"x" = { make = "absent" }\n"p" = { make = "per_process" }\n"l" = { make = "leaves" }\n'
         )
         status, found, messages = brick.record(rounds=2)
         self.assertEqual(status, 1)
@@ -187,6 +192,7 @@ class BrickTest(unittest.TestCase):
         self.assertIn("x.tif", errors["f"])
         self.assertIn("status 7", errors["d"])
         self.assertIn("y.tif", errors["d"])
+        self.assertIn("status 0", errors["l"])
         self.assertIn("one call to the next: count", errors["u"])
         self.assertIn("absent", errors["x"])
         self.assertIn("one process to the next", errors["p"])
@@ -404,13 +410,13 @@ class DigestTest(unittest.TestCase):
         values = [None, 0, 1, True, "1", b"1", 1.0, -0.0, 0.0, 1j, Colour.RED, [], [1], [[1]], {},
                   {"a": 1}, {"a": 1, "b": 2}, {"b": 2, "a": 1}, {1}, Pair(1, 2), Pair(2, 1),
                   ["ab", "c"], ["a", "bc"], 1.0000000000000002]  # fmt: skip
-        self.assertEqual(len({bt.digest(value) for value in values}), len(values))
-        self.assertEqual(bt.digest({1, 2, 3}), bt.digest({3, 2, 1}))
-        self.assertEqual(bt.digest(math.nan), bt.digest(-math.nan))
+        self.assertEqual(len({bm.digest(value) for value in values}), len(values))
+        self.assertEqual(bm.digest({1, 2, 3}), bm.digest({3, 2, 1}))
+        self.assertEqual(bm.digest(math.nan), bm.digest(-math.nan))
 
     def test_a_value_without_a_stable_text_is_refused(self) -> None:
         with self.assertRaisesRegex(TypeError, "no digest for a result of type builtins.object"):
-            bt.digest([object()])
+            bm.digest([object()])
 
     def test_a_path_stands_for_its_content(self) -> None:
         folder = Path(tempfile.mkdtemp())
@@ -418,10 +424,10 @@ class DigestTest(unittest.TestCase):
         for name, text in (("a", "1"), ("b", "1"), ("c", "2")):
             (folder / name).mkdir()
             (folder / name / "f").write_text(text, encoding="utf-8")
-        a, b, c = (bt.digest(folder / name) for name in "abc")
+        a, b, c = (bm.digest(folder / name) for name in "abc")
         self.assertEqual(a, b)
         self.assertNotEqual(a, c)
-        self.assertEqual(bt.digest(folder / "a" / "f"), bt.digest(folder / "b" / "f"))
+        self.assertEqual(bm.digest(folder / "a" / "f"), bm.digest(folder / "b" / "f"))
 
     def test_arrays_and_tables(self) -> None:
         try:
@@ -431,30 +437,30 @@ class DigestTest(unittest.TestCase):
             self.skipTest("NumPy and pandas are not installed")
         base = np.arange(6.0)
         other = [base.astype("f4"), base.reshape(2, 3), base + 1e-15, base.astype(object)]
-        self.assertEqual(len({bt.digest(value) for value in [base, *other]}), 5)
-        self.assertEqual(bt.digest(base), bt.digest(np.arange(12.0).reshape(6, 2)[:, 0] / 2))
+        self.assertEqual(len({bm.digest(value) for value in [base, *other]}), 5)
+        self.assertEqual(bm.digest(base), bm.digest(np.arange(12.0).reshape(6, 2)[:, 0] / 2))
         odd = np.array([0x7FF8000000000001, 0x7FF8000000000000], dtype="u8").view("f8")
-        self.assertEqual(bt.digest(odd), bt.digest(np.array([np.nan, np.nan])))
+        self.assertEqual(bm.digest(odd), bm.digest(np.array([np.nan, np.nan])))
         text = [np.array(["ab", None], dtype=object) for _ in range(2)]
-        self.assertEqual(bt.digest(text[0]), bt.digest(text[1]))
-        self.assertNotEqual(bt.digest(np.float64(1)), bt.digest(np.float32(1)))
+        self.assertEqual(bm.digest(text[0]), bm.digest(text[1]))
+        self.assertNotEqual(bm.digest(np.float64(1)), bm.digest(np.float32(1)))
         frame = pd.DataFrame({"a": [1, 2], "b": ["x", None]})
-        old = bt.result_parts({"cells": frame})
+        old = bm.result_parts({"cells": frame})
         self.assertEqual(list(old), ["cells.[index]", "cells.a", "cells.b"])
-        new = bt.result_parts({"cells": frame.assign(a=[1, 3])})
-        self.assertEqual(bt.changed_parts(old, new), ["cells.a"])
-        moved = bt.result_parts({"cells": frame.set_axis([5, 6])})
-        self.assertEqual(bt.changed_parts(old, moved), ["cells.[index]"])
+        new = bm.result_parts({"cells": frame.assign(a=[1, 3])})
+        self.assertEqual(bm.changed_parts(old, new), ["cells.a"])
+        moved = bm.result_parts({"cells": frame.set_axis([5, 6])})
+        self.assertEqual(bm.changed_parts(old, moved), ["cells.[index]"])
 
     def test_parts_are_named(self) -> None:
-        old = bt.result_parts(Pair({"x": 1, "y": 2}, [3]))
+        old = bm.result_parts(Pair({"x": 1, "y": 2}, [3]))
         self.assertEqual(list(old), ["left.x", "left.y", "right"])
-        self.assertEqual(list(bt.result_parts(5)), ["result"])
-        new = bt.result_parts(Pair({"y": 2, "z": 1}, [3]))
-        self.assertEqual(bt.changed_parts(old, new), ["left.x (gone)", "left.z (added)"])
-        turned = bt.result_parts(Pair({"y": 2, "x": 1}, [3]))
-        self.assertEqual(bt.changed_parts(old, turned), ["(the order of the parts)"])
-        self.assertEqual(len(bt.result_parts({1: "a", "1": "b", "/x/1": "c"})), 3)
+        self.assertEqual(list(bm.result_parts(5)), ["result"])
+        new = bm.result_parts(Pair({"y": 2, "z": 1}, [3]))
+        self.assertEqual(bm.changed_parts(old, new), ["left.x (gone)", "left.z (added)"])
+        turned = bm.result_parts(Pair({"y": 2, "x": 1}, [3]))
+        self.assertEqual(bm.changed_parts(old, turned), ["(the order of the parts)"])
+        self.assertEqual(len(bm.result_parts({1: "a", "1": "b", "/x/1": "c"})), 3)
 
 
 class ScrubTest(unittest.TestCase):
@@ -462,9 +468,9 @@ class ScrubTest(unittest.TestCase):
 
     def test_folders_and_names_are_removed(self) -> None:
         with (
-            mock.patch.object(bt.getpass, "getuser", lambda: "marie"),
-            mock.patch.object(bt.platform, "node", lambda: "LAB-PC-7.example.org"),
-            mock.patch.object(bt.Path, "home", classmethod(lambda _cls: Path("/home/marie"))),
+            mock.patch.object(bm.getpass, "getuser", lambda: "marie"),
+            mock.patch.object(bm.platform, "node", lambda: "LAB-PC-7.example.org"),
+            mock.patch.object(bm.Path, "home", classmethod(lambda _cls: Path("/home/marie"))),
         ):
             for text, kept in (
                 ("no file '/home/marie/my data/a b.tif' here", "no file 'a b.tif' here"),
@@ -476,13 +482,13 @@ class ScrubTest(unittest.TestCase):
                 ("lost lab-pc-7 for marie_data", "lost <machine> for <user>_data"),
                 ("ratio new/old 3/4 stays", "ratio new/old 3/4 stays"),
             ):
-                found = bt.scrub(text)
+                found = bm.scrub(text)
                 self.assertIn(kept, found)
                 self.assertNotRegex(found.lower(), r"marie|lab-pc|users|/home|other")
 
     def test_a_short_user_name_does_not_eat_words(self) -> None:
-        with mock.patch.object(bt, "_personal", lambda: [("al", "<user>")]):
-            self.assertEqual(bt.scrub("not equal for al"), "not equal for <user>")
+        with mock.patch.object(bm, "_personal", lambda: [("al", "<user>")]):
+            self.assertEqual(bm.scrub("not equal for al"), "not equal for <user>")
 
 
 class PeakTest(unittest.TestCase):
@@ -493,14 +499,14 @@ class PeakTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, folder)
         status = folder / "status"
         status.write_text("Name:\tx\nVmHWM:\t  2048 kB\n", encoding="ascii")
-        with mock.patch.object(bt.sys, "platform", "linux"):
-            self.assertEqual(bt.peak_rss(status), 2048 * 1024)
-            self.assertIsNone(bt.peak_rss(folder / "absent"))
+        with mock.patch.object(bm.sys, "platform", "linux"):
+            self.assertEqual(bm.peak_rss(status), 2048 * 1024)
+            self.assertIsNone(bm.peak_rss(folder / "absent"))
         with (
-            mock.patch.object(bt.sys, "platform", "win32"),
-            mock.patch.object(bt, "_windows_peak", lambda: 7),
+            mock.patch.object(bm.sys, "platform", "win32"),
+            mock.patch.object(bm, "_windows_peak", lambda: 7),
         ):
-            self.assertEqual(bt.peak_rss(status), 7)
+            self.assertEqual(bm.peak_rss(status), 7)
 
 
 class ConfigTest(unittest.TestCase):
@@ -550,27 +556,35 @@ class VendorBenchmarkTest(unittest.TestCase):
         self.spec = TOOLS.parent
 
     def test_vendor_check_and_the_template_kill_a_tampered_copy(self) -> None:
-        module, blob = vb.vendor(self.spec, self.root, "HEAD")
-        self.assertEqual(module, self.root / "tools" / "benchmark_tool.py")
+        written = vb.vendor(self.spec, self.root, "HEAD")
+        names = ("benchmark_tool", "benchmark_measure")
+        self.assertEqual(list(written), [self.root / "tools" / f"{name}.py" for name in names])
         self.assertEqual(vb.check(self.spec, self.root), [])
-        pin = (self.root / "tools" / "benchmark_tool.PIN").read_text("utf-8")
-        self.assertIn(f'blob = "{blob}"\n', pin)
-        self.assertIn('source = "tools/benchmark_tool.py"\n', pin)
-        test = self.root / "tests" / "test_benchmark_pin.py"
-        shutil.copy(TOOLS / "brick_templates" / "test_benchmark_pin.py", test)
-        tests = {"__file__": str(test), "__name__": "pin_test"}
-        exec(compile(test.read_text("utf-8"), str(test), "exec"), tests)
-        tests["test_the_vendored_benchmark_tool_is_the_pinned_copy"]()  # passes
-        tests["test_the_declaration_is_accepted"]()  # passes
+        for module, blob in written.items():
+            pin = module.with_suffix(".PIN").read_text("utf-8")
+            self.assertIn(f'blob = "{blob}"\n', pin)
+            self.assertIn(f'source = "tools/{module.name}"\n', pin)
+        shutil.copy(TOOLS / "brick_templates" / "test_benchmark_pin.py", self.root / "tests")
+        self.assertEqual(self.pin_test().returncode, 0, self.pin_test().stdout)
         workloads = self.root / "tools" / "benchmark_workloads.py"
         workloads.write_text("def other(): ...\n", encoding="utf-8")
-        with self.assertRaisesRegex(AssertionError, "numbers"):
-            tests["test_the_declaration_is_accepted"]()
-        module.write_bytes(module.read_bytes().replace(b"MIN_ROUNDS = 4", b"MIN_ROUNDS = 1", 1))
-        self.assertIn("differs from the blob", " ".join(vb.check(self.spec, self.root)))
-        self.assertEqual(quiet(vb.main, ["--into", str(self.root), "--check"])[0], 1)
-        with self.assertRaisesRegex(AssertionError, "re-vendor, never edit"):
-            tests["test_the_vendored_benchmark_tool_is_the_pinned_copy"]()
+        self.assertIn("not in tools/benchmark_workloads.py: ['numbers']", self.pin_test().stdout)
+        for module in written:
+            kept = module.read_bytes()
+            module.write_bytes(kept + b"# edited\n")
+            self.assertIn("differs from the blob", " ".join(vb.check(self.spec, self.root)))
+            self.assertEqual(quiet(vb.main, ["--into", str(self.root), "--check"])[0], 1)
+            self.assertIn(f"{module.name} differs from its pin", self.pin_test().stdout)
+            module.write_bytes(kept)
+        self.assertEqual(vb.check(self.spec, self.root), [])
+        pin = self.root / "tools" / "benchmark_measure.PIN"
+        pin.write_text(pin.read_text("utf-8").replace('commit = "', 'commit = "0'), encoding="utf-8")
+        self.assertIn("different Spec commits", " ".join(vb.check(self.spec, self.root)))
+
+    def pin_test(self) -> subprocess.CompletedProcess:
+        """Run the template in the brick."""
+        command = [sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests"]
+        return subprocess.run(command, cwd=self.root, capture_output=True, text=True, check=False)
 
     def test_a_folder_that_is_not_a_brick_is_an_error(self) -> None:
         self.assertEqual(quiet(vb.main, ["--into", str(self.root / "absent")])[0], 2)

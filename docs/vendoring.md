@@ -200,22 +200,24 @@ date_format = "%-d %B %Y"
 - The configured `heading` starts with `## `, then `{version}`, `v{version}` or `[{version}`: a
   heading the tool could not find again would let a release be written twice.
 
-## The benchmark tool: one tool, its own pin
+## The benchmark tool: one tool, its own pins
 
 Speed and memory are recorded and compared the same way in every brick (owner decision of
-23 December 2026, issue #178). The tool is [`tools/benchmark_tool.py`](../tools/benchmark_tool.py),
-tested once in the Spec ([`tools/test_benchmark_tool.py`](../tools/test_benchmark_tool.py)); a brick
-holds a byte-exact copy with a pin of its own. Only the workloads and the budget numbers belong to
+23 December 2026, issue #178). The tool is two files, tested once in the Spec
+([`tools/test_benchmark_tool.py`](../tools/test_benchmark_tool.py)): the command
+[`tools/benchmark_tool.py`](../tools/benchmark_tool.py), and
+[`tools/benchmark_measure.py`](../tools/benchmark_measure.py), which it runs in each measuring
+process. A brick holds byte-exact copies with pins of their own. Only the workloads and the budget numbers belong to
 the brick. It is not a gate: no brick has to adopt it, and no check times anything.
 
 - **Vendor:** `python tools/vendor_benchmark.py --into <brick root> [--commit <sha>]` writes
-  `tools/benchmark_tool.py` and `tools/benchmark_tool.PIN` (repository, full commit, `source`, git
-  blob ID). `--check` compares the copy with its pin and with the Spec.
+  both files, each with a `.PIN` beside it (repository, full commit, `source`, git blob ID).
+  `--check` compares the copies with their pins and with the Spec.
 - **Offline check:** copy [`tools/brick_templates/test_benchmark_pin.py`](../tools/brick_templates/test_benchmark_pin.py)
   to `tests/` unchanged. It fails on any byte changed and on a declaration the tool refuses. It
   measures nothing.
 - **The brick's own files:** a workload file and a table in `pyproject.toml`, both below. Leave the
-  vendored file out of the brick's formatter and code rules, as for the other vendored files.
+  two vendored files out of the brick's formatter; they pass the shared code rules.
 
 ### Declare the workloads
 
