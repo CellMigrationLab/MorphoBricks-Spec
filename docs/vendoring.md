@@ -283,8 +283,8 @@ python tools/benchmark_tool.py compare old.json new.json
   model look alike. `compare` says when the two records were made separately.
 - **Enforcement** (`enforce = true` or `--enforce`) returns 1 for a workload that is over budget, has
   changed results, failed, is missing (also when it is declared and in neither record) or cannot be
-  decided: a metric with a budget that was not measured, too few rounds, or over budget within the
-  noise.
+  decided: a metric that only one record holds, a metric with a budget that was not measured, too
+  few rounds, or over budget within the noise.
 - **Always 2**, enforced or not: an empty record, a record in which every workload failed, different
   environments, or no workload in common.
 

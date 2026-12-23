@@ -328,11 +328,16 @@ def _values(case: Mapping, metric: str) -> list[float]:
 def judge(old: Sequence[float], new: Sequence[float], budget: float | None) -> dict[str, object]:
     """Compare one metric's rounds: ratio, noise, verdict, and whether a budget is broken.
 
-    ``problem`` is what enforcement refuses: over budget, or a budget that cannot be decided
-    (not measured, too few rounds, or over budget with overlapping rounds).
+    ``problem`` is what enforcement refuses: over budget, a budget that cannot be decided (not
+    measured, too few rounds, or over budget with overlapping rounds), or, with or without a
+    budget, a metric that only one of the records holds.
     """
     if not old or not new:
-        return {"ratio": None, "verdict": "not measured", "problem": budget and "not measured"}
+        verdict = "not measured"
+        if old or new:
+            verdict += f" in the {'new' if old else 'old'} record"
+        needed = old or new or budget is not None
+        return {"ratio": None, "verdict": verdict, "problem": verdict if needed else None}
     before, after = statistics.median(old), statistics.median(new)
     ratio = after / before
     noise = max((max(old) - min(old)) / before, (max(new) - min(new)) / after)

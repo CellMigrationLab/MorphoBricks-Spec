@@ -336,13 +336,34 @@ class CompareTest(unittest.TestCase):
             bigger = case(**{metric: 5000})
             self.assertEqual(self.compare(record(w=case()), record(w=bigger))[0], 1)
 
-    def test_a_metric_that_was_not_measured_breaks_only_its_budget(self) -> None:
+    def test_enforced_two_empty_records_fail(self) -> None:
+        status, text = self.compare(record(), record())
+        self.assertEqual(status, 2)
+        self.assertIn("record is empty", text)
+
+    def test_enforced_a_metric_missing_from_one_record_fails(self) -> None:
+        for metric, title in bt.METRICS.items():
+            absent = case()
+            for one in absent["rounds"]:
+                del one[metric]
+            for old, new, side in ((absent, case(), "old"), (case(), absent, "new")):
+                for budgets in ({"wall": 1.25, "traced": 1.05, "rss": 1.10}, {}):
+                    pair = record(w=old), record(w=new)
+                    status, text = self.compare(*pair, budgets=budgets)
+                    self.assertEqual(status, 1)
+                    self.assertIn(f"w: {title} not measured in the {side} record", text)
+                    self.assertEqual(self.compare(*pair, enforce=False)[0], 0)
+
+    def test_a_metric_that_neither_record_holds_breaks_only_its_budget(self) -> None:
+        pair = record(w=case(rss=None)), record(w=case(rss=None))
+        self.assertEqual(self.compare(*pair)[0], 1)
+        self.assertEqual(self.compare(*pair, budgets={"wall": 1.25})[0], 0)
+
+    def test_a_value_that_is_not_a_positive_number_is_not_a_measurement(self) -> None:
         for bad in (None, math.nan, math.inf, 0, -1, "5", True):
-            pair = record(w=case(rss=bad)), record(w=case())
-            status, text = self.compare(*pair)
+            status, text = self.compare(record(w=case(rss=bad)), record(w=case()))
             self.assertEqual(status, 1, bad)
             self.assertIn("process memory not measured", text)
-            self.assertEqual(self.compare(*pair, budgets={"wall": 1.25})[0], 0)
 
     def test_records_made_apart_and_other_inputs_are_said(self) -> None:
         new = {**record("other", w=case()), "workload_file": "g"}
