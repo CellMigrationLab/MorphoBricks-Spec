@@ -212,11 +212,12 @@ next minor, by one `[entry]` section.
 `--set` parsers with five behaviours and more than fourteen atomic writers, some leaving files `0600`.
 They take effect in each brick when it re-vendors the module (the WAVE1 re-pin); the bricks then delete their own copies.
 
-- **D1, strict `--set`.** `--set SECTION.KEY=VALUE` is one TOML line: the key a TOML dotted key of at least two parts
-  (deeper parts name nested keys, merged like a settings file), the value a TOML value (quoted string, number, boolean,
-  array, inline table). Text that is not TOML is refused with `ENTRY_SETTING_INVALID`, never taken as a string; no
-  `common.` is stripped and no bare key is given a section; a key set twice is refused. Every bad item is named in one
-  refusal. One implementation, `parse_set` / `apply_set` in this module; `SetError` carries the code.
+- **D1, strict `--set`.** `--set SECTION.KEY=VALUE` is a TOML dotted key of at least two parts, on one line, and one TOML
+  value, which may span lines where TOML allows it (an array). Deeper parts of the key name nested keys, merged like a
+  settings file; the value is a quoted string, number, boolean, array or inline table. Text that is not TOML is refused with
+  `ENTRY_SETTING_INVALID`, never taken as a string; no `common.` is stripped and no bare key is given a section; a key set
+  twice is refused. Every bad item is named in one refusal. One implementation, `parse_set` / `apply_set` in this module;
+  `SetError` carries the code.
   **Behaviour change for CellPatcher users:** `--set common.mode=fov` without quotes stops working; quote the text:
   `--set 'common.mode="fov"'` (the refusal shows this form). MorphoFeature users: a bare `--set key=value` and a dropped
   leading `common.` stop working; write `SECTION.KEY`.
