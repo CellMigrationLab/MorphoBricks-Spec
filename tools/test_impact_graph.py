@@ -214,6 +214,31 @@ class TestFacts(unittest.TestCase):
         self.assertEqual(scope["files"], ["result.csv"])
         self.assertTrue(scope["writes"])
 
+    def test_a_name_added_together_is_one_name(self):
+        """``"result_" + "score"`` is the output ``result_score``: neither part is one."""
+        facts = file_facts(textwrap.dedent("""\
+            NAMES = ["mean_" + "area", "plain"]
+
+
+            def f(row, stat, n):
+                row["result_" + "score"] = 1
+                row["result_" + stat] = 2
+                row["a" + f"_{stat}" + "_b"] = 3
+                raise ValueError("RUN_" + "BUSY")
+                open("features" + ".csv", "w")
+                return n + 1, "RUN_" + stat
+            """), "m")
+        scope = {s["qual"]: s for s in facts["scopes"]}
+        self.assertEqual(scope["f"]["keys"], ["a_{}_b", "result_score", "result_{}"])
+        self.assertEqual((scope["f"]["codes"], scope["f"]["files"]), (["RUN_BUSY"], ["features.csv"]))
+        self.assertEqual(scope["NAMES"]["strings"], ["mean_area", "plain"])
+        self.assertEqual(scope["f"]["unnamed"], 0)
+
+    def test_a_name_made_at_run_time_is_counted(self):
+        facts = file_facts('def f(row, a, b):\n    row["%s_x" % a] = 1\n    row["{}_x".format(a)] = 2\n'
+                           '    row[f"{a}{b}"] = 3\n    row[a] = 4\n    row[0] = 5\n    return {**row}\n', "m")
+        self.assertEqual(next(s["unnamed"] for s in facts["scopes"] if s["qual"] == "f"), 3)
+
     def test_reading_is_not_writing(self):
         for src in ('def f(p):\n    return open(p / "in.json").read()\n',
                     'def f(p):\n    return open(p / "in.json", "r").read()\n'):
@@ -475,6 +500,98 @@ class TestGraph(Base):
             self.assertEqual(impact_graph.main(["graph", str(self.tmp / "missing")]), 2)
 
 
+class TestIncompleteInput(Base):
+    """An input that is not whole stops the run or is named; it never passes for a whole one (#174)."""
+
+    def test_a_missing_git_object_stops_the_run(self):
+        git(self.home, "init", "-q", "-b", "main")
+        git(self.home, "add", "-A")
+        git(self.home, "commit", "-q", "-m", "start")
+        blob = git(self.home, "rev-parse", "HEAD:src/home/api.py").strip()
+        (self.home / ".git/objects" / blob[:2] / blob[2:]).unlink()
+        cache = self.tmp / "cache"
+        err = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(err):
+            code = impact_graph.main(["graph", str(self.home), "--rev", "main", "--cache", str(cache)])
+        self.assertEqual(code, 2)
+        self.assertIn("src/home/api.py", err.getvalue())
+        self.assertFalse([f for f in cache.rglob("*") if blob in f.name or f.is_file() and blob in f.read_text()])
+
+    def test_a_file_edited_while_the_folder_is_read_stops_the_run(self):
+        tree = WorkTree(self.home)
+        listed = tree.files()
+        api = self.home / "src/home/api.py"
+        api.write_text(api.read_text() + "\nX = 1\n")
+        with self.assertRaisesRegex(SystemExit, "edited while"):
+            tree.read("src/home/api.py", listed["src/home/api.py"])
+        api.unlink()
+        with self.assertRaisesRegex(SystemExit, "run it again"):
+            tree.read("src/home/api.py", listed["src/home/api.py"])
+
+    def test_the_second_of_two_folders_is_left_out_and_named(self):
+        renamed = shutil.copytree(self.home, self.tmp / "Copy")
+        same_name = write_tree(self.tmp / "elsewhere/Home", {"src/other/__init__.py": "def only_here():\n    return 1\n"})
+        graph = self.graph(self.home, renamed, same_name)
+        self.assertEqual(graph.bricks, ["Home"])
+        self.assertEqual(len(graph.not_used), 2)
+        self.assertIn("package home", graph.not_used[0])
+        self.assertIn("a folder named Home", graph.not_used[1])
+        self.assertFalse([n for n in graph.nodes if "only_here" in n])
+        err = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(err):
+            self.assertEqual(impact_graph.main(["graph", str(self.home), str(renamed)]), 0)
+        self.assertEqual(err.getvalue().count("not read: "), 1)
+
+
+class TestDefinedTwice(Base):
+    """A property's getter and setter have one name: an edit of either is a change (#176)."""
+
+    PROPERTY = """\
+        from .api import run
+
+
+        class Box:
+            @property
+            def size(self):
+                import json
+                return {"getter_key": run(1, json)}
+
+            @size.setter
+            def size(self, value):
+                self.saved = {"setter_key": value}
+        """
+
+    def test_an_edit_of_either_is_a_change(self):
+        path = self.home / "src/home/box.py"
+        write_tree(self.home, {"src/home/box.py": self.PROPERTY})
+        before = self.graph(self.home)
+        whole = path.read_text()
+        for old, new in (("run(1", "run(2"), (": value}", ": [value]}")):
+            path.write_text(whole.replace(old, new))
+            self.assertEqual(changed_scopes(before, self.graph(self.home), "Home"), {"home.box:Box.size": "modified"})
+
+    def test_both_write_and_both_call(self):
+        write_tree(self.home, {"src/home/box.py": self.PROPERTY})
+        graph = self.graph(self.home)
+        self.assertEqual(graph.nodes["home.box:Box.size"].keys, ["getter_key", "setter_key"])
+        self.assertIn("home.api:run", graph.edges["home.box:Box.size"])
+
+    def test_the_getter_s_own_names_are_not_the_setter_s(self):
+        """The getter's local import is resolved in the getter."""
+        write_tree(self.home, {"src/home/box.py": """\
+            class Box:
+                @property
+                def size(self):
+                    from .api import measure
+                    return measure(1)
+
+                @size.setter
+                def size(self, value):
+                    self.saved = value
+            """})
+        self.assertIn("home.api:measure", self.graph(self.home).edges["home.box:Box.size"])
+
+
 class TestImpact(Base):
     def edit(self, rel: str, old: str, new: str) -> None:
         path = self.home / rel
@@ -627,6 +744,39 @@ class TestHistory(Base):
         with redirect_stderr(io.StringIO()):
             self.assertEqual(impact_graph.main(["impact", str(repo), "--base", "no-such-rev"]), 2)
 
+    def test_an_output_named_at_run_time_is_to_check_not_gone(self):
+        repo = self.repo
+        api = repo / "src/home/api.py"
+        api.write_text(api.read_text().replace('{"area": inner(v), f"{\'stat\'}_q10": v}',
+                                               '{"are" + v: inner(v), f"{v}{v}": v}'))
+        (repo / "src/home/tables.py").write_text("def write_table(path, rows):\n    return None\n")
+        js, out = self.tmp / "i.json", io.StringIO()
+        with redirect_stdout(out), redirect_stderr(io.StringIO()):
+            self.assertEqual(impact_graph.main(["impact", str(repo), "--base", "main", "--json", str(js)]), 0)
+        self.assertEqual(json.loads(js.read_text())["outputs_removed_maybe"], {"key:area": ["key:are{}"]})
+        self.assertIn("perhaps written as `key:are{}`", out.getvalue())
+        self.assertIn("Output names not found any more: check", out.getvalue())
+        self.assertNotIn("no longer written", out.getvalue())
+        self.assertIn("name is made at run time, so not listed: 1, in `home.api:measure`", out.getvalue())
+
+    def test_a_brick_reached_by_a_name_alone_is_said(self):
+        other = write_tree(self.tmp / "Third", {"src/third/__init__.py": """\
+            from home import run
+
+
+            def show(x):
+                run(1, 2)
+                return x.scale_of()
+            """})
+        api = self.repo / "src/home/api.py"
+        api.write_text(api.read_text().replace("def scale_of(self):\n        return self.scale",
+                                               "def scale_of(self):\n        return self.scale + 1"))
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(io.StringIO()):
+            self.assertEqual(impact_graph.main(["impact", str(self.repo), "--base", "main", "--with", str(other),
+                                                "--dynamic"]), 0)
+        self.assertIn("- `third:show` reads something named like `home.api:Settings.scale_of`", out.getvalue())
+
     def test_removed_scope_reaches_its_callers(self):
         repo = self.repo
         api = repo / "src/home/api.py"
@@ -663,6 +813,14 @@ class TestHistory(Base):
         self.assertEqual(every, {"a", "b", "c", "d"})
         changed, _ = history.golden_change(b"a\tb\n1\t2\n", b"a\tb\n1\t2\n", "t.tsv")
         self.assertEqual(changed, set())
+
+    def test_golden_change_csv_with_two_columns_of_one_name(self):
+        for new in (b"a,b,a\n9,2,3\n", b"a,b,a\n1,2,9\n", b"a,b\n1,2\n"):
+            self.assertEqual(history.golden_change(b"a,b,a\n1,2,3\n", new, "t.csv"), ({"a"}, {"a", "b"}))
+
+    def test_a_key_that_appears_with_null_is_a_change(self):
+        self.assertEqual(history.golden_change(b'{"a": 1}', b'{"a": 1, "b": null}', "t.json"), ({"b"}, {"a", "b"}))
+        self.assertEqual(history.golden_change(b'{"a": 1, "b": null}', b'{"a": 1}', "t.json"), ({"b"}, {"a", "b"}))
 
     def test_a_squashed_commit_is_not_a_merge(self):
         (self.repo / "src/home/codes.py").write_text("BAD_INPUT = 'X'\n")
@@ -786,6 +944,14 @@ class LostCallers(unittest.TestCase):
         self.rewrite("def run(x:\n")
         self.lost()
         self.assertIn("Not read (does not parse)", self.text)
+
+    def test_a_file_that_never_parsed_is_named(self) -> None:
+        """It may hold the last caller, whenever it stopped parsing."""
+        (self.repo / "src/pkg/old.py").write_text("def broken(:\n", encoding="utf-8")
+        self.commit()
+        self.rewrite("def run(x):\n    return x\n")
+        self.assertIn("pkg.units:check_unit", self.lost())
+        self.assertIn("src/pkg/old.py", self.text)
 
     def test_an_unknown_revision_exits_2(self) -> None:
         for extra in (["--base", "nowhere"], ["--base", "main", "--head", "nowhere"]):

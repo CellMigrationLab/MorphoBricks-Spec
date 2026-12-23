@@ -20,7 +20,7 @@ python tools/impact_graph.py impact   BRICK --base main --areas src,tests,tools,
 **Not as the default for every pull request. Yes on demand, and in a nightly or batch run.**
 
 - On GR2's 100 past pull requests it finds 3 more changed outputs (474 instead of 471, of 3,071), for 15 more wrong ones.
-  Recall stays about 15%.
+  Recall stays about 15%, measured against recorded changes only.
 - It selects 28% more tests: 43% of them instead of 34%. Whether any of those extra tests would have failed is not known.
 - A run on one brick takes about 18 s instead of 4 s; on nine bricks 74 s and 1.5 GB instead of 10 s and 0.5 GB.
 - What it adds is between bricks, which history cannot show: without it, only 30 of the 1,659 functions under
