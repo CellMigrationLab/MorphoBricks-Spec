@@ -45,6 +45,8 @@
   `purpose` is refused by the producing command, with a rebuild and no migration
   ([owner note](#owner-note-of-15-december-2026-the-purpose-of-a-bm15-line)). BM12's line is unchanged:
   a [converted mask records no purpose](#converted-masks-record-no-purpose-owner-decision-of-15-december-2026) (owner decision of the same day).
+- **Amended** on 22 December 2026 (accepted by the owner on 23 December): [the steps of `he_tissue_v3` on tiles](#amendment-of-22-december-2026-the-steps-of-he_tissue_v3-on-tiles)
+  (register MSK-075).
 - **Tracking:** [#42](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/42) ("one
   consistent, simpler policy for binary masks across all bricks"). The implementing PRs follow in the
   [order below](#implementation-order), one per brick.
@@ -1091,3 +1093,30 @@ question is kept; the decision is the line marked **Decided**.*
    on a slide until the mask step also reads by window. *Recommended: a separate preprocessing item, tracked with B4.*
    **Decided:** a windowed mask step is tracked as a separate preprocessing item alongside B4 (the CMU-1 mask is about 1.4 GiB).
 
+## Amendment of 22 December 2026: the steps of `he_tissue_v3` on tiles
+
+*Status: **accepted** by the owner on 23 December 2026. Register: MSK-075.*
+
+preprocessing adds the tissue rule `he_tissue_v3` (owner, 22 December 2026: "Yes, make it default" for people who ask for
+a tissue mask, and "Yes, use 3.5 %"): a pixel is tissue when its `R + G + B` is more than 3.5 % below that of the image's
+bare glass. `he_tissue_v1` and `he_tissue_v2` do not change. TM8 (a) lets a new kind of step on the tiled route only when an
+amendment states its exact method. This one states it for the four new steps:
+
+| Step of `he_tissue_v3` | Exact method on tiles |
+| --- | --- |
+| **Glass colour**: the largest narrow peak of `R + G + B`, pure white looked at apart; without a peak, the median colour of the brightest pixels | As TM3: a function of the exact integer joint histogram of the whole plane, summed over windows. One function serves both routes |
+| **Comparison**: `(R + G + B) / (glass R + G + B) >= 0.965`; a pixel of exact black, (0, 0, 0), is empty space too (the filling of a stitched canvas) | As TM4: each pixel alone, one `float64` division |
+| **`fill_gaps_smaller_than_px` N**: background pieces under `N` px become tissue, unless the whole plane is background | As TM5's piece removal, reach `N - 1`. The exception is exact too: a context window of fewer than `N` pixels that is all background can only be the whole plane, since any other window extends the whole halo, at least `N - 1` pixels, past the tile on some side |
+| **`absorb_islands_smaller_than_px` N**: tissue pieces under `N` px become background | As TM5's piece removal, on the complement, reach `N - 1` |
+
+The background's halo is `4 + 799 + 199 = 1002` pixels, computed from the rule record as before.
+
+Two more points:
+
+- **Colour maths.** BM15 takes a rule's colour maths from normalization. The comparison above adds three numbers and divides; it
+  is not stain maths, and preprocessing holds it. `E`, `H` and the optical density still come from normalization.
+- **Memory (TM8 b, TM9).** Before it refuses a plan over the budget, the tiled route may take a smaller read cache, then fewer
+  workers, and says so. It never raises the budget, never lowers the tile size and never reads the whole plane instead. The mask
+  is the same.
+
+Every other step kind without a stated method is still refused on the tiled route.
