@@ -119,7 +119,8 @@ programs that write the tables of an entry output; the plane histograms keep the
   to `tests/` and set `PACKAGE`. It fails on any byte changed (CRLF compared as LF).
 - **Against the Spec:** `python spec/tools/vendor_tables.py --into . --package <pkg> --check`.
 - **In the brick's `pyproject.toml`:** the layer `"<pkg>._brick_tables" = "io"`, `_brick_tables.PIN` in the package
-  data where the settings PIN is listed, and `pandas` and `pyarrow>=18`. Both are imported only when a table is written.
+  data where the settings PIN is listed, and `pandas>=2.2.2` (the oldest that works with
+  NumPy 2) and `pyarrow>=18`. Both are imported only when a table is written.
 
 ```python
 from ._brick_tables import require_pyarrow, write_table
