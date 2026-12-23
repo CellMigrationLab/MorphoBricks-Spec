@@ -247,7 +247,11 @@ def _check_text(name: str, column: pd.Series) -> None:
     import pandas as pd
 
     if isinstance(column.dtype, pd.StringDtype) and column.dtype.storage == "pyarrow":
-        return  # Arrow took every value as UTF-8 text
+        try:  # a file, or another program, can have given bytes that are not UTF-8
+            column.array.__arrow_array__().validate(full=True)
+        except ValueError as error:  # pyarrow.ArrowInvalid
+            raise TableError(f"column {name!r} holds text that is not Unicode: {error}") from error
+        return
     try:
         _check_unicode(name, column.tolist())
     except TypeError:  # a missing value, or one that is not text

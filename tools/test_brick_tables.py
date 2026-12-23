@@ -15,6 +15,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
@@ -186,6 +187,15 @@ REFUSED = {
     "half float": (np.array([1], dtype="float16"), None, "is float16"),
     "sparse": (pd.arrays.SparseArray([1.0]), None, "is Sparse"),
     "surrogate": (pd.Series(["\ud800"], dtype=object), None, "not Unicode"),
+    "Arrow text of other bytes": (
+        pd.arrays.ArrowStringArray(
+            pa.LargeStringArray.from_buffers(
+                1, pa.py_buffer(np.array([0, 2])), pa.py_buffer(b"\xff\xfe")
+            )
+        ),
+        None,
+        "not Unicode",
+    ),
     "text as integer": (["1"], "int64", "not whole numbers"),
     "bool as integer": ([True], "int64", "not whole numbers"),
     "text as float": (["1.5"], "float64", "not numbers"),
