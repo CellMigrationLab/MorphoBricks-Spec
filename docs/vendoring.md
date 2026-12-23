@@ -137,11 +137,10 @@ written.name, written.format, written.sha256, written.rows  # for the run's reco
   as its values. A declared column that the table does not have is refused.
 - **Refused in both formats,** with the column named: a float that may be a rounded integer, an integer beyond 64 bits, a value of another kind than
   declared, a float of another width than declared, an undeclared date, period or complex number, and text that is not Unicode.
-- **The CSV** has pandas' shortest round-trip floats, and an empty cell for a missing value, NaN or an empty text. A
+- **The CSV** has `\n` line ends on every system, pandas' shortest round-trip floats, and an empty cell for a missing value, NaN or an empty text. A
   declaration changes one thing: an integer is written whole (`2`, not `2.0`).
-- **Two arguments** keep what programs write today: `line_end` (`"\n"`; `os.linesep` for a program that writes the
-  system's line end) and `empty_text_as_null` (`False` keeps an empty text apart from a missing one in Parquet; a CSV
-  column that holds both is then refused).
+- **`empty_text_as_null=False`** keeps an empty text apart from a missing one in Parquet; a CSV column that holds both
+  is then refused.
 - **Reading back** is not in the module: one program does it, with a record of its own.
 
 ## The ADR 0014 gates: a tool, its own pin
