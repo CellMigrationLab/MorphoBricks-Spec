@@ -90,7 +90,11 @@ def _methods(tree: ast.AST) -> set[ast.AST]:
 
 
 def _uses_suppress(tree: ast.AST) -> bool:
-    """Return whether the module refers to ``contextlib.suppress`` in any form."""
+    """Return whether the module imports ``suppress`` from contextlib or uses ``contextlib.suppress``.
+
+    Not caught: ``suppress`` reached through another name (``c = contextlib``), another module's
+    or object's ``contextlib`` (``other.contextlib.suppress``), or ``importlib``.
+    """
     modules = {
         alias.asname or alias.name
         for node in ast.walk(tree)
@@ -166,7 +170,11 @@ def duplicate_bodies(sources: Iterable[tuple[str, str]]) -> list[str]:
 
 
 def _import_time_nodes(node: ast.AST) -> Iterator[ast.AST]:
-    """Yield what runs on import: not function bodies, not ``if TYPE_CHECKING:`` bodies."""
+    """Yield the nodes outside function bodies and ``if TYPE_CHECKING:`` bodies.
+
+    Not caught: a function called while its module loads does run on import. When an import in
+    its body closes a cycle, the package fails with ImportError and no cycle is reported.
+    """
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
         return
     yield node

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -411,6 +412,23 @@ class CodeRules(unittest.TestCase):
             for text in (*safe, *cycles):
                 (package / "a.py").write_text(text)
                 self.assertEqual(bool(code_rules.import_cycles(package)), text in cycles, text)
+
+    def test_the_documented_limits_of_suppress_and_cycles(self) -> None:
+        """Known misses, written in the docstrings of ``code_rules.py``: update both together."""
+        for missed in ("import contextlib\nc = contextlib\nc.suppress(OSError)\n",
+                       "import other\nother.contextlib.suppress(OSError)\n",
+                       "import importlib\nimportlib.import_module('contextlib').suppress(OSError)\n"):
+            self.assertEqual(code_rules.check_source(missed, "m.py"), [], missed)
+        with tempfile.TemporaryDirectory() as folder:
+            package = Path(folder) / "toy"
+            package.mkdir()
+            (package / "__init__.py").write_text("")
+            (package / "a.py").write_text("def f():\n    from toy.b import y\nf()\nx = 1\n")
+            (package / "b.py").write_text("from toy.a import x\ny = 1\n")
+            self.assertEqual(code_rules.import_cycles(package), [])
+            run = subprocess.run([sys.executable, "-c", "import toy.a"], cwd=folder,
+                                 capture_output=True, text=True)
+            self.assertIn("ImportError", run.stderr)
 
     def test_layers_and_reserved_names(self) -> None:
         self.assertEqual(code_rules.layer_problems("import os\nopen('x')\n", "m.py", "pure"),
