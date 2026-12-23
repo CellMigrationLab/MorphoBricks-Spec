@@ -273,7 +273,8 @@ python tools/benchmark_tool.py compare old.json new.json
 - **`record`** measures one checkout, or two in alternating order, always with the workloads of the
   repository the tool is in. Each of `--rounds` (default 5) starts a fresh process, which makes one
   untimed call, `--repeats` (default 3) timed calls and one traced call. Keep the records outside the
-  repository, or ignore them in git.
+  repository, or ignore them in git. Worker processes that a workload leaves running are stopped after
+  each round (not on Windows), and all of them when the tool itself is stopped.
 - **`compare`** names changed results first, then workloads that could not be compared, then budgets,
   then every ratio. Paste its text into the pull request.
 - **Noise.** One round gives one number: the median of its timed calls. A metric is `higher` or

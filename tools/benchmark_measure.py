@@ -298,25 +298,64 @@ def run_group(
 ) -> int | None:
     """Run ``command`` in its own process group; return its status, None when stopped.
 
-    Whatever ends the wait early (the time limit, Ctrl-C) stops the group, worker processes too.
+    Whatever ends the wait (the end of the command, the time limit, Ctrl-C, SIGTERM or SIGHUP to
+    this process), nothing of the group is left running. On Windows a worker that outlives a
+    finished command is not found.
     """
-    with log.open("wb") as stderr:  # a file: a worker that stays cannot keep a pipe open
-        process = subprocess.Popen(
-            command, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=stderr, start_new_session=True,
-        )  # fmt: skip
+    received: list[int] = []
+    process: subprocess.Popen | None = None
+
+    def ended(number: int, _frame: object) -> None:
+        """Leave the wait through its clean-up; before the start, only remember the signal."""
+        received.append(number)
+        if process is not None and len(received) == 1:
+            raise SystemExit(128 + number)
+
+    signals = [getattr(signal, name, None) for name in ("SIGTERM", "SIGHUP")]
+    # A signal that is ignored (nohup) stays ignored.
+    before = {
+        n: signal.getsignal(n) for n in signals if n and signal.getsignal(n) != signal.SIG_IGN
+    }
+    try:
+        for number in before:
+            signal.signal(number, ended)
+        with log.open("wb") as stderr:  # a file: a worker that stays cannot keep a pipe open
+            process = subprocess.Popen(
+                command, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=stderr, start_new_session=True,
+            )  # fmt: skip
+        if received:
+            raise SystemExit(128 + received[0])
+        return process.wait(timeout)
+    except subprocess.TimeoutExpired:
+        return None
+    finally:
+        if process is not None:
+            _end_group(process)
+        for number, handler in before.items():
+            signal.signal(number, handler)
+
+
+def _end_group(process: subprocess.Popen) -> None:
+    """Stop what is left of the group of ``process``, which this tool started."""
+    running = process.returncode is None
+    if sys.platform == "win32":
+        if running:
+            stop = ["taskkill", "/F", "/T", "/PID", str(process.pid)]
+            subprocess.run(stop, capture_output=True, check=False)
+    else:
         try:
-            return process.wait(timeout)
-        except subprocess.TimeoutExpired:
-            return None
+            # After a normal end, helpers of multiprocessing get a second to finish by themselves.
+            # The group's number stays taken as long as it has a member.
+            for _ in range(0 if running else 20):
+                os.killpg(process.pid, 0)
+                time.sleep(0.05)
+            os.killpg(process.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):  # macOS: PermissionError when all have ended
+            return
         finally:
-            if process.returncode is None:  # not collected yet, so its number is still its own
-                if sys.platform == "win32":
-                    stop = ["taskkill", "/F", "/T", "/PID", str(process.pid)]
-                    subprocess.run(stop, capture_output=True, check=False)
-                else:
-                    os.killpg(process.pid, signal.SIGKILL)
-                process.wait()
+            process.wait()
+    process.wait()
 
 
 def peak_rss(status: Path = Path("/proc/self/status")) -> int | None:

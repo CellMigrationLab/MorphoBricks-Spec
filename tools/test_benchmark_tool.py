@@ -17,6 +17,7 @@ import math
 import os
 import platform
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -74,12 +75,14 @@ def per_process():
 def nothing(kind):
     return lambda: {"none": None, "empty": {"a": [], "b": {}}}[kind]
 
-def slow(marker):
+def slow(marker, ends=False):
     import subprocess, time
-    text = f"import time; time.sleep(3); open({marker!r}, 'w').close()"
+    text = f"import time; open('up', 'w').close(); time.sleep(3); open({marker!r}, 'w').close()"
     def call():
         subprocess.Popen([sys.executable, "-c", text])
-        time.sleep(60)
+        while not ends or not Path("up").exists():
+            time.sleep(0.05)
+        return 1
     return call
 
 def noisy():
@@ -210,16 +213,48 @@ class BrickTest(unittest.TestCase):
             self.assertEqual(done.returncode, 2)
             self.assertIn("every workload failed", done.stdout)
 
-    def test_a_stopped_workload_takes_its_own_processes_with_it(self) -> None:
-        brick = self.brick('"s" = { make = "slow", marker = "left-over" }\n')
-        here = os.getcwd()
+    def hanging(self, more: str = "") -> Brick:
+        """Make a brick whose workload starts a worker that writes ``left-over`` after 3 s."""
+        brick = self.brick(f'"s" = {{ make = "slow", marker = "left-over"{more} }}\n')
+        self.addCleanup(os.chdir, os.getcwd())
         os.chdir(brick.root)
-        self.addCleanup(os.chdir, here)
+        return brick
+
+    def assert_no_worker_is_left(self, brick: Brick) -> None:
+        """The worker had started, and does not live long enough to write its file."""
+        self.assertTrue((brick.root / "up").exists())
+        time.sleep(4)
+        self.assertFalse((brick.root / "left-over").exists())
+
+    def test_a_stopped_workload_takes_its_own_processes_with_it(self) -> None:
+        brick = self.hanging()
         status, found, _ = brick.record("--timeout", 2)
         self.assertEqual(status, 1)
         self.assertEqual(found["workloads"]["s"]["error"], "stopped after 2 s")
-        time.sleep(4)
-        self.assertFalse((brick.root / "left-over").exists())
+        self.assert_no_worker_is_left(brick)
+
+    @unittest.skipIf(sys.platform == "win32", "Windows ends a process without a signal")
+    def test_a_terminated_tool_leaves_nothing_running(self) -> None:
+        for number in (signal.SIGTERM, signal.SIGHUP):
+            brick = self.hanging()
+            command = [sys.executable, str(brick.root / "tools" / "benchmark_tool.py"), "record"]
+            command += ["--checkout", str(brick.root), str(brick.root / "r.json")]
+            process = subprocess.Popen(command, stderr=subprocess.DEVNULL)
+            for _ in range(400):
+                if (brick.root / "up").exists():
+                    break
+                time.sleep(0.05)
+            process.send_signal(number)
+            self.assertEqual(process.wait(20), 128 + number)
+            self.assert_no_worker_is_left(brick)
+            self.assertFalse((brick.root / "r.json").exists())
+
+    @unittest.skipIf(sys.platform == "win32", "not found on Windows")
+    def test_a_worker_that_outlives_its_workload_is_stopped(self) -> None:
+        brick = self.hanging(", ends = true")
+        status, _, messages = brick.record()
+        self.assertEqual(status, 0, messages)
+        self.assert_no_worker_is_left(brick)
 
     def test_a_workload_that_returns_nothing_is_refused(self) -> None:
         brick = self.brick(
