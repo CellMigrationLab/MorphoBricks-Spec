@@ -38,7 +38,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from graph import copies, duplicates, roles, topology  # noqa: E402
-from graph.build import build, warn_unparsed  # noqa: E402
+from graph.build import build, warn_not_used, warn_unparsed  # noqa: E402
 from graph.facts import FactCache  # noqa: E402
 from graph.trees import WorkTree  # noqa: E402
 
@@ -90,6 +90,7 @@ def cmd_duplicates(args) -> dict:
         by_name.setdefault(constant.name.strip("_"), []).append(constant)
     drift = {n: g for n, g in by_name.items() if len({c.brick for c in g}) > 1}
     return {
+        "not found": "a copy written with another shape and other names: an empty list does not mean there is none",
         "functions read": len(units),
         "exact twins": [[_place(u) for u in g] for g in exact],
         "twins but for a constant": [[_place(u) for u in g] for g in loose],
@@ -196,6 +197,7 @@ def cmd_risk(args) -> dict:
     trees = [WorkTree(Path(folder)) for folder in args.bricks]
     graph = build(trees, FactCache(Path(args.cache)) if args.cache else FactCache())
     warn_unparsed(graph.unparsed())
+    warn_not_used(graph.not_used)
     edges = topology.src_edges(graph)
     back, rank = topology.reverse(edges), topology.pagerank(edges)
     functions = {n.id for n in graph.nodes.values() if n.kind in ("function", "method", "class")}
@@ -230,6 +232,7 @@ def cmd_roles(args) -> dict:
     graph = build([WorkTree(Path(folder)) for folder in args.bricks],
                   FactCache(Path(args.cache)) if args.cache else FactCache(), dynamic=args.dynamic)
     warn_unparsed(graph.unparsed())
+    warn_not_used(graph.not_used)
     projects, layers = _projects(args.bricks), {}
     for text in projects.values():
         rules = tomllib.loads(text).get("tool", {}).get("morphobricks", {}).get("code-rules", {})

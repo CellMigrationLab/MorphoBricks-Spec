@@ -10,6 +10,7 @@ callers...), with its distance; an output is affected when one of its producers 
 
 from __future__ import annotations
 
+import re
 from collections import Counter, deque
 from pathlib import PurePosixPath
 
@@ -114,7 +115,8 @@ def affected(graph: Graph, seeds, max_depth: int | None = None, follow=FOLLOW,
 def blind_spots(graph: Graph, changed, dist: dict[str, int]) -> dict:
     """What the graph could not follow and might extend an impact: the unresolved references, in scopes
     the impact did not reach, whose name is that of a changed or affected function or method; the names
-    computed at run time (counted with ``--dynamic`` only, else None); the files that do not parse."""
+    computed at run time (counted with ``--dynamic`` only, else None); the keys that affected scopes write under a
+    name made at run time; the files that do not parse and the folders left out."""
     names: dict[str, str] = {}
     for nid in dist:
         node = graph.nodes[nid]
@@ -137,7 +139,9 @@ def blind_spots(graph: Graph, changed, dist: dict[str, int]) -> dict:
     order = sorted(found.items(), key=lambda kv: (kv[1]["common"], kv[1]["matches"] != "changed", kv[1]["references"], kv[0]))
     return {"unresolved": {name: {**entry, "scopes": sorted(entry["scopes"])} for name, entry in order},
             "computed_names": dict(sorted(computed.items())) if graph.with_dynamic else None,
-            "files_not_parsed": graph.unparsed()}
+            "output_names_made_at_run_time": {n: graph.nodes[n].unnamed for n in sorted(dist)
+                                              if graph.nodes[n].area == "src" and graph.nodes[n].unnamed},
+            "files_not_parsed": graph.unparsed(), "folders_not_read": graph.not_used}
 
 
 def affected_outputs(graph: Graph, dist: dict[str, int], outputs: dict | None = None) -> dict[str, dict]:
@@ -157,6 +161,19 @@ def writers(graph: Graph, outputs: dict) -> dict[str, list[str]]:
     """``kind:name`` -> the scopes that write it. The definition register names a feature, it writes nothing."""
     found = {k: sorted(p for p in v["producers"] if not graph.is_register(p)) for k, v in outputs.items()}
     return {k: scopes for k, scopes in found.items() if scopes}
+
+
+def possible_names(gone, outputs) -> dict[str, list[str]]:
+    """An output no literal names any more -> the patterns of the same kind that could still make its name."""
+    patterns = [(k, re.compile(".*".join(map(re.escape, k.split("{}"))))) for k in outputs if "{}" in k]
+    found = {key: sorted(k for k, rx in patterns if rx.fullmatch(key)) for key in gone}
+    return {key: names for key, names in found.items() if names}
+
+
+def guesses_across(graph: Graph, steps: dict[str, tuple[str, str]]) -> dict[str, str]:
+    """The scopes an impact reached from another brick by a method's name alone -> the scope they were reached from."""
+    return {n: to for n, (to, _) in sorted(steps.items()) if graph.nodes[n].brick != graph.nodes[to].brick
+            and (edge := graph.dynamic.get(n, {}).get(to)) is not None and edge.confidence == "low"}
 
 
 def producers_closure(graph: Graph, producers, max_depth: int | None = None) -> dict[str, int]:

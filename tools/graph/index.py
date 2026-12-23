@@ -19,7 +19,7 @@ from pathlib import Path
 import public_imports
 
 from . import duplicates, roles, topology
-from .build import build, unparsed_name, warn_unparsed
+from .build import build, unparsed_name, warn_not_used, warn_unparsed
 from .facts import FACTS_VERSION, FactCache, parse
 from .trees import WorkTree
 
@@ -82,6 +82,7 @@ def index(folders: list[Path], cache: Path | None = None) -> list[dict]:
     graph = build(trees, FactCache(cache) if cache else FactCache())
     rows, unparsed = rows_of(graph, folders), graph.unparsed("src")
     warn_unparsed(unparsed)
+    warn_not_used(graph.not_used)
     if kept:
         kept.parent.mkdir(parents=True, exist_ok=True)
         for old in sorted(kept.parent.glob("*.json"), key=lambda p: p.stat().st_mtime)[:-4]:
@@ -108,7 +109,7 @@ def units(folders: list[Path], cache: Path | None = None) -> list[duplicates.Uni
                 continue
             base = top.rpartition("/")[0]
             module = rel[len(base) + 1 if base else 0:-3].removesuffix("/__init__").replace("/", ".")
-            read = facts.get(blob, module, rel.endswith("/__init__.py"), lambda rel=rel: tree.read(rel),
+            read = facts.get(blob, module, rel.endswith("/__init__.py"), lambda rel=rel, blob=blob: tree.read(rel, blob),
                              _unit_facts, UNITS_VERSION)
             if "error" in read:
                 unparsed.append(unparsed_name(tree.name, rel, read))

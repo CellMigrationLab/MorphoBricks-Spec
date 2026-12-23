@@ -112,12 +112,22 @@ def _definition_versions(data: bytes | None, path: str) -> dict[str, object] | N
 _is_register = is_register_file
 
 
-def _csv_columns(data: bytes, delimiter: str) -> dict[str, list[str]]:
+def _csv_columns(data: bytes, delimiter: str) -> dict[tuple[str, int], list[str]]:
+    """``(name, which one of that name)`` -> values: a file may name two columns alike."""
     rows = list(csv.reader(io.StringIO(data.decode("utf-8", "replace")), delimiter=delimiter))
     if not rows:
         return {}
     header = rows[0]
-    return {h: [r[i] if i < len(r) else "" for r in rows[1:]] for i, h in enumerate(header) if h}
+    return {(h, header[:i].count(h)): [r[i] if i < len(r) else "" for r in rows[1:]]
+            for i, h in enumerate(header) if h}
+
+
+_ABSENT = object()
+
+
+def _moved(a: dict, b: dict) -> set:
+    """The keys whose value differs, and those only one side has: ``None`` is a value too."""
+    return {k for k in {*a, *b} if a.get(k, _ABSENT) != b.get(k, _ABSENT)}
 
 
 def _json_leaves(value, path=()) -> dict[tuple, object]:
@@ -146,14 +156,13 @@ def golden_change(old: bytes | None, new: bytes | None, path: str) -> tuple[set[
         delim = "\t" if path.endswith(".tsv") else ","
         a = _csv_columns(old, delim) if old else {}
         b = _csv_columns(new, delim) if new else {}
-        changed = {c for c in set(a) | set(b) if a.get(c) != b.get(c)}
-        return changed, set(a) | set(b)
+        return {name for name, _ in _moved(a, b)}, {name for name, _ in {*a, *b}}
     try:
         a = _json_leaves(json.loads(old)) if old else {}
         b = _json_leaves(json.loads(new)) if new else {}
     except ValueError:
         return set(), set()
-    changed = {_last_key(p) for p in set(a) | set(b) if a.get(p) != b.get(p)}
+    changed = {_last_key(p) for p in _moved(a, b)}
     every = {_last_key(p) for p in set(a) | set(b)}
     return {c for c in changed if c}, {c for c in every if c}
 
@@ -177,7 +186,7 @@ def truth(repo: Path, base: str, head: str, kinds=DEFAULT_TRUTH) -> dict:
             b = _definition_versions(show(repo, head, path), path)
             if a is None or b is None:
                 continue
-            moved = {k for k in set(a) | set(b) if a.get(k) != b.get(k)}
+            moved = _moved(a, b)
             if moved:
                 sources.append(f"{path} ({len(moved)} definition(s))")
             changed |= moved

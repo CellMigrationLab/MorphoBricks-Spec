@@ -39,7 +39,7 @@ class WorkTree:
     """The files of a folder as they are on disk."""
 
     def __init__(self, root: Path) -> None:
-        self.root = root.resolve()
+        self.root = self.folder = root.resolve()
         self.name = self.root.name
         self.label = "working tree"
         self.rev = head_revision(self.root)
@@ -61,7 +61,15 @@ class WorkTree:
         return out
 
     def read(self, rel: str, blob: str = "") -> bytes:
-        return (self.root / rel).read_bytes()
+        """The bytes of a file listed as ``blob``; stops when they are others by now, since what is read from
+        them would be kept under the old id."""
+        try:
+            data = (self.root / rel).read_bytes()
+        except OSError as exc:
+            raise SystemExit(f"{self.root / rel}: cannot be read ({exc.strerror}); run it again") from exc
+        if blob and not blob.startswith("size:") and blob_id(data) != blob:
+            raise SystemExit(f"{self.root / rel}: edited while the folder was read; run it again")
+        return data
 
     def prefetch(self, blobs: list[str]) -> None:
         return None
@@ -77,7 +85,7 @@ class GitTree:
     """
 
     def __init__(self, repo: Path, rev: str, name: str | None = None) -> None:
-        self.repo = repo.resolve()
+        self.repo = self.folder = repo.resolve()
         self.rev = self._git("rev-parse", f"{rev}^{{commit}}").strip()
         self.name = name or self.repo.name
         self.label = self.rev[:12]
@@ -125,7 +133,7 @@ class GitTree:
         self._batch.stdin.flush()
         header = self._batch.stdout.readline().split()
         if len(header) < 3 or header[1] == b"missing":
-            return b""
+            raise SystemExit(f"{self.repo}: git cannot read {rel} at {self.label}; fetch the missing objects first")
         size = int(header[2])
         data = self._batch.stdout.read(size)
         self._batch.stdout.read(1)
