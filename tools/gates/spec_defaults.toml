@@ -46,3 +46,8 @@ source = "ADR 0007 closed list (row added 6 December 2026); ADR 0015 I2 (accepte
 type = "string"
 value = "paired"
 source = "ADR 0007 closed list (row added 15 December 2026); ADR 0017 UD2 (accepted by the owner on 15 December 2026)"
+
+[defaults.format]
+type = "string"
+value = "parquet"
+source = "ADR 0007 closed list, amendment A15 (accepted by the owner on 23 December 2026)"
