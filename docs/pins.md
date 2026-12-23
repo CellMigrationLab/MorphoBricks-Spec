@@ -44,6 +44,12 @@ file with `Path.read_bytes`: a brick test that patches `Path.read_text` must pat
 `chmod` no longer stops a file from being saved, the umask is read without setting it, and the replay compares the types
 of two records and never replaces an existing replay record. All nine bricks re-vendor once, with the changes above.
 
+## The table module (ADR 0007 A15)
+
+The vendored runtime module `src/<pkg>/_brick_tables.py` has its own pin, `src/<pkg>/_brick_tables.PIN`, written by
+[`tools/vendor_tables.py`](../tools/vendor_tables.py) ([vendoring.md](vendoring.md#the-table-module-adr-0007-a15-runtime-code-its-own-pin)).
+No brick holds it yet (23 December 2026); add a table with the brick's row when an adoption pull request merges.
+
 ## The gates (ADR 0014 S9)
 
 The shared gates `tools/gates/` have their own pin, `tools/gates.PIN`, written by
