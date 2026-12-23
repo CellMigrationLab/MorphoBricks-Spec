@@ -1,39 +1,20 @@
 """MorphoBricks brick settings, version 1 (ADR 0011): one way to read, edit, save and pass settings.
 
-This file is the **reference copy**. Each brick vendors it byte for byte as
-``src/<package>/_brick_settings.py`` and pins it by its git blob ID (ADR 0011 "Vendoring"); it uses
-the standard library only (Python 3.11+, ``tomllib``) and never imports a brick.
+The **reference copy**: each brick vendors it byte for byte as ``src/<package>/_brick_settings.py``
+and pins its git blob ID. Standard library only (Python 3.11+); it never imports a brick.
 
 Two files, two shapes:
 
-- **The defaults file** a brick ships as package data (for example ``defaults.toml``). One table
-  per setting, ``[<section>.<key>]``, with ``help`` (a non-empty string), ``unit`` (a string; ``""``
-  for text, switches and structured values, ``"1"`` for a dimensionless number) and, unless the
-  setting is off by default, ``default``. Section ``common`` holds what every request shares; other
-  sections are named by the brick (a model, a mode, a length unit). ``settings_version = 1`` at the
-  top. :func:`read_defaults` reads it.
-- **A settings file** a person edits: ``settings_version = 1``, then ``[common]`` and any section
-  with plain ``key = value`` lines. It may keep only the values it changes.
-  :func:`load_settings` merges it onto the defaults and refuses an unknown section or key.
-  :func:`save_settings` writes the whole effective settings back (TOML, or JSON by suffix).
+- **The defaults file** a brick ships: one table per setting, ``[<section>.<key>]``, with ``help``,
+  ``unit`` (``""`` for text, switches and structured values, ``"1"`` for a dimensionless number)
+  and, unless the setting is off by default, ``default``. ``common`` holds what requests share.
+- **A settings file** a person edits: sections of ``key = value`` lines, at least those it changes.
 
-:func:`update_settings` is the "modify" step: changes merged into loaded settings, with the same
-refusals. :func:`request_parameters` gives the flat parameters of one request (``common``
-overlaid with the request's section): the same values whether the brick runs alone or through
-MorphoFeature.
-The brick's own configuration object (a dataclass) still validates every value; this module
-checks only the structure.
-
-Amended 21 December 2026 (owner answers D1, D3 and iu-S2; ADR 0011): :func:`parse_set` is the one
-``--set SECTION.KEY=VALUE`` parser, strict TOML, refusing with ``ENTRY_SETTING_INVALID``;
-:func:`replay_settings` replays a run's checked settings record with the overrides on top, for a
-new output folder that :func:`write_replay` records; :func:`write_atomic` and
-:func:`write_via_temp` are the one atomic writer, giving a new file the umask mode.
+This module checks the structure; the brick's own configuration object validates every value.
 """
 
 from __future__ import annotations
 
-import contextlib
 import copy
 import hashlib
 import json
@@ -49,11 +30,9 @@ from pathlib import Path
 SETTINGS_VERSION = 1
 COMMON = "common"
 _ENTRY_KEYS = {"default", "unit", "help"}
-SETTING_INVALID = "ENTRY_SETTING_INVALID"
-"""The refusal code of a ``--set`` item or replay that cannot be applied (ADR 0007 R2)."""
+SETTING_INVALID = "ENTRY_SETTING_INVALID"  # a --set item or replay that cannot be applied
 REPLAY_VERSION = 1
-REPLAY_RECORD = "settings_replay.json"
-"""The file a replayed run's output holds: its parent run and the overrides (iu-S2)."""
+REPLAY_RECORD = "settings_replay.json"  # in a replayed run's output: its parent and the overrides
 
 
 class SettingsError(ValueError):
@@ -110,12 +89,8 @@ def _version(data: Mapping, where: str) -> None:
 def read_defaults(source: str | os.PathLike | Mapping) -> dict[str, dict[str, Entry]]:
     """Return ``{section: {key: Entry}}`` from a brick's defaults file.
 
-    Raises
-    ------
-    SettingsError
-        No ``common`` section, a setting that is not a table, a table with keys other than
-        ``default``, ``unit`` and ``help``, an empty or missing ``help``, or a ``unit`` that is
-        not a string.
+    Refused: no ``common`` section, a setting that is no table or has other keys than ``default``,
+    ``unit`` and ``help``, an empty ``help``, a ``unit`` that is no string.
     """
     data = _read(source)
     _version(data, "defaults")
@@ -166,8 +141,7 @@ def default_settings(
 def _merge(base: object, override: object, where: str) -> object:
     """Return ``override`` merged onto ``base``: mappings key by key, anything else replaced.
 
-    A mapping default with keys refuses a key it does not have; an empty mapping default (a
-    free-form mapping, such as a channel map) takes any keys.
+    A mapping default with keys refuses other keys; an empty one (a channel map) takes any.
     """
     if isinstance(base, dict) and isinstance(override, Mapping):
         merged = copy.deepcopy(base)
@@ -186,27 +160,14 @@ def load_settings(
 ) -> dict:
     """Return ``source`` (a settings file or a mapping) merged onto the defaults.
 
-    The result holds ``common``, ``sections`` (all when None) and every section the source
-    sets. An unknown section or key is refused, naming it; nothing is guessed or dropped.
+    The result holds ``common``, ``sections`` (all when None) and every section the source sets.
+    An unknown section or key is refused by name.
     """
     data = _read(source)
     _version(data, "settings")
     given = [k for k in data if k != "settings_version"]
-    unknown = [s for s in given if s not in defaults]
-    if unknown:
-        raise SettingsError(f"unknown sections {unknown}; known: {sorted(defaults)}")
     wanted = list(dict.fromkeys([*(defaults if sections is None else sections), *given]))
-    out = default_settings(defaults, wanted)
-    for section in given:
-        if not isinstance(data[section], Mapping):
-            raise SettingsError(f"[{section}] must be a section of key = value lines")
-        for key, value in data[section].items():
-            if key not in defaults[section]:
-                raise SettingsError(
-                    f"{section}.{key} is not a setting; known: {sorted(defaults[section])}"
-                )
-            out[section][key] = _merge(out[section].get(key), value, f"{section}.{key}")
-    return out
+    return update_settings(default_settings(defaults, wanted), data, defaults)
 
 
 def update_settings(
@@ -214,9 +175,8 @@ def update_settings(
 ) -> dict:
     """Return ``settings`` with ``changes`` merged in (the "modify" step), leaving ``settings``.
 
-    ``changes`` has the shape of a settings file (``{section: {key: value}}``); it may name a
-    section ``settings`` does not hold yet. The same refusals as :func:`load_settings`: an
-    unknown section, key or nested key is named and nothing is changed.
+    ``changes`` is shaped like a settings file and may name a section ``settings`` does not hold
+    yet. An unknown section, key or nested key is refused by name, and nothing is changed.
     """
     _version(changes, "changes")
     out = copy.deepcopy(dict(settings))
@@ -227,17 +187,15 @@ def update_settings(
             raise SettingsError(f"unknown section {section!r}; known: {sorted(defaults)}")
         if not isinstance(table, Mapping):
             raise SettingsError(f"[{section}] must be a section of key = value lines")
-        current = out.get(section)
-        if current is None:
-            current = default_settings(defaults, [section])[section]
-        merged = copy.deepcopy(dict(current))
+        if out.get(section) is None:
+            out[section] = default_settings(defaults, [section])[section]
+        merged = out[section] = dict(out[section])
         for key, value in table.items():
             if key not in defaults[section]:
                 raise SettingsError(
                     f"{section}.{key} is not a setting; known: {sorted(defaults[section])}"
                 )
             merged[key] = _merge(merged.get(key), value, f"{section}.{key}")
-        out[section] = merged
     return out
 
 
@@ -246,8 +204,7 @@ def set_values(
 ) -> dict:
     """Return only the values ``source`` sets, checked like :func:`load_settings`; no default added.
 
-    What MorphoFeature passes (ADR 0011: only set values): every section, key and nested key is
-    checked against the defaults, but a setting the source does not name stays absent.
+    What MorphoFeature passes (ADR 0011): a setting the source does not name stays absent.
     """
     data = _read(source)
     _version(data, "settings")
@@ -259,23 +216,17 @@ def request_parameters(settings: Mapping, section: str | None = None) -> dict:
     """Return the flat parameters of one request: ``common`` overlaid with ``section``."""
     if section is not None and section not in settings:
         raise SettingsError(f"the settings have no section {section!r}")
-    params = copy.deepcopy(dict(settings.get(COMMON, {})))
-    params.update(copy.deepcopy(dict(settings.get(section, {})) if section else {}))
-    return params
+    return copy.deepcopy({**settings.get(COMMON, {}), **(settings[section] if section else {})})
 
 
 def _toml_value(value: object, where: str) -> str:
     """Return ``value`` as a TOML value (mappings as inline tables); refuse what TOML can't hold."""
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, int):
-        return str(value)
+    if isinstance(value, (bool, int, str)):
+        return json.dumps(value, ensure_ascii=False)  # TOML writes these three as JSON does
     if isinstance(value, float):
         if not math.isfinite(value):
             raise SettingsError(f"{where} = {value!r} cannot be written")
         return repr(value)
-    if isinstance(value, str):
-        return json.dumps(value, ensure_ascii=False)
     if isinstance(value, (list, tuple)):
         return "[" + ", ".join(_toml_value(v, where) for v in value) + "]"
     if isinstance(value, Mapping):
@@ -283,11 +234,9 @@ def _toml_value(value: object, where: str) -> str:
         return "{" + ", ".join(items) + "}"
     if value is None:
         raise SettingsError(
-            f"{where} is None: TOML has no null. Save as .json, or leave the key out so the "
-            "default applies (an explicit None is never dropped silently)"
+            f"{where} is None: TOML has no null; save as .json, or leave the key out (the default)"
         )
-    kind = type(value).__name__
-    raise SettingsError(f"{where} = {value!r} ({kind}) cannot be written to a file")
+    raise SettingsError(f"{where} = {value!r} ({type(value).__name__}) cannot be written to a file")
 
 
 def _toml_key(key: object) -> str:
@@ -305,8 +254,7 @@ def dumps(settings: Mapping) -> str:
         if section == "settings_version":
             continue
         lines += ["", f"[{_toml_key(section)}]"]
-        for key, value in table.items():
-            lines.append(f"{_toml_key(key)} = {_toml_value(value, f'{section}.{key}')}")
+        lines += [f"{_toml_key(k)} = {_toml_value(v, f'{section}.{k}')}" for k, v in table.items()]
     return "\n".join(lines) + "\n"
 
 
@@ -322,22 +270,20 @@ def _plain(value: object) -> object:
 def save_settings(settings: Mapping, path: str | os.PathLike) -> Path:
     """Write ``settings`` whole (TOML, or JSON for a ``.json`` path), atomically; return the path.
 
-    The text is read back before it replaces anything: what is written is what loads. The file
-    keeps the mode of the file it replaces; a new file gets the mode a plain ``open()`` gives,
-    ``0666`` without the umask (:func:`_give_mode`), not the owner-only mode of a temporary file.
+    The text is read back before it replaces anything: what is written is what loads. Mode and
+    failure as :func:`write_atomic`.
     """
     path = Path(path)
-    plain = _plain(settings)
+    expected = {"settings_version": SETTINGS_VERSION, **_plain(settings)}
     if path.suffix.lower() == ".json":
         try:
-            text = json.dumps({"settings_version": SETTINGS_VERSION, **plain}, indent=2) + "\n"
+            text = json.dumps(expected, indent=2) + "\n"
         except TypeError as exc:
             raise SettingsError(f"the settings cannot be written: {exc}") from exc
         back = json.loads(text)
     else:
         text = dumps(settings)
         back = tomllib.loads(text)
-    expected = {"settings_version": SETTINGS_VERSION, **plain}
     if back != expected:
         raise SettingsError("the settings do not read back as written; nothing was saved")
     return write_atomic(path, text)
@@ -346,14 +292,12 @@ def save_settings(settings: Mapping, path: str | os.PathLike) -> Path:
 def write_atomic(path: str | os.PathLike, data: str | bytes, *, sync: bool = False) -> Path:
     """Write ``data`` (text as UTF-8, written as given, or bytes) to ``path`` atomically.
 
-    The one atomic writer of every brick (owner answer D3, 21 December 2026): a temporary file in
-    the same folder replaces ``path``, so a reader sees the old file or the new one, never a part;
-    on a failure to write or replace, the old file is left as it was and no temporary file remains.
-    A new file gets the mode a plain ``open()`` gives (:func:`output_mode`), never the temporary
-    file's 0600; where the file system refuses a mode, the file is written all the same.
-    ``sync`` flushes the file and its folder to disk before returning; the folder is
-    flushed after the replace, so an error there leaves the new file in place, its folder entry
-    perhaps not yet on disk.
+    The one atomic writer of every brick (owner answer D3): a temporary file in the same folder
+    replaces ``path``, so a reader sees the old file or the new one, never a part; on a failure the
+    old file is left as it was and no temporary file remains. The file gets :func:`output_mode`.
+    Where the system refuses to set a mode, the file is written all the same with the temporary
+    file's: on a disk that has modes, readable by its owner only (0600).
+    ``sync`` flushes the file, and after the replace its folder: an error there leaves the new file.
     """
     raw = data.encode("utf-8") if isinstance(data, str) else bytes(data)
     return write_via_temp(path, lambda temporary: temporary.write_bytes(raw), sync=sync)
@@ -364,8 +308,8 @@ def write_via_temp(
 ) -> Path:
     """Call ``writer(temporary)``, then move the temporary file onto ``path`` atomically.
 
-    For writers that take a path (Parquet, CSV, TIFF): the temporary file is in ``path``'s folder
-    and ends with ``path``'s suffix. Mode, failure and ``sync`` as :func:`write_atomic`.
+    For writers that take a path (Parquet, CSV, TIFF): the temporary file ends with ``path``'s
+    suffix. Mode, failure and ``sync`` as :func:`write_atomic`.
     """
     path = Path(path)
     fd, name = tempfile.mkstemp(
@@ -376,9 +320,11 @@ def write_via_temp(
     try:
         writer(temporary)
         if os.name == "posix":
-            mode = output_mode(path)
-            with contextlib.suppress(OSError):  # vfat, exFAT, some network mounts have no modes
+            try:
+                mode = output_mode(path)
                 os.chmod(temporary, mode)
+            except OSError:  # vfat, exFAT and some network mounts refuse it: the content counts
+                pass
         if sync:
             _fsync(temporary)
         os.replace(temporary, path)
@@ -393,8 +339,7 @@ def write_via_temp(
 def output_mode(target: str | os.PathLike) -> int:
     """Return the mode a file written to ``target`` gets (POSIX permission bits).
 
-    An existing ``target`` keeps the mode the user set; a new file gets ``0666`` without the
-    process's umask, the mode of a plain ``open()`` (D3: never owner-only because of a temporary).
+    An existing ``target`` keeps its mode; a new file gets 0666 less the umask, as from ``open()``.
     """
     try:
         return stat.S_IMODE(os.stat(target).st_mode)
@@ -414,9 +359,9 @@ def _fsync(path: Path) -> None:
 def _umask() -> int:
     """Return the process's umask, reading it without ever changing it.
 
-    Linux gives it in ``/proc/self/status``. Elsewhere it is read from the mode the system gives a
-    new empty file in a temporary folder: setting the umask to read it would change it for every
-    thread. Where no such file can be made, the answer is the owner-only ``0o077``.
+    Setting it to read it would change it for every thread. Linux gives it in
+    ``/proc/self/status``; elsewhere a new empty file in a temporary folder shows it. Where no such
+    file can be made, the answer is the owner-only ``0o077``.
     """
     try:
         with open("/proc/self/status", encoding="ascii") as status:
@@ -439,12 +384,11 @@ def _umask() -> int:
 def _split_item(item: str) -> tuple[str, list[str], str]:
     """Return a ``--set`` item's key text, key path and value text.
 
-    They part at the first ``=`` that leaves a whole TOML key before it: a quoted part of the key
-    may hold ``=``. A line break in the key is refused: it could open a table.
+    They part at the first ``=`` after a whole TOML key: a quoted part of the key may hold ``=``.
+    A line break in the key is refused: it could open a table.
     """
     text = item if isinstance(item, str) else ""
-    ends = [i for i, char in enumerate(text) if char == "="]
-    for end in ends:
+    for end in (i for i, char in enumerate(text) if char == "="):
         try:
             keys, path = tomllib.loads(f"{text[:end]} = 0"), []
         except tomllib.TOMLDecodeError:
@@ -480,12 +424,11 @@ def _set_item(item: str) -> tuple[tuple[str, ...], object]:
 def parse_set(items: Iterable[str]) -> dict:
     """Return the changes ``--set SECTION.KEY=VALUE`` items make, shaped like a settings file.
 
-    The one ``--set`` parser (owner answer D1, 21 December 2026): each item is a TOML dotted
-    key of at least two parts (deeper parts name nested keys), on one line, ``=`` and one TOML
-    value, which may span lines where TOML allows it (an array). Text that is not TOML is refused,
-    never taken as a string, and so is a value :func:`save_settings` cannot write to TOML (a date,
-    ``nan``, ``inf``); no section is dropped or guessed. One :class:`SetError` names every bad
-    item, a key set twice, and a key set whole and in part.
+    The one ``--set`` parser (owner answer D1): each item is a TOML dotted key of at least two parts
+    (deeper parts name nested keys), on one line, ``=`` and one TOML value, which may span lines
+    where TOML allows it (an array). Text that is not TOML is refused, never taken as a string, and
+    so is a value no settings file can hold (a date, ``nan``, ``inf``). One :class:`SetError` names
+    every bad item, a key set twice, and a key set whole and in part.
     """
     changes: dict = {}
     problems, claimed = [], {}
@@ -514,8 +457,7 @@ def apply_set(
 ) -> dict:
     """Return ``settings`` with the ``--set`` items on top, leaving ``settings`` and every file.
 
-    :func:`parse_set`, then :func:`update_settings`; an unknown section or key is a
-    :class:`SetError` too, so every ``--set`` refusal carries ``ENTRY_SETTING_INVALID``.
+    An unknown section or key is a :class:`SetError` too, as every ``--set`` refusal.
     """
     changes = parse_set(items)
     try:
@@ -545,21 +487,15 @@ def replay_settings(
 ) -> Replay:
     """Return the parent run's checked settings with the ``--set`` items on top, for a new folder.
 
-    The ``--set`` policy (owner answer iu-S2, 21 December 2026): the overrides go on the record
-    the parent run wrote, ``<parent>/<record>.toml`` (else ``.json``), checked against the
-    defaults; never on a file a person edits, and nothing in ``parent`` is written. ``output``
-    must not exist yet and is not inside ``parent``, so no run is changed. The settings are the
-    recorded ones: only the sections the record or the overrides name, and a setting with a default
-    that neither holds is refused, never given today's default. A key inside a setting that is a
-    table is not refused, as it may not apply (``percentiles`` with ``method = "minmax"``): the
-    table is returned as recorded plus the overrides, no default merged in, and the brick resolves
-    it as in any settings file. When both record files exist they must agree, in the type of each
-    value too (``false`` is not ``0``). The brick checks that ``parent`` is a complete run; this
-    module reads settings only. Every refusal is a :class:`SetError`.
+    The ``--set`` policy (owner answer iu-S2): the overrides go on the record the parent run wrote,
+    ``<parent>/<record>.toml`` (else ``.json``), checked against the defaults; nothing in ``parent``
+    is written. A setting with a default that neither the record nor the overrides hold is refused,
+    never given today's default; a key inside a setting that is a table is not, as it may not apply
+    (``percentiles`` with ``method = "minmax"``). When both record files exist they must agree, in
+    the type of each value too. The brick checks that ``parent`` is a complete run.
     """
     parent, output, items = Path(parent).absolute(), Path(output).absolute(), list(items)
-    found = [parent / f"{record}{s}" for s in (".toml", ".json")]
-    found = [path for path in found if path.is_file()]
+    found = [p for s in (".toml", ".json") if (p := parent / f"{record}{s}").is_file()]
     if not found:
         raise SetError([f"{parent} holds no {record}.toml or .json: --set replays a run's record"])
     if output.exists() or output.is_symlink():
@@ -575,22 +511,17 @@ def replay_settings(
         checked = load_settings(recorded[0], defaults, [])
     except (SettingsError, OSError) as exc:
         raise SetError([f"the parent run's record {found[0]}: {exc}"]) from exc
-    if _typed(recorded[-1]) != _typed(recorded[0]):
+    if len({json.dumps(r, sort_keys=True, default=repr) for r in recorded}) > 1:  # false is not 0
         raise SetError([f"{parent}: {found[0].name} and {found[1].name} hold different settings"])
     settings = apply_set(checked, items, defaults)
     changes = parse_set(items)
     given = [{COMMON: {}}, recorded[0], changes]  # [common] is always there, as when loaded
     base = default_settings(defaults, [s for s in settings if s != "settings_version"])
     del base["settings_version"]
-    missing = [
-        f"{section}.{key}"
-        for section, table in base.items()
-        for key in table
-        if not any(key in mapping.get(section, {}) for mapping in given)
-    ]
+    keys = [(section, key) for section, table in base.items() for key in table]
+    missing = [f"{s}.{k}" for s, k in keys if not any(k in held.get(s, {}) for held in given)]
     if missing:
-        names = ", ".join(missing)
-        problem = f"the parent run's record {found[0]} does not hold {names}"
+        problem = f"the parent run's record {found[0]} does not hold {', '.join(missing)}"
         raise SetError([f"{problem}; a replay takes no default: give the value with --set"])
     data = {
         "replay_version": REPLAY_VERSION,
@@ -600,23 +531,12 @@ def replay_settings(
         "overrides": items,
         "changes": _plain(changes),
     }
-    try:
-        text = json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
-    except (TypeError, ValueError) as exc:
-        raise SetError([f"the overrides cannot be recorded as JSON: {exc}"]) from exc
+    text = json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
     return Replay(_as_given(settings, given), parent, found[0], output, text)
 
 
-def _typed(record: Mapping) -> str:
-    """Return ``record`` as text that tells ``false`` from ``0`` and ``1`` from ``1.0``."""
-    return json.dumps(record, sort_keys=True, default=repr)
-
-
 def _as_given(settings: Mapping, given: Iterable[Mapping]) -> dict:
-    """Return ``settings`` with only the keys, nested ones included, that ``given`` holds.
-
-    ``settings`` is ``given`` merged onto the defaults, so what goes is only what a default added.
-    """
+    """Return ``settings`` with only the keys, nested ones included, that ``given`` holds."""
     out = {}
     for key, value in settings.items():
         held = [mapping[key] for mapping in given if key in mapping]
@@ -630,10 +550,9 @@ def _as_given(settings: Mapping, given: Iterable[Mapping]) -> dict:
 def write_replay(replay: Replay) -> Path:
     """Write ``<output>/settings_replay.json`` (the parent run and the overrides); return it.
 
-    The brick makes the new output folder first, with an exclusive ``mkdir`` (``exist_ok=False``),
-    and stops when that fails: this function cannot tell the folder the brick made from one that
-    somebody else made after :func:`replay_settings` checked. An existing record is refused, never
-    replaced, and so is an ``output`` that is no folder, a link, or now leads into the parent run.
+    The brick makes the output folder first, with ``mkdir(exist_ok=False)``, and stops when that
+    fails: this function cannot tell that folder from one somebody else made since the check. An
+    existing record is refused, and so is an ``output`` that is no folder, a link, or in the parent.
     """
     output = replay.output
     inside = output.resolve().is_relative_to(replay.parent.resolve())

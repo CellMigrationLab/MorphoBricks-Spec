@@ -176,7 +176,7 @@ class BrickSettingsTest(unittest.TestCase):
             for line in text.splitlines()
             if line.startswith(("import ", "from ")) and not line.startswith("from __future__")
         }
-        allowed = {"contextlib", "copy", "json", "math", "os", "stat", "tempfile", "tomllib"}
+        allowed = {"copy", "json", "math", "os", "stat", "tempfile", "tomllib"}
         allowed |= {"collections", "hashlib"}
         self.assertLessEqual(imports, allowed | {"dataclasses", "pathlib"})
 
@@ -194,6 +194,16 @@ class BrickSettingsTest(unittest.TestCase):
             lines = path.read_text(encoding="utf-8").splitlines()
             long = [i + 1 for i, line in enumerate(lines) if len(line) > 100]
             self.assertEqual(long, [], f"{name}: lines over 100 characters (ruff E501 in bricks)")
+
+    def test_the_module_follows_the_shared_code_rules(self) -> None:
+        """Every brick checks its copy with ``tools/gates/code_rules.py``; no baseline lists it."""
+        tools = Path(__file__).resolve().parent
+        spec = importlib.util.spec_from_file_location("code_rules", tools / "gates/code_rules.py")
+        rules = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(rules)
+        text = (tools / "brick_settings.py").read_text(encoding="utf-8")
+        self.assertEqual(rules.check_source(text, "brick_settings.py"), [])
+        self.assertEqual(rules.missing_private_docstrings(text, "brick_settings.py"), [])
 
     def test_ruff_format_leaves_the_module_unchanged(self) -> None:
         """A brick's ``ruff format`` must not rewrite the vendored, byte-identical copy."""
