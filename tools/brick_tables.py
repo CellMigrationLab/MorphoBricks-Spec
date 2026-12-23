@@ -287,7 +287,9 @@ def as_exact_int64(name: str, column: pd.Series) -> pd.Series:
         raise TableError(f"column {name!r} does not fit whole numbers of 64 bits")
     if is_integer_dtype(column.dtype):
         return column.astype("Int64")
-    cells = [int(value) if there else None for value, there in zip(column, column.notna())]
+    cells = [
+        int(value) if there else None for value, there in zip(column, column.notna(), strict=True)
+    ]
     return pd.Series(cells, index=column.index, dtype="Int64")
 
 
