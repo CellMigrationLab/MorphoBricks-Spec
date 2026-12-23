@@ -23,6 +23,7 @@ sys.path.insert(0, str(TOOLS))
 import vendor_settings  # noqa: E402
 import vendor_tables  # noqa: E402
 
+OLDER_SETTINGS = "c466e26ee98ed91e4ef9d803ae459702ceafe6cb"  # has the writer, in an older version
 TYPES = {"id": "string", "label": "int64", "area": "float64", "code": "float32", "edge": "bool"}
 ARROW = {"id": "string", "label": "int64", "area": "double", "code": "float", "edge": "bool"}
 
@@ -133,6 +134,35 @@ def test_empty_and_missing_text_can_be_kept_apart(tables, tmp_path):
     assert not (tmp_path / "t.csv").exists()
 
 
+def test_a_category_is_written_as_its_values(tables, tmp_path):
+    table = pd.DataFrame({"a": pd.Categorical(["", None, "x"]), "n": pd.Categorical([2, None, 1])})
+    tables.write_table(table, tmp_path / "t.parquet", {"n": "int64"})
+    tables.write_table(table, tmp_path / "t.csv", {"n": "int64"})
+    assert schema(tmp_path / "t.parquet") == {"a": "string", "n": "int64"}
+    rows = pq.read_table(tmp_path / "t.parquet").to_pydict()
+    assert rows == {"a": [None, None, "x"], "n": [2, None, 1]}
+    assert (tmp_path / "t.csv").read_bytes() == b"a,n\n,2\n,\nx,1\n"
+
+
+def test_a_nan_beside_missing_values_is_missing_too(tables, tmp_path):
+    values = pd.arrays.FloatingArray(np.array([np.nan, 0.1, 0.0]), np.array([False, False, True]))
+    table = pd.DataFrame({"a": values, "b": values * 0})
+    for types in (None, {"a": "float64", "b": "int64"}):
+        tables.write_table(table, tmp_path / "t.parquet", types)
+        assert pq.read_table(tmp_path / "t.parquet").to_pydict() == {
+            "a": [None, 0.1, None],
+            "b": [None, 0, None],
+        }
+        tables.write_table(table, tmp_path / "t.csv", types)
+        zero = b"0" if types else b"0.0"
+        assert (tmp_path / "t.csv").read_bytes() == b"a,b\n,\n0.1," + zero + b"\n,\n"
+
+
+def test_an_integer_beside_a_float_stays_exact(tables):
+    column = pd.Series([2**53 + 1, 1.0, None], dtype=object)
+    assert tables.as_exact_int64("x", column)[0] == 2**53 + 1
+
+
 F32 = np.array([0.1], dtype=np.float32)
 REFUSED = {
     "rounded": ([2.0**53, None], "int64", r"above 2\*\*53"),
@@ -142,6 +172,20 @@ REFUSED = {
     "infinite": ([float("inf")], "int64", "not a whole number"),
     "too large": (np.array([2**63], dtype=np.uint64), "int64", "64 bits"),
     "too large object": (pd.Series([2**64], dtype=object), "int64", "64 bits"),
+    "too large nullable": (pd.array([2**63], dtype="UInt64"), "int64", "64 bits"),
+    "too large NumPy object": (pd.Series([np.uint64(2**63)], dtype=object), "int64", "64 bits"),
+    "rounded category": (
+        pd.Categorical(np.array([2**24 + 1], dtype="float32")),
+        "int64",
+        r"above 2\*\*24",
+    ),
+    "undeclared category": (pd.Categorical([1]), None, "not text"),
+    "period": (pd.period_range("2026", periods=1, freq="M"), None, "is period"),
+    "date": (pd.to_datetime(["2026-12-23"]), None, "is datetime64"),
+    "complex": ([1j], None, "is complex128"),
+    "half float": (np.array([1], dtype="float16"), None, "is float16"),
+    "sparse": (pd.arrays.SparseArray([1.0]), None, "is Sparse"),
+    "surrogate": (pd.Series(["\ud800"], dtype=object), None, "not Unicode"),
     "text as integer": (["1"], "int64", "not whole numbers"),
     "bool as integer": ([True], "int64", "not whole numbers"),
     "text as float": (["1.5"], "float64", "not numbers"),
@@ -221,8 +265,14 @@ def test_vendor_check_and_the_brick_template(tmp_path):
     spec = TOOLS.parent
     package = tmp_path / "src" / "brick"
     package.mkdir(parents=True)
-    with pytest.raises(vendor_tables.VendorError, match="needed first"):
+    needs = "run first: python tools/vendor_settings.py --into .* --package brick --commit"
+    with pytest.raises(vendor_tables.VendorError, match=needs):
         vendor_tables.vendor(spec, tmp_path, "brick", "HEAD")
+    vendor_settings.vendor(spec, tmp_path, "brick", OLDER_SETTINGS)
+    assert b"def write_via_temp(" in (package / "_brick_settings.py").read_bytes()
+    with pytest.raises(vendor_tables.VendorError, match=needs):
+        vendor_tables.vendor(spec, tmp_path, "brick", "HEAD")
+    assert not (package / "_brick_tables.py").exists()
     vendor_settings.vendor(spec, tmp_path, "brick", "HEAD")
     module, _ = vendor_tables.vendor(spec, tmp_path, "brick", "HEAD")
     assert vendor_tables.check(spec, tmp_path, "brick") == []

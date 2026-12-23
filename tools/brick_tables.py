@@ -7,8 +7,9 @@ imports a brick. pandas, NumPy and pyarrow are imported only when a table is wri
 Both formats hold the same columns, rows, order and values, without the index:
 
 - **Types** come from the caller's declaration, never from what a run happened to find. A column
-  not declared is text when pandas holds it as text or objects, and keeps its own type otherwise:
-  declare every column that can be empty, or whose type can change from one run to the next.
+  not declared is text when pandas holds it as text or objects, keeps its own type when that is a
+  number or a truth value, and is refused otherwise (a date, a period). Declare every column that
+  can be empty, or whose type can change from one run to the next. A category counts as its values.
 - **Integers** are exact or refused, with the column named: a float may already be rounded.
 - **CSV** is UTF-8 with pandas' shortest round-trip floats; a missing value, NaN and an empty text
   are an empty cell. A declaration changes one thing in it: an integer is written whole (``2``, not
@@ -21,7 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import os
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
@@ -111,7 +112,8 @@ def write_table(
         raise TableError(f"{path.name}: a table file ends in one of .{', .'.join(FORMATS)}")
     if table_format == "parquet":
         require_pyarrow()
-    declared, text = _declared(table, dict(types or {}))
+    plain = _plain_table(table)
+    declared, text = _declared(plain, dict(types or {}))
     digest = ""
 
     def write(temporary: Path) -> None:
@@ -119,7 +121,7 @@ def write_table(
         if table_format == "parquet":
             _write_parquet(declared, text, temporary, empty_text_as_null)
         else:
-            shown = _csv_cells(table, declared, text, empty_text_as_null)
+            shown = _csv_cells(plain, declared, text, empty_text_as_null)
             shown.to_csv(temporary, index=False, lineterminator=line_end, encoding="utf-8")
         with temporary.open("rb") as handle:
             digest = hashlib.file_digest(handle, "sha256").hexdigest()
@@ -129,19 +131,52 @@ def write_table(
     return TableFile(path.name, table_format, digest, len(table))
 
 
+def _plain_table(table: pd.DataFrame) -> pd.DataFrame:
+    """Return the table with every column as :func:`_plain`, after checking the column names."""
+    names = list(table.columns)
+    if not names or len(set(names)) != len(names) or not all(isinstance(n, str) for n in names):
+        raise TableError(f"a table needs columns, each with a name of its own; got {names}")
+    found = table.copy(deep=False)
+    found.attrs = {}  # notes that pandas would copy into the Parquet file
+    for name in names:
+        _check_unicode(name, [name])
+        given = table[name]
+        column = _plain(given)
+        if column is not given:
+            found[name] = column
+    return found
+
+
+def _plain(column: pd.Series) -> pd.Series:
+    """Return a category as objects, each of its own type, and any float column as NumPy floats.
+
+    A nullable float column can hold a NaN beside its missing values, which pandas does not count
+    as missing; in a NumPy one they are the same.
+    """
+    import numpy as np
+    import pandas as pd
+
+    dtype = column.dtype
+    if isinstance(dtype, pd.CategoricalDtype):
+        values = column.cat.categories.array
+        cells = [None if code < 0 else values[code] for code in column.cat.codes]
+        return pd.Series(cells, index=column.index, dtype=object)
+    if pd.api.types.is_float_dtype(dtype) and not isinstance(dtype, (np.dtype, pd.SparseDtype)):
+        floats = column.to_numpy(dtype=dtype.numpy_dtype, na_value=np.nan)
+        return pd.Series(floats, index=column.index)
+    return column
+
+
 def _declared(table: pd.DataFrame, types: dict[str, str]) -> tuple[pd.DataFrame, list[str]]:
     """Return the table with its declared types, every value checked, and its text columns."""
     from pandas.api.types import is_bool, is_string_dtype
 
     names = list(table.columns)
-    if not names or len(set(names)) != len(names) or not all(isinstance(n, str) for n in names):
-        raise TableError(f"a table needs columns, each with a name of its own; got {names}")
     if unknown := [name for name in types if name not in names]:
         raise TableError(f"types are declared for columns the table does not have: {unknown}")
     if unknown := {name: kind for name, kind in types.items() if kind not in TYPES}:
         raise TableError(f"unknown column types {unknown}; use one of {list(TYPES)}")
     found = table.copy(deep=False)
-    found.attrs = {}  # notes that pandas would copy into the Parquet file
     text = []
     for name in names:
         column = table[name]
@@ -149,14 +184,17 @@ def _declared(table: pd.DataFrame, types: dict[str, str]) -> tuple[pd.DataFrame,
         kind = types.get(name, "string" if plain else None)
         if kind == "string":
             _only(name, column, lambda value: isinstance(value, str), "text")
+            _check_unicode(name, column[column.notna()])
             text.append(name)
         elif kind == "int64":
             found[name] = as_exact_int64(name, column)
         elif kind == "bool":
             _only(name, column, is_bool, "true or false")
             found[name] = column.astype(object).astype("boolean")
-        elif kind is not None and str(column.dtype) != kind:
+        elif kind is not None:
             found[name] = _as_float(name, column, kind)
+        elif not _is_number_or_bool(column.dtype):
+            raise TableError(f"column {name!r} is {column.dtype}: give it as one of {list(TYPES)}")
     return found, text
 
 
@@ -193,6 +231,27 @@ def _write_parquet(
     pyarrow.parquet.write_table(arrow, path)
 
 
+def _is_number_or_bool(dtype: object) -> bool:
+    """Return whether both formats can hold a column of this type as it is."""
+    from pandas import SparseDtype
+    from pandas.api.types import is_bool_dtype, is_float_dtype, is_integer_dtype
+
+    if isinstance(dtype, SparseDtype):
+        return False
+    if is_float_dtype(dtype):
+        return dtype in ("float32", "float64")
+    return is_bool_dtype(dtype) or is_integer_dtype(dtype)
+
+
+def _check_unicode(name: str, texts: Iterable[str]) -> None:
+    """Refuse text that no file can hold as UTF-8: half of a surrogate pair."""
+    for value in texts:
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError as error:
+            raise TableError(f"column {name!r} holds text that is not Unicode: {error}") from error
+
+
 def _only(name: str, column: pd.Series, allowed: Callable[[object], bool], what: str) -> None:
     """Refuse a column with a value that is not ``allowed``; missing ones are."""
     present = column[column.notna()]
@@ -208,27 +267,35 @@ def as_exact_int64(name: str, column: pd.Series) -> pd.Series:
     whole, also when it is one element of an object column.
     """
     import numpy as np
+    import pandas as pd
     from pandas.api.types import is_float, is_float_dtype, is_integer, is_integer_dtype
 
+    column = _plain(column)
     if is_float_dtype(column.dtype):
         values = column.to_numpy(dtype=np.float64, na_value=np.nan)
         _check_whole(name, values, _exact_bound(column.dtype))
-    elif not is_integer_dtype(column.dtype):
-        _only(name, column, lambda value: is_integer(value) or is_float(value), "whole numbers")
-        column = column.astype(object)
-        for value in filter(is_float, column[column.notna()]):
-            _check_whole(name, np.array([value], dtype=np.float64), _exact_bound(type(value)))
-    try:
         return column.astype("Int64")
-    except (OverflowError, TypeError, ValueError) as error:
-        raise TableError(f"column {name!r} does not fit whole numbers of 64 bits") from error
+    present = column[column.notna()]
+    if is_integer_dtype(column.dtype):
+        ends = [int(present.min()), int(present.max())] if len(present) else []
+    else:
+        _only(name, column, lambda value: is_integer(value) or is_float(value), "whole numbers")
+        for value in filter(is_float, present):
+            _check_whole(name, np.array([value], dtype=np.float64), _exact_bound(type(value)))
+        ends = [int(value) for value in present]
+    if any(not -(2**63) <= value < 2**63 for value in ends):  # a cast may wrap it to another one
+        raise TableError(f"column {name!r} does not fit whole numbers of 64 bits")
+    if is_integer_dtype(column.dtype):
+        return column.astype("Int64")
+    cells = [int(value) if there else None for value, there in zip(column, column.notna())]
+    return pd.Series(cells, index=column.index, dtype="Int64")
 
 
 def _exact_bound(dtype: object) -> int:
     """Return the bound up to which a float type holds every integer."""
     import numpy as np
 
-    return 2 ** (np.finfo(getattr(dtype, "numpy_dtype", dtype)).nmant + 1)
+    return 2 ** (np.finfo(dtype).nmant + 1)
 
 
 def _check_whole(name: str, values: np.ndarray, bound: int) -> None:
@@ -255,15 +322,16 @@ def _as_float(name: str, column: pd.Series, kind: str) -> pd.Series:
     0.10000000149 as float64, so the two formats would hold different values.
     """
     import numpy as np
-    from pandas.api.types import is_float, is_integer
+    from pandas.api.types import is_float, is_float_dtype, is_integer
 
+    if str(column.dtype) == kind:
+        return column
     _only(name, column, lambda value: is_integer(value) or is_float(value), "numbers")
     present = column[column.notna()]
-    if column.dtype == object:
-        widths = {np.dtype(type(value)).name for value in present if is_float(value)}
+    if is_float_dtype(column.dtype):
+        widths = {str(column.dtype)} if len(present) else set()
     else:
-        width = str(column.dtype).lower()
-        widths = {width} if len(present) and width.startswith("float") else set()
+        widths = {np.dtype(type(value)).name for value in present if is_float(value)}
     if widths - {kind}:
         raise TableError(f"column {name!r} holds {sorted(widths)} values, not {kind}")
     bound = _exact_bound(np.dtype(kind))

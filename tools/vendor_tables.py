@@ -10,7 +10,8 @@ It copies ``tools/brick_tables.py`` from the git objects of a Spec commit (defau
 never from the working tree, to ``src/<pkg>/_brick_tables.py``, written in binary mode, and
 writes ``src/<pkg>/_brick_tables.PIN``: the Spec repository, the full commit SHA and the git
 blob ID of the file. The pin is independent of the fixtures pin (``tests/spec_fixtures/PIN.toml``,
-``vendor.py``), so re-vendoring the module never forces a fixture re-pin.
+``vendor.py``), so re-vendoring the module never forces a fixture re-pin. The package must hold the
+settings module of the same Spec commit, whose atomic writer the table module uses.
 
 ``--check`` changes nothing: it compares the copy with its PIN and the PIN with the Spec at the
 pinned commit, names each difference and exits 1 on any. Exit codes: 0 success, 1 differs,
@@ -23,7 +24,8 @@ import argparse
 import sys
 from pathlib import Path
 
-from vendor import SPEC_REPOSITORY, VendorError
+from vendor import SPEC_REPOSITORY, VendorError, _git, git_blob_id, resolve_commit
+from vendor_settings import SOURCE as SETTINGS
 from vendor_settings import check_file, vendor_file
 from vendor_settings import destination as settings_destination
 
@@ -54,9 +56,16 @@ def vendor(spec: Path, root: Path, package: str, commit: str) -> tuple[Path, str
     module, pin = destination(root, package)
     if not module.parent.is_dir():
         raise VendorError(f"{module.parent} is not a package folder of the brick")
+    sha = resolve_commit(spec, commit)
     settings, _ = settings_destination(root, package)
-    if not settings.is_file() or b"def write_via_temp(" not in settings.read_bytes():
-        raise VendorError(f"{settings} with its atomic writer is needed first: vendor_settings.py")
+    needed = _git(spec, "rev-parse", f"{sha}:{SETTINGS}").decode("ascii").strip()
+    held = settings.read_bytes().replace(b"\r\n", b"\n") if settings.is_file() else b""
+    if git_blob_id(held) != needed:
+        raise VendorError(
+            f"{settings} is not the settings module this writer was tested with (blob "
+            f"{needed[:7]}); run first: python tools/vendor_settings.py --into {root} "
+            f"--package {package} --commit {sha}"
+        )
     return module, vendor_file(spec, commit, SOURCE, module, pin, render_pin)
 
 

@@ -114,7 +114,7 @@ programs that write the tables of an entry output; the plane histograms keep the
 
 - **Vendor:** `python tools/vendor_tables.py --into <brick root> --package <pkg> [--commit <sha>]`
   writes the module and `src/<pkg>/_brick_tables.PIN` (repository, full commit, git blob ID). It refuses a package
-  without the settings module.
+  that does not hold the settings module of the same Spec commit, and names the command to run first.
 - **Offline check:** copy [`tools/brick_templates/test_brick_tables_pin.py`](../tools/brick_templates/test_brick_tables_pin.py)
   to `tests/` and set `PACKAGE`. It fails on any byte changed (CRLF compared as LF).
 - **Against the Spec:** `python spec/tools/vendor_tables.py --into . --package <pkg> --check`.
@@ -132,9 +132,10 @@ written.name, written.format, written.sha256, written.rows  # for the run's reco
 
 - **The format** is the file's extension, `.parquet` or `.csv`. Another one is refused.
 - **Declare the types** (`string`, `int64`, `float64`, `float32`, `bool`) of every column that can be empty or whose type
-  can change with the data. Text needs no declaration. A declared column that the table does not have is refused.
-- **Refused in both formats,** with the column named: a float that may be a rounded integer, a value of another kind than
-  declared, a float of another width than declared.
+  can change with the data. Text needs no declaration, and a category counts
+  as its values. A declared column that the table does not have is refused.
+- **Refused in both formats,** with the column named: a float that may be a rounded integer, an integer beyond 64 bits, a value of another kind than
+  declared, a float of another width than declared, an undeclared date, period or complex number, and text that is not Unicode.
 - **The CSV** has pandas' shortest round-trip floats, and an empty cell for a missing value, NaN or an empty text. A
   declaration changes one thing: an integer is written whole (`2`, not `2.0`).
 - **Two arguments** keep what programs write today: `line_end` (`"\n"`; `os.linesep` for a program that writes the
