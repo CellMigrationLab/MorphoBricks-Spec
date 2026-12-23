@@ -15,6 +15,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
@@ -119,10 +120,10 @@ def test_a_declared_type_changes_only_integers_in_the_csv(tables, tmp_path):
     assert (tmp_path / "t.csv").read_bytes() == b"n,area,raw\n2,3,2.0\n,4,\n"
 
 
-def test_the_line_end_is_the_callers(tables, tmp_path):
-    table = pd.DataFrame({"a": ["x"]})
-    tables.write_table(table, tmp_path / "t.csv", line_end="\r\n")
-    assert (tmp_path / "t.csv").read_bytes() == b"a\r\nx\r\n"
+def test_a_csv_has_the_same_line_ends_on_every_system(tables, tmp_path, monkeypatch):
+    monkeypatch.setattr("os.linesep", "\r\n")
+    tables.write_table(pd.DataFrame({"a": ["x"]}), tmp_path / "t.csv")
+    assert (tmp_path / "t.csv").read_bytes() == b"a\nx\n"
 
 
 def test_empty_and_missing_text_can_be_kept_apart(tables, tmp_path):
@@ -186,6 +187,15 @@ REFUSED = {
     "half float": (np.array([1], dtype="float16"), None, "is float16"),
     "sparse": (pd.arrays.SparseArray([1.0]), None, "is Sparse"),
     "surrogate": (pd.Series(["\ud800"], dtype=object), None, "not Unicode"),
+    "Arrow text of other bytes": (
+        pd.arrays.ArrowStringArray(
+            pa.LargeStringArray.from_buffers(
+                1, pa.py_buffer(np.array([0, 2])), pa.py_buffer(b"\xff\xfe")
+            )
+        ),
+        None,
+        "not Unicode",
+    ),
     "text as integer": (["1"], "int64", "not whole numbers"),
     "bool as integer": ([True], "int64", "not whole numbers"),
     "text as float": (["1.5"], "float64", "not numbers"),
@@ -211,6 +221,41 @@ def test_what_is_not_exact_is_refused_in_both_formats(tables, tmp_path, case):
         assert "'x'" in str(error.value)
         assert path.read_text() == "old"
     assert len(list(tmp_path.iterdir())) == 2
+
+
+@pytest.mark.parametrize(
+    ("bad", "kind", "message"),
+    [
+        (True, "string", r"\['bool'\] values, not text"),
+        ([1], "string", r"\['list'\] values, not text"),
+        ("\ud800", "string", "not Unicode"),
+        ("1", "bool", r"\['str'\] values, not true or false"),
+        ("1", "int64", r"\['str'\] values, not whole numbers"),
+        (1.5, "int64", "holds .*1.5.*, not a whole number"),
+        (2**64, "int64", "64 bits"),
+        ("1", "float64", r"\['str'\] values, not numbers"),
+        (2**53 + 1, "float64", "may round"),
+    ],
+)
+def test_one_bad_value_after_many_good_ones_is_refused(tables, tmp_path, bad, kind, message):
+    good = {"string": ["a", "\u00b5", "", None], "bool": [True, False, None]}
+    cells = good.get(kind, [1, 2, None]) * 1000 + [bad]
+    table = pd.DataFrame({"fine": 1, "x": pd.Series(cells, dtype=object)})
+    for suffix in tables.FORMATS:
+        with pytest.raises(tables.TableError, match=f"column 'x' .*{message}"):
+            tables.write_table(table, tmp_path / f"t.{suffix}", {"x": kind})
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("storage", ["python", "pyarrow"])
+def test_text_of_either_storage_is_the_same_file(tables, tmp_path, storage):
+    texts = ["\u00b5", "", None, "01"]
+    for kind in tables.FORMATS:
+        given = pd.DataFrame({"x": pd.array(texts, dtype=pd.StringDtype(storage))})
+        tables.write_table(given, tmp_path / f"a.{kind}")
+        tables.write_table(pd.DataFrame({"x": texts}, dtype=object), tmp_path / f"b.{kind}")
+    assert (tmp_path / "a.csv").read_bytes() == (tmp_path / "b.csv").read_bytes()
+    assert pq.read_table(tmp_path / "a.parquet").equals(pq.read_table(tmp_path / "b.parquet"))
 
 
 def test_a_wrong_call_is_refused(tables, tmp_path):

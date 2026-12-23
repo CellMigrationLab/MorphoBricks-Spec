@@ -11,9 +11,10 @@ Both formats hold the same columns, rows, order and values, without the index:
   number or a truth value, and is refused otherwise (a date, a period). Declare every column that
   can be empty, or whose type can change from one run to the next. A category counts as its values.
 - **Integers** are exact or refused, with the column named: a float may already be rounded.
-- **CSV** is UTF-8 with pandas' shortest round-trip floats; a missing value, NaN and an empty text
-  are an empty cell. A declaration changes one thing in it: an integer is written whole (``2``, not
-  ``2.0``). **Parquet** has null there, and one text type, ``string``.
+- **CSV** is UTF-8 with pandas' shortest round-trip floats and, on every system, line feeds as line
+  ends; a missing value, NaN and an empty text are an empty cell. A declaration changes one thing
+  in it: an integer is written whole (``2``, not ``2.0``). **Parquet** has null there, and one text
+  type, ``string``.
 
 Nothing falls back: Parquet without pyarrow is refused.
 """
@@ -22,7 +23,7 @@ from __future__ import annotations
 
 import hashlib
 import os
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
@@ -75,10 +76,9 @@ def write_table(
     path: str | os.PathLike,
     types: Mapping[str, str] | None = None,
     *,
-    line_end: str = "\n",
     empty_text_as_null: bool = True,
 ) -> TableFile:
-    r"""Write ``table`` to ``path`` atomically, in the format its extension names.
+    """Write ``table`` to ``path`` atomically, in the format its extension names.
 
     Parameters
     ----------
@@ -88,8 +88,6 @@ def write_table(
         The file, ending in ``.parquet`` or ``.csv``. Its folder is made when missing.
     types
         Column -> one of :data:`TYPES`. A name the table does not have is refused.
-    line_end
-        The CSV line end: ``"\n"`` on every system, or ``os.linesep``.
     empty_text_as_null
         False keeps an empty text apart from a missing one in Parquet. A CSV cannot: there a text
         column that holds both is refused (encode its missing cells first).
@@ -122,7 +120,7 @@ def write_table(
             _write_parquet(declared, text, temporary, empty_text_as_null)
         else:
             shown = _csv_cells(plain, declared, text, empty_text_as_null)
-            shown.to_csv(temporary, index=False, lineterminator=line_end, encoding="utf-8")
+            shown.to_csv(temporary, index=False, lineterminator="\n", encoding="utf-8")
         with temporary.open("rb") as handle:
             digest = hashlib.file_digest(handle, "sha256").hexdigest()
 
@@ -158,8 +156,8 @@ def _plain(column: pd.Series) -> pd.Series:
 
     dtype = column.dtype
     if isinstance(dtype, pd.CategoricalDtype):
-        values = column.cat.categories.array
-        cells = [None if code < 0 else values[code] for code in column.cat.codes]
+        values = pd.Series(list(column.cat.categories.array), dtype=object).to_numpy()
+        cells = pd.api.extensions.take(values, column.cat.codes.to_numpy(), allow_fill=True)
         return pd.Series(cells, index=column.index, dtype=object)
     if pd.api.types.is_float_dtype(dtype) and not isinstance(dtype, (np.dtype, pd.SparseDtype)):
         floats = column.to_numpy(dtype=dtype.numpy_dtype, na_value=np.nan)
@@ -183,8 +181,7 @@ def _declared(table: pd.DataFrame, types: dict[str, str]) -> tuple[pd.DataFrame,
         plain = column.dtype == object or is_string_dtype(column.dtype)
         kind = types.get(name, "string" if plain else None)
         if kind == "string":
-            _only(name, column, lambda value: isinstance(value, str), "text")
-            _check_unicode(name, column[column.notna()])
+            _check_text(name, column)
             text.append(name)
         elif kind == "int64":
             found[name] = as_exact_int64(name, column)
@@ -192,7 +189,9 @@ def _declared(table: pd.DataFrame, types: dict[str, str]) -> tuple[pd.DataFrame,
             _only(name, column, is_bool, "true or false")
             found[name] = column.astype(object).astype("boolean")
         elif kind is not None:
-            found[name] = _as_float(name, column, kind)
+            floats = _as_float(name, column, kind)
+            if floats is not column:
+                found[name] = floats
         elif not _is_number_or_bool(column.dtype):
             raise TableError(f"column {name!r} is {column.dtype}: give it as one of {list(TYPES)}")
     return found, text
@@ -243,20 +242,45 @@ def _is_number_or_bool(dtype: object) -> bool:
     return is_bool_dtype(dtype) or is_integer_dtype(dtype)
 
 
-def _check_unicode(name: str, texts: Iterable[str]) -> None:
-    """Refuse text that no file can hold as UTF-8: half of a surrogate pair."""
-    for value in texts:
-        try:
-            value.encode("utf-8")
-        except UnicodeEncodeError as error:
+def _check_text(name: str, column: pd.Series) -> None:
+    """Refuse a column with a value that is not text, or that no file can hold."""
+    import pandas as pd
+
+    if isinstance(column.dtype, pd.StringDtype) and column.dtype.storage == "pyarrow":
+        try:  # a file, or another program, can have given bytes that are not UTF-8
+            column.array.__arrow_array__().validate(full=True)
+        except ValueError as error:  # pyarrow.ArrowInvalid
             raise TableError(f"column {name!r} holds text that is not Unicode: {error}") from error
+        return
+    try:
+        _check_unicode(name, column.tolist())
+    except TypeError:  # a missing value, or one that is not text
+        _check_unicode(name, _only(name, column, lambda value: isinstance(value, str), "text"))
 
 
-def _only(name: str, column: pd.Series, allowed: Callable[[object], bool], what: str) -> None:
-    """Refuse a column with a value that is not ``allowed``; missing ones are."""
+def _check_unicode(name: str, texts: list[str]) -> None:
+    """Refuse text that no file can hold as UTF-8: half of a surrogate pair."""
+    try:
+        "".join(texts).encode("utf-8")  # all at once: a table can hold millions
+    except UnicodeEncodeError:
+        for value in texts:
+            try:
+                value.encode("utf-8")
+            except UnicodeEncodeError as error:
+                message = f"column {name!r} holds text that is not Unicode: {error}"
+                raise TableError(message) from error
+
+
+def _only(name: str, column: pd.Series, allowed: Callable[[object], bool], what: str) -> list:
+    """Return a column's values without the missing ones; refuse a type that is not ``allowed``."""
     present = column[column.notna()]
-    if other := sorted({type(value).__name__ for value in present if not allowed(value)}):
-        raise TableError(f"column {name!r} holds {other} values, not {what}: declare its type")
+    present = present.tolist() if column.dtype == object else list(present)
+    one_of_each = dict(zip(map(type, present), present, strict=True))
+    if other := {kind.__name__ for kind, one in one_of_each.items() if not allowed(one)}:
+        raise TableError(
+            f"column {name!r} holds {sorted(other)} values, not {what}: declare its type"
+        )
+    return present
 
 
 def as_exact_int64(name: str, column: pd.Series) -> pd.Series:
