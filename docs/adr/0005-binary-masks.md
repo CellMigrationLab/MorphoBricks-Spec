@@ -45,7 +45,7 @@
   `purpose` is refused by the producing command, with a rebuild and no migration
   ([owner note](#owner-note-of-15-december-2026-the-purpose-of-a-bm15-line)). BM12's line is unchanged:
   a [converted mask records no purpose](#converted-masks-record-no-purpose-owner-decision-of-15-december-2026) (owner decision of the same day).
-- **Amendment proposed** on 22 December 2026 (awaits the owner): [the steps of `he_tissue_v3` on tiles](#amendment-of-22-december-2026-proposed-the-steps-of-he_tissue_v3-on-tiles)
+- **Amended** on 22 December 2026 (accepted by the owner on 23 December): [the steps of `he_tissue_v3` on tiles](#amendment-of-22-december-2026-the-steps-of-he_tissue_v3-on-tiles)
   (register MSK-075).
 - **Tracking:** [#42](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/42) ("one
   consistent, simpler policy for binary masks across all bricks"). The implementing PRs follow in the
@@ -1093,9 +1093,9 @@ question is kept; the decision is the line marked **Decided**.*
    on a slide until the mask step also reads by window. *Recommended: a separate preprocessing item, tracked with B4.*
    **Decided:** a windowed mask step is tracked as a separate preprocessing item alongside B4 (the CMU-1 mask is about 1.4 GiB).
 
-## Amendment of 22 December 2026 (proposed): the steps of `he_tissue_v3` on tiles
+## Amendment of 22 December 2026: the steps of `he_tissue_v3` on tiles
 
-*Status: **proposed**, for the owner's approval. Register: MSK-075.*
+*Status: **accepted** by the owner on 23 December 2026. Register: MSK-075.*
 
 preprocessing adds the tissue rule `he_tissue_v3` (owner, 22 December 2026: "Yes, make it default" for people who ask for
 a tissue mask, and "Yes, use 3.5 %"): a pixel is tissue when its `R + G + B` is more than 3.5 % below that of the image's
