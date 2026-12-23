@@ -1,0 +1,55 @@
+# This repository's own checks. The bricks run its tools from main, so a fault here reaches them all.
+# Actions are pinned to a full commit; the comment names its release.
+name: Spec
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spec-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tools' tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]  # 3.11: where gate verdicts count; 3.13: the newest the bricks support
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0  # the vendoring tests read older commits
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -r tools/requirements.txt pytest pytest-xdist
+      - run: python -I -m pytest tools -q -n auto -rs
+
+  documents:
+    name: Fixtures and links
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Every fixture gives the verdict its row states
+        run: python -I tools/audit/refval.py fixtures .
+      - name: The fixture index is complete
+        if: ${{ !cancelled() }}
+        run: python -I tools/test_fixture_index.py
+      - name: The links in the documents lead somewhere
+        if: ${{ !cancelled() }}
+        run: python -I tools/check_doc_links.py
