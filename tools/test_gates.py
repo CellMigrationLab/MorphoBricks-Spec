@@ -1896,6 +1896,85 @@ class Issue112Residuals(Toy):
                                      "with self.cm:\n    assert_routes_identical(outputs)"))
 
 
+class Issue112Rest(Toy):
+    """Spec issue 112, the last forms: a lazy wrapper in an unpacked literal never runs, and a context
+    a test's class binds is read however it is written."""
+
+    HEAD, REFUSE, g14 = Issue109Review.HEAD, Issue109Review.REFUSE, Issue109Review.g14
+    RAISES, NULL = "pytest.raises(AssertionError)", "contextlib.nullcontext()"
+
+    def test_g14_unpacking_a_literal_does_not_run_the_wrapper_in_it(self) -> None:
+        partial = "functools.partial(_check, outputs)"
+        extra = "import functools\n\n\n"
+        for body in ("(*[map(_check, [outputs])],)", f"[*[{partial}]]", "[*(filter(_check, [outputs]),)]",
+                     "r = [*[map(_check, [outputs])]]"):
+            with self.subTest(body):
+                self.assertFalse(self.g14(body, extra=extra))
+        for body in ("(*[*map(_check, [outputs])],)", "[*(m := map(_check, [outputs]))]", "print(*[map(_check, [outputs])])",
+                     f"r = [*[{partial}]]\nr[0]()", f"for c in [*[{partial}]]:\n    c()"):
+            with self.subTest(body):
+                self.assertTrue(self.g14(body, extra=extra))
+
+    def counted(self, setup: str, context: str, before: str = "", bases: str = "unittest.TestCase", first: str = "") -> bool:
+        """Return whether G14 counts a test method that compares under ``with context``. ``setup`` is class-level
+        code, ``before`` module-level code and ``first`` the test's first statements."""
+        self.write("tools/gates_register.toml", REGISTER.replace("tests/test_routes.py::test_cli_equals_python",
+                                                                 "tests/test_routes.py::TestRoutes::test_cli_equals_python"))
+        body = ('outputs = {"cli": main(["toy", "notebooks/demo.ipynb"]), "python": run("x")}\n'
+                f"{first}with {context}:\n    assert_routes_identical(outputs)\n")
+        self.write("tests/test_routes.py", self.HEAD + "import unittest\n\n\n" + before + f"class TestRoutes({bases}):\n"
+                   + textwrap.indent(setup + "def test_cli_equals_python(self):\n" + textwrap.indent(body, "    ")
+                                     + self.REFUSE, "    "))
+        return not [f for f in gates.entry_findings(gates.load(self.root)) if f.gate == "G14"]
+
+    def both(self, setup: str, context: str, **more: str) -> None:
+        """The setup with ``raises`` is no comparison; the same with a harmless context is one."""
+        with self.subTest(setup=setup, context=context, **more):
+            for given, counts in ((self.RAISES, False), (self.NULL, True)):
+                self.assertIs(self.counted(setup.replace("CM", given), context,
+                                           **{k: v.replace("CM", given) for k, v in more.items()}), counts, given)
+
+    def test_g14_a_class_context_is_read_however_it_is_written(self) -> None:
+        for context in ("type(self).cm", "self.__class__.cm"):
+            self.both("cm = CM\n", context)
+        for target in ("TestRoutes.cm", "cls.cm"):
+            self.both(f"@classmethod\ndef setUpClass(cls):\n    {target} = CM\n", "self.cm")
+        self.both("def setUp(self):\n    type(self).cm = CM\n", "self.cm")
+        self.both("def setUp(self):\n    c = CM\n    self.cm = c\n", "self.cm")
+        self.both("def setUp(self):\n    c = CM\n    d = c\n    self.cm = d\n", "self.cm")
+        self.both("cm, other = CM, 1\n", "self.cm")
+        self.both("c = CM\ncm = c\n", "self.cm")
+        self.assertFalse(self.counted("def setUp(self):\n    e = AssertionError\n    self.cm = pytest.raises(e)\n", "self.cm"))
+
+    def test_g14_a_base_class_of_the_file_binds_a_context(self) -> None:
+        base = "class Base(unittest.TestCase):\n"
+        for inside in ("    cm = CM\n", "    def setUp(self):\n        self.cm = CM\n"):
+            self.both("", "self.cm", before=base + inside + "\n\n", bases="Base")
+            self.both("", "self.cm", before=base + inside + "\n\nclass Middle(Base):\n    pass\n\n\n", bases="Middle")
+
+    def test_g14_a_nearer_binding_wins_over_a_base_class(self) -> None:
+        def base(given: str, more: str = "") -> str:
+            return f"class Base(unittest.TestCase):\n    cm = {given}\n{more}\n\n"
+
+        self.assertFalse(self.counted(f"cm = {self.RAISES}\n", "self.cm", base(self.NULL), "Base"))
+        self.assertFalse(self.counted(f"def setUp(self):\n    self.cm = {self.RAISES}\n", "self.cm", base(self.NULL), "Base"))
+        helper = f"    def quiet(self):\n        self.cm = {self.NULL}\n"
+        for setup, more, first in ((f"cm = {self.NULL}\n", "", ""), (f"def setUp(self):\n    self.cm = {self.NULL}\n", "", ""),
+                                   (textwrap.dedent(helper), "", "self.quiet()\n"), ("", helper, "self.quiet()\n"),
+                                   ("", "", f"self.cm = {self.NULL}\n")):
+            with self.subTest(setup=setup, more=more, first=first):
+                self.assertTrue(self.counted(setup, "self.cm", base(self.RAISES, more), "Base", first))
+        with self.subTest("a set-up method the class replaces does not run"):
+            self.assertTrue(self.counted("def setUp(self):\n    pass\n", "self.cm",
+                                         f"class Base(unittest.TestCase):\n    def setUp(self):\n        self.cm = {self.RAISES}\n\n\n", "Base"))
+        with self.subTest("a base from elsewhere may bind it first"):
+            self.assertTrue(self.counted("", "self.cm", "from toy import Mixin\n\n\n" + base(self.RAISES), "Mixin, Base"))
+
+    def test_g14_another_class_s_attribute_is_not_the_tests(self) -> None:
+        self.assertTrue(self.counted(f"def setUp(self):\n    Other.cm = {self.RAISES}\n", "self.cm",
+                                     "class Other:\n    pass\n\n\n"))
+
+
 class ChatGPTccReview(Toy):
     """ChatGPT review cc of Spec PRs 107/110/114/115: code that cannot run, or whose failure is swallowed,
     is neither a G14 comparison nor a G10 route run; a module is run only after the interpreter."""

@@ -294,16 +294,44 @@ def _class_context(unit: Unit, key: str) -> list[ast.AST]:
     """G14: for a test method, its class's attribute assignments (as a class without methods) and its set-up
     methods, where a context such as ``self.cm = pytest.raises(...)`` is bound (Spec issue 112)."""
     parts = key.split("::")
-    if len(parts) != 3:
+    classes = {node.name: node for node in unit.tree.body if isinstance(node, ast.ClassDef)}
+    if len(parts) != 3 or parts[1] not in classes:
         return []
-    for node in unit.tree.body:
-        if isinstance(node, ast.ClassDef) and node.name == parts[1]:
-            body = [s for s in node.body if isinstance(s, (ast.Assign, ast.AnnAssign))]
-            shell = ast.ClassDef(name=node.name, bases=[], keywords=[], body=body or [ast.Pass()],
-                                 decorator_list=[])
-            return [shell, *(s for s in node.body if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef))
-                             and s.name in SET_UPS)]
-    return []
+    body, set_ups, taken, defined = [], [], set(), set()
+    for node in _bases_in_file(classes[parts[1]], classes):
+        # A base class gives only what no nearer class binds, in any of its methods, and no other method
+        # of its own does; its set-up method runs only where no nearer class defines one of that name.
+        first = node.name == parts[1]
+        assigns = [s for s in node.body if isinstance(s, (ast.Assign, ast.AnnAssign))]
+        methods = [s for s in node.body if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef))]
+        bound = {s: entry_gates.attributes_bound(s, {parts[1], node.name}) for s in methods}
+        elsewhere = taken.union(*(names for s, names in bound.items() if s.name not in SET_UPS))
+        body += [s for s in assigns if first or not scan._bound_names(s) & elsewhere]
+        set_ups += [s for s in methods if s.name in SET_UPS
+                    and (first or not (s.name in defined or bound[s] & elsewhere))]
+        taken = taken.union(*(scan._bound_names(s) for s in assigns), *bound.values())
+        defined |= {s.name for s in methods}
+    shell = ast.ClassDef(name=parts[1], bases=[], keywords=[], body=body or [ast.Pass()], decorator_list=[])
+    return [shell, *set_ups]
+
+
+def _bases_in_file(node: ast.ClassDef, classes: Mapping[str, ast.ClassDef]) -> list[ast.ClassDef]:
+    """Return a class and the base classes of its file, nearest first. A base from elsewhere may bind
+    anything, so what comes after one is not read; a name met twice keeps its last place, as in Python."""
+    found, readable = [], True
+
+    def visit(one: ast.ClassDef, above: frozenset[str]) -> None:
+        nonlocal readable
+        found.append(one)
+        for base in one.bases:
+            name = base.id if isinstance(base, ast.Name) else ""
+            if name in classes and name not in above and readable:
+                visit(classes[name], above | {name})
+            else:
+                readable = False
+
+    visit(node, frozenset({node.name}))
+    return [one for index, one in enumerate(found) if one not in found[index + 1:]]
 
 
 def _test_units(tests: Sequence[Unit]) -> dict[str, Unit]:

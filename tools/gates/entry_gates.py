@@ -25,9 +25,11 @@ Standard library only, Python 3.11 or newer.
 from __future__ import annotations
 
 import ast
+import copy
 import json
 import re
 import tomllib
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
@@ -279,6 +281,69 @@ def _breaks(statements: list[ast.stmt], jump: type = ast.Break) -> bool:
     return False
 
 
+def _of_test(node: ast.AST, classes: Iterable[str]) -> bool:
+    """Return whether an attribute's owner is the test or its class: ``self``, ``cls``, one of ``classes``,
+    ``type(self)`` or ``self.__class__``."""
+    if isinstance(node, ast.Name):
+        return node.id in {"self", "cls"} or node.id in classes
+    if isinstance(node, ast.Attribute):
+        return node.attr == "__class__" and isinstance(node.value, ast.Name) and node.value.id == "self"
+    return (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "type"
+            and len(node.args) == 1 and isinstance(node.args[0], ast.Name) and node.args[0].id == "self")
+
+
+def _pairs(target: ast.AST, value: ast.AST) -> list[tuple[ast.AST, ast.AST]]:
+    """Return each single target with its value: a tuple target takes its value's items, pairwise."""
+    if not isinstance(target, (ast.Tuple, ast.List)):
+        return [(target, value)]
+    if (not isinstance(value, (ast.Tuple, ast.List)) or len(target.elts) != len(value.elts)
+            or any(isinstance(e, ast.Starred) for e in [*target.elts, *value.elts])):
+        return []
+    return [pair for one, other in zip(target.elts, value.elts) for pair in _pairs(one, other)]
+
+
+def _targets(statement: ast.AST) -> list[tuple[ast.AST, ast.AST]]:
+    """Return the ``(target, value)`` pairs of an assignment; none for any other node."""
+    if isinstance(statement, ast.Assign):
+        return [pair for target in statement.targets for pair in _pairs(target, statement.value)]
+    if isinstance(statement, (ast.AnnAssign, ast.NamedExpr)) and statement.value:
+        return [(statement.target, statement.value)]
+    return []
+
+
+def _assigned(statement: ast.AST) -> list[tuple[str, ast.AST]]:
+    """Return the ``(name, value)`` pairs an assignment gives to bare names."""
+    return [(target.id, value) for target, value in _targets(statement) if isinstance(target, ast.Name)]
+
+
+class _Locals(ast.NodeTransformer):
+    """Replace each name read by the one value its own body binds it to."""
+
+    def __init__(self, values: Mapping[str, ast.AST]) -> None:
+        self.values = values
+
+    def visit_Name(self, node: ast.Name) -> ast.AST:
+        """Return the value of a name that is read; its own name is left alone inside it."""
+        if not isinstance(node.ctx, ast.Load) or node.id not in self.values:
+            return node
+        rest = {name: value for name, value in self.values.items() if name != node.id}
+        return _Locals(rest).visit(copy.deepcopy(self.values[node.id]))
+
+
+def _with_locals(node: ast.AST) -> ast.AST:
+    """Return a class body or set-up method with its once-bound names read as their values, so that
+    ``c = pytest.raises(E)`` then ``self.cm = c`` binds ``self.cm`` to the context (Spec issue 112)."""
+    stored = Counter(n.id for n in ast.walk(node) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store))
+    values = {name: value for inner in ast.walk(node) for name, value in _assigned(inner) if stored[name] == 1}
+    return _Locals(values).visit(copy.deepcopy(node)) if values else node
+
+
+def attributes_bound(node: ast.AST, classes: Iterable[str]) -> set[str]:
+    """Return the attributes of the test or its class (one of ``classes``) that a node assigns."""
+    return {n.attr for n in ast.walk(node)
+            if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store) and _of_test(n.value, classes)}
+
+
 class _Reader:
     """What G14 reads of one route test: the functions, assignments and imports of the nodes G10 follows."""
 
@@ -286,7 +351,8 @@ class _Reader:
         """``context`` (a test method's class body and set-up methods) binds ``self.X`` only, never a bare name."""
         self.aliases = aliases
         owned = {id(node) for node in nodes}
-        nodes = [*nodes, *context]
+        self.own = {node.name for node in context if isinstance(node, ast.ClassDef)}  # the test's class
+        nodes = [*nodes, *(_with_locals(node) for node in context)]
         self.functions = {node.name: node for node in nodes if isinstance(node, FUNCTIONS)}
         self.values: dict[str, list[ast.AST]] = {}
         self.attributes: dict[str, list[ast.AST]] = {}  # ``self.X``/``cls.X``/``Class.X``: a class body's or ``self.X = ...``
@@ -304,36 +370,26 @@ class _Reader:
                     self._bind(inner.target, inner.value, id(node) in owned)
                 if isinstance(inner, ast.ClassDef):
                     for statement in inner.body:
-                        if isinstance(statement, ast.Assign):
-                            for target in statement.targets:
-                                if isinstance(target, ast.Name):
-                                    self.attributes.setdefault(target.id, []).append(statement.value)
-                        elif isinstance(statement, ast.AnnAssign) and isinstance(statement.target, ast.Name) and statement.value:
-                            self.attributes.setdefault(statement.target.id, []).append(statement.value)
+                        for name, value in _assigned(statement):
+                            self.attributes.setdefault(name, []).append(value)
 
     def _bind(self, target: ast.AST, value: ast.AST, names: bool = True) -> None:
         """Record what a name (or ``self.X``) is bound to; a tuple target takes its value's items, pairwise.
         Without ``names`` (the class context), only ``self.X``/``cls.X`` is recorded."""
-        if isinstance(target, ast.Name):
-            if not names:
-                return
-            self.values.setdefault(target.id, []).append(value)
-        elif isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name) and target.value.id in {"self", "cls"}:
-            self.attributes.setdefault(target.attr, []).append(value)
-        elif (isinstance(target, (ast.Tuple, ast.List)) and isinstance(value, (ast.Tuple, ast.List))
-              and len(target.elts) == len(value.elts)
-              and not any(isinstance(e, ast.Starred) for e in [*target.elts, *value.elts])):
-            for one, other in zip(target.elts, value.elts):
-                self._bind(one, other, names)
+        for one, given in _pairs(target, value):
+            if isinstance(one, ast.Name) and names:
+                self.values.setdefault(one.id, []).append(given)
+            elif isinstance(one, ast.Attribute) and _of_test(one.value, self.own):
+                self.attributes.setdefault(one.attr, []).append(given)
 
     def bound(self, node: ast.AST) -> list[ast.AST]:
-        """Return the values a name, a walrus or a class attribute (``self.cm``, ``cls.cm``, ``Class.cm``) holds."""
+        """Return the values a name, a walrus or a class attribute (``self.cm``, ``cls.cm``, ``Class.cm``,
+        ``type(self).cm``, ``self.__class__.cm``) holds."""
         if isinstance(node, ast.NamedExpr):
             return [node.value]
         if isinstance(node, ast.Name):
             return self.values.get(node.id, [])
-        if (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
-                and (node.value.id in {"self", "cls"} or node.value.id in self.classes)):
+        if isinstance(node, ast.Attribute) and _of_test(node.value, self.classes):
             return self.attributes.get(node.attr, [])
         return []
 
@@ -554,9 +610,9 @@ class _Reader:
         parent = parents.get(id(node))
         if parent is None or depth > 8:
             return False
-        if isinstance(parent, ast.Starred):
-            return False  # ``[*map(check, x)]``: unpacking iterates the wrapper
-        if isinstance(parent, (ast.List, ast.Tuple, ast.Set)):
+        if isinstance(parent, ast.Starred) and not isinstance(node, (ast.List, ast.Tuple, ast.Set)):
+            return False  # ``[*map(check, x)]``: unpacking iterates the wrapper, ``[*[map(check, x)]]`` only its list
+        if isinstance(parent, (ast.Starred, ast.List, ast.Tuple, ast.Set)):
             return self.discarded(found, parent, parents, depth + 1)
         if isinstance(parent, ast.Expr):
             return True
