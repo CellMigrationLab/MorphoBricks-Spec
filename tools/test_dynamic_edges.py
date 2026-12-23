@@ -23,10 +23,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import impact_graph  # noqa: E402
 from graph import build as build_mod  # noqa: E402
 from graph.build import build  # noqa: E402
-from graph.dynamic_edges import KINDS, PREFIX, declared_entry_points, edge_rows  # noqa: E402
+from graph.dynamic_edges import KINDS, MAX_DEPTH, PREFIX, declared_entry_points, edge_rows  # noqa: E402
 from graph.dynamic_facts import dynamic_facts  # noqa: E402
 from graph.facts import FactCache, file_facts  # noqa: E402
-from graph.impact import affected, blind_spots, changed_scopes, producers_closure  # noqa: E402
+from graph.impact import COMMON_REFERENCES, affected, blind_spots, changed_scopes, producers_closure  # noqa: E402
+from graph.report import _not_followed  # noqa: E402
 from graph.trees import WorkTree  # noqa: E402
 
 HOST = {
@@ -743,6 +744,12 @@ OWNER = {
             only_data: int
 
 
+        class Named(Protocol):
+            title: str
+
+            def start(self): ...
+
+
         def execute(runner: Runner, fov):
             return runner.run_fov(fov)
 
@@ -760,6 +767,9 @@ MAKER = {
         """,
     "src/maker/__init__.py": "",
     "src/maker/runners.py": """\
+        from owner.execution import Named
+
+
         class Base:
             def close(self):
                 return 0
@@ -798,6 +808,15 @@ MAKER = {
                 return 2
 
 
+        class Starts:
+            def start(self):
+                return 0
+
+
+        class Declared(Starts, Named):
+            'Says it is a Named, whose title it has, and takes the method from Starts.'
+
+
         def measure(fov):
             return fov
         """,
@@ -824,6 +843,14 @@ MAKER = {
         def through_a_variable():
             step = write_row
             return step(1)
+
+
+        def makes_what_it_is_given(kind):
+            return kind()
+
+
+        def gives_a_class():
+            return makes_what_it_is_given(Small)
 
 
         def makes_by_variable():
@@ -933,7 +960,7 @@ import copy
 import enum
 import logging
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 from typing import Self, TypeVar, cast
@@ -999,6 +1026,10 @@ class Plain:
 
 
 Alias = Big | None
+TABLE = {"big": Big(), "small": Small(), "again": Big()}
+PAIRS = {"big": (1, Big()), "small": (2, Small())}
+TYPED: Mapping[str, object] = {"small": Small(), "big": Big()}
+MERGED = {"big": Big(), **TABLE, "small": Small()}
 
 
 def _numbered():
@@ -1030,6 +1061,12 @@ FOUND = {  # function -> its code; every one calls ``Big.grow`` and nothing else
     "sorted_in_place": ("rows: list[Big]", "rows.sort(key=lambda r: r.grow())"),
     "generated": ("", "[b.grow() for b in _numbered()]"),
     "cast_from": ("small: Small", "cast(Big, small).grow()"),
+    "assigned_inside": ("", "(big := Big()).grow()"),
+    "guarded_by_an_unknown_class": ("big=Big(), kind=None", "isinstance(big, kind) and big.grow()"),
+    "picked": ("", "TABLE['big'].grow()"),
+    "picked_with_get": ("", "TABLE.get('big').grow()"),
+    "picked_from_a_pair": ("", "PAIRS['big'][1].grow()"),
+    "picked_from_an_annotated_table": ("", "TYPED['big'].grow()"),
 }
 LEFT = {  # each keeps one unresolved reference, and gets no edge to ``grow``
     "attribute_the_class_lacks": ("plain: Plain", "plain.grow()"),
@@ -1051,6 +1088,92 @@ def raised():
 
 def member():
     return Kind.ONE.told()
+
+
+async def made():
+    return Big()
+
+
+async def awaited():
+    return (await made()).grow()
+
+
+async def looped_async(rows: AsyncIterator[Big]):
+    async for big in rows:
+        big.grow()
+
+
+def unpacked():
+    number, big = PAIRS["big"]
+    return big.grow()
+
+
+def any_entry(key):
+    return TABLE[key].grow()
+
+
+def merged():
+    return MERGED["big"].grow()
+
+
+def added_later():
+    table = {"small": Small()}
+    table["big"] = Big()
+    return table["big"].grow()
+
+
+def entry_of_a_filled_table():
+    table = {"small": Small()}
+    table["big"] = Big()
+    return table["small"].grow()
+
+
+class Left(Big):
+    pass
+
+
+class Right:
+    def grow(self):
+        return 3
+
+
+class Both(Left, Right):
+    pass
+
+
+def both(given=Both()):
+    return given.grow()
+
+
+class Registry:
+    known = {}
+
+
+KNOWN = {}
+
+
+def listed(name):
+    def keep(function):
+        KNOWN[name] = function
+        return function
+    return keep
+
+
+def kept_on_a_class(name):
+    def keep(function):
+        Registry.known[name] = function
+        return function
+    return keep
+
+
+@listed("one")
+def in_a_table():
+    return 1
+
+
+@kept_on_a_class("two")
+def on_a_class():
+    return 2
 
 
 def outside(log: Log):
@@ -1094,7 +1217,7 @@ class Review(Bricks):
         def ends(name):
             return {dst.partition(":")[2] for dst in graph.edges[f"maker.rules:{name}"]
                     if dst.endswith((".grow", ".explain", ".told"))}
-        for name in (*FOUND, "entered", "mixed"):
+        for name in (*FOUND, "entered", "mixed", "awaited", "looped_async", "unpacked", "both"):
             with self.subTest(name):
                 self.assertEqual(ends(name), {"Big.grow"})
         self.assertEqual(ends("raised"), {"Failed.explain"})
@@ -1104,12 +1227,42 @@ class Review(Bricks):
                 self.assertEqual(ends(name), set())
                 self.assertEqual(sum(graph.left[f"maker.rules:{name}"].values()), 1)
         self.assertEqual(graph.left["maker.rules:outside"], {})  # logging.Handler may have it
-        self.assertIn("gone", graph.left["maker.rules:lost"])
+        self.assertEqual(graph.left["maker.rules:lost"], {"gone": 1, "grow": 1})  # each counted once
+        for name in ("any_entry", "merged", "added_later"):  # the key says nothing sure: every value counts
+            with self.subTest(name):
+                self.assertEqual(ends(name), {"Big.grow", "Small.grow"})
+        self.assertIn("Small.grow", ends("entry_of_a_filled_table"))
+        registered = {src: set(found) for src, found in graph.dynamic.items()
+                      if any(e.kind == "registry" for e in found.values())}
+        self.assertEqual(registered, {"maker.rules:KNOWN": {"maker.rules:in_a_table"}})
+
+    def test_a_chain_too_deep_to_follow_is_unknown(self):
+        """``big`` is a Big or the far end of the chain: were that nothing instead of unknown, it would be sure."""
+        for steps, confidence in ((3, "high"), (MAX_DEPTH + 5, "medium")):
+            names = "".join(f"    x{n} = x{n + 1}\n" for n in range(steps))
+            text = f"class Big:\n    def grow(self): ...\n\ndef deep(big=Big()):\n    big = x0\n{names}" \
+                   f"    x{steps} = None\n    return big.grow()\n"
+            graph = self.one(f"deep{steps}", {"src/maker/__init__.py": "", "src/maker/deep.py": text})
+            with self.subTest(steps):
+                self.assertEqual(graph.dynamic["maker.deep:deep"]["maker.deep:Big.grow"].confidence, confidence)
+
+    def test_functions_handed_over_are_opened_three_levels_deep(self):
+        def marks(text):
+            return [m[2] for m in dynamic_facts(text)["scopes"]["<module>"].get("marks", ())
+                    if m[3] == ["n", "step"]]
+
+        for levels, found in ((3, 1), (4, 0)):
+            with self.subTest(levels):
+                text = "partial(" * levels + "step" + ")" * levels
+                self.assertEqual(marks(f"button.on_click({text})\n").count(
+                    "button.on_click" + " (partial)" * levels), found)
+                self.assertEqual(len(marks(f"button.on_click({'[' * levels}step{']' * levels})\n")), found)
 
     def test_a_protocols_method_reaches_the_classes_that_fit_it(self):
         self.edge("owner.execution:Runner.run_fov", RUN, "override", "medium")
         self.edge("owner.execution:Runner.run_fov", "maker.runners:AnyWords.run_fov", "override", "medium")
         self.edge("owner.execution:Runner.close", "maker.runners:Base.close", "override", "medium")
+        self.edge("owner.execution:Named.start", "maker.runners:Starts.start", "override", "medium")
         reached = affected(self.graph, ["maker.runners:measure"])
         self.assertIn("owner.execution:execute", reached)
         self.assertNotIn("owner.execution:execute", affected(self.static, ["maker.runners:measure"]))
@@ -1124,6 +1277,7 @@ class Review(Bricks):
         self.assertIn(FLOW + "analyze", affected(self.graph, [FLOW + "write_row"]))
         self.assertIn(FLOW + "write_row", self.graph.edges[FLOW + "through_a_variable"])
         self.assertIn(BIG, self.graph.edges[FLOW + "makes_by_variable"])
+        self.edge(FLOW + "makes_what_it_is_given", "maker.shapes:Small", "callback", "medium")
 
     def test_isinstance_holds_in_its_branch_only(self):
         self.edge(FLOW + "branches", f"{BIG}.grow", "typed", "high")
@@ -1208,7 +1362,7 @@ class Review(Bricks):
     def test_blind_spots_name_what_the_impact_may_miss(self):
         seeds = {f"{BIG}.grow": "modified"}
         found = blind_spots(self.graph, seeds, affected(self.graph, seeds))
-        self.assertEqual(found["unresolved"], {"grow": {"matches": "changed", "references": 1,
+        self.assertEqual(found["unresolved"], {"grow": {"matches": "changed", "common": False, "references": 1,
                                                         "scopes": [FLOW + "unpickled"]}})
         self.assertEqual(found["computed_names"], {"computed getattr on a module or class": 1})
         self.assertEqual(found["files_not_parsed"], [])
@@ -1219,6 +1373,19 @@ class Review(Bricks):
         self.assertNotIn("name", self.static.left["owner.execution:loaded"])  # no method has that name
         self.assertIn(FLOW + "takes", static["unresolved"]["grow"]["scopes"])
         self.assertEqual(blind_spots(self.static, {}, {f"{BIG}.grow": 1})["unresolved"]["grow"]["matches"], "affected")
+
+    def test_a_common_name_is_counted_apart_and_comes_last(self):
+        users = "".join(f"def use{n}(x):\n    return x.many()\n" for n in range(COMMON_REFERENCES + 1))
+        graph = self.one("common", {"src/maker/__init__.py": "", "src/maker/m.py": "class Big:\n" + "".join(
+            f"    def {name}(self): ...\n" for name in ("get", "many", "grow")) + users
+            + "def once(x):\n    return x.get(), x.grow()\n"})
+        seeds = {f"maker.m:Big.{name}": "modified" for name in ("get", "many", "grow")}
+        gaps = blind_spots(graph, seeds, dict.fromkeys(seeds, 0))
+        self.assertEqual([(name, e["common"]) for name, e in gaps["unresolved"].items()],
+                         [("grow", False), ("get", True), ("many", True)])
+        page = "\n".join(_not_followed(gaps))
+        self.assertIn("**1 names to look at** (1 references)", page)
+        self.assertIn(f"- 2 common names ({COMMON_REFERENCES + 2} references)", page)
 
     def test_the_cache_follows_both_versions_and_two_writers_do_not_meet(self):
         folder, trees = self.tmp / "versions", [WorkTree(d) for d in self.dirs]

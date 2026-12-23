@@ -1243,9 +1243,11 @@ Z-stacks, and no resolver code exists for `T`, `C` counts or a mix. So, normativ
   without an explicit `fov_subset`, ADR 0002 AR12, and with or without `z_indices`), the direct
   reads of `RunInputs` (`read_image`, `read_plane`, `read_window`, `read_mask`, a whole-volume read),
   mask-only analyses, cached or reused outputs, notebook routes and command-line routes. The guard
-  is decided on the **whole run** the consumer opens, not on the subset an analysis selects: a
-  `rgb_support = false` consumer refuses an RGB run also for a mask-only request (which the resolver
-  exempts from `A_RGB_NOT_SUPPORTED`, `run_inputs_request.py:538-543`); a `none` consumer refuses a
+  is decided on the **whole run** the consumer opens, not on the subset an analysis selects: a `rgb_support
+  = false` consumer accepts a mask-only request on an RGB run, because it reads no colour (the resolver
+  exempts it from `A_RGB_NOT_SUPPORTED`, `run_inputs_request.py:538-543`), and refuses a request that names
+  the RGB channels (standing default JT-Q2, 22 December 2026;
+  [amendment](#amendment-of-22-december-2026-rgb-images)); a `none` consumer refuses a
   volume run also for a `z_indices` request or a direct plane read; a `planes` consumer never makes a
   whole-volume read (ADR 0010 VC10, its P95, P96); a `time_support = false` consumer refuses a
   time-lapse also when it would read only `t = 0`; a `mixed_volume_support = false` consumer refuses
@@ -1255,8 +1257,6 @@ Z-stacks, and no resolver code exists for `T`, `C` counts or a mix. So, normativ
   run the guard refuses (P122-P126). A consumer that wants a restriction to apply only to the subset
   an analysis selects is declaring a different admission policy, which v1 does not have and which is
   never introduced implicitly.
-  *Amended 22 Dec 2026, standing default JT-Q2:* the RGB example above is withdrawn. A `rgb_support = false`
-  consumer accepts a mask-only request on an RGB run ([amendment](#amendment-of-22-december-2026-rgb-images)).
 - A restriction declared without that guard is a defect of the consumer, found by its conformance
   row: for each restricted dimension and each route above, a run made with *No consumer check* is
   refused by the consumer.

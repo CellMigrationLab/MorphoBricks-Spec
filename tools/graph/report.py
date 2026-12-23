@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import Counter
 
 from .build import Graph
+from .calls import LEFT_OUT
 
 
 def _pct(x) -> str:
@@ -66,6 +67,7 @@ def graph_markdown(graph: Graph, top: int = 15) -> str:
                      f"{r.get('weak (no such method in the bricks)', 0)} | {r.get('unknown', 0)} |")
     if graph.with_dynamic:
         lines += _dynamic_section(graph.dynamic_summary())
+        lines += records_section(graph.record_notes)
     return "\n".join(lines) + "\n"
 
 
@@ -73,18 +75,28 @@ def _dynamic_section(found: dict) -> list[str]:
     lines = ["", "## Dynamic edges (`--dynamic`)", "",
              "What becomes of GR2's unresolved references (weak with a known method name + unknown). `typed`: a "
              "method or property of the bricks (an edge). `own data`: a field of a class of the bricks, no method. "
-             "`external`: an object from outside the bricks. `module names`: bound in a module's body. `guessed`: "
+             "`external`: an object from outside the bricks. `module names`: bound in a module's body. `recorded`: "
+             "the scope called a function of that name while the tests ran (`--calls`). `guessed`: "
              "only one method has that name (an edge, `low`). After = (guessed + left) / the same references. "
              "`chained`: attributes read on a call or an item (`f().x`), which GR2 does not count at all.", "",
              "| Brick | Code | References | Unresolved before | after | typed | own data | external | module names | "
-             "guessed | left | chained | chained, left |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+             "recorded | guessed | left | chained | chained, left |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for brick, scopes in found["unresolved"].items():
         for name in ("brick", "package"):
             s = scopes[name]
             lines.append(f"| {brick} | {'all' if name == 'brick' else 'package'} | {s['references']} | "
                          f"{100 * s['before']:.1f}% | {100 * s['after']:.1f}% | {s['typed']} | {s['own data']} | "
-                         f"{s['external']} | {s['module names']} | {s['guessed by name']} | {s['left']} | "
+                         f"{s['external']} | {s['module names']} | {s['recorded']} | {s['guessed by name']} | {s['left']} | "
                          f"{s['chained receivers']} | {s['chained left']} |")
+    if calls := {b: s["calls"] for b, s in found["unresolved"].items() if s["calls"]}:
+        kinds = [f"recorded {how}, {kind}" for how in ("direct", "through") for kind in ("static", "dynamic", "missing")]
+        kinds.append("recorded, a test's stand-in")
+        lines += ["", "Recorded calls (`--calls`), by the caller's brick. `direct`: one function of the bricks called the "
+                  "other; `through`: other code stood between them. `missing`: the graph had no such edge. A test's "
+                  "stand-in, called by code outside the tests, gives no edge.", "",
+                  "| Brick | " + " | ".join(k.removeprefix("recorded").strip(", ") for k in kinds) + " |",
+                  "|---|" + "---|" * len(kinds)]
+        lines += [f"| {b} | " + " | ".join(str(n.get(k, 0)) for k in kinds) + " |" for b, n in calls.items()]
     computed = Counter()
     for scopes in found["unresolved"].values():
         computed.update(scopes["computed"])
@@ -95,23 +107,53 @@ def _dynamic_section(found: dict) -> list[str]:
     return lines
 
 
+def records_section(notes: list[dict]) -> list[str]:
+    """Where the recorded calls come from, and which were not used."""
+    if not notes:
+        return []
+    lines = ["", "## Records of calls (`--calls`)", ""]
+    for n in notes:
+        at, now = n["revision"][:12] or "an unknown revision", n["now"][:12]
+        lines.append(f"- `{n['file']}` ({n['brick']}, recorded at {at}): {n['used']} of {n['calls']} calls used. Left out: "
+                     + (", ".join(f"{n[k]} {k}" for k in LEFT_OUT if n[k]) or "none") + ".")
+        lines.append("  - pytest's arguments: " + (f"`{' '.join(n['arguments'])}`" if n["arguments"] else "none") + ".")
+        warn = [f"  - **The tree is at {now or 'an unknown revision'}, not at the record's revision.**"
+                ] if n["revision"] != n["now"] or not now else []
+        warn += ["  - Recorded with uncommitted changes."] * n["uncommitted"]
+        warn += ["  - The tests ran an installed copy of the brick, not the checkout."] * n["installed"]
+        warn += [f"  - **The test run was not complete** (pytest's exit code {n['exit']})."] * (n["exit"] not in (0, 1))
+        lines += warn
+    return lines
+
+
 def _not_followed(gaps: dict, limit: int = 20) -> list[str]:
     """What an impact may be missing."""
     names, computed, files = gaps["unresolved"], gaps["computed_names"], gaps["files_not_parsed"]
-    total = sum(e["references"] for e in names.values())
+    def count(common: bool) -> tuple[int, int]:
+        found = [e["references"] for e in names.values() if e["common"] is common]
+        return len(found), sum(found)
+
+    (own, own_refs), (common, common_refs) = count(False), count(True)
     lines = ["", "## This answer may be incomplete", "",
-             f"- Unresolved references to a name that is also a changed or affected function, in scopes not reached: "
-             f"{total}, of {len(names)} names." + (" All of them are in the JSON." if len(names) > limit else ""),
+             f"- **{own} names to look at** ({own_refs} references): a changed or affected function has that name, and "
+             "a scope that was not reached reads it on an object the graph could not follow.",
+             f"- {common} common names ({common_refs} references): the same, but Python's own types have the name or it "
+             "is read in many places, so most of these are something else."
+             + (" All names are in the JSON." if len(names) > limit else ""),
              "- Names computed at run time, in all bricks given: " + (
                  "not counted without `--dynamic`" if computed is None else
                  ", ".join(f"{k} {v}" for k, v in computed.items()) or "none") + ".",
              f"- Files that do not parse, so are not in the graph: {len(files)}."]
     lines += [f"  - `{f}`" for f in files]
+    if made := gaps["output_names_made_at_run_time"]:
+        lines.append(f"- Outputs of affected scopes whose name is made at run time, so not listed: {sum(made.values())}, in "
+                     + ", ".join(f"`{n}`" for n in list(made)[:5]) + (f" (+{len(made) - 5})" if len(made) > 5 else "") + ".")
+    lines += [f"- **Folder not read:** {f}." for f in gaps["folders_not_read"]]
     if names:
-        lines += ["", "| Name | Same name as a | References | In |", "|---|---|---|---|"]
+        lines += ["", "| Name | Common | Same name as a | References | In |", "|---|---|---|---|---|"]
         for name, e in list(names.items())[:limit]:
             more = f" (+{len(e['scopes']) - 3})" if len(e["scopes"]) > 3 else ""
-            lines.append(f"| `{name}` | {e['matches']} scope | {e['references']} | "
+            lines.append(f"| `{name}` | {'yes' if e['common'] else 'no'} | {e['matches']} scope | {e['references']} | "
                          + ", ".join(f"`{s}`" for s in e["scopes"][:3]) + more + " |")
     return lines
 
@@ -125,15 +167,25 @@ def impact_markdown(result: dict, limit: int = 60) -> str:
         kinds = Counter(s["edge"] for s in result["reached_through"].values())
         lines += ["", "Edges followed (the last step of each scope): "
                   + (", ".join(f"{k} {n}" for k, n in kinds.most_common()) or "none") + "."]
+        if guessed := result["guessed_across_bricks"]:
+            lines += ["", f"**{len(guessed)} step(s) from one brick to another rest on a method's name alone** (no other method "
+                      "has it), so the two may have nothing to do with each other:", ""]
+            lines += [f"- `{n}` reads something named like `{to}`" for n, to in list(guessed.items())[:10]]
+            lines += [f"- ({len(guessed) - 10} more in the JSON.)"] * (len(guessed) > 10)
     if result.get("areas", ["src"]) != ["src"]:
         lines += ["", f"Changes counted in: {', '.join(result['areas'])}."]
+    lines += records_section(result.get("records", []))
     lines += _not_followed(result["not_followed"])
     lines += ["", "## Changed", ""]
     for nid, why in sorted(result["changed"].items()):
         lines.append(f"- `{nid}` ({why})")
     if result.get("outputs_removed"):
-        lines += ["", "## Outputs no longer written by any scope", ""]
+        maybe = result["outputs_removed_maybe"]
+        lines += ["", "## Output names not found any more: check", "",
+                  "No scope writes these under a literal name now. Either the output is gone, or its name is now computed or "
+                  "returned by a function, which this report cannot follow.", ""]
         lines += [f"- `{key}` (was: {', '.join(f'`{p}`' for p in prods[:3])})"
+                  + (f"; perhaps written as {', '.join(f'`{k}`' for k in maybe[key][:3])}" if key in maybe else "")
                   for key, prods in result["outputs_removed"].items()]
     lines += ["", "## Outputs affected (nearest first)", "", "| Output | Brick | Distance | Nearest producers |",
               "|---|---|---|---|"]
@@ -197,9 +249,17 @@ def callers_markdown(result: dict) -> str:
             used = ", ".join(f"`{u}`" for u in row["used_by"][:5])
             more = f" and {len(row['used_by']) - 5} more" if len(row["used_by"]) > 5 else ""
             out.append(f"| `{nid}` | `{row['file']}:{row['line']}` | {used}{more} |")
+        for nid, row in lost.items():
+            if row.get("recorded"):
+                out += ["", f"A record of calls has `{nid}` called by " + ", ".join(f"`{c}`" for c in row["recorded"][:5])
+                        + ". Those callers' code is unchanged, so look there first; it does not prove a call today."]
         out += ["", "For each: call it again, remove it, or say in the pull request why it stays "
                     "(for example \"kept for Python users\")."]
     others = ", ".join(result["with"]) or "none"
     out += ["", f"Other bricks read: {others}. Tests do not count as callers; methods are not checked."]
+    if result["unparsed"] and lost:
+        out += ["", "A file that was not read may still hold a caller:", ""]
     out += [f"- **Not read (does not parse):** `{f}`" for f in result["unparsed"]]
+    out += [f"- **Folder not read:** {f}." for f in result["folders_not_read"]]
+    out += records_section(result.get("records", []))
     return "\n".join(out) + "\n"

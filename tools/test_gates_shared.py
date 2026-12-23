@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -26,6 +27,7 @@ import code_rules  # noqa: E402
 import equivalence as eq  # noqa: E402
 import fast_variants as fv  # noqa: E402
 import notebooks  # noqa: E402
+import scan  # noqa: E402
 
 
 class Temporary(unittest.TestCase):
@@ -354,6 +356,31 @@ class Notebooks(Temporary):
         self.assertEqual(notebooks.main(["--root", str(self.root)]), 1)
 
 
+class CloneSizes(unittest.TestCase):
+    """G5: the size of a clone is the same on every Python (Spec issue 103)."""
+
+    def words(self, source: str) -> list[str]:
+        return [word for word, _ in scan.code_tokens(source)]
+
+    def test_an_f_string_is_one_token_that_holds_its_source(self) -> None:
+        for literal in ('f"a{b}c"', "f'{x!r:>{width}}'", "rf'\\d{n}'", 'f"{{}}"', 'f""', "f\"{f'{x}'}\"",
+                        'f"""a\n{b}\n  c"""', 'f"é{b}é"'):
+            with self.subTest(literal):
+                self.assertEqual(self.words(f"y = g({literal}, 1)"), ["y", "=", "g", "(", literal, ",", "1", ")"])
+
+    def test_the_lines_and_the_neighbours_stay(self) -> None:
+        source = 'def f(b):\n    f"""bare {b}\n    text"""\n    return f"{b}" f"{b}x" "y"  # end\n'
+        self.assertEqual(scan.code_tokens(source),
+                         [("def", 1), ("f", 1), ("(", 1), ("b", 1), (")", 1), (":", 1),
+                          ("return", 4), ('f"{b}"', 4), ('f"{b}x"', 4), ('"y"', 4)])
+
+    def test_the_size_of_a_clone_full_of_f_strings_is_fixed(self) -> None:
+        body = "".join(f'    lines.append(f"{{name}}: {{value{i}:.2f}} of {{total}}")\n' for i in range(12))
+        units = [scan.Unit(f"{name}.py", source) for name, source in
+                 (("one", f"def first(lines):\n{body}"), ("two", f"def second(names):\n{body}"))]
+        self.assertEqual([finding.size for finding in scan.token_clones(units)], [74])
+
+
 class CodeRules(unittest.TestCase):
     """The shared code rules, now owned here: each rule refuses its case and accepts the clean one."""
 
@@ -389,6 +416,45 @@ class CodeRules(unittest.TestCase):
         self.assertEqual(len(code_rules.missing_private_docstrings(private, "m.py")), 1)
         documented = private.replace("def _helper(x):\n", 'def _helper(x):\n    """Add."""\n')
         self.assertEqual(code_rules.missing_private_docstrings(documented, "m.py"), [])
+
+    def test_only_the_suppress_of_contextlib_is_flagged(self) -> None:
+        for safe in ("obj.suppress()\n", "logger.suppress = 1\n", "import contextlib\nobj.suppress()\n"):
+            self.assertEqual(code_rules.check_source(safe, "m.py"), [], safe)
+        for hidden in ("import contextlib as c\nc.suppress(OSError)\n",
+                       "def f():\n    import contextlib\n    contextlib.suppress(OSError)\n",
+                       "from contextlib import suppress as s\n"):
+            self.assertEqual(len(code_rules.check_source(hidden, "m.py")), 1, hidden)
+
+    def test_only_imports_that_run_on_import_make_a_cycle(self) -> None:
+        guard = "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    "
+        safe = ("def f():\n    from toy.b import y\n", "class C:\n    def m(self):\n        import toy.b\n",
+                guard + "from toy.b import y\n", "import typing\nif typing.TYPE_CHECKING:\n    import toy.b\n")
+        cycles = ("try:\n    import toy.b\nexcept ImportError:\n    pass\n", "class C:\n    from toy.b import y\n",
+                  guard + "pass\nelse:\n    from toy.b import y\n", "if not TYPE_CHECKING:\n    import toy.b\n")
+        with tempfile.TemporaryDirectory() as folder:
+            package = Path(folder) / "toy"
+            package.mkdir()
+            (package / "b.py").write_text("from toy.a import x\n")
+            for text in (*safe, *cycles):
+                (package / "a.py").write_text(text)
+                self.assertEqual(bool(code_rules.import_cycles(package)), text in cycles, text)
+
+    def test_the_documented_limits_of_suppress_and_cycles(self) -> None:
+        """Known misses, written in the docstrings of ``code_rules.py``: update both together."""
+        for missed in ("import contextlib\nc = contextlib\nc.suppress(OSError)\n",
+                       "import other\nother.contextlib.suppress(OSError)\n",
+                       "import importlib\nimportlib.import_module('contextlib').suppress(OSError)\n"):
+            self.assertEqual(code_rules.check_source(missed, "m.py"), [], missed)
+        with tempfile.TemporaryDirectory() as folder:
+            package = Path(folder) / "toy"
+            package.mkdir()
+            (package / "__init__.py").write_text("")
+            (package / "a.py").write_text("def f():\n    from toy.b import y\nf()\nx = 1\n")
+            (package / "b.py").write_text("from toy.a import x\ny = 1\n")
+            self.assertEqual(code_rules.import_cycles(package), [])
+            run = subprocess.run([sys.executable, "-c", "import toy.a"], cwd=folder,
+                                 capture_output=True, text=True)
+            self.assertIn("ImportError", run.stderr)
 
     def test_layers_and_reserved_names(self) -> None:
         self.assertEqual(code_rules.layer_problems("import os\nopen('x')\n", "m.py", "pure"),

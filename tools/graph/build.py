@@ -22,7 +22,7 @@ import json
 import re
 import sys
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from public_imports import cell_source, find_packages  # GR1: same package layout, same notebook reading
@@ -62,6 +62,15 @@ class Node:
     doc: str = ""
     more: str = ""
     signature: str = ""
+    unnamed: int = 0
+    """Keys the scope writes whose name is made at run time."""
+
+    def joined(self, later: Node) -> Node:
+        """One node for a name defined twice (a property's getter and setter, the branches of a ``try``): it
+        changes when any definition does and writes what each of them writes; the rest is the later one's."""
+        return replace(later, hash=f"{self.hash}+{later.hash}", writes=self.writes or later.writes,
+                       unnamed=self.unnamed + later.unnamed,
+                       **{k: sorted({*getattr(self, k), *getattr(later, k)}) for k in ("keys", "codes", "files")})
 
 
 @dataclass
@@ -86,9 +95,13 @@ def is_register_file(path: str) -> bool:
 
 
 class Graph:
-    def __init__(self, doc_modules: re.Pattern | None = DOC_MODULES, dynamic: bool = False) -> None:
+    def __init__(self, doc_modules: re.Pattern | None = DOC_MODULES, dynamic: bool = False,
+                 records: list[dict] | None = None) -> None:
         self.doc_modules = doc_modules
         self.with_dynamic = dynamic
+        self.records = records or []  # recorded calls (graph.calls), read with ``dynamic`` only
+        self.record_notes: list[dict] = []
+        self.heads: dict[str, str] = {}  # brick -> the commit read, or checked out where it was read
         self.dynamic: dict[str, dict[str, DynamicEdge]] = defaultdict(dict)  # edges GR3 adds (--dynamic)
         self.mechanisms: dict[str, dict[str, DynamicEdge]] = defaultdict(dict)  # GR3's labels on static edges
         self.dynamic_stats: dict[str, dict[str, int]] = {}
@@ -103,6 +116,8 @@ class Graph:
         self.weak: dict[str, Counter] = defaultdict(Counter)  # src -> method name -> count
         self.ref_stats: dict[str, Counter] = defaultdict(Counter)  # brick -> outcome -> count
         self.bricks: list[str] = []
+        self.not_used: list[str] = []  # folders left out: their name or package was read already
+        self._packages: dict[str, str] = {}  # package -> the brick it was read from
         self.revisions: dict[str, str] = {}
         self.data_files: dict[str, dict[str, str]] = {}  # brick -> path -> blob (non-Python files)
         self._methods: dict[str, list[str]] = defaultdict(list)
@@ -114,9 +129,17 @@ class Graph:
     def add_brick(self, tree, cache: FactCache) -> None:
         files = tree.files()
         name = tree.name
+        packages = {pkg: path.as_posix() for pkg, path in find_packages(Path(""), files).items()}
+        twice = sorted(p for p in packages if p in self._packages)
+        if name in self.bricks or twice:
+            why = f"a folder named {name} was" if name in self.bricks else (
+                f"its package {twice[0]} was read from {self._packages[twice[0]]}, which was")
+            self.not_used.append(f"{tree.folder} ({why} given first)")
+            return
+        self._packages.update(dict.fromkeys(packages, name))
         self.bricks.append(name)
         self.revisions[name] = tree.label
-        packages = {pkg: path.as_posix() for pkg, path in find_packages(Path(""), files).items()}
+        self.heads[name] = tree.rev
         wanted = [(rel, blob) for rel, blob in files.items() if rel.endswith((".py", ".ipynb"))]
         tree.prefetch([b for _, b in wanted if b])
         self.data_files[name] = {rel: blob for rel, blob in files.items()
@@ -132,17 +155,16 @@ class Graph:
             else:
                 args = (blob, dotted or "", is_pkg, lambda rel=rel, blob=blob: tree.read(rel, blob))
             facts = cache.get(*args)
-            if dotted and dotted in self.modules:
-                continue  # the same package in two places (should not happen across bricks)
             self.modules[key] = Module(key, name, rel, area, bool(dotted), facts)
             if self.with_dynamic:
                 self._dynamic_facts[key] = cache.get(*args, dynamic_facts, f"dynamic {DYNAMIC_FACTS_VERSION}.{FACTS_VERSION}")
             for scope in facts["scopes"]:
                 nid = f"{key}:{scope['qual']}"
-                self.nodes[nid] = Node(nid, name, area, rel, scope["qual"], scope["kind"], scope["line"],
-                                       scope["end"], scope["hash"], scope["keys"], scope["codes"],
-                                       scope["files"], scope["writes"], scope.get("strings", []), scope["work"],
-                                       scope["doc"], scope["more"], scope["signature"])
+                node = Node(nid, name, area, rel, scope["qual"], scope["kind"], scope["line"],
+                            scope["end"], scope["hash"], scope["keys"], scope["codes"],
+                            scope["files"], scope["writes"], scope.get("strings", []), scope["work"],
+                            scope["doc"], scope["more"], scope["signature"], scope["unnamed"])
+                self.nodes[nid] = self.nodes[nid].joined(node) if nid in self.nodes else node
                 if scope["kind"] == "method":
                     self._methods[scope["qual"].rsplit(".", 1)[-1]].append(nid)
 
@@ -178,7 +200,9 @@ class Graph:
                         if self.edges[src].get(target) != "call":
                             self.edges[src][target] = how
         if self.with_dynamic:
-            linker = Linker(self, self._dynamic_facts, self._dynamic_data)
+            from .calls import place
+            calls, self.record_notes = place(self.records, self)
+            linker = Linker(self, self._dynamic_facts, self._dynamic_data, calls)
             linker.link()
             self.dynamic_stats = {brick: linker.stats(brick) for brick in self.bricks}
         else:
@@ -195,6 +219,8 @@ class Graph:
         chain = qual.split(".")
         for i in range(len(chain), 0, -1):
             enclosing = scopes.get(".".join(chain[:i]))
+            if i == len(chain) and "kind" in scope:  # of a name defined twice, ``scopes`` keeps the last only
+                enclosing = scope
             if enclosing is None or enclosing["kind"] in ("class", "constant", "module"):
                 continue
             if head in enclosing["nested"]:
@@ -488,7 +514,7 @@ class Graph:
             for scope, prefix in (("brick", ""), ("package", "package ")):
                 n = {k: s.get(prefix + k, 0) for k in (
                     "static", *(f"{a} {b}" for a in ("weak", "unknown", "chain") for b in (
-                        "typed", "data", "external", "local", "module_name", "name_only", "left")))}
+                        "typed", "data", "external", "local", "module_name", "name_only", "recorded", "left")))}
                 gap = sum(v for k, v in n.items() if k.startswith(("weak", "unknown")))
                 total = n["static"] + gap
                 left, guess = n["weak left"] + n["unknown left"], n["weak name_only"]
@@ -497,9 +523,11 @@ class Graph:
                     "references": total, "before": round(gap / total, 4) if total else 0.0,
                     "after": round((left + guess) / total, 4) if total else 0.0,
                     "typed": n["weak typed"], "own data": n["weak data"], "external": n["weak external"],
-                    "module names": n["unknown module_name"], "guessed by name": guess, "left": left,
+                    "module names": n["unknown module_name"],
+                    "recorded": n["weak recorded"] + n["unknown recorded"], "guessed by name": guess, "left": left,
                     "chained receivers": chains, "chained left": n["chain left"] + n["chain name_only"]}
             share[brick]["computed"] = {k: v for k, v in s.items() if k.startswith("computed")}
+            share[brick]["calls"] = {k: v for k, v in s.items() if k.startswith("recorded")}
         kinds: dict[str, Counter] = defaultdict(Counter)
         for origin, table in (("dynamic", self.dynamic), ("label on a static edge", self.mechanisms)):
             for src, found in table.items():
@@ -576,10 +604,17 @@ def warn_unparsed(files: list[str]) -> None:
         print(f"{len(files)} file(s) that do not parse are left out: {', '.join(files)}", file=sys.stderr)
 
 
+def warn_not_used(folders: list[str]) -> None:
+    """One line on stderr for each folder left out (:attr:`Graph.not_used`)."""
+    for folder in folders:
+        print(f"not read: {folder}", file=sys.stderr)
+
+
 def build(trees, cache: FactCache | None = None, doc_modules: re.Pattern | None = DOC_MODULES,
-          dynamic: bool = False) -> Graph:
-    """The linked graph of ``trees``; ``dynamic`` adds GR3's edges (:mod:`graph.dynamic_edges`)."""
-    graph = Graph(doc_modules, dynamic)
+          dynamic: bool = False, records: list[dict] | None = None) -> Graph:
+    """The linked graph of ``trees``; ``dynamic`` adds GR3's edges (:mod:`graph.dynamic_edges`), with those of
+    ``records`` of calls (:mod:`graph.calls`)."""
+    graph = Graph(doc_modules, dynamic, records)
     cache = cache or FactCache()
     for tree in trees:
         graph.add_brick(tree, cache)

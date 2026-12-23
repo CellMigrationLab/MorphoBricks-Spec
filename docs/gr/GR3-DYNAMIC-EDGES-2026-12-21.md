@@ -20,7 +20,7 @@ python tools/impact_graph.py impact   BRICK --base main --areas src,tests,tools,
 **Not as the default for every pull request. Yes on demand, and in a nightly or batch run.**
 
 - On GR2's 100 past pull requests it finds 3 more changed outputs (474 instead of 471, of 3,071), for 15 more wrong ones.
-  Recall stays about 15%.
+  Recall stays about 15%, measured against recorded changes only.
 - It selects 28% more tests: 43% of them instead of 34%. Whether any of those extra tests would have failed is not known.
 - A run on one brick takes about 18 s instead of 4 s; on nine bricks 74 s and 1.5 GB instead of 10 s and 0.5 GB.
 - What it adds is between bricks, which history cannot show: without it, only 30 of the 1,659 functions under
@@ -212,7 +212,10 @@ and MorphoCoverage c1aea67, older than the revisions of the other tables.
 `impact` now ends its summary with "This answer may be incomplete", with or without `--dynamic`, and the JSON has the full
 lists (`not_followed`):
 
-- unresolved references, in scopes it did not reach, to a name that is also a changed or affected function;
+- the names to look at: a changed or affected function has that name, and a scope that was not reached reads it on an
+  object the graph could not follow. Common names are counted apart and listed last: Python's own types have them, or
+  they are left unresolved more than 20 times. For preprocessing #780 that is 35 names to look at and 9 common ones
+  (`get` alone has 1,312 of the 1,806 references);
 - how many names are computed at run time (counted with `--dynamic` only);
 - files that do not parse, whose code is not in the graph. A byte-order mark no longer hides a file.
 
@@ -250,13 +253,24 @@ group's node, which the code that loads the group reads.
 
 From GR2's list of what GR3 must add:
 
-- the **runtime trace** of preprocessing, MorphoFeature and MorphoCoverage (item 1), the most likely way under 5%;
+- the runtime trace (item 1): done on 22 December 2026, see [the real calls](GR3-CALLS-2026-12-22.md);
 - **keys through constants** (item 4): a constant followed through a list or a loop into the table that is written;
 - **names built at run time** (item 5): a `produced_by` field, or data files read as sources of names;
 - **value-level truth for preprocessing** (item 6);
 - **precision** (item 7): stopping at helpers whose result reaches no output, or weighing outputs by distance.
 
 From the roadmap: the hand check of each brick's list of dead functions was not done.
+
+## After the review (22 December 2026, issue #158)
+
+- `async for x in rows` over an `AsyncIterator[A]`, `AsyncIterable[A]` or `AsyncGenerator[A, ...]` gives `A`. No brick
+  uses one today.
+- `TABLE["key"]` gives that entry of a table written as a literal, also when it is unpacked and with `.get("key")`. A
+  computed key, a key added later and a table with `**` still give every value. On the nine bricks this removes three
+  wrong edges of 34,302 and changes no other.
+- A class that inherits a `Protocol` and takes the method from another base is now linked: the check that left it out
+  removed a real call. No edge of the nine bricks depends on it.
+- The nine other changes of the code that no test noticed now fail one each.
 
 ## Limits
 

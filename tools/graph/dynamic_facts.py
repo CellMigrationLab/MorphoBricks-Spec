@@ -25,7 +25,7 @@ import re
 
 from .facts import WRITE_CALLS, _const_names, _direct_parent_def, _dotted, _top, parse
 
-DYNAMIC_FACTS_VERSION = 2
+DYNAMIC_FACTS_VERSION = 3
 """Bump when these facts change shape or meaning: the cache keys include it."""
 
 MAX_BINDINGS = 12
@@ -63,7 +63,8 @@ def expr(node: ast.AST | None) -> list:
 
     ``["n", name]``, ``["a", e, attr]``, ``["c", f, [args], {kw: e}]``, ``["s", e, index, key]``
     (subscript), ``["l", [elements]]`` (list, set, comprehension), ``["t", [elements]]`` (tuple),
-    ``["d", [keys], [values]]``, ``["u", [alternatives]]``, ``["b", left, right]`` (operator; ``["o",
+    ``["d", [keys], [values], {text key: place in values}]`` (no places in a table with ``**``),
+    ``["u", [alternatives]]``, ``["b", left, right]`` (operator; ``["o",
     ...]`` for ``|``), ``["L", body]`` (lambda), ``["x"]`` (a literal: number, text, comparison),
     ``["0"]`` (None), ``["q", text]`` (text that may be a quoted annotation), ``["*", e]``.
     Built on use: ``["i", e]`` (an element of e), ``["k", e, n]`` (component n), ``["w", e]`` (what
@@ -99,8 +100,11 @@ def expr(node: ast.AST | None) -> list:
     if isinstance(node, ast.Tuple):
         return ["t", [expr(e) for e in node.elts[:MAX_ELEMENTS]]]
     if isinstance(node, ast.Dict):
-        return ["d", _some([k for k in node.keys if k is not None]),
-                _some([v for k, v in zip(node.keys, node.values) if k is not None])]
+        pairs = [(k, v) for k, v in zip(node.keys, node.values) if k is not None]
+        values = _some([v for _, v in pairs])
+        places = {k.value: values.index(expr(v)) for k, v in pairs[:MAX_ELEMENTS]
+                  if isinstance(k, ast.Constant) and isinstance(k.value, str)} if len(pairs) == len(node.keys) else {}
+        return ["d", _some([k for k, _ in pairs]), values, places]
     if isinstance(node, ast.ListComp | ast.SetComp | ast.GeneratorExp):
         return ["l", [expr(node.elt)]]
     if isinstance(node, ast.DictComp):

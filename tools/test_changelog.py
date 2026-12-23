@@ -98,6 +98,15 @@ class AssembleTest(unittest.TestCase):
             "## 1.3.0 - 2026-12-10 (the owner tags it)\n\nPatch release: one fix.\n\n"
             "### Fixed\n\n- entry\n\n## v1.0.0", repo.text())
 
+    def test_a_heading_without_a_date_and_a_suffix_apart_read_back(self) -> None:
+        repo = self.repo('heading = "## [{version}]"\ntag_suffix = " foo"')
+        repo.add("a.fixed.md")
+        cl.assemble(repo.root, "1.3.0", "2026-12-10")
+        self.assertIn("## [1.3.0] foo\n", repo.text())
+        repo.add("b.fixed.md")
+        with self.assertRaisesRegex(ValueError, "1.3.0"):
+            cl.assemble(repo.root, "1.3.0", "2026-12-10")
+
     def test_the_brick_s_kinds_and_their_order(self) -> None:
         repo = self.repo('kinds = ["breaking", "added", "fixed"]')
         repo.add("a.fixed.md", "- f\n")
@@ -171,6 +180,9 @@ class AssembleTest(unittest.TestCase):
             ('heading = "## Release {version}"', "starts with '## ', then"),
             ('heading = "## {version}.final"', "starts with '## ', then"),
             ('tag_suffix = "\\n## 9.9.9"', "are one line"),
+            ('heading = "## v{version}"\ntag_suffix = "foo"', "does not read back"),
+            ('heading = "## v{version}{date}"', "does not read back"),
+            ('heading = "## v{version} {}"', "may use {version} and {date} only"),
             ("kinds = []", "non-empty"), ('kinds = ["Added"]', "lower-case"),
             ('kinds = "added"', "must be a list"), ("file = 3", "file must be a string"),
         ]:

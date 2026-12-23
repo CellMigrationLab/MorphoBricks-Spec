@@ -104,6 +104,46 @@ same code. Its pin is separate from the fixtures pin, so neither forces the othe
 - **In the brick's `pyproject.toml`:** the layer `"<pkg>._brick_settings" = "io"`. The file
   already fits a line length of 100 and the shared code rules.
 
+## The table module (ADR 0007 A15): runtime code, its own pin
+
+How a program writes a table, as Parquet or as CSV, is one module too (owner, 23 December 2026: it lives in one shared
+place). [`tools/brick_tables.py`](../tools/brick_tables.py) is tested once in the Spec
+([`tools/test_brick_tables.py`](../tools/test_brick_tables.py)) and vendored into the package as
+`src/<pkg>/_brick_tables.py`, beside `_brick_settings.py`, whose atomic writer it uses. It is for the
+programs that write the tables of an entry output; the plane histograms keep their own exact format (ADR 0008).
+
+- **Vendor:** `python tools/vendor_tables.py --into <brick root> --package <pkg> [--commit <sha>]`
+  writes the module and `src/<pkg>/_brick_tables.PIN` (repository, full commit, git blob ID). It refuses a package
+  that does not hold the settings module of the same Spec commit, and names the command to run first.
+- **Offline check:** copy [`tools/brick_templates/test_brick_tables_pin.py`](../tools/brick_templates/test_brick_tables_pin.py)
+  to `tests/` and set `PACKAGE`. It fails on any byte changed (CRLF compared as LF).
+- **Against the Spec:** `python spec/tools/vendor_tables.py --into . --package <pkg> --check`.
+- **In the brick's `pyproject.toml`:** the layer `"<pkg>._brick_tables" = "io"`, `_brick_tables.PIN` in the package
+  data where the settings PIN is listed, and `pandas>=2.2.2` (the oldest that works with
+  NumPy 2) and `pyarrow>=18`. Both are imported only when a table is written.
+
+```python
+from ._brick_tables import require_pyarrow, write_table
+
+if table_format == "parquet":
+    require_pyarrow()  # before the measurement, not after it
+written = write_table(table, folder / f"features.{table_format}", {"label_id": "int64", "area": "float64"})
+written.name, written.format, written.sha256, written.rows  # for the run's record
+```
+
+- **The format** is the file's extension, `.parquet` or `.csv`. Another one is refused.
+- **Declare the types** (`string`, `int64`, `float64`, `float32`, `bool`) of every column that can be empty or whose type
+  can change with the data. Text needs no declaration, and a category counts
+  as its values. A declared column that the table does not have is refused.
+- **Refused in both formats,** with the column named: a float that may be a rounded integer, an integer beyond 64 bits, a value of another kind than
+  declared, a float of another width than declared, an undeclared date, period or complex number, and text that is not Unicode.
+- **The CSV** has pandas' shortest round-trip floats, and an empty cell for a missing value, NaN or an empty text. A
+  declaration changes one thing: an integer is written whole (`2`, not `2.0`).
+- **Two arguments** keep what programs write today: `line_end` (`"\n"`; `os.linesep` for a program that writes the
+  system's line end) and `empty_text_as_null` (`False` keeps an empty text apart from a missing one in Parquet; a CSV
+  column that holds both is then refused).
+- **Reading back** is not in the module: one program does it, with a record of its own.
+
 ## The ADR 0014 gates: a tool, its own pin
 
 The gates of [ADR 0014](adr/0014-single-route.md) S7 are one tool shared by every brick (S9). Like the settings
@@ -161,7 +201,7 @@ In the brick's `pyproject.toml`. Every key is optional; an unknown key is refuse
 | `file` | `"CHANGELOG.md"` | The changelog, relative to the repository root. |
 | `dir` | `"changelog.d"` | The fragment folder. |
 | `kinds` | `["added", "changed", "fixed", "removed"]` | The fragment kinds, in the order of their `### Kind` subsections. |
-| `tag_suffix` | `""` | Text appended to the heading, such as `" (the owner tags it)"`. |
+| `tag_suffix` | `""` | Text appended to the heading, such as `" (the owner tags it)"`. A heading its version cannot be read back from (`"## v{version}"` with the suffix `"foo"`) is refused. |
 
 Each brick's values, as its `CHANGELOG.md` headings read on 21 December 2026:
 
@@ -199,3 +239,185 @@ date_format = "%-d %B %Y"
   sections around it); the pin test runs it.
 - The configured `heading` starts with `## `, then `{version}`, `v{version}` or `[{version}`: a
   heading the tool could not find again would let a release be written twice.
+
+## The benchmark tool: one tool, its own pins
+
+Speed and memory are recorded and compared the same way in every brick (owner decision of
+23 December 2026, issue #178). The tool is two files, tested once in the Spec
+([`tools/test_benchmark_tool.py`](../tools/test_benchmark_tool.py)): the command
+[`tools/benchmark_tool.py`](../tools/benchmark_tool.py), and
+[`tools/benchmark_measure.py`](../tools/benchmark_measure.py), which it runs in each measuring
+process. A brick holds byte-exact copies with pins of their own. Only the workloads and the budget numbers belong to
+the brick. It is not a gate: no brick has to adopt it, and no check times anything.
+
+- **Vendor:** `python tools/vendor_benchmark.py --into <brick root> [--commit <sha>]` writes
+  both files, each with a `.PIN` beside it (repository, full commit, `source`, git blob ID).
+  `--check` compares the copies with their pins and with the Spec.
+- **Offline check:** copy [`tools/brick_templates/test_benchmark_pin.py`](../tools/brick_templates/test_benchmark_pin.py)
+  to `tests/` unchanged. It fails on any byte changed and on a declaration the tool refuses. It
+  measures nothing.
+- **The brick's own files:** a workload file and a table in `pyproject.toml`, both below. Leave the
+  two vendored files out of the brick's formatter; they pass the shared code rules.
+
+### Declare the workloads
+
+```toml
+[tool.morphobricks.benchmark]
+package = "my_brick"
+libraries = ["numpy", "pandas"]
+
+[tool.morphobricks.benchmark.budgets]
+wall = 1.25
+traced = 1.05
+rss = 1.10
+
+[tool.morphobricks.benchmark.workloads]
+"cells/small" = { make = "cells", version = 1, size = 512 }
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `package` | required | The package to import; it must come from the measured checkout, or the workload fails. |
+| `source` | `"src"` | The folder of a checkout that holds the package. |
+| `module` | `"tools/benchmark_workloads.py"` | The brick's file with the `make` functions. |
+| `libraries` | `[]` | Distributions whose versions must be equal in two compared records. |
+| `enforce` | `false` | `true` makes `compare` fail. Only for one designated stable machine. |
+| `budgets` | none | Largest accepted new / old for `wall` (time), `traced` and `rss`. A metric without a budget is shown, never refused. |
+| `workloads` | required | One table per workload: `make`, optional `version`, and the arguments of the function. |
+
+`make` names a function in the workload file. It builds the inputs and returns the call to measure:
+
+```python
+def cells(size):
+    mask = build_mask(size)
+    return lambda: my_brick.measure(mask)
+```
+
+The call returns its results as numbers, text, arrays, tables, dataclasses, mappings or sequences;
+a workload that returns nothing, or only empty parts, fails. A `Path` stands for the content of the
+written file or folder. The tool keeps one digest per named part, such as `cells.area`, so that a
+changed column is named. Results that differ from one call to the next, such as a time stamp, make
+the workload fail: leave them out. Raise `version` when the inputs change and no key does; records
+of different definitions are not compared.
+
+A workload's table is copied into the record as declared, so an absolute path in it is refused. An
+error message is cut at the first word with a slash or backslash. User and machine names are replaced.
+
+### Record and compare
+
+```bash
+python tools/benchmark_tool.py record --checkout ../main old.json --checkout . new.json
+python tools/benchmark_tool.py compare old.json new.json
+```
+
+- **`record`** measures one checkout, or two in alternating order, always with the workloads of the
+  repository the tool is in. Each of `--rounds` (default 5) starts a fresh process, which makes one
+  untimed call, `--repeats` (default 3) timed calls and one traced call. Keep the records outside the
+  repository, or ignore them in git. Worker processes that a workload leaves running are stopped after
+  each round (not on Windows), and all of them when the tool itself is stopped.
+- **`compare`** names changed results first, then workloads that could not be compared, then budgets,
+  then every ratio. Paste its text into the pull request.
+- **Noise.** One round gives one number: the median of its timed calls. A metric is `higher` or
+  `lower` only when all rounds of one record lie above all rounds of the other. Two equal versions
+  meet this by chance in 0.8% of comparisons with 5 rounds each, and in 3% with 4. Fewer than 4
+  rounds decide nothing. Over many workloads a few chance results are expected: record again before
+  you believe a small one.
+- **How noisy is this machine?** Give the same checkout twice, with two record files.
+- **Environments.** Records are refused when the system, processor, number of CPUs, Python, thread
+  settings or a listed library differ. Records do not name the machine, so two machines of the same
+  model look alike. `compare` says when the two records were made separately.
+- **Enforcement** (`enforce = true` or `--enforce`) returns 1 for a workload that is over budget, has
+  changed results, failed, is missing (also when it is declared and in neither record), has fewer
+  than 4 rounds, or lacks a metric that has a budget or that the other record holds.
+- **Too noisy to tell** has its own code, 3, under enforcement: nothing is wrong, but the noise is
+  wider than a budget allows, or a ratio over budget lies within it. Repeat on a quiet machine.
+- **Always 2**, enforced or not: an empty record, a record in which every workload failed, different
+  environments, records of different versions of this tool, a damaged record, or no workload in common.
+
+### What is not measured
+
+- Memory of a GPU, and of worker processes: both memory metrics are of the one measured process.
+- `traced` sees Python objects and NumPy arrays, not what another C library allocates.
+- `rss` is the peak of the whole process: imports and inputs count too. It is read on Linux, macOS
+  and Windows. On another system it is recorded as not measured.
+- The first call, with its compilation and cold caches, is made but not timed.
+- The machine's load is recorded only on Linux and macOS.
+- The Windows and macOS branches were not run on those systems when this was written.
+
+## The glossary tool: one tool, its own pin
+
+A brick's page of features is written from its code, and a test fails when the two differ. The tool,
+[`tools/glossary_tool.py`](../tools/glossary_tool.py), is tested once in the Spec
+([`tools/test_glossary_tool.py`](../tools/test_glossary_tool.py)); a brick holds a byte-exact copy with
+its own pin. It is documentation only: it sets no way to declare a feature, no list of families or
+units, and no names. Those, the science and the wording stay in the brick.
+
+**Which bricks:** a brick that lists its features in code and has no generator of its own. A brick that already
+generates its pages keeps its generator. It changes only when this tool gives a page at least as good, which first
+needs, where the brick has them:
+
+- parts that belong to no single feature: status counts, conventions, caveats, open questions;
+- tables built from several features, such as a crosswalk to CellProfiler names;
+- several pages with links between them, instead of one page.
+
+- **Vendor:** `python tools/vendor_glossary.py --into <brick root> [--commit <sha>]` writes
+  `tools/glossary_tool.py` and `tools/glossary_tool.PIN`. `--check` compares the copy with its pin and
+  with the Spec.
+- **Offline check:** copy [`tools/brick_templates/test_glossary_pin.py`](../tools/brick_templates/test_glossary_pin.py)
+  to `tests/` unchanged. It fails on any byte changed in the tool and on a page that differs from the
+  code, and names the features that differ.
+- **The brick's own files:** the function below, the generated page and a table in `pyproject.toml`.
+
+```toml
+[tool.morphobricks.glossary]
+module = "tools/glossary_features.py"
+page = "docs/advanced/feature-glossary.md"
+title = "Feature glossary"
+intro = "Every feature this brick measures today."
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `module` | required | The brick's Python file with the function `features()`. |
+| `page` | required | The Markdown page to write. |
+| `title` | required | The page's title. |
+| `intro` | none | Markdown under the title, without headings. |
+| `index_columns` | none | Labels of `extra` texts that the index table shows too. |
+
+`features()` returns a list with one mapping per feature, read from the brick's own declarations:
+
+```python
+def features():
+    return [
+        {
+            "key": feature.key,
+            "column": feature.column,
+            "family": feature.family,
+            "definition": feature.definition,
+            "formula": feature.formula,
+            "unit": unit_text(feature),
+            "undefined_when": feature.undefined_when,
+        }
+        for feature in my_brick.declared_features()
+    ]
+```
+
+- **Required:** the seven fields above, the formula included: a catalogue without formulas cannot use the tool until its
+  features have one. `undefined_when` is one text or a list of texts. A missing or
+  empty field and a repeated key are refused; the message names every one of them.
+- **Optional:** `cellprofiler`, `status`, and `extra`, a mapping of label to text for anything else.
+- **Texts** are one line each and are written as given. The key, `column` and `formula` are shown as code.
+  The others are Markdown; a word in angle brackets, such as `<region>`, stays visible.
+- **The unit** is finished text from the brick. The tool works out nothing.
+- **Which features:** the page holds what the function returns, in that order, grouped by family. A
+  feature that is declared but not measured is left out by the brick, or gets a `status` that says so.
+
+Then, where the brick can be imported:
+
+```bash
+python tools/glossary_tool.py write
+python tools/glossary_tool.py check
+```
+
+`check` returns 0 when the page matches, 1 when it differs, and 2 when a feature or the table is refused or the
+brick's code fails, for example on an import.

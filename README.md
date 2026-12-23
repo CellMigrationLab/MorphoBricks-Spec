@@ -217,7 +217,7 @@ writer or a brick that consumes the description.
   stay readable; versions 1–4 are refused.
 - [ADR 0003](docs/adr/0003-plane-histograms-v5.md) (**accepted** 10 November 2026; **superseded in part** by ADR 0008):
   `plane_histograms.csv` schema version 5, by canonical channel ID.
-- **Rule IDs** (RE, BM, VZ, G, T, I, ...) are local to their ADR, and some letters are reused (ADR 0014's gates G1-G14 are
+- **Rule IDs** (RE, BM, VZ, G, T, I, ...) are local to their ADR, and some letters are reused (ADR 0014's gates G1-G15 are
   not the stage gates G1-G3). Cite a rule with its ADR: "ADR 0007 A7", "ADR 0014 G4".
 - [Conformance plan](docs/conformance-plan.md): how preprocessing turns the fixtures into
   executable tests, the physical scenarios P01 to P35, and the exit criteria of gate G1.
@@ -321,6 +321,7 @@ writer or a brick that consumes the description.
 
 - [ADR 0018](docs/adr/0018-graph-checks.md) (**accepted**, owner decision of 22 December 2026): which findings of the call graph become checks. One new
   gate (a private import between bricks), two warnings and one report; the warnings are built first, and nothing blocks until the gate is adopted.
+  Beside it, report only: [times on the call graph](docs/gr/TIMED-CALLS-2026-12-23.md) show what a brick calculates twice, and where its time goes.
 
 ### Fixtures and goldens
 

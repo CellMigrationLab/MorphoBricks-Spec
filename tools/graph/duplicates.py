@@ -15,7 +15,8 @@ not linked. This module finds them from the syntax tree alone (standard library,
 - **numeric constants**: module-level numbers by name and by value (:func:`numeric_constants`).
 
 Every result is a candidate for a reader, never proof: two functions can share a shape and mean
-different things, and a copy rewritten with other operations is not found.
+different things, and a copy rewritten with other operations, or with another shape and other names, is
+not found.
 """
 
 from __future__ import annotations
@@ -56,6 +57,8 @@ class Unit:
     ops: frozenset[str] = frozenset()
     formulas: list[tuple[str, int, int, str]] = field(default_factory=list)
     """``(shape hash, line, number of nodes, source text)``."""
+    one_statement: bool = False
+    """The body, docstring aside, is one statement without a block of its own (a ``return``, an assignment)."""
 
 
 def _strip(fn: ast.AST) -> list[ast.stmt]:
@@ -224,7 +227,8 @@ def units_of(source: str, brick: str, file: str, module: str) -> list[Unit]:
                 tokens = function_shape(child)
                 out.append(Unit(f"{module}:{qual}", brick, file, child.lineno, child.end_lineno or child.lineno,
                                 qual, _digest(tokens), _digest(function_shape(child, False)), len(tokens),
-                                tokens, operations(child), formulas(child, source)))
+                                tokens, operations(child), formulas(child, source),
+                                len(body := _strip(child)) <= 1 and not any(hasattr(s, "body") for s in body)))
                 walk(child, qual + ".")
             elif isinstance(child, ast.ClassDef):
                 walk(child, f"{prefix}{child.name}.")
