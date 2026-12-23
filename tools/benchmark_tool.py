@@ -325,6 +325,15 @@ def _values(case: Mapping, metric: str) -> list[float]:
     return [] if None in found else found
 
 
+def _unmeasured(old: bool, new: bool, budget: float | None) -> dict[str, object]:
+    """Return the verdict on a metric that at least one record lacks (``old``, ``new``: has it)."""
+    verdict = "not measured"
+    if old or new:
+        verdict += f" in the {'new' if old else 'old'} record"
+    needed = old or new or budget is not None
+    return {"ratio": None, "verdict": verdict, "problem": verdict if needed else None}
+
+
 def judge(old: Sequence[float], new: Sequence[float], budget: float | None) -> dict[str, object]:
     """Compare one metric's rounds: ratio, noise, verdict, and whether a budget is broken.
 
@@ -333,11 +342,7 @@ def judge(old: Sequence[float], new: Sequence[float], budget: float | None) -> d
     budget, a metric that only one of the records holds.
     """
     if not old or not new:
-        verdict = "not measured"
-        if old or new:
-            verdict += f" in the {'new' if old else 'old'} record"
-        needed = old or new or budget is not None
-        return {"ratio": None, "verdict": verdict, "problem": verdict if needed else None}
+        return _unmeasured(bool(old), bool(new), budget)
     before, after = statistics.median(old), statistics.median(new)
     ratio = after / before
     noise = max((max(old) - min(old)) / before, (max(new) - min(new)) / after)
