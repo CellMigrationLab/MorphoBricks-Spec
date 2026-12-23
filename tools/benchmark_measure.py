@@ -7,7 +7,6 @@ Never edit a brick's copy: fix the Spec, then re-vendor. Standard library only.
 
 from __future__ import annotations
 
-import contextlib
 import dataclasses
 import datetime
 import decimal
@@ -47,13 +46,26 @@ class BenchmarkError(Exception):
 # --- nothing personal in a record or a message -------------------------------------------
 
 
+def _home() -> str:
+    """Return the home folder, "" when this account has none."""
+    try:
+        return str(Path.home())
+    except RuntimeError:
+        return ""
+
+
+def _account() -> str:
+    """Return the account's name, "" when the system knows none."""
+    try:
+        return getpass.getuser()
+    except (OSError, KeyError, ImportError):
+        return ""
+
+
 def _personal() -> list[tuple[str, str]]:
     """Return this computer's user and machine names with what replaces them, longest first."""
     users = {os.environ.get(key) for key in ("USER", "USERNAME", "LOGNAME")}
-    with contextlib.suppress(OSError, KeyError, ImportError):  # the account has no name
-        users.add(getpass.getuser())
-    with contextlib.suppress(RuntimeError):  # no home folder
-        users.add(Path.home().name)
+    users |= {_account(), Path(_home()).name}
     nodes = {platform.node(), os.environ.get("COMPUTERNAME"), os.environ.get("HOSTNAME")}
     nodes |= {node.split(".")[0] for node in nodes if node}
     found = [(name, "<machine>") for name in nodes if name]
@@ -74,9 +86,7 @@ def scrub(text: str, folders: Sequence[Path] = ()) -> str:
     """
     text = _QUOTED.sub(r"\1\2\1", text)
     known = {str(folder) for folder in (*folders, ROOT, tempfile.gettempdir(), sys.prefix)}
-    with contextlib.suppress(RuntimeError):  # no home folder
-        known.add(str(Path.home()))
-    for folder in sorted(known, key=len, reverse=True):
+    for folder in sorted({*known, _home()}, key=len, reverse=True):
         if len(folder) > 3:  # never "/" or "C:\"
             text = text.replace(folder, "<folder>")
     text = _BARE.sub("", text)
@@ -162,7 +172,7 @@ def _library_pieces(value: object) -> tuple[str, list[bytes]] | None:
 
     Neither is imported here: a value of theirs exists only when the workload imported them.
     """
-    pd, np = sys.modules.get("pandas"), sys.modules.get("numpy")
+    pd = sys.modules.get("pandas")
     if pd is not None:
         if isinstance(value, pd.DataFrame):
             children = _children(value) or []
@@ -171,6 +181,12 @@ def _library_pieces(value: object) -> tuple[str, list[bytes]] | None:
             return "column", _all([str(value.dtype), value.to_numpy()])
         if value is pd.NA:
             return "missing", []
+    return _array_pieces(value)
+
+
+def _array_pieces(value: object) -> tuple[str, list[bytes]] | None:
+    """Return the pieces of a NumPy array or number, None for another value."""
+    np = sys.modules.get("numpy")
     if np is None or not isinstance(value, np.ndarray | np.generic):
         return None
     if isinstance(value, np.ma.MaskedArray):
