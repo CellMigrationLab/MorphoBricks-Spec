@@ -120,5 +120,6 @@ command, so nearly every key is an entry key by this ADR's definition.
 ## Follow-ups tracked with this proposal
 
 - Parquet entry outputs, [CellMigrationLab/MorphoBricks-Spec#86](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/86): stated in
-  [ADR 0007 A15](0007-run-folder-entry.md#amendment-of-23-december-2026-the-tables-of-an-entry-output-are-parquet) (proposed 23 December 2026);
+  [ADR 0007 A15](0007-run-folder-entry.md#amendment-of-23-december-2026-the-tables-of-an-entry-output-are-parquet) (23 December 2026): `format` in
+  `[entry]`, `"parquet"` or `"csv"`;
 - notebook entry cards, [CellMigrationLab/MorphoBricks-Spec#87](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/87).

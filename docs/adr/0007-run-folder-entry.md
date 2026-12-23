@@ -44,8 +44,8 @@
   `channel_ids` through MorphoFeature ([A13](#amendment-of-16-december-2026-a-bricks-channel_ids-through-morphofeature)).
   Amended on 17 December 2026 by the owner decision of that day (proposed 16 December, PR #138): `RUN_FOLDER_VERSION`
   gives a newer run and an older one their own advice ([A14](#amendment-of-16-december-2026-a-run-of-another-version-says-what-to-do)).
-  An amendment of 23 December 2026 is **proposed** (accepted when its pull request merges): the tables of an entry output
-  are Parquet ([A15](#amendment-of-23-december-2026-the-tables-of-an-entry-output-are-parquet)).
+  An amendment of 23 December 2026 carries out the owner's decision of that day (its text is accepted when its pull
+  request merges): the tables of an entry output are Parquet by default, or CSV ([A15](#amendment-of-23-december-2026-the-tables-of-an-entry-output-are-parquet)).
 - **Amends:** nothing normative of experiment-v1, ADR 0001, ADR 0002, ADR 0004 or ADR 0005. It adds
   one row to the [conformance plan](../conformance-plan.md) §4 ("Run-folder entry"). No fixture,
   golden or validator changes (`python -I tools/audit/refval.py fixtures .` unchanged): the entry
@@ -398,6 +398,7 @@ Only these may fill a choice the user did not give. Anything else is asked.
 | the images a request uses | `fov_subset`, `fov_subset` (its keys allowed from `fov_keys`) | `"all"` (the resolver's `fov_subset = None`, recorded as `all`) | ADR 0002 AR12 |
 | objects touching the image border (added 30 November 2026) | `keep_border_objects`, `boolean` | `false`: removed, listed as not measured with reason `border` | owner decision of 30 November 2026 (this ADR's revision, R1; [ADR 0012](0012-run-level-fits-and-patch-sets.md) FP9) |
 | inspection outputs (added 6 December 2026) | `inspection`, `string` | `"thumbnails"` | [ADR 0015](0015-inspection-outputs-and-generated-masks.md) I2 (accepted by the owner on 6 December 2026) |
+| format of the tables an entry writes, in MorphoObjects, MorphoEmbed and fiberfeatures (added 23 December 2026) | `format`, `string` | `"parquet"` | [A15](#amendment-of-23-december-2026-the-tables-of-an-entry-output-are-parquet) (owner decision of 23 December 2026) |
 | design of a comparison across biological repeats, in MorphoCoverage (added 15 December 2026) | `design`, `string` | `"paired"` | [ADR 0017](0017-unpaired-design.md) UD2 (accepted by the owner on 15 December 2026) |
 
 A `default` in a declaration is valid only on a field with that `name` and `type` and that value;
@@ -1370,9 +1371,10 @@ holds the code, not the text.
 
 ## Amendment of 23 December 2026: the tables of an entry output are Parquet
 
-***Proposed** 23 December 2026, for the owner's decision of 2 December 2026 ("CSV in v0.10.0, Parquet in the next minor",
-[#86](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/86)) and the owner's request of 23 December to build it.
-The owner accepts it by merging its pull request.*
+*Owner decision of 23 December 2026 ([#188](https://github.com/CellMigrationLab/MorphoBricks-Spec/pull/188#issuecomment-8005543600)):
+"the tables of an entry output are Parquet by default, with a setting that writes CSV instead". It completes the decision of
+2 December 2026 ("CSV in v0.10.0, Parquet in the next minor", [#86](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/86)).
+The owner accepts this text by merging its pull request.*
 
 **The problem.** Three entries (MorphoObjects, MorphoEmbed, fiberfeatures) write their tables as CSV only. A CSV keeps no
 types: `01` can come back as `1`, and an empty column has none. The plane histograms
@@ -1382,43 +1384,55 @@ format (`format`: `"parquet"` or `"csv"`).
 ### A15. The format
 
 1. **Which tables.** Every table that the entry of MorphoObjects, MorphoEmbed or fiberfeatures writes into its output, the
-   lists of what was not measured included. Each file keeps its name with the extension `.parquet`; no CSV is written
-   beside it. The other files (`settings_used.toml`, the JSON records) do not change.
-2. **Content.** The same rows and columns in the same order as the CSV, without an index column.
-3. **Types.** Identifiers, statuses and reasons are `string`; planes, time points, labels and counts are `int64`; measured
-   values keep their floating-point type. They do not depend on the data: a table without rows, or a column without a value,
-   has the same types. A missing value and an undefined (NaN) one are null; an empty text is null, as a CSV reader sees it.
-4. **No new setting.** These three entries gain no `format` setting. That of MorphoFeature and MorphoRelate stays as it is:
-   both values allowed, no Spec default.
-5. **Digests.** `outputs` keeps each file's SHA-256, and reuse still verifies it (RE10). There is no second digest: unlike
-   the histogram table's (ADR 0008 PQ6), the content of these tables is not part of an entry's identity.
-   MorphoCoverage keeps the SHA-256 of a table's file in its own identity (A9, T9), so a table that another `pyarrow`
-   wrote is another input there: refused as different, never reused wrongly.
-6. **`pyarrow>=18`** is a dependency of these bricks (ADR 0008 PQ8), imported only when a table is written or read.
-   There is no fallback to CSV.
+   lists of what was not measured included. The other files (`settings_used.toml`, the JSON records) do not change.
+2. **The setting.** `format` in `[entry]`, the name and values that MorphoFeature and MorphoRelate already have:
+   `"parquet"`, a Spec default ([closed list](#spec-defaults-closed-list)), or `"csv"`. It applies to every table of the
+   output, which never holds both formats. It is identity (`affects_values: true`): the other format in the same folder is
+   `ENTRY_OUTPUT_EXISTS`. MorphoFeature and MorphoRelate keep asking for it, as today.
+3. **The same content.** Both formats hold the same tables under the same names (`.parquet` or `.csv`), with the same
+   columns, rows, order and values, and no index column. A missing value, an undefined one (NaN) and an empty text are null in
+   Parquet and an empty cell in CSV.
+4. **Types in Parquet.** Identifiers, statuses and reasons are `string`; planes, time points, labels and counts are `int64`;
+   measured values keep their floating-point type. They do not depend on the data: a table without rows, or a column without
+   a value, has the same types. The CSV is written as today.
+5. **The record** says which format was written: `settings` holds `entry.format` with its source, and `outputs` names each
+   file with its extension and its SHA-256, which reuse still verifies (RE10). There is no second digest: unlike the
+   histogram table's (ADR 0008 PQ6), the content of these tables is not part of an entry's identity.
+6. **Readers accept either format,** by the extension. MorphoCoverage already does (T2). It keeps the SHA-256 of a table's
+   file in its own identity (A9, T9), so the same table in the other format, or written by another `pyarrow`, is another
+   input there: refused as different, never reused wrongly.
+7. **`pyarrow>=18`** is declared by each brick that writes these tables (ADR 0008 PQ8) and imported only when one is
+   written or read. An entry never falls back to CSV by itself.
 
 **Unchanged.** CellPatcher's export (`patches.csv`, `images.csv`, `positions.csv`), which other tools read with the patches;
 `window_histograms.csv` (ADR 0004 EW11); `calibration.csv` and `experiment_design.csv`; the tables MorphoCoverage writes.
-MorphoCoverage already reads Parquet (T2). No refusal code changes.
+No refusal code changes.
 
 ### Migration of A15
 
-- Each of the three bricks changes in its next minor release, on its own; the changelog names the files.
+- Gate G11 accepts a default only from its copy of the closed list, `tools/gates/spec_defaults.toml`. The row for `format` goes
+  there first, in its own change, and each brick takes the gates again before it declares the setting.
+- Each of the three bricks changes in its next release, on its own.
 - An output written before is not converted. The new release is another code identity, so the same command into the same
   folder is `ENTRY_OUTPUT_EXISTS`, as for every release, and the old folder stays as it is.
+- **What a user notices,** said in each brick's changelog and on its page on outputs:
+  - the tables end in `.parquet`, and a spreadsheet does not open them;
+  - a script that names a `.csv` file needs the new name, or `format = "csv"` in `[entry]` (on the command line,
+    `--set 'entry.format="csv"'`), which gives the files of before.
 - A page or notebook that names one of these files names the `.parquet` one. For fiberfeatures with MorphoCoverage (T13):
   `morphocoverage run features.parquet` with `table.fovs = "fovs.parquet"`.
-- A user who needs a CSV writes one: `pandas.read_parquet(file).to_csv(...)`. The brick's page on outputs says so.
 
 ### Conformance of A15 (rows of E3, E6 and E8)
 
 | Row | Case | Expected |
 |---|---|---|
-| A15a | E3 for these tables | Read back, the tables of both routes are equal: column names, order, types, rows and every value bit for bit. The files' bytes are not compared, because they depend on the `pyarrow` version |
-| A15b | A run with no object, one with no failed image, and a measured column with no value | The types of item 3 |
+| A15a | E3 for these tables, in both formats | CSV: byte-identical, as today. Parquet: read back, the tables of both routes have equal column names, order, types, rows and values, bit for bit; the files' bytes are not compared, because they depend on the `pyarrow` version |
+| A15b | A run with no object, one with no failed image, and a measured column with no value | The types of item 4 |
 | A15c | A condition or repeat named `01`, a label above 2^53, a NaN | `01` as text, the exact integer, null |
-| A15d | E6: a second identical call; then one table with a changed byte | Reused; then refused as today |
-| A15e | E8 on `features.parquet` and `fovs.parquet` | The same report as in Python |
+| A15d | E6: a second identical call; the other `format`; then one table with a changed byte | Reused; `ENTRY_OUTPUT_EXISTS` naming `entry.format`; refused as today |
+| A15e | E8 on `features.parquet` and `fovs.parquet`, and on the CSV files | The same report as in Python |
+| A15f | The same run in both formats | Read back, the same tables, columns, rows and values |
+| A15g | No `format` given; `format = "xlsx"` | Parquet, recorded as `spec_default`; `ENTRY_SETTING_INVALID` |
 
 ## Open questions for the owner
 
