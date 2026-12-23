@@ -1105,7 +1105,7 @@ amendment states its exact method. This one states it for the four new steps:
 | Step of `he_tissue_v3` | Exact method on tiles |
 | --- | --- |
 | **Glass colour**: the largest narrow peak of `R + G + B`, pure white looked at apart; without a peak, the median colour of the brightest pixels | As TM3: a function of the exact integer joint histogram of the whole plane, summed over windows. One function serves both routes |
-| **Comparison**: `(R + G + B) / (glass R + G + B) >= 0.965` | As TM4: each pixel alone, one `float64` division |
+| **Comparison**: `(R + G + B) / (glass R + G + B) >= 0.965`; a pixel of exact black, (0, 0, 0), is empty space too (the filling of a stitched canvas) | As TM4: each pixel alone, one `float64` division |
 | **`fill_gaps_smaller_than_px` N**: background pieces under `N` px become tissue, unless the whole plane is background | As TM5's piece removal, reach `N - 1`. The exception is exact too: a context window of fewer than `N` pixels that is all background can only be the whole plane, since any other window extends the whole halo, at least `N - 1` pixels, past the tile on some side |
 | **`absorb_islands_smaller_than_px` N**: tissue pieces under `N` px become background | As TM5's piece removal, on the complement, reach `N - 1` |
 
