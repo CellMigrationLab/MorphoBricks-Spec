@@ -122,6 +122,12 @@ def load_config(root: Path) -> Config:
         raise BenchmarkError(f"{TABLE} libraries must be a list of distribution names")
     config = Config(**{"workloads": {}, **table, "libraries": tuple(libraries)})
     _check_budgets(config)
+    _check_workloads(config)
+    return config
+
+
+def _check_workloads(config: Config) -> None:
+    """Refuse a workload without a function, or with a value a record may not hold."""
     if not isinstance(config.workloads, dict) or not config.workloads:
         raise BenchmarkError(f"{TABLE} declares no workloads")
     for name, definition in config.workloads.items():
@@ -133,7 +139,6 @@ def load_config(root: Path) -> Config:
             raise BenchmarkError(f"workload {name!r} may not hold a date or a time") from None
         if holds_path(text):
             raise BenchmarkError(f"workload {name!r} may not hold an absolute path")
-    return config
 
 
 def _check_budgets(config: Config) -> None:
