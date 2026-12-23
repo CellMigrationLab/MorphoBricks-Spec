@@ -1404,6 +1404,9 @@ format (`format`: `"parquet"` or `"csv"`).
 7. **`pyarrow>=18`** is declared by each brick that writes these tables (ADR 0008 PQ8) and imported only when one is
    written or read. An entry never falls back to CSV by itself.
 
+*The code:* one shared module, [`tools/brick_tables.py`](../../tools/brick_tables.py), writes these tables in both formats; a
+brick vendors it ([vendoring.md](../vendoring.md#the-table-module-adr-0007-a15-runtime-code-its-own-pin)).
+
 **Unchanged.** CellPatcher's export (`patches.csv`, `images.csv`, `positions.csv`), which other tools read with the patches;
 `window_histograms.csv` (ADR 0004 EW11); `calibration.csv` and `experiment_design.csv`; the tables MorphoCoverage writes.
 No refusal code changes.
