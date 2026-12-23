@@ -147,6 +147,45 @@ class TimeCalls(unittest.TestCase):
         self.assertEqual(sum(c["depth"] == 0 for c in calls), 3)
         self.assertEqual(len(calls), 24)
 
+    THREADS = """\
+        import threading
+        import maker.work as work
+        def measure_threads():
+            threads = [threading.Thread(target=work.shape, args=(work.Mask(n),)) for n in (1, 2)]
+            [t.start() for t in threads]; [t.join() for t in threads]
+        """
+
+    def test_under_warns_of_other_threads(self):
+        (self.root / "src/maker/pool.py").write_text(textwrap.dedent(self.THREADS))
+        script = self.root / "s.py"
+        script.write_text("from maker.pool import measure_threads\nfrom maker.work import Mask, shape\n"
+                          "shape(Mask(5))\nmeasure_threads()\nshape(Mask(6))\n")
+        status, out, err = self.command(self.root, "--under", "maker.pool:measure_threads", "--", script)
+        self.assertEqual(status, 0)
+        self.assertNotIn("maker.work:group", out)
+        self.assertIn("4 calls ran in other threads", err)  # not those before and after
+        status, out, err = self.command(self.root, "--", script)
+        self.assertIn("maker.work:group", out)
+        self.assertEqual(err, "")
+
+    def test_no_warning_without_threads(self):
+        script = self.root / "s.py"
+        script.write_text("from maker.work import Mask, shape\nshape(Mask(5))\nshape(Mask(6))\n")
+        self.assertEqual(self.command(self.root, "--under", "maker.work:shape", "--", script)[2], "")
+
+    def test_an_unusable_python_is_explained(self):
+        script, old = self.root / "s.py", self.root / "python"
+        script.write_text("")
+        old.write_text("#!/bin/sh\necho 3.11\n")
+        old.chmod(0o755)
+        status, _, err = self.command(self.root, "--python", old, "--", script)
+        self.assertEqual(status, 2)
+        self.assertIn("needs Python 3.12 or later", err)
+        self.assertIn("is Python 3.11", err)
+        status, _, err = self.command(self.root, "--python", self.root / "none", "--", script)
+        self.assertEqual(status, 2)
+        self.assertIn("not a Python that runs", err)
+
     def command(self, *arguments) -> tuple[int, str, str]:
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):

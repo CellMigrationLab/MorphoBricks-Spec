@@ -83,7 +83,7 @@ class Recorder:
         self.inside, self.under, self.memory = re.compile(inside), under, memory
         self.known, self.prints, self.lock = {}, Fingerprints(), threading.Lock()
         self.local, self.calls, self.functions, self.cost = threading.local(), [], {}, {}
-        self.lost = 0
+        self.lost = self.elsewhere = self.active = 0  # active: open calls of ``under``, over all threads
         if memory:
             import tracemalloc
 
@@ -97,7 +97,7 @@ class Recorder:
         if found is None:
             found = self.known[code] = bool(
                 self.inside.match(code.co_filename) and code.co_flags & _OPTIMIZED and not code.co_flags & _GENERATOR
-                and code.co_name[0] != "<" and code.co_name != "__del__")
+                and code.co_name[0] != "<" and code.co_name not in ("__del__", "__annotate__"))
         return found
 
     def _state(self):
@@ -113,6 +113,9 @@ class Recorder:
             return None
         if not state.open and self.under and not (
                 code.co_qualname == self.under[1] and code.co_filename.endswith(tuple(self.under[0]))):
+            if self.active:  # another thread is inside ``under`` now; this call may be its work
+                with self.lock:
+                    self.elsewhere += 1
             return None
         number = self.functions.setdefault(code, len(self.functions))
         cost = self.cost.setdefault(number, [0.0, 0.0])  # seconds of its fingerprints, its own seconds
@@ -125,6 +128,7 @@ class Recorder:
             finally:
                 state.busy = False
         with self.lock:
+            self.active += not state.open
             place = len(self.calls)
             if place < MOST_CALLS:
                 self.calls.append(None)
@@ -143,6 +147,9 @@ class Recorder:
             return
         place, _, number, parent, start, spent, given, held = state.open.pop()
         seconds, after, came = now - start - (state.spent - spent), self.held(), None
+        if not state.open:
+            with self.lock:
+                self.active -= 1
         if given is not None and not raised:
             state.busy = True
             try:
@@ -192,7 +199,7 @@ def main() -> None:
         recorder.stop()
         functions = [[code.co_filename, code.co_qualname] for code in recorder.functions]
         with open(asked["out"], "w", encoding="utf-8") as file:
-            json.dump({"functions": functions, "calls": recorder.calls, "lost": recorder.lost,
+            json.dump({"functions": functions, "calls": recorder.calls, "lost": recorder.lost, "elsewhere": recorder.elsewhere,
                        "only_timed": [n for n, c in recorder.cost.items()
                                       if c[0] >= WORTH[0] and c[0] >= WORTH[1] * c[1]]}, file)
 

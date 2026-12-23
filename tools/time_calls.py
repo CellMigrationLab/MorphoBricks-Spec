@@ -1,5 +1,7 @@
 """Run a script and show where a brick spends its time, what it does twice, and in which order.
 
+Needs Python 3.12 or later in the brick's environment (``--python``).
+
     python tools/time_calls.py BRICK_DIR --python VENV/bin/python [--under PACKAGE.MODULE:FUNCTION] [--memory]
         [--least SECONDS] [--depth N] [--top N] [--json FILE] -- SCRIPT.py [ARGUMENTS]
 
@@ -15,11 +17,13 @@ the graph's (``module:function``). Three views:
 ``SCRIPT.py`` is any program that uses the brick, best a small one that builds or reads one typical input.
 ``--under PACKAGE.MODULE:FUNCTION`` leaves out what happens outside that function, and looks for repeats
 within each of its calls: a script that measures one field three times has not wasted two. ``--python`` is an
-environment with the brick and Python 3.12 or later; the checkout's own ``src`` comes first in it.
+environment with the brick; the checkout's own ``src`` comes first in it.
 
 What it does not see: the same calculation written out in two functions, or inside a loop of one; work done in other
-processes; the inside of NumPy, pandas and the like (their time belongs to the function that called them). Generators
-count for the function that uses them. A repeat is a candidate: keeping the result takes memory. Times include the
+processes; with ``--under``, work that function hands to other threads (a warning says how many calls ran there
+meanwhile, and their time looks like that of the function that waited); the inside of NumPy, pandas and the like (their time belongs to the function that called them). Generators
+count for the function that uses them. An array changed in place and given again counts as the same input, so a
+function that returns nothing is then wrongly called a repeat. A repeat is a candidate: keeping the result takes memory. Times include the
 recorder's small cost per call and, with ``--memory``, that of tracing; confirm a gain without this tool.
 
 Like ``record_calls.py`` it **runs the code** it is given. Its output names functions of the bricks installed: made with
@@ -63,9 +67,15 @@ def run(root: Path, python: str, command: list[str], under: str | None = None, m
     packages = find_packages(root)
     if not packages:
         raise SystemExit(f"{root}: no package in src/ or at the top")
-    test = subprocess.run([python, "-c", "import sys; sys.exit(sys.version_info < (3, 12))"], check=False)
-    if test.returncode:
-        raise SystemExit(f"--python {python}: Python 3.12 or later is needed")
+    try:
+        test = subprocess.run([python, "-c", "import sys; print('%d.%d' % sys.version_info[:2])"], check=False,
+                              capture_output=True, text=True)
+        version = tuple(map(int, test.stdout.split(".")))
+    except (OSError, ValueError):
+        raise SystemExit(f"--python {python}: this is not a Python that runs") from None
+    if version < (3, 12):
+        raise SystemExit(f"time_calls.py needs Python 3.12 or later; {python} is Python {test.stdout.strip()}. "
+                         "Name a newer environment that has the brick with --python")
     ours = "|".join(re.escape(name) for name in sorted({*LAYERS, *packages}))
     inside = rf"{re.escape(str(root))}/(?!.*/site-packages/)|.*/site-packages/(?:{ours})/"
     script = Path(command[0]).resolve()
@@ -117,6 +127,10 @@ def main(argv: list[str] | None = None) -> int:
     print(report(calls, args.least, args.depth, args.top))
     if raw["only_timed"]:
         print(f"note: {len(raw['only_timed'])} short functions with large input were timed, not checked for repeats",
+              file=sys.stderr)
+    if raw["elsewhere"]:
+        print(f"warning: {raw['elsewhere']} calls ran in other threads while {args.under} ran, and are not in this "
+              "report; if it started them, their time looks like its own. Run without --under to see them",
               file=sys.stderr)
     if raw["lost"]:
         print(f"warning: {raw['lost']} more calls were not kept; use --under or a smaller input", file=sys.stderr)

@@ -1,6 +1,8 @@
 # Times on the call graph (23 December 2026)
 
-**Report only.** The graph of [GR2](GR2-IMPACT-2026-12-21.md) says which function may call which. It does not say what a
+**Report only. Needs Python 3.12 or later** in the environment that holds the brick.
+
+The graph of [GR2](GR2-IMPACT-2026-12-21.md) says which function may call which. It does not say what a
 call costs, or that a function was asked the same thing twice. `tools/time_calls.py` runs one script and puts that on the
 graph's names, for any brick:
 
@@ -9,7 +11,7 @@ python tools/time_calls.py BRICK --python VENV/bin/python --memory --under PACKA
 ```
 
 `one_field.py` is a small script that measures one typical input; a brick's own benchmark script works too. Nothing is
-added to the brick. `VENV` holds the brick, on Python 3.12 or later. Like `record_calls.py` it
+added to the brick. `VENV` holds the brick. Like `record_calls.py` it
 **runs the brick's code**, and its output names functions: made with a private brick, it stays out of public places.
 
 ## What it shows
@@ -50,7 +52,11 @@ A second brick's own benchmark ran without any change to it and gave one small r
   and pandas, whose time belongs to the caller. Generators count for the function that uses them.
 - Numbers, texts, arrays, containers and dataclasses are compared by value. Any other object, a data frame for example,
   equals only itself, so a function that returns a new one is never called a repeat.
-- A function that returns nothing counts as a repeat when its input is the same; look at what it writes.
+- An array or dataclass given again is not read again, so one that was changed in place counts as the same input. A
+  function that returns nothing is then marked as a repeat although it is not one. Look at what it writes.
+- `--under` follows one thread. Work that the function hands to other threads is left out, and its time looks like that
+  of the function that waited. A warning says how many calls ran in other threads meanwhile; run without `--under` to
+  see them.
 - Checking for repeats makes a run several times slower; that time is taken off the seconds shown. A short function that
   gets large input is soon only timed, and the report says how many were.
 - Keeping a result costs memory. A repeat is a candidate, not a fault.
