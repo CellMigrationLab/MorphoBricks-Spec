@@ -23,7 +23,7 @@ from .build import build, unparsed_name, warn_not_used, warn_unparsed
 from .facts import FACTS_VERSION, FactCache, parse
 from .trees import WorkTree
 
-VENDORED = ("_brick_settings.py",)
+VENDORED = ("_brick_settings.py", "_brick_tables.py")
 UNITS_VERSION = f"units 2.{FACTS_VERSION}"
 
 
