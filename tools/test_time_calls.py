@@ -72,6 +72,7 @@ BRICK = """\
 """
 
 
+@unittest.skipIf(sys.version_info < (3, 12), "time_calls.py needs Python 3.12 or later")
 class TimeCalls(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
