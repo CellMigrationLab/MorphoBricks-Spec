@@ -295,8 +295,9 @@ def write_atomic(path: str | os.PathLike, data: str | bytes, *, sync: bool = Fal
     The one atomic writer of every brick (owner answer D3): a temporary file in the same folder
     replaces ``path``, so a reader sees the old file or the new one, never a part; on a failure the
     old file is left as it was and no temporary file remains. The file gets :func:`output_mode`.
-    Where the system refuses to set a mode, the file is written all the same with the temporary
-    file's: on a disk that has modes, readable by its owner only (0600).
+    Where the system refuses to set a mode, the file is written all the same: on a disk with modes
+    only its owner can read it then (0600), even if others could read the file it replaces; on a
+    disk without modes the mount decides who can.
     ``sync`` flushes the file, and after the replace its folder: an error there leaves the new file.
     """
     raw = data.encode("utf-8") if isinstance(data, str) else bytes(data)
@@ -344,7 +345,7 @@ def output_mode(target: str | os.PathLike) -> int:
     try:
         return stat.S_IMODE(os.stat(target).st_mode)
     except OSError:  # no such file (or a link to none): a new file
-        return 0o666 & ~_umask()
+        return 0o666 & ~_umask(Path(target).parent)
 
 
 def _fsync(path: Path) -> None:
@@ -356,12 +357,11 @@ def _fsync(path: Path) -> None:
         os.close(fd)
 
 
-def _umask() -> int:
+def _umask(folder: Path) -> int:
     """Return the process's umask, reading it without ever changing it.
 
-    Setting it to read it would change it for every thread. Linux gives it in
-    ``/proc/self/status``; elsewhere a new empty file in a temporary folder shows it. Where no such
-    file can be made, the answer is the owner-only ``0o077``.
+    Setting it would change it for every thread. Linux gives it in ``/proc``; elsewhere an empty
+    file made for a moment in ``folder`` shows it (another disk may differ), else ``0o077``.
     """
     try:
         with open("/proc/self/status", encoding="ascii") as status:
@@ -371,8 +371,8 @@ def _umask() -> int:
     except (OSError, ValueError, IndexError):
         pass
     try:
-        with tempfile.TemporaryDirectory() as folder:
-            fd = os.open(Path(folder) / "mode", os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666)
+        with tempfile.TemporaryDirectory(dir=folder, prefix=".mode.") as probe:
+            fd = os.open(Path(probe) / "mode", os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666)
             try:
                 return 0o666 & ~stat.S_IMODE(os.fstat(fd).st_mode)
             finally:

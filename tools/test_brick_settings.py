@@ -270,6 +270,29 @@ class SaveSettingsModeTest(unittest.TestCase):
             bs.save_settings(self.settings, self.tmp / "noproc.toml")
         self.assertEqual(self.mode(self.tmp / "noproc.toml"), 0o640)
 
+    def test_the_umask_is_read_on_the_disk_of_the_file_not_the_temporary_folders(self) -> None:
+        """A temporary folder on a mount showing every file as 0777 gave a file all can write."""
+        os.umask(0o022)
+        mount, target = self.tmp / "mount", self.tmp / "target"
+        mount.mkdir()
+        target.mkdir()
+        real_open = os.open
+
+        def open_on_mount(path, flags, mode=0o777, **options) -> int:
+            fd = real_open(path, flags, mode, **options)
+            if flags & os.O_CREAT and Path(path).is_relative_to(mount):
+                os.fchmod(fd, 0o777)
+            return fd
+
+        with (
+            mock.patch.object(bs, "open", side_effect=OSError, create=True),
+            mock.patch.object(bs.tempfile, "tempdir", str(mount)),
+            mock.patch.object(bs.os, "open", open_on_mount),
+        ):
+            bs.save_settings(self.settings, target / "new.toml")
+        self.assertEqual(self.mode(target / "new.toml"), 0o644)
+        self.assertEqual([p.name for p in target.iterdir()], ["new.toml"])
+
     def test_a_system_that_shows_no_umask_gives_an_owner_only_file(self) -> None:
         no_proc = mock.patch.object(bs, "open", side_effect=OSError, create=True)
         no_folder = mock.patch.object(bs.tempfile, "TemporaryDirectory", side_effect=OSError)
