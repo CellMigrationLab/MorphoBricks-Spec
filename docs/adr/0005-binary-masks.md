@@ -47,6 +47,8 @@
   a [converted mask records no purpose](#converted-masks-record-no-purpose-owner-decision-of-15-december-2026) (owner decision of the same day).
 - **Amended** on 22 December 2026 (accepted by the owner on 23 December): [the steps of `he_tissue_v3` on tiles](#amendment-of-22-december-2026-the-steps-of-he_tissue_v3-on-tiles)
   (register MSK-075).
+- **Amended** on 24 December 2026 (accepted, owner decision of 24 December 2026): [numbered tissue cores](#amendment-of-24-december-2026-numbered-tissue-cores-bm12),
+  a third conversion operation, `tissue_to_cores` (BM12; register MSK-076).
 - **Tracking:** [#42](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/42) ("one
   consistent, simpler policy for binary masks across all bricks"). The implementing PRs follow in the
   [order below](#implementation-order), one per brick.
@@ -1120,3 +1122,71 @@ Two more points:
   is the same.
 
 Every other step kind without a stated method is still refused on the tiled route.
+
+## Amendment of 24 December 2026: numbered tissue cores (BM12)
+
+*Status: **accepted** (owner decision of 24 December 2026). Register: MSK-076.*
+
+**What it is for.** A slide can hold several separate pieces of tissue, such as the cores of a tissue microarray. The tissue
+mask says where tissue is, not which piece is which. This amendment adds one optional step that numbers the pieces, so that
+results can be given per core. It is off unless the user asks for it.
+
+**What is added.** BM12 has a closed list of two operations. A third one joins it: `tissue_to_cores`.
+
+```python
+RunInputs.tissue_to_cores(fov, mask_id, *, output_mask_id, smallest_core_mm2=0.05) -> MaskConversionResult
+```
+
+| Point | Rule |
+| --- | --- |
+| Source | A mask declared `binary`, checked by the mask step, in the masks folder: BM12's input rules, unchanged. One 2-D plane; a file with several depth slices or time points is refused (`ValueError`) |
+| Pieces | The 8-connected pieces of the whole plane (BM1, BM6) |
+| Which pieces are cores | Those of at least `smallest_core_mm2`: pixels x pixel height x pixel width, in mm². The default is 0.05 mm². Smaller pieces are 0 in the output; they stay in the tissue mask |
+| Pixel size | The run's recorded size of Y and X. Without one, or in a unit that is not a length, the call is refused (`ValueError`) before a pixel is read. Nothing is guessed |
+| Numbers | 1 to n without gaps, in the order of each core's first pixel, read row by row from the top left (BM6's order). They are the same whatever the size or order of the windows the plane is read in |
+| Cores cut by the image border | Numbered like the others, and named in the record |
+| No core | A valid output holding only 0, with `count` 0 |
+| Output | One new `int32` file, `<output mask ID>/<image path>.tif`, declared `instances` by the user and checked by the mask step before anything reads it (BM12's rules for outputs, collisions and publication, unchanged) |
+
+**The record.** One line of `mask_lineage.jsonl`: BM12's seven keys, with `operation` `"tissue_to_cores"`, `connectivity` `8`,
+`class_value` `null` and `helper` `morphobricks_preprocessing.RunInputs.tissue_to_cores`, then these four, in this order:
+
+| Key | Value |
+| --- | --- |
+| `smallest_area_mm2` | the limit used, a number above 0 |
+| `pixel_size_um` | `{"Y": ..., "X": ...}`: the pixel size used, in micrometres |
+| `count` | the number of cores |
+| `touching_border` | the numbers of the cores that touch the image border, ascending; `[]` for none |
+
+The four keys are in lines of this operation only. A repeated call is the same conversion, and does nothing, only when
+`smallest_area_mm2` and `pixel_size_um` are equal too. There is no `purpose`, as for every converted mask.
+
+**Why `binary_to_instances` cannot do it.** That operation must give what `RunInputs.read_objects` gives, pixel for pixel,
+and so numbers every piece, however small: specks of dust would be numbered between the cores. A size limit there would break
+that promise, and its record has no place for the limit or the pixel size. It also holds the whole plane in memory, which
+a whole slide may not fit.
+
+**What does not change.** No other mask changes: not the tissue mask, whose file is only read, and not the output of
+`binary_to_instances`, `classes_to_binary` or `he_tissue_mask`. Their record lines keep their keys. A tissue mask stays a
+region, never an object set (BM15): the cores are a second file. The resolver, the description format and ADR 0015's list of
+purposes do not change.
+
+**Who can read such a record.** Only a preprocessing version that knows the operation. An older version refuses the line
+("is not a mask lineage record"), and with it any call that writes to or reuses masks in **that** output's folder. The other
+mask folders have files of their own and are not affected. The mask itself is an ordinary `int32` instance mask.
+
+**Limits, to be said in the user's documentation.** The step does not know what a core is: a smudge larger than the limit gets
+a number, two cores that touch get one number, and a core broken into large parts gets several. The user must check the number
+of cores. A wrong pixel size gives a wrong limit, without a message.
+
+**Fixtures.** No file under `fixtures/` changes: that framework holds no pixels and no lineage lines (see
+[conformance fixtures](#conformance-fixtures)). Tests of the implementing pull request:
+
+| Fixture | Input | Expected outcome (exact) |
+| --- | --- | --- |
+| TC-a numbers | pieces above and below the limit, one joined only at a corner, one U-shaped piece whose arms meet far below | the numbers of `label_binary`'s order among the kept pieces, 1 to n; small pieces 0; the source file's bytes unchanged |
+| TC-b windows | TC-a's plane, read in windows of several sizes | the same output bytes and the same record |
+| TC-c limit | a piece of exactly the limit, and one a pixel smaller | the first is numbered, the second is 0 |
+| TC-d border | one core cut by the image border | numbered, and its number in `touching_border` |
+| TC-e refusals | no pixel size; a unit that is not a length; a mask not declared `binary`; several slices or time points; a limit that is not a number above 0 | `ValueError`; nothing written |
+| TC-f reader | a line with the four keys missing, in another order, or on another operation | refused |
