@@ -19,7 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import topology as cli  # noqa: E402
-from graph import duplicates, topology  # noqa: E402
+from graph import copies, duplicates, topology  # noqa: E402
 
 LOW = {
     "src/morphobricks_normalization/__init__.py": "from .maths import spread\n",
@@ -306,7 +306,7 @@ class Copies(unittest.TestCase):
     def entries(self, package):
         return json.loads((self.bricks[package] / "tools/copies.json").read_text(encoding="utf-8"))["entries"]
 
-    def test_the_lowest_brick_owns_the_code_and_the_others_hold_copies(self):
+    def test_the_home_owns_the_code_and_the_others_hold_copies(self):
         self.put("morphobricks_normalization")
         self.put("cellpatcher", "renamed")
         found = self.data()
@@ -316,11 +316,18 @@ class Copies(unittest.TestCase):
         self.assertEqual(found["not listed"], [["MORPHOBRICKS_NORMALIZATION/src/morphobricks_normalization/m.py:1 mean_above",
                                                 "CELLPATCHER/src/cellpatcher/m.py:1 renamed (copy)"]])
 
-    def test_two_equally_low_bricks_both_hold_it(self):
-        self.put("morphoobjects")
-        self.put("morphorelate")
+    def test_without_a_home_every_brick_holds_a_copy(self):
+        self.put("cellpatcher")  # the lowest of the two, and no home for shared code
+        self.put("morphofeature")
         counts = self.data()["counts"]
-        self.assertEqual((counts["MORPHOOBJECTS"]["copies"], counts["MORPHORELATE"]["copies"]), (1, 1))
+        self.assertEqual((counts["CELLPATCHER"]["copies"], counts["MORPHOFEATURE"]["copies"]), (1, 1))
+        self.assertIn("the Spec, preprocessing or normalization", self.run_cli())
+
+    def test_normalization_owns_what_both_homes_hold(self):
+        for package in ("morphobricks_normalization", "morphobricks_preprocessing", "cellpatcher"):
+            self.put(package)
+        counts = self.data()["counts"]
+        self.assertEqual([counts[b.upper()]["copies"] for b in (*copies.HOMES, "cellpatcher")], [0, 1, 1])
 
     def test_pairs_with_a_common_member_are_one_family(self):
         longer = "\n\ndef other(a):\n    return a\n"

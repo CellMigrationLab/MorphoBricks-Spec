@@ -2,9 +2,10 @@
 
 A *family* is a set of functions with the same code (:func:`duplicates.twin_groups`, ``exact``) or nearly the same
 (:func:`duplicates.near_twins`), in two bricks or more. Helpers whose body is one simple statement are left out
-(owner decision of 22 December 2026). The lowest brick of the pin order owns the code: every other member is a
-copy, listed in **its own** brick. When several members sit equally low, no brick owns the code yet and each
-is listed.
+(owner decision of 22 December 2026). Shared code has one of three homes (owner decision of 24 December 2026): the
+Spec, whose vendored files are not read here, normalization or preprocessing (:data:`HOMES`). The home that holds
+the function owns it, and every other member is a copy, listed in **its own** brick. Without a home among the
+members, no brick owns the code yet and each is listed.
 
 A brick's list is ``tools/copies.json``: function -> with whom it is shared and why it stays. It only shrinks:
 :func:`start` writes the first one, :func:`lower` drops what is no longer a copy, and nothing adds an entry. In a
@@ -26,6 +27,8 @@ SCHEMA = 1
 PUBLIC = frozenset({"cellpatcher", "morphobricks_normalization", "morphobricks_preprocessing", "morphocoverage"})
 """The packages whose repository is public; a package that is not here is treated as private."""
 HIDDEN = "a private brick"
+HOMES = ("morphobricks_normalization", "morphobricks_preprocessing")
+"""The bricks shared code may live in, the lowest of the pin order first."""
 
 
 class ListError(Exception):
@@ -49,10 +52,10 @@ class Family:
 
     @property
     def copies(self) -> list[duplicates.Unit]:
-        """The members outside the owner (the lowest brick, when only one is lowest)."""
-        level = {u.brick: LAYERS.get(package(u), len(LAYERS)) for u in self.members}
-        lowest = [brick for brick, n in level.items() if n == min(level.values())]
-        return [u for u in self.members if len(lowest) > 1 or u.brick != lowest[0]]
+        """The members outside the owner (the first of :data:`HOMES` among them, if any)."""
+        packages = {package(u) for u in self.members}
+        owner = next((home for home in HOMES if home in packages), None)
+        return [u for u in self.members if package(u) != owner]
 
 
 def families(units: list[duplicates.Unit], minimum: int = 25, share: float = 0.6) -> list[Family]:

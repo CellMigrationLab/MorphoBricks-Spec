@@ -140,6 +140,9 @@ The owner chose the default each time.
 2. **A release that removes a name another brick still imports (check 2): warn or stop?** **Warn.** The release pull request must quote the result. Look again after two releases.
 3. **A function that loses its last caller (check 3): warn on the pull request?** **Yes, warn only**; the author answers in one line.
 4. **Copies between bricks (check 4)?** **A report per batch, nothing is stopped**, against a list that may only shrink, kept in the brick that holds the copy. One-line helpers are left out.
+5. **Where does code that several bricks share live?** (owner, 24 December 2026) **In the Spec, preprocessing or normalization**.
+   - Every brick already installs normalization and preprocessing, so a function moved there leaves the bricks; code vendored from the Spec stays in each brick as a pinned file.
+   - `topology.py copies` therefore names an owner only when normalization or preprocessing holds the function. In every other family each brick holds a copy.
 
 ## How it was measured
 
