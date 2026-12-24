@@ -557,6 +557,23 @@ class ReplayTest(unittest.TestCase):
         with self.assertRaisesRegex(bs.SetError, "normalization.nope is not a known key"):
             replayed("common.normalization.nope=1")
 
+    def test_a_free_form_map_takes_new_keys_after_its_first_entry(self) -> None:
+        """A map with an empty default, or none, stays open; one with default keys stays closed."""
+        defaults = bs.read_defaults(bs.tomllib.loads(DEFAULTS))
+        defaults["common"]["scales"] = bs.Entry(None, "", "Column -> scale; off.", False)
+        model = "cell_dino_vitl16_hpa_sc"
+        given = {
+            "common": {"scales": {"area": "ratio"}},
+            model: {"model_channels": {"nucleus": "DAPI"}},
+        }
+        settings = bs.load_settings(given, defaults)
+        items = [f'{model}.model_channels.protein="GFP"', 'common.scales.length="ratio"']
+        found = bs.apply_set(settings, items, defaults)
+        self.assertEqual(found[model]["model_channels"], {"nucleus": "DAPI", "protein": "GFP"})
+        self.assertEqual(found["common"]["scales"], {"area": "ratio", "length": "ratio"})
+        with self.assertRaisesRegex(bs.SetError, "cellpatcher.nope is not a known key"):
+            bs.apply_set(found, [f"{model}.cellpatcher.nope=1"], defaults)
+
     def test_two_records_that_differ_are_refused(self) -> None:
         settings = bs.load_settings(self.record, self.defaults, [])
         bs.save_settings(settings, self.parent / "settings_used.json")

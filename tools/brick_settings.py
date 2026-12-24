@@ -138,17 +138,18 @@ def default_settings(
     return out
 
 
-def _merge(base: object, override: object, where: str) -> object:
+def _merge(base: object, override: object, default: object, where: str) -> object:
     """Return ``override`` merged onto ``base``: mappings key by key, anything else replaced.
 
-    A mapping default with keys refuses other keys; an empty one (a channel map) takes any.
+    A ``default`` with keys refuses other keys; an empty one or none (a channel map) takes any.
     """
     if isinstance(base, dict) and isinstance(override, Mapping):
-        merged = copy.deepcopy(base)
+        merged, known = copy.deepcopy(base), default if isinstance(default, Mapping) else {}
         for key, value in override.items():
-            if base and key not in base:
-                raise SettingsError(f"{where}.{key} is not a known key; known: {sorted(base)}")
-            merged[key] = _merge(base.get(key), value, f"{where}.{key}") if key in base else value
+            if known and key not in {**known, **base}:
+                held = sorted({**known, **base})
+                raise SettingsError(f"{where}.{key} is not a known key; known: {held}")
+            merged[key] = _merge(base.get(key), value, known.get(key), f"{where}.{key}")
         return merged
     return copy.deepcopy(override)
 
@@ -189,13 +190,12 @@ def update_settings(
             raise SettingsError(f"[{section}] must be a section of key = value lines")
         if out.get(section) is None:
             out[section] = default_settings(defaults, [section])[section]
-        merged = out[section] = dict(out[section])
+        merged, known = dict(out[section]), defaults[section]
+        out[section] = merged
         for key, value in table.items():
-            if key not in defaults[section]:
-                raise SettingsError(
-                    f"{section}.{key} is not a setting; known: {sorted(defaults[section])}"
-                )
-            merged[key] = _merge(merged.get(key), value, f"{section}.{key}")
+            if key not in known:
+                raise SettingsError(f"{section}.{key} is not a setting; known: {sorted(known)}")
+            merged[key] = _merge(merged.get(key), value, known[key].default, f"{section}.{key}")
     return out
 
 
