@@ -287,6 +287,8 @@ def _test_functions(tests: Sequence[Unit]) -> dict[str, ast.FunctionDef | ast.As
     return found
 
 
+PLAIN_BASES = frozenset({"object", "unittest.TestCase", "unittest.IsolatedAsyncioTestCase"})
+"""The base classes from elsewhere that bind no attribute a test uses as a context."""
 SET_UPS = frozenset({"setUp", "asyncSetUp", "setUpClass", "setup_method", "setup_class"})
 
 
@@ -304,6 +306,27 @@ def _class_context(unit: Unit, key: str) -> list[ast.AST]:
             return [shell, *(s for s in node.body if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef))
                              and s.name in SET_UPS)]
     return []
+
+
+def _class_family(unit: Unit, key: str) -> list[ast.AST]:
+    """G14: for a test method, what every binding of its class's attributes is read from: the class's attribute
+    assignments (as a class without methods) and each of its methods, then those of its base classes. The base
+    classes are read only when all are in the file, up to ``unittest``'s: another may bind anything."""
+    parts, aliases = key.split("::"), scan.import_aliases(unit)
+    classes = {node.name: node for node in unit.tree.body if isinstance(node, ast.ClassDef)}
+    if len(parts) != 3 or parts[1] not in classes:
+        return []
+    family, bases = [classes[parts[1]]], []
+    for node in family:
+        bases += [base for base in node.bases if scan.dotted(base, aliases) not in PLAIN_BASES]
+        family += [classes[base.id] for base in node.bases
+                   if isinstance(base, ast.Name) and base.id in classes and classes[base.id] not in family]
+    if not all(isinstance(base, ast.Name) and base.id in classes for base in bases):
+        family = family[:1]
+    return [part for node in family for part in (
+        ast.ClassDef(name=node.name, bases=[], keywords=[], decorator_list=[],
+                     body=[s for s in node.body if isinstance(s, (ast.Assign, ast.AnnAssign))] or [ast.Pass()]),
+        *(s for s in node.body if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef))))]
 
 
 def _test_units(tests: Sequence[Unit]) -> dict[str, Unit]:
@@ -650,7 +673,8 @@ def entry_findings(brick: Brick) -> list[Finding]:
     reached = {}
     for key, node in functions.items():
         unit = units[key.split("::")[0]]
-        reached[key] = (_reach(node, unit, brick.package)[2], scan.import_aliases(unit), _class_context(unit, key))
+        reached[key] = (_reach(node, unit, brick.package)[2], scan.import_aliases(unit), _class_context(unit, key),
+                        _class_family(unit, key))
     return merged([*entry_gates.default_findings(declarations), *entry_gates.shared_key_findings(declarations),
                    *entry_gates.refusal_code_findings(brick.units, brick.register, brick.register_name),
                    *entry_gates.comparison_findings(brick.register.get("routes", []), brick.register, brick.register_name,
