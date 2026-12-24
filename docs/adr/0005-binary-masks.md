@@ -47,7 +47,7 @@
   a [converted mask records no purpose](#converted-masks-record-no-purpose-owner-decision-of-15-december-2026) (owner decision of the same day).
 - **Amended** on 22 December 2026 (accepted by the owner on 23 December): [the steps of `he_tissue_v3` on tiles](#amendment-of-22-december-2026-the-steps-of-he_tissue_v3-on-tiles)
   (register MSK-075).
-- **Amendment proposed** on 24 December 2026 (awaits the owner): [numbered tissue cores](#amendment-of-24-december-2026-proposed-numbered-tissue-cores-bm12),
+- **Amended** on 24 December 2026 (accepted, owner decision of 24 December 2026): [numbered tissue cores](#amendment-of-24-december-2026-numbered-tissue-cores-bm12),
   a third conversion operation, `tissue_to_cores` (BM12; register MSK-076).
 - **Tracking:** [#42](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/42) ("one
   consistent, simpler policy for binary masks across all bricks"). The implementing PRs follow in the
@@ -1123,9 +1123,9 @@ Two more points:
 
 Every other step kind without a stated method is still refused on the tiled route.
 
-## Amendment of 24 December 2026 (proposed): numbered tissue cores (BM12)
+## Amendment of 24 December 2026: numbered tissue cores (BM12)
 
-*Status: **proposed**, for the owner's decision. Nothing below is in force until then. Register: MSK-076.*
+*Status: **accepted** (owner decision of 24 December 2026). Register: MSK-076.*
 
 **What it is for.** A slide can hold several separate pieces of tissue, such as the cores of a tissue microarray. The tissue
 mask says where tissue is, not which piece is which. This amendment adds one optional step that numbers the pieces, so that
