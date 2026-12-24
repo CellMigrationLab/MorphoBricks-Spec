@@ -154,8 +154,8 @@ def copies_text(result: dict) -> str:
     if result.get("list"):
         out += ["", result["list"]]
     if result.get("not listed"):
-        out += ["", "**Not listed.** Use the function that is not marked as a copy; when all are, move one to a brick "
-                    "they can all import:", ""]
+        out += ["", "**Not listed.** Use the function that is not marked as a copy; when all are, move one to its "
+                    "home: the Spec, preprocessing or normalization:", ""]
         out += [f"- {'; '.join(f'`{place}`' for place in family)}" for family in result["not listed"]]
     if result.get("to drop"):
         out += ["", "**No longer a copy** (removed, or changed so much that the two now differ: look, then drop with "
