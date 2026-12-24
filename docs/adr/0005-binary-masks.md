@@ -1177,7 +1177,7 @@ mask folders have files of their own and are not affected. The mask itself is an
 
 **Limits, to be said in the user's documentation.** The step does not know what a core is: a smudge larger than the limit gets
 a number, two cores that touch get one number, and a core broken into large parts gets several. The user must check the number
-of cores. It was tried on one made-up sheet of seven cores and a few real slides, not on a real microarray.
+of cores. A wrong pixel size gives a wrong limit, without a message.
 
 **Fixtures.** No file under `fixtures/` changes: that framework holds no pixels and no lineage lines (see
 [conformance fixtures](#conformance-fixtures)). Tests of the implementing pull request:
