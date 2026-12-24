@@ -1395,6 +1395,8 @@ format (`format`: `"parquet"` or `"csv"`).
 4. **Types in Parquet.** Identifiers, statuses and reasons are `string`; planes, time points, labels and counts are `int64`;
    measured values keep their floating-point type. They do not depend on the data: a table without rows, or a column without
    a value, has the same types. The CSV is written as today.
+   *Added 24 December 2026 (owner answer):* names such as `01` are text. Excel and a plain `pandas.read_csv` turn them into 1:
+   use Parquet, or read these columns as text, e.g. `dtype={"condition": str, "biological_repeat": str, "technical_repeat": str, "position_id": str}`.
 5. **The record** says which format was written: `settings` holds `entry.format` with its source, and `outputs` names each
    file with its extension and its SHA-256, which reuse still verifies (RE10). There is no second digest: unlike the
    histogram table's (ADR 0008 PQ6), the content of these tables is not part of an entry's identity.
