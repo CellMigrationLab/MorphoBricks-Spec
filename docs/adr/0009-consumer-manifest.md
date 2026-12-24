@@ -9,7 +9,7 @@
   validator, the choice and the early checks are on preprocessing `main`, released from v0.11.0, with
   `RunInputs.check_consumer` (ADR 0010 VC10), and the bricks ship their manifests. The second, the discovery
   hardening, is not adopted as contract (R4; it is implemented in preprocessing, and keeping or removing that
-  code is a follow-up; [discovery](#discovery-cm1)). What this ADR adds is their
+  code is a follow-up; [discovery](#discovery-cm1); *24 December 2026: removed, preprocessing #941; `consumer_check.py` stays*). What this ADR adds is their
   encoding: the file, its fields, how preprocessing finds it, where the check sits in the
   preprocessing flow, the refusal codes, the fixes offered, the record in the run manifest, and the
   interactions with RC1, ADR 0002 AR3, ADR 0005, ADR 0006, ADR 0007 and
@@ -526,7 +526,7 @@ discovery accepts) makes MorphoFeature unavailable as a checked consumer; this f
 **consumer manifests are read as data, never imported** (no package code, entry-point loader or import
 runs to find or read one). The machinery below is **not adopted as contract** (it is implemented in preprocessing,
 `consumer_finders.py`, `consumer_files.py`, `consumer_inventory.py` and `consumer_check.py`; keeping or removing that
-code is a follow-up) and the text stays only as the record of the reasoning: the `sys.meta_path` proofs ([the metadata reader](#the-metadata-reader-no-finder-runs)),
+code is a follow-up; *24 December 2026: removed, preprocessing #941; `consumer_check.py` stays*) and the text stays only as the record of the reasoning: the `sys.meta_path` proofs ([the metadata reader](#the-metadata-reader-no-finder-runs)),
 the `dir_fd` reads ([safe file reading](#safe-file-reading)), the `RECORD` grammar
 ([the installed-file inventory](#the-installed-file-inventory-record)) and the reference validator
 `refconsumer.py` (never written) with its scenarios P41-P130 ([fixtures and conformance](#proposed-fixtures-and-conformance)).
