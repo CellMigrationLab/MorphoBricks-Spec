@@ -55,12 +55,12 @@ Reading rules: the owner's newer answer wins over ADR text; where a row says "in
 | [Histograms and normalization](histograms-normalization.md) | NRM | 36 | 0 | 0 | 0 | 4 | 40 |
 | [Release and pins](release-pins.md) | REL | 20 | 0 | 0 | 3 | 14 | 37 |
 | [Gates and process](gates-process.md) | GAT | 45 | 1 | 0 | 1 | 1 | 48 |
-| [Codes and messages](codes-messages.md) | COD | 32 | 0 | 3 | 0 | 4 | 39 |
+| [Codes and messages](codes-messages.md) | COD | 33 | 0 | 3 | 0 | 4 | 40 |
 | [Optimizer and coverage](optimizer-coverage.md) | OPT | 29 | 0 | 3 | 0 | 2 | 34 |
 | [Docs](docs.md) | DOC | 30 | 0 | 0 | 0 | 6 | 36 |
 | [Experiment description and IDs](experiment-ids.md) | EXP | 49 | 0 | 0 | 0 | 3 | 52 |
 | [Resolver contract](resolver-contract.md) | RES | 20 | 0 | 0 | 0 | 4 | 24 |
-| **Total** | | **544** | **11** | **6** | **5** | **61** | **627** |
+| **Total** | | **545** | **11** | **6** | **5** | **61** | **628** |
 
 
 ## Owner answers of 21 Dec applied (where to find them)

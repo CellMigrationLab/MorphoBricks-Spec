@@ -46,6 +46,8 @@
   gives a newer run and an older one their own advice ([A14](#amendment-of-16-december-2026-a-run-of-another-version-says-what-to-do)).
   An amendment of 23 December 2026 carries out the owner's decision of that day (its text is accepted when its pull
   request merges): the tables of an entry output are Parquet by default, or CSV ([A15](#amendment-of-23-december-2026-the-tables-of-an-entry-output-are-parquet)).
+  Amended on 24 December 2026 (accepted, owner decision of 24 December 2026): images or masks that changed during a
+  measurement are refused at its end, with a closing sentence of its own ([a refusal at the end](#a-refusal-at-the-end); register COD-040).
 - **Amends:** nothing normative of experiment-v1, ADR 0001, ADR 0002, ADR 0004 or ADR 0005. It adds
   one row to the [conformance plan](../conformance-plan.md) §4 ("Run-folder entry"). No fixture,
   golden or validator changes (`python -I tools/audit/refval.py fixtures .` unchanged): the entry
@@ -279,7 +281,7 @@ they differ, from this closed list:
 | `added` | was recorded as absent and now exists (`calibration.csv`) |
 | `content` | has a content SHA-256 other than the recorded one |
 | `fingerprint` | has another size or modification time, and its content was not compared: the open did not verify content, the file is gone or unreadable, or it is a mask (a run records no mask SHA-256; preprocessing issue 609) |
-| `touched` | has another size or modification time, but its content SHA-256 is the recorded one. Still refused: running preprocessing again records the new fingerprint |
+| `touched` | has another size or modification time, but its content SHA-256 is the recorded one. Still refused when a run is opened: running preprocessing again records the new fingerprint. *Amended 24 December 2026: accepted [at the end](#a-refusal-at-the-end)* |
 
 The content is compared only when the open verifies content: `verify_content=True`, or the default
 `None` on a run that recorded hashes. Only the files whose fingerprint differs are hashed for it;
@@ -296,6 +298,20 @@ that goes on after a failed position records their results), so the closing sent
 read or written." would be wrong. A run-folder refusal raised after `RunInputs.open` returned ends
 instead with **`The file(s) named were not read.`**; its code, `paths`, `reason` and the rest of its
 text are the open's. The same constructor builds both, told whether it is the open.
+
+#### A refusal at the end
+
+*Added 24 December 2026. Status: **accepted** (owner decision of 24 December 2026). Register: COD-040.* A file can also change
+while a program measures, after it was read. Preprocessing's `RunInputs.refuse_changed_content()` compares the images and masks
+with the run once more, for a program to call after its last read and before it publishes.
+
+- **Changed or gone files** are `RUN_FOLDER_STALE`, all named together. They were read, so neither closing sentence above is
+  true: the message ends instead with **`Do not use results computed from the file(s) named.`** This sentence is required in
+  every program that reports such a change. The code, `paths`, `reason`, `reasons` and the rest of the text are the open's.
+- **A file whose modification time changed but whose content SHA-256 is the recorded one is accepted.** A backup or a sync can
+  change the time of an identical file, and the results are then right. The content must be proven: a file for which the run
+  recorded no SHA-256 is still refused (`fingerprint`).
+- **The open does not change:** it still refuses such a file (`touched`).
 
 #### A stopped run
 
