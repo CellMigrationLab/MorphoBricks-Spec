@@ -695,6 +695,8 @@ commit from `dist-info`, with no per-run `RECORD` re-hash; an editable install i
 same rule is used everywhere ([ADR 0007](0007-run-folder-entry.md#the-run-record)). `pixel_size` is dropped from the retry key.
 The `record_sha256` and verification rules below are superseded by this.
 
+*Amended 25 December 2026, owner:* the identity of installed code is its version, its commit and the SHA-256 of its installed `RECORD`; the installed files are not hashed again. It is verified only when the install is not editable, `RECORD` is readable and places at least one import package, each imported package is loaded from that installation, and `RECORD` still has the bytes noted when the process loaded the distribution. Checks 3 to 5 below are superseded. This replaces the last two points of the 21 December amendment: an editable install is never reusable, and `pixel_size` is part of the retry key.
+
 **Code identity.** For each of the distributions `morphobricks-preprocessing` (the helper) and
 `morphobricks-normalization` (the colour maths), the helper records an object with keys exactly
 `distribution`, `version`, `verified`, `record_sha256`, `vcs_commit` and `reason`, in this order,
@@ -739,7 +741,7 @@ a no-op that returns the existing result, only when (1) the existing line and th
 both have `reusable` `true`; (2) they are equal in every key except `output.content_sha256` and
 `fractions` (the results): `source` in every key, `output` `root`, `mask_id`, `path`, `axes`,
 `shape` and `dtype`, `operation`, `rule`, `rule_sha256`, `code`, `numpy_version`,
-`scikit_image_version`, `scipy_version`, `image_type`, `rgb_header_override`, `pixel_size` *(dropped from the key, R12)*,
+`scikit_image_version`, `scipy_version`, `image_type`, `rgb_header_override`, `pixel_size` *(dropped from the key, R12; part of it again, owner, 25 December 2026)*,
 `helper`, `helper_version` and `purpose` (`code` in every key: an equal `vcs_commit` with another
 `record_sha256` is another identity); and (3) the existing file's digest equals the line's
 `output.content_sha256`. Anything else is a collision and is refused, never overwritten: a

@@ -61,8 +61,8 @@ Reasons:
 
 Each brick moves its entry keys to `[entry]` in the same minor:
 
-- the old section names are refused with a message naming the new key (settings files are short, and `settings -o`
-  rewrites them);
+- an old section name is refused like any unknown name, with the known names (settings files are short, and
+  `settings -o` rewrites them) *(amended 25 December 2026, owner)*;
 - `entry_settings.json` keys change to `entry.<key>`;
 - the records' `settings` part changes accordingly, so earlier outputs are not reused across the change (a new brick
   version is not reused anyway);
@@ -91,7 +91,7 @@ No question is open. Accepted by the owner on 6 December 2026.
 - **When.** All six bricks with an entry move their keys in this release, together. The [migration](#migration) applies to
   each as written.
 - **`channels` is `channel_ids`.** MorphoObjects, MorphoEmbed and MorphoRelate rename their setting `channels` to
-  `channel_ids`, and put it in `[common]`. The old name is refused with a message naming the new key, like the old sections.
+  `channel_ids`, and put it in `[common]`. The old name is refused like any unknown name, with the known names, like the old sections *(amended 25 December 2026, owner)*.
   Renamed, it falls under [ADR 0014](0014-single-route.md) G12: `common.channel_ids` is `list[string]`, `required: "always"`,
   identity, and has no `default`. MorphoObjects' `objects.channels` is already `required: "always"`; MorphoEmbed's
   `run.channels` and MorphoRelate's `input.channels` are not, and must become so with the move.

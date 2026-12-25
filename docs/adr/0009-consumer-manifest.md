@@ -531,6 +531,8 @@ the `dir_fd` reads ([safe file reading](#safe-file-reading)), the `RECORD` gramm
 ([the installed-file inventory](#the-installed-file-inventory-record)) and the reference validator
 `refconsumer.py` (never written) with its scenarios P41-P130 ([fixtures and conformance](#proposed-fixtures-and-conformance)).
 
+*Amended 25 December 2026, owner:* discovery and the snapshot use the standard library's own finder of `importlib.metadata`; no entry point is loaded and no other finder is called.
+
 Both sources yield **candidates**. A candidate is (external review I7): its **source identity** (a
 package source: normalized distribution, version and the bound path; a bundle: the declared ID and
 the path as given), the ID it is declared for, its **state**, and its complete list of reasons. The
@@ -1168,6 +1170,7 @@ the next integer then. The implementing PR states the number. One published vers
 0009 and 0010 at once, `consumer_check` included, also while the description-step Z gate is still
 closed; a field added by a later release takes a further version. A reader that
 does not know the new version refuses it (`READ_VERSIONS`), so a version-5 reader never meets the field.
+*Amended 25 December 2026, owner: only the current run-manifest version is read.*
 Older run-manifest versions (5 and later, [#125](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/125)) stay readable (ADR 0002 AR11 (7) as amended by owner decision 10 of
 1 December 2026, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)):
 the new reader reads a version-5 manifest as written, without `consumer_check`, and never adds one. In the new version

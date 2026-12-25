@@ -853,7 +853,7 @@ added: a mask's Z comes from its file and is checked against its image.
   decision 10 of 1 December 2026, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)):
   an older manifest is read as it was written, never upgraded, and no reader ever infers `z_count` from histogram rows;
   a preprocessing that does not know the new version refuses it (`RUN_FOLDER_VERSION`). This is the guard that keeps any consumer pinned to an older preprocessing from meeting a
-  volume run.
+  volume run. *Amended 25 December 2026, owner: only the current run-manifest version is read.*
 - **Resolver contract: the next version, version 5, bumped together with AR12 when possible
   (VZ27).** If AR12 (version 4) and this ADR are implemented in the same wave, the code goes from
   version 3 to version 5 directly and every consumer re-pins once to `frozenset({5})`; version 4 is
