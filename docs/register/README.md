@@ -49,7 +49,7 @@ Reading rules: the owner's newer answer wins over ADR text; where a row says "in
 | [Consumer manifest](consumer-manifest.md) | MAN | 40 | 3 | 0 | 1 | 3 | 47 |
 | [Calibration and pixels](calibration-pixels.md) | CAL | 20 | 2 | 0 | 0 | 6 | 28 |
 | [Volumes and Z](volumes-z.md) | VOL | 32 | 1 | 0 | 0 | 2 | 35 |
-| [Settings and --set](settings-set.md) | SET | 60 | 0 | 0 | 0 | 1 | 61 |
+| [Settings and --set](settings-set.md) | SET | 61 | 0 | 0 | 0 | 1 | 62 |
 | [Masks and inspection](masks-inspection.md) | MSK | 65 | 3 | 0 | 0 | 8 | 76 |
 | [Run folder and manifest](run-folder-manifest.md) | RUN | 67 | 1 | 0 | 0 | 3 | 71 |
 | [Histograms and normalization](histograms-normalization.md) | NRM | 36 | 0 | 0 | 0 | 4 | 40 |
@@ -60,7 +60,7 @@ Reading rules: the owner's newer answer wins over ADR text; where a row says "in
 | [Docs](docs.md) | DOC | 30 | 0 | 0 | 0 | 6 | 36 |
 | [Experiment description and IDs](experiment-ids.md) | EXP | 49 | 0 | 0 | 0 | 3 | 52 |
 | [Resolver contract](resolver-contract.md) | RES | 20 | 0 | 0 | 0 | 4 | 24 |
-| **Total** | | **546** | **11** | **6** | **5** | **61** | **629** |
+| **Total** | | **547** | **11** | **6** | **5** | **61** | **630** |
 
 
 ## Owner answers of 21 Dec applied (where to find them)

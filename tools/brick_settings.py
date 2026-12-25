@@ -3,28 +3,28 @@
 The **reference copy**: each brick vendors it byte for byte as ``src/<package>/_brick_settings.py``
 and pins its git blob ID. Standard library only (Python 3.11+); it never imports a brick.
 
-Two files, two shapes:
-
 - **The defaults file** a brick ships: one table per setting, ``[<section>.<key>]``, with ``help``,
-  ``unit`` (``""`` for text, switches and structured values, ``"1"`` for a dimensionless number)
-  and, unless the setting is off by default, ``default``. ``common`` holds what requests share.
+  ``unit`` (``""`` when none applies, ``"1"`` for a dimensionless number) and, unless the setting is
+  off by default, ``default``. ``common`` holds what requests share.
 - **A settings file** a person edits: sections of ``key = value`` lines, at least those it changes.
-
-This module checks the structure; the brick's own configuration object validates every value.
+- The brick's own configuration object validates every value; this module checks the structure.
 """
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import hashlib
 import json
 import math
 import os
+import re
 import stat
 import tempfile
 import tomllib
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
+from importlib import metadata
 from pathlib import Path
 
 SETTINGS_VERSION = 1
@@ -89,8 +89,7 @@ def _version(data: Mapping, where: str) -> None:
 def read_defaults(source: str | os.PathLike | Mapping) -> dict[str, dict[str, Entry]]:
     """Return ``{section: {key: Entry}}`` from a brick's defaults file.
 
-    Refused: no ``common`` section, a setting that is no table or has other keys than ``default``,
-    ``unit`` and ``help``, an empty ``help``, a ``unit`` that is no string.
+    Refused: no ``common``, and a setting that is not a table of ``default``, ``unit``, ``help``.
     """
     data = _read(source)
     _version(data, "defaults")
@@ -122,10 +121,7 @@ def read_defaults(source: str | os.PathLike | Mapping) -> dict[str, dict[str, En
 def default_settings(
     defaults: Mapping[str, Mapping[str, Entry]], sections: Iterable[str] | None = None
 ) -> dict:
-    """Return the settings of ``common`` and ``sections`` (all when None) at their defaults.
-
-    A setting off by default (no ``default``) is left out; a settings file may still set it.
-    """
+    """Return ``common`` and ``sections`` (all when None) at their defaults, if they have one."""
     wanted = list(defaults) if sections is None else [COMMON, *[s for s in sections if s != COMMON]]
     unknown = [s for s in wanted if s not in defaults]
     if unknown:
@@ -161,8 +157,7 @@ def load_settings(
 ) -> dict:
     """Return ``source`` (a settings file or a mapping) merged onto the defaults.
 
-    The result holds ``common``, ``sections`` (all when None) and every section the source sets.
-    An unknown section or key is refused by name.
+    It holds ``common``, ``sections`` (all when None) and every section the source sets.
     """
     data = _read(source)
     _version(data, "settings")
@@ -176,8 +171,8 @@ def update_settings(
 ) -> dict:
     """Return ``settings`` with ``changes`` merged in (the "modify" step), leaving ``settings``.
 
-    ``changes`` is shaped like a settings file and may name a section ``settings`` does not hold
-    yet. An unknown section, key or nested key is refused by name, and nothing is changed.
+    ``changes`` may name a section ``settings`` does not hold yet. An unknown section, key or nested
+    key is refused by name, and nothing is changed.
     """
     _version(changes, "changes")
     out = copy.deepcopy(dict(settings))
@@ -202,10 +197,7 @@ def update_settings(
 def set_values(
     source: str | os.PathLike | Mapping, defaults: Mapping[str, Mapping[str, Entry]]
 ) -> dict:
-    """Return only the values ``source`` sets, checked like :func:`load_settings`; no default added.
-
-    What MorphoFeature passes (ADR 0011): a setting the source does not name stays absent.
-    """
+    """Return only the values ``source`` sets, checked like :func:`load_settings`; no default."""
     data = _read(source)
     _version(data, "settings")
     empty = {section: {} for section in data if section != "settings_version"}
@@ -292,12 +284,9 @@ def save_settings(settings: Mapping, path: str | os.PathLike) -> Path:
 def write_atomic(path: str | os.PathLike, data: str | bytes, *, sync: bool = False) -> Path:
     """Write ``data`` (text as UTF-8, written as given, or bytes) to ``path`` atomically.
 
-    The one atomic writer of every brick (owner answer D3): a temporary file in the same folder
-    replaces ``path``, so a reader sees the old file or the new one, never a part; on a failure the
-    old file is left as it was and no temporary file remains. The file gets :func:`output_mode`.
-    Where the system refuses to set a mode, the file is written all the same: on a disk with modes
-    only its owner can read it then (0600), even if others could read the file it replaces; on a
-    disk without modes the mount decides who can.
+    The one atomic writer of every brick (ADR 0011, D3): a temporary file in the same folder
+    replaces ``path``; on a failure the old file stays and no temporary file remains. The file gets
+    :func:`output_mode`; where the system refuses to set a mode it is written all the same (0600).
     ``sync`` flushes the file, and after the replace its folder: an error there leaves the new file.
     """
     raw = data.encode("utf-8") if isinstance(data, str) else bytes(data)
@@ -338,10 +327,7 @@ def write_via_temp(
 
 
 def output_mode(target: str | os.PathLike) -> int:
-    """Return the mode a file written to ``target`` gets (POSIX permission bits).
-
-    An existing ``target`` keeps its mode; a new file gets 0666 less the umask, as from ``open()``.
-    """
+    """Return a written file's mode: an existing ``target``'s own, else 0666 less the umask."""
     try:
         return stat.S_IMODE(os.stat(target).st_mode)
     except OSError:  # no such file (or a link to none): a new file
@@ -360,8 +346,7 @@ def _fsync(path: Path) -> None:
 def _umask(folder: Path) -> int:
     """Return the process's umask, reading it without ever changing it.
 
-    Setting it would change it for every thread. Linux gives it in ``/proc``; elsewhere an empty
-    file made for a moment in ``folder`` shows it (another disk may differ), else ``0o077``.
+    Linux gives it in ``/proc``; elsewhere an empty file made in ``folder`` shows it, else 0o077.
     """
     try:
         with open("/proc/self/status", encoding="ascii") as status:
@@ -424,11 +409,10 @@ def _set_item(item: str) -> tuple[tuple[str, ...], object]:
 def parse_set(items: Iterable[str]) -> dict:
     """Return the changes ``--set SECTION.KEY=VALUE`` items make, shaped like a settings file.
 
-    The one ``--set`` parser (owner answer D1): each item is a TOML dotted key of at least two parts
-    (deeper parts name nested keys), on one line, ``=`` and one TOML value, which may span lines
-    where TOML allows it (an array). Text that is not TOML is refused, never taken as a string, and
-    so is a value no settings file can hold (a date, ``nan``, ``inf``). One :class:`SetError` names
-    every bad item, a key set twice, and a key set whole and in part.
+    The one ``--set`` parser (ADR 0011, D1): a TOML dotted key of at least two parts, ``=`` and one
+    TOML value. Text that is not TOML is refused, never taken as a string, and so is a value no
+    settings file can hold (a date, ``nan``, ``inf``). One :class:`SetError` names every bad item, a
+    key set twice, and a key set whole and in part.
     """
     changes: dict = {}
     problems, claimed = [], {}
@@ -455,10 +439,7 @@ def parse_set(items: Iterable[str]) -> dict:
 def apply_set(
     settings: Mapping, items: Iterable[str], defaults: Mapping[str, Mapping[str, Entry]]
 ) -> dict:
-    """Return ``settings`` with the ``--set`` items on top, leaving ``settings`` and every file.
-
-    An unknown section or key is a :class:`SetError` too, as every ``--set`` refusal.
-    """
+    """Return a copy of ``settings`` with the ``--set`` items on top; a refusal is a SetError."""
     changes = parse_set(items)
     try:
         return update_settings(settings, changes, defaults)
@@ -487,12 +468,10 @@ def replay_settings(
 ) -> Replay:
     """Return the parent run's checked settings with the ``--set`` items on top, for a new folder.
 
-    The ``--set`` policy (owner answer iu-S2): the overrides go on the record the parent run wrote,
-    ``<parent>/<record>.toml`` (else ``.json``), checked against the defaults; nothing in ``parent``
-    is written. A setting with a default that neither the record nor the overrides hold is refused,
-    never given today's default; a key inside a setting that is a table is not, as it may not apply
-    (``percentiles`` with ``method = "minmax"``). When both record files exist they must agree, in
-    the type of each value too. The brick checks that ``parent`` is a complete run.
+    ADR 0011, iu-S2: the overrides go on ``<parent>/<record>.toml`` (else ``.json``; when both exist
+    they must agree, in type too); nothing in ``parent`` is written. A setting with a default that
+    neither holds is refused, never given today's default; a key inside a table is not, as it may
+    not apply. The brick checks that ``parent`` is a complete run.
     """
     parent, output, items = Path(parent).absolute(), Path(output).absolute(), list(items)
     found = [p for s in (".toml", ".json") if (p := parent / f"{record}{s}").is_file()]
@@ -551,8 +530,8 @@ def write_replay(replay: Replay) -> Path:
     """Write ``<output>/settings_replay.json`` (the parent run and the overrides); return it.
 
     The brick makes the output folder first, with ``mkdir(exist_ok=False)``, and stops when that
-    fails: this function cannot tell that folder from one somebody else made since the check. An
-    existing record is refused, and so is an ``output`` that is no folder, a link, or in the parent.
+    fails: this function cannot tell. An existing record is refused, and so is an ``output`` that is
+    no folder, a link, or in the parent.
     """
     output = replay.output
     inside = output.resolve().is_relative_to(replay.parent.resolve())
@@ -571,29 +550,51 @@ def write_replay(replay: Replay) -> Path:
     return target
 
 
+@contextlib.contextmanager
+def explain_misfit(program: str) -> Iterator[None]:
+    """Say so when ``program`` fails to import from a preprocessing that does not fit it.
+
+    ``with explain_misfit("<package>"):`` around its imports, or as a decorator. Only an ImportError
+    that names preprocessing changes: its text is :func:`_misfit`'s, its cause the original error.
+    """
+    try:
+        yield
+    except ImportError as error:
+        ours = (error.name or "").partition(".")[0] == "morphobricks_preprocessing"
+        explained = isinstance(error.__cause__, ImportError)  # by the program that program called
+        if not ours or explained or not (text := _misfit(program, error)):
+            raise
+        raise type(error)(text, name=error.name, path=error.path) from error
+
+
+def _misfit(program: str, error: ImportError) -> str:
+    """Return the sentence for ``error``; empty when what ``program`` requires is installed."""
+    package = "morphobricks-preprocessing"
+    own, dist = (next(iter(metadata.distributions(name=n)), None) for n in (program, package))
+    lines = (own.requires if own else None) or []  # no record: it runs from a source folder
+    found = [re.match(rf"{package}\b[^;]*@([^\s;#@/]+)", line) for line in lines]
+    wanted = next((m[1] for m in found if m), "")  # a commit or a tag
+    vcs = json.loads((dist and dist.read_text("direct_url.json")) or "{}").get("vcs_info", {})
+    commit = vcs.get("commit_id", "")
+    if wanted and wanted in (commit, vcs.get("requested_revision")):
+        return ""  # a fault in the code, not in the environment
+    short = wanted[:7] if re.fullmatch("[0-9a-f]{40}", wanted) else wanted
+    needs = f"{package} at {short}" if wanted else f"another version of {package}"
+    state = dist.version if dist else "an unknown version"
+    state += f" (commit {commit[:7]}) is installed" if commit else " is installed"
+    if isinstance(error, ModuleNotFoundError) and error.name == "morphobricks_preprocessing":
+        needs, state = needs.removeprefix("another version of "), "it is not installed"
+    return (
+        f"{program} needs {needs}; {state}. The programs in this environment do not fit "
+        "together: make a new environment and install them all again."
+    )
+
+
+# fmt: off
 __all__ = [
-    "COMMON",
-    "REPLAY_RECORD",
-    "REPLAY_VERSION",
-    "SETTINGS_VERSION",
-    "SETTING_INVALID",
-    "Entry",
-    "Replay",
-    "SetError",
-    "SettingsError",
-    "apply_set",
-    "default_settings",
-    "dumps",
-    "load_settings",
-    "output_mode",
-    "parse_set",
-    "read_defaults",
-    "replay_settings",
-    "request_parameters",
-    "save_settings",
-    "set_values",
-    "update_settings",
-    "write_atomic",
-    "write_replay",
-    "write_via_temp",
+    "COMMON", "REPLAY_RECORD", "REPLAY_VERSION", "SETTINGS_VERSION", "SETTING_INVALID", "Entry",
+    "Replay", "SetError", "SettingsError", "apply_set", "default_settings", "dumps",
+    "explain_misfit", "load_settings", "output_mode", "parse_set", "read_defaults",
+    "replay_settings", "request_parameters", "save_settings", "set_values", "update_settings",
+    "write_atomic", "write_replay", "write_via_temp",
 ]
