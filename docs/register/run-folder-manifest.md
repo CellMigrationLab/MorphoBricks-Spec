@@ -73,6 +73,7 @@ Rules in force for this category. Read `README.md` first for the columns and sta
 | RUN-065 | RUN-OW-03 | Public-volume cache extracted fresh each session. | current | H:160 (20 Dec ~18:30) |  |  |  |
 | RUN-066 | RUN-OW-04 | OME-Zarr memory docs reworded (not an upper bound); plan fixed later. | current | H:50 (19 Dec morning), H:124 |  |  |  |
 | RUN-067 | RUN-OW-05 | Mixed devices in one MorphoFeature provider call are refused centrally. | current | H:152 (20 Dec ~17:40, ir-Q1) |  |  |  |
+| RUN-071 |  | Preprocessing writes what its report page asks to solve before conditions are compared, and what it did not check, as `report_findings.json` beside `report.html` (format: its contract §9.5). Consumers may read it, only with preprocessing's own reader; MorphoFeature passes it on unchanged in its output. It is no result and not identity: a run without it can be used. An empty `findings` is never read as "nothing is wrong": `not_checked` is read with it. | current | owner 25 Dec, preprocessing #951 |  | preprocessing `RunInputs.report_findings`, `tests/test_report_findings.py` | Not implemented until preprocessing #951 is released. |
 
 ### Superseded
 
