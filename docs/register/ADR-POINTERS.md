@@ -22,6 +22,7 @@ One line per ADR section whose rule is superseded, trimmed or restated by the re
 - ADR 0002 AR9 ("the user, or the notebook's default, chooses" a device) (L112, L507-511) -> SET-003 (a default that is only shown is not chosen)
 - ADR 0002 AR10 (old-version readers removed) (L113) -> REL-002
 - ADR 0002 AR11(7) (read only the current run-manifest version) (L114) -> RUN-026
+- ADR 0002, 0007, 0008, 0009 and 0010, "run-manifest versions 5 and later stay readable" and ADR 0007 A14c (a readable version 5 manifest): only the current version is read (owner, 25 December 2026) -> RUN-026, RUN-055
 - ADR 0002 contract v1 (a mask ID requested twice is malformed) (L147-149) -> COD-007, MSK-018
 - ADR 0002 contract v3 and v4 text, status ({3}, {4}, {5} supported sets) (L22, L66-67, L203-207, L204, L364-365, L397-400, L462-464) -> RES-020 (R1)
 - ADR 0002 device identity (L524-529) -> RUN-014 (device is part of a result's identity)

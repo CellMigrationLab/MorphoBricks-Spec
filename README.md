@@ -214,7 +214,7 @@ writer or a brick that consumes the description.
   was never released, ADR 0010 VZ37). On [15 December 2026](docs/adr/0002-shared-request-resolver.md#provider-manifests-a-device-parameter-that-contradicts-devices-owner-decision-of-15-december-2026):
   a provider manifest whose `device` parameter contradicts its `devices` is refused at discovery. Bounded on 13 December 2026
   ([#125](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/125)): run-manifest versions 5 and later
-  stay readable; versions 1–4 are refused.
+  stay readable; versions 1–4 are refused (amended 25 December 2026: only the current run-manifest version is read).
 - [ADR 0003](docs/adr/0003-plane-histograms-v5.md) (**accepted** 10 November 2026; **superseded in part** by ADR 0008):
   `plane_histograms.csv` schema version 5, by canonical channel ID.
 - **Rule IDs** (RE, BM, VZ, G, T, I, ...) are local to their ADR, and some letters are reused (ADR 0014's gates G1-G15 are

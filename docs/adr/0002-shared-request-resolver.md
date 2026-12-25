@@ -23,6 +23,7 @@
   readers for old data and removes old setting names and aliases before 1.0 (decision 4).
   Amended the same day by owner decision 10 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279)): older run-manifest versions stay readable (AR11 (7)).
   Bounded on 13 December 2026 (owner decision in chat, recorded in [#125](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/125)): "older" means run-manifest versions 5 and later. Versions 1–4 are refused with `RUN_FOLDER_VERSION`: when decision 10 was made, versions 1–4 were already refused, since preprocessing has read only version 5 from v0.6.0 (`READ_VERSIONS = (MANIFEST_VERSION,)`), so the decision never covered them.
+  *Amended 25 December 2026, owner: only the current run-manifest version is read.*
   Amended the same day by owner decision 13 ([#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7302883526)): resolver-contract-3 run records stay readable but are not reused (AR12).
   *Amended 21 Dec 2026, owner answer R1:* consumers accept any resolver contract version at or above their
   minimum within the same contract major; versions are numbered MAJOR.MINOR from now on and preprocessing

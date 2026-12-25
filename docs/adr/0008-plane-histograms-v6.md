@@ -215,7 +215,7 @@ CellPatcher `de5b5ae`, MorphoFeature `b9a6734`.
   **and** `histogram_table_content_sha256` (PQ6), both mandatory and no `csv_sha256` alias, plus
   `pyarrow`'s version, a new manifest version
   (`manifest_versions.py`, today 5; older ones refused, AR11 (7); *amended 1 December 2026, owner decision 10, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301871279): older
-  run-manifest versions, 5 and later ([#125](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/125)), stay readable*); staging (`run/staging.py`)
+  run-manifest versions, 5 and later ([#125](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/125)), stay readable*; *amended 25 December 2026, owner: only the current run-manifest version is read*); staging (`run/staging.py`)
   writes each file's rows with the same writer (a small `.parquet` per file; its SHA-256 stays an
   integrity check of the staged file); the byte goldens (`tests/test_run_workers_bytes.py`, the
   Spec fixture trees) compare content digests across modes and bytes within one environment;
