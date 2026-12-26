@@ -1480,7 +1480,7 @@ default that is used reaches the same aim, and a short file shows better what th
 
 ### A16. The rule
 
-1. **A setting that has a default may be left out**, in every program: the Spec's default
+1. **A setting that has a default may be left out**, in every program (but for item 11): the Spec's default
    ([closed list](#spec-defaults-closed-list)), else that of the brick's `defaults.toml`. The default is then used. It counts
    like a given value for the conditions of other settings (`{"when": ...}`).
 2. **A setting without a default is the person's choice and is asked as before:** the channels, the masks and the like. No
@@ -1508,6 +1508,10 @@ default that is used reaches the same aim, and a short file shows better what th
     records one, else its default. `run --settings FILE` prints the defaults used. The run manifest holds the values and not
     whether they were given: every program's identity starts from it, so a mark there would make a short and a full file two
     different runs.
+11. **A few settings must be given although they have a default** (owner decision of 26 December 2026, "keep asking"): those
+    whose usual value fits one study and could mislead in another. The brick marks each in its declaration (`must_give`).
+    When the run needs such a setting and nobody gave it, it is refused with `ENTRY_SETTING_MISSING`, which names it and shows its default as the usual value, a suggestion. This is the same in
+    every route: the brick alone, through MorphoFeature and live. When the run does not need it, item 1 holds.
 
 `<brick> settings -o FILE` still writes every default out, and a full file works as before. Gate G11 does not change: the
 `default` field of `entry_settings.json` stays for the closed list, and a brick's own default stands in `defaults.toml`.
@@ -1523,6 +1527,7 @@ default that is used reaches the same aim, and a short file shows better what th
 | A16e | A default that makes another setting required | That setting is asked |
 | A16f | `check` on A16a, and on a file that gives everything | Every default used, by section; no list |
 | A16g | `settings_used.toml` of A16a given as the settings | The same identity |
+| A16h | A setting of item 11 left out: where the run needs it; where it does not | `ENTRY_SETTING_MISSING` naming it, with its usual value; its default is used, as in A16a |
 
 ## Open questions for the owner
 
