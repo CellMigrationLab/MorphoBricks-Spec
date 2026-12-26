@@ -764,7 +764,7 @@ ends with `purpose`, after `helper_version`, and every new line has it.
 
 **A line without `purpose`.** BM15 lines written before this note have every other key, in the same order. Such a line:
 
-- is still **read**, as a BM15 line that records no purpose; this is the only exception to "all always present";
+- is **no longer read** (owner decision of 26 December 2026; before, it was read as a line without a purpose);
 - is **never reused**. The producing command (`tissue-mask`, `RunInputs.he_tissue_mask`) refuses the **whole mask
   type** when any published line of its `mask_lineage.jsonl` is such a line, for every image, including one that has no mask yet.
   It refuses before any pixel is read, writes nothing, names the earlier masks and tells the user to **rebuild**:

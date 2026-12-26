@@ -49,6 +49,7 @@
   request merges): the tables of an entry output are Parquet by default, or CSV ([A15](#amendment-of-23-december-2026-the-tables-of-an-entry-output-are-parquet)).
   Amended on 24 December 2026 (accepted, owner decision of 24 December 2026): images or masks that changed during a
   measurement are refused at its end, with a closing sentence of its own ([a refusal at the end](#a-refusal-at-the-end); register COD-040).
+  Amended on 26 December 2026 (accepted, owner decision of that day): preprocessing's mask step alone makes this check.
   Amended on 26 December 2026 (accepted, owner decision of that day): in every program a setting that has a default may
   be left out of the settings, and the default is used and said ([A16](#amendment-of-26-december-2026-a-setting-that-has-a-default-may-be-left-out)). This replaces RE5
   and R2 where they say that the entry never applies a brick's default.
@@ -306,8 +307,9 @@ text are the open's. The same constructor builds both, told whether it is the op
 #### A refusal at the end
 
 *Added 24 December 2026. Status: **accepted** (owner decision of 24 December 2026). Register: COD-040.* A file can also change
-while a program measures, after it was read. Preprocessing's `RunInputs.refuse_changed_content()` compares the images and masks
-with the run once more, for a program to call after its last read and before it publishes.
+while a program measures, after it was read. Preprocessing's mask step compares the content of each mask, as it
+just read it, with the content the run recorded. *Amended 26 December 2026 (owner decision of that day):* `RunInputs.refuse_changed_content()`, which
+offered this check to every program, is removed: no program called it. The rules below hold wherever such a check is made.
 
 - **Changed or gone files** are `RUN_FOLDER_STALE`, all named together. They were read, so neither closing sentence above is
   true: the message ends instead with **`Do not use results computed from the file(s) named.`** This sentence is required in
