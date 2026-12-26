@@ -9,7 +9,9 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -177,7 +179,7 @@ class BrickSettingsTest(unittest.TestCase):
             if line.startswith(("import ", "from ")) and not line.startswith("from __future__")
         }
         allowed = {"copy", "json", "math", "os", "stat", "tempfile", "tomllib"}
-        allowed |= {"collections", "hashlib"}
+        allowed |= {"collections", "contextlib", "hashlib", "importlib", "re"}
         self.assertLessEqual(imports, allowed | {"dataclasses", "pathlib"})
 
     def test_an_explicit_none_is_kept_in_json_and_refused_in_toml(self) -> None:
@@ -207,9 +209,6 @@ class BrickSettingsTest(unittest.TestCase):
 
     def test_ruff_format_leaves_the_module_unchanged(self) -> None:
         """A brick's ``ruff format`` must not rewrite the vendored, byte-identical copy."""
-        import shutil
-        import subprocess
-
         ruff = shutil.which("ruff")
         if ruff is None:
             self.skipTest("ruff is not installed")
@@ -740,6 +739,194 @@ class AtomicWriteTest(unittest.TestCase):
             bs.write_atomic(path, "new\n", sync=True)
         self.assertEqual([p.name for p in self.tmp.iterdir()], ["keep.txt"])
         self.assertEqual(path.read_text(encoding="utf-8"), "new\n")  # as write_atomic says
+
+
+class ExplainMisfitTest(unittest.TestCase):
+    """``explain_misfit``: an import that fails because the installed programs do not fit.
+
+    A folder holds an invented program (``leafcounter``), the module as vendored, and a stand-in
+    preprocessing; a Python that sees no other package (``-I -S``) imports from it.
+    """
+
+    NEEDED = "81e692a98acad2f5ed05c1ab07df5aed74a3efd1"
+    OLD = "79c1ea6c15663d07726541279b5478e03bc91f16"
+    URL = "git+https://github.com/CellMigrationLab/morphobricks-preprocessing"
+    ADVICE = (
+        "The programs in this environment do not fit together: "
+        "make a new environment and install them all again."
+    )
+    MISSING_NAME = "from morphobricks_preprocessing import new_name"
+
+    def setUp(self) -> None:
+        self.site = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.site)
+        package = self.site / "leafcounter"
+        package.mkdir()
+        shutil.copy(Path(__file__).with_name("brick_settings.py"), package / "_brick_settings.py")
+
+    def record(self, name: str, version: str, requires: str = "", url: dict | None = None) -> None:
+        """Write the installation record of ``name``, as pip does."""
+        folder = self.site / f"{name.replace('-', '_')}-{version}.dist-info"
+        folder.mkdir()
+        text = f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n"
+        text += "Requires-Dist: numpy>=2\n"
+        text += f"Requires-Dist: {requires}\n" if requires else ""
+        (folder / "METADATA").write_text(text, encoding="utf-8")
+        if url is not None:
+            (folder / "direct_url.json").write_text(json.dumps(url), encoding="utf-8")
+
+    def program(self, revision: str | None, extra: str = "") -> None:
+        """Record ``leafcounter``, which requires preprocessing at ``revision`` (None: any)."""
+        at = f"@{revision}" if revision else ""
+        requires = f"morphobricks-preprocessing{extra} @ {self.URL}{at}"
+        self.record("leafcounter", "1.0", requires)
+
+    def preprocessing(self, commit: str | None = OLD, revision: str | None = None) -> None:
+        """Install the stand-in preprocessing 0.11.3 from ``commit`` (None: from a folder)."""
+        self.source()
+        vcs = {"vcs": "git", "commit_id": commit, "requested_revision": revision or commit}
+        found = {"vcs_info": vcs} if commit else {"dir_info": {"editable": True}}
+        self.record("morphobricks-preprocessing", "0.11.3", url={"url": "x", **found})
+
+    def source(self) -> None:
+        """Put the stand-in preprocessing's code there, with no installation record."""
+        package = self.site / "morphobricks_preprocessing"
+        package.mkdir()
+        (package / "__init__.py").write_text("old_name = 1\n", encoding="utf-8")
+        (package / "broken.py").write_text("import absent_library\n", encoding="utf-8")
+
+    def run_import(self, statement: str, form: str = "with") -> str:
+        """Return what Python prints on stderr when ``leafcounter`` runs ``statement``."""
+        guard = "from leafcounter._brick_settings import explain_misfit\n"
+        if form == "with":
+            code = f"{guard}with explain_misfit('leafcounter'):\n    {statement}\n"
+        else:
+            code = f"{guard}@explain_misfit('leafcounter')\ndef main():\n    {statement}\nmain()\n"
+        (self.site / "leafcounter" / "__init__.py").write_text(code, encoding="utf-8")
+        start = f"import sys; sys.path.insert(0, {str(self.site)!r}); import leafcounter"
+        done = subprocess.run(
+            [sys.executable, "-I", "-S", "-c", start], capture_output=True, text=True, check=False
+        )
+        self.assertEqual(done.returncode, 1 if done.stderr else 0)
+        return done.stderr
+
+    def assert_says(self, stderr: str, sentence: str, kind: str = "ImportError") -> None:
+        """The last line is the sentence; the original error stands above it, as the cause."""
+        self.assertEqual(stderr.splitlines()[-1], f"{kind}: {sentence} {self.ADVICE}")
+        self.assertIn("was the direct cause of the following exception", stderr)
+
+    def test_a_missing_name_gives_the_accepted_sentence_and_keeps_the_cause(self) -> None:
+        self.program(self.NEEDED)
+        self.preprocessing()
+        sentence = (
+            "leafcounter needs morphobricks-preprocessing at 81e692a; "
+            "0.11.3 (commit 79c1ea6) is installed."
+        )
+        for form in ("with", "decorator"):
+            with self.subTest(form=form):
+                stderr = self.run_import(self.MISSING_NAME, form)
+                self.assert_says(stderr, sentence)
+                self.assertIn("ImportError: cannot import name 'new_name'", stderr)
+
+    def test_a_missing_module_keeps_its_error_class(self) -> None:
+        self.program(self.NEEDED, "[zarr]")
+        self.preprocessing()
+        stderr = self.run_import("import morphobricks_preprocessing.new_module")
+        self.assert_says(
+            stderr,
+            "leafcounter needs morphobricks-preprocessing at 81e692a; "
+            "0.11.3 (commit 79c1ea6) is installed.",
+            "ModuleNotFoundError",
+        )
+        self.assertIn("No module named 'morphobricks_preprocessing.new_module'", stderr)
+
+    def test_a_required_tag_is_named_as_the_tag(self) -> None:
+        self.program("v0.12.0")
+        self.preprocessing(revision="v0.11.3")
+        self.assert_says(
+            self.run_import(self.MISSING_NAME),
+            "leafcounter needs morphobricks-preprocessing at v0.12.0; "
+            "0.11.3 (commit 79c1ea6) is installed.",
+        )
+
+    def test_without_a_commit_only_the_version_is_said(self) -> None:
+        self.program(self.NEEDED)
+        self.preprocessing(commit=None)
+        self.assert_says(
+            self.run_import(self.MISSING_NAME),
+            "leafcounter needs morphobricks-preprocessing at 81e692a; 0.11.3 is installed.",
+        )
+
+    def test_a_preprocessing_without_a_record_has_an_unknown_version(self) -> None:
+        self.program(self.NEEDED)
+        self.source()
+        self.assert_says(
+            self.run_import(self.MISSING_NAME),
+            "leafcounter needs morphobricks-preprocessing at 81e692a; "
+            "an unknown version is installed.",
+        )
+
+    def test_a_program_without_a_record_or_a_revision_needs_another_version(self) -> None:
+        self.preprocessing()
+        sentence = (
+            "leafcounter needs another version of morphobricks-preprocessing; "
+            "0.11.3 (commit 79c1ea6) is installed."
+        )
+        self.assert_says(self.run_import(self.MISSING_NAME), sentence)
+        self.program(None)
+        self.assert_says(self.run_import(self.MISSING_NAME), sentence)
+
+    def test_preprocessing_not_installed(self) -> None:
+        kind = "ModuleNotFoundError"
+        stderr = self.run_import(self.MISSING_NAME)
+        sentence = "leafcounter needs morphobricks-preprocessing; it is not installed."
+        self.assert_says(stderr, sentence, kind)
+        self.program(self.NEEDED)
+        stderr = self.run_import(self.MISSING_NAME)
+        sentence = "leafcounter needs morphobricks-preprocessing at 81e692a; it is not installed."
+        self.assert_says(stderr, sentence, kind)
+
+    def test_every_other_error_stays_as_it_is(self) -> None:
+        self.program(self.NEEDED)
+        self.preprocessing()
+        for statement, last in {
+            "import absent_library": "ModuleNotFoundError: No module named 'absent_library'",
+            "import morphobricks_preprocessing.broken": (
+                "ModuleNotFoundError: No module named 'absent_library'"
+            ),
+            "raise ImportError('no name given')": "ImportError: no name given",
+            "raise ValueError('a value')": "ValueError: a value",
+        }.items():
+            with self.subTest(statement=statement):
+                stderr = self.run_import(statement)
+                self.assertEqual(stderr.splitlines()[-1], last)
+                self.assertNotIn("direct cause", stderr)
+
+    def test_nothing_is_said_when_versions_merely_differ(self) -> None:
+        self.program(self.NEEDED)
+        self.preprocessing()
+        self.assertEqual(self.run_import("from morphobricks_preprocessing import old_name"), "")
+
+    def test_the_required_commit_or_tag_installed_is_a_fault_in_the_code(self) -> None:
+        self.program("v0.11.3")
+        self.preprocessing(commit=self.NEEDED, revision="v0.11.3")
+        self.assertNotIn(self.ADVICE, self.run_import(self.MISSING_NAME))
+        shutil.rmtree(self.site / "leafcounter-1.0.dist-info")
+        self.program(self.NEEDED)
+        self.assertNotIn(self.ADVICE, self.run_import(self.MISSING_NAME))
+
+    def test_a_program_called_by_another_is_the_one_named(self) -> None:
+        self.program(self.NEEDED)
+        self.preprocessing()
+        inner = self.site / "stemcounter.py"
+        inner.write_text(
+            "from leafcounter._brick_settings import explain_misfit\n"
+            f"with explain_misfit('stemcounter'):\n    {self.MISSING_NAME}\n",
+            encoding="utf-8",
+        )
+        stderr = self.run_import("import stemcounter")
+        self.assertIn("ImportError: stemcounter needs another version", stderr.splitlines()[-1])
+        self.assertEqual(stderr.count(self.ADVICE), 1)
 
 
 if __name__ == "__main__":

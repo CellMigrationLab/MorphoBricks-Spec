@@ -21,6 +21,8 @@
   Amended on 21 December 2026 by the owner answers D1, D3 and iu-S2 ([amendment of 21 December 2026](#amendment-of-21-december-2026-strict---set-replay-and-one-atomic-writer)):
   `--set` is strict TOML with one parser in the module, `--set` replays a run's checked record into a new output folder,
   and the module holds the one atomic writer (new files get the umask mode).
+  Amended on 25 December 2026 by the owner's answer of that day ([amendment of 25 December 2026](#amendment-of-25-december-2026-programs-that-do-not-fit-together)):
+  the module says in a plain sentence that the installed programs do not fit together.
 - **Amends:** nothing normative of experiment-v1 or ADRs 0001–0008. It is **consistent with [ADR 0007](0007-run-folder-entry.md)
   RE5/E5**: the entry applies defaults only where the Spec defines one. A default declared under this ADR (manifest or defaults
   file) is documentation, a form hint and the brick's own fallback, and it is **never applied by MorphoFeature**: MorphoFeature
@@ -125,6 +127,7 @@ Each brick vendors [`tools/brick_settings.py`](../../tools/brick_settings.py) by
 | `parse_set(items)`, `apply_set(settings, items, defaults)` | *Added 21 December 2026 (D1):* the one `--set SECTION.KEY=VALUE` parser, strict TOML; `SetError`, code `ENTRY_SETTING_INVALID` |
 | `replay_settings(parent, output, items, defaults)`, `write_replay(replay)` | *Added 21 December 2026 (iu-S2):* a run's checked record with `--set` on top, for a new output folder that records its parent and the overrides |
 | `write_atomic(path, data)`, `write_via_temp(path, writer)`, `output_mode(path)` | *Added 21 December 2026 (D3):* the one atomic writer; a new file gets `0666` without the umask, a replaced file keeps its mode |
+| `explain_misfit(program)` | *Added 25 December 2026:* around a program's imports (`with`) or on a function (decorator): an `ImportError` from preprocessing gets a plain sentence when the installed programs do not fit together |
 
 How `load_settings` merges and refuses:
 - mappings merge key by key;
@@ -236,6 +239,30 @@ They take effect in each brick when it re-vendors the module (the WAVE1 re-pin);
   the new file in place). A new file gets the process umask mode (`0666` without the umask, as a plain `open()`), not
   the temporary file's `0600`; a replaced file keeps its mode. `save_settings` uses it.
 
+## Amendment of 25 December 2026: programs that do not fit together
+
+**Owner's answer of 25 December 2026.** With a preprocessing that is too old, a program stops with a bare `ImportError`
+that says nothing about versions. The explanation cannot live in preprocessing, because the too old one would not have it;
+so it is one function of this module, `explain_misfit`, which every program already carries:
+
+> cellpatcher needs morphobricks-preprocessing at 81e692a; 0.11.3 (commit 79c1ea6) is installed. The programs in this
+> environment do not fit together: make a new environment and install them all again.
+
+- **When.** Only for an `ImportError` or `ModuleNotFoundError` that names `morphobricks_preprocessing`, one of its modules,
+  or a name missing in it. Every other error passes unchanged, also one that preprocessing's own imports raise. Nothing is
+  said when versions merely differ, nor when the commit or tag the program requires is the one installed: the fault is
+  then in the code, not in the environment.
+- **What is raised.** An error of the same class, with the original error as its cause. When one program calls another,
+  the sentence names the program whose import failed, once.
+- **What the program needs** is read from its own installation record (`Requires-Dist`), so no second list of versions is
+  kept: the commit (7 characters), or the tag when the requirement names a tag. Without a record (a source folder) or
+  without a revision it reads "needs another version of morphobricks-preprocessing".
+- **What is installed** is preprocessing's own record: its version, with the commit when it was installed from git; "an
+  unknown version" when it has no record; "it is not installed" when Python does not find it.
+- **Use.** `with explain_misfit("<package>"):` around the imports that load preprocessing when the program starts, and
+  `@explain_misfit("<package>")` on the functions that load it later. Each brick adds it, with a test, at its next
+  re-vendoring.
+
 ## Conformance
 - **In the Spec:** `tools/test_brick_settings.py` covers:
   - defaults with unit, help and off-by-default settings;
@@ -248,6 +275,7 @@ They take effect in each brick when it re-vendors the module (the WAVE1 re-pin);
   - strict `--set` (quoted and unquoted strings, `common.mode=fov` refused, arrays, inline tables, dotted keys, a key
     set twice), the replay into a new folder that records its parent and overrides, and the atomic writer's mode
     (equal to the umask's) and its failure path (21 December 2026);
+  - `explain_misfit`: each sentence, the cause kept, and every other error unchanged (25 December 2026);
   - lines within 100 characters, and the standard library only.
 - **The vendoring tool:** `tools/test_vendor_settings.py`.
 - **In each brick:**
