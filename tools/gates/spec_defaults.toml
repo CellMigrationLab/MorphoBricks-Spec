@@ -1,11 +1,11 @@
 # Gate G11 (ADR 0014 amendment S10, accepted by the owner on 6 December 2026).
 #
-# The closed list of Spec defaults (ADR 0007 "Spec defaults (closed list)", the only defaults an
-# entry may apply to a setting the user did not give). An `entry_settings.json` "default" is valid
+# The closed list of Spec defaults (ADR 0007 "Spec defaults (closed list)"): the defaults the Spec
+# defines, the same in every brick that declares them. An `entry_settings.json` "default" is valid
 # only on a setting with one of these names, this type and this value, with a "spec" citation
 # (ADR 0007, the declaration's `default` field and row E5). Each row cites its source line at Spec
-# main 28db7a0. A default in a brick's defaults TOML (ADR 0011: documentation, form hints) is not
-# read here: only what the entry applies. A `notebook_only` row allows no declared default, but in the
+# main 28db7a0. A brick's own default stands in its defaults TOML and is not read here; the entry
+# uses it for a setting left out and says so (ADR 0007 A16, 26 December 2026). A `notebook_only` row allows no declared default, but in the
 # `packages` it names (the folder that holds the entry_settings.json), with its value.
 
 schema = 1

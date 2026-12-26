@@ -50,6 +50,7 @@ One line per ADR section whose rule is superseded, trimmed or restated by the re
 ### ADR 0007
 
 - ADR 0007 MorphoCoverage has no MorphoBricks dependency; hand-copied ENTRY_* texts; E8 import scan (L566, L577-594, L684, L1196) -> REL-022 (owner D5)
+- ADR 0007 RE5 and R2, "the entry never applies" a default of `defaults.toml`; "`defaults.toml` notwithstanding" -> SET-063 (owner, 26 December 2026; A16)
 - ADR 0007 E3 / R1 (entry output equals the existing route) (L679, L800-802) -> RUN-042 (baseline against removed routes dropped)
 - ADR 0007 message-text tables (RUN_FOLDER_*, ENTRY_*) (L288-305, L359-369) -> COD-028 (R5)
 - ADR 0007 RE13 / R4 (one release wave, release order) (L164, L888-896) -> REL-015 (historical, wave shipped)

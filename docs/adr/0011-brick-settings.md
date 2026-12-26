@@ -23,10 +23,14 @@
   and the module holds the one atomic writer (new files get the umask mode).
   Amended on 25 December 2026 by the owner's answer of that day ([amendment of 25 December 2026](#amendment-of-25-december-2026-programs-that-do-not-fit-together)):
   the module says in a plain sentence that the installed programs do not fit together.
+  Amended on 26 December 2026 by the owner decision of that day: a setting that has a default may be left out in every program;
+  the default is used, recorded and listed ([ADR 0007 A16](0007-run-folder-entry.md#amendment-of-26-december-2026-a-setting-that-has-a-default-may-be-left-out)).
 - **Amends:** nothing normative of experiment-v1 or ADRs 0001–0008. It is **consistent with [ADR 0007](0007-run-folder-entry.md)
   RE5/E5**: the entry applies defaults only where the Spec defines one. A default declared under this ADR (manifest or defaults
   file) is documentation, a form hint and the brick's own fallback, and it is **never applied by MorphoFeature**: MorphoFeature
-  passes only the values a settings file or the run file sets ([through MorphoFeature](#through-morphofeature)). It adds one row
+  passes only the values a settings file or the run file sets ([through MorphoFeature](#through-morphofeature)). *Amended 26
+  December 2026: a brick's entry uses the declared default of a setting left out, and says so; MorphoFeature still passes only
+  the values set, and lists the defaults the brick then uses.* It adds one row
   to the [conformance plan](../conformance-plan.md) §4 ("Brick settings").
 - **Reference implementation:** [`tools/brick_settings.py`](../../tools/brick_settings.py),
   standard library only, with its tests in [`tools/test_brick_settings.py`](../../tools/test_brick_settings.py).
@@ -51,7 +55,7 @@ The NucleiSky correspondence:
 - Each brick's `common` is NucleiSky's `_common`.
 - A brick's own sub-sections (a model, a length unit, a mode) are chosen per request (the model) or per FOV (the calibration's unit), as NucleiSky picks the matcher's section.
 
-The compiled file writes every default out, so everything a run uses is in the file the person saw and could edit. MorphoFeature never fills in a value that is in no file (owner decision, 29 November 2026). *Amended 15 December 2026: except the device, settled and passed by name ([ADR 0002](0002-shared-request-resolver.md#a-default-device-cuda-owner-decision-of-15-december-2026)).*
+The compiled file writes every default out, so everything a run uses is in the file the person saw and could edit. MorphoFeature never fills in a value that is in no file (owner decision, 29 November 2026). *Amended 15 December 2026: except the device, settled and passed by name ([ADR 0002](0002-shared-request-resolver.md#a-default-device-cuda-owner-decision-of-15-december-2026)).* *Amended 26 December 2026: a value in no file is the brick's default, applied by the brick; MorphoFeature's `check` and record list it ([ADR 0007 A16](0007-run-folder-entry.md#amendment-of-26-december-2026-a-setting-that-has-a-default-may-be-left-out)).*
 
 ## Context
 On 29 November 2026 a survey of every brick's `main` found six ways of keeping defaults:
@@ -151,7 +155,7 @@ The module checks **structure only**. The brick's configuration object still val
 ### Through MorphoFeature
 1. **Manifests.** A manifest's `parameters.<name>` may declare `default`, `unit` and `help` (MorphoFeature PR 292), **declaration only**. A brick test keeps them equal to its defaults file. A setting whose default depends on the unit (fiberfeatures' lengths) declares no manifest default and stays required with a physical calibration.
 2. **Run file.** `bricks: <provider>:` may name a settings file, `settings: path`, besides or instead of inline values:
-   - **only set values are passed:** the values the file and the inline block set. MorphoFeature never fills in a declared default that is in no file (owner decision; ADR 0007 RE5). *Amended 15 December 2026: except the device, settled and passed by name ([ADR 0002](0002-shared-request-resolver.md#a-default-device-cuda-owner-decision-of-15-december-2026)).* `morphofeature settings --write` writes every default out (a default `cuda` as a comment, ADR 0002), so a run from a compiled file passes all of them but that device, visibly;
+   - **only set values are passed:** the values the file and the inline block set. MorphoFeature never fills in a declared default that is in no file (owner decision; ADR 0007 RE5). *Amended 15 December 2026: except the device, settled and passed by name ([ADR 0002](0002-shared-request-resolver.md#a-default-device-cuda-owner-decision-of-15-december-2026)).* `morphofeature settings --write` writes every default out (a default `cuda` as a comment, ADR 0002), so a run from a compiled file passes all of them but that device, visibly. *Amended 26 December 2026: a setting left out is the brick's default, applied by the brick, listed by `check` and in the record ([ADR 0007 A16](0007-run-folder-entry.md#amendment-of-26-december-2026-a-setting-that-has-a-default-may-be-left-out));*
    - **declared keys only:** a key the manifest does not declare is refused, named, before any read. A brick run alone may accept more keys (its own output paths, for example); a brick declares in its manifest every key a pipeline user should set. *Amended 2 December 2026 (owner decision of 2 December 2026, [amendment](#amendment-of-2-december-2026-as-built-in-v0100)): MorphoFeature passes a provider only `common` and the request's section; a key of any other section that is undeclared and at its default is left out, and any other value is refused;* *Amended 16 December 2026 (owner decision): except `common.channel_ids`, and the old entry sections until each brick has moved ([ADR 0007 A13](0007-run-folder-entry.md#amendment-of-16-december-2026-a-bricks-channel_ids-through-morphofeature));*
    - inline values override the file;
    - MorphoFeature reads the brick's defaults file from the installed package without importing the brick (`find_spec`, as it finds manifests);
@@ -300,7 +304,7 @@ so it is one function of this module, `explain_misfit`, which every program alre
 6. A shared strategy for all bricks, the same alone and through MorphoFeature. The contract lives in the Spec; the machinery is a vendored copy.
 7. The shared section is named `common`.
 8. **Migrate every brick first, then one release wave** ("Neither yet": no release of MorphoEmbed or fiberfeatures before the migration).
-9. **MorphoFeature passes only set values;** declared defaults are never injected (keeps PR 292 and ADR 0007).
+9. **MorphoFeature passes only set values;** declared defaults are never injected (keeps PR 292 and ADR 0007). *Since 26 December 2026 the defaults the bricks then apply are listed (ADR 0007 A16).*
 10. **The user story is load, modify, run:** the same three verbs for a brick alone and for MorphoFeature over the installed bricks.
 
 ## Open questions
