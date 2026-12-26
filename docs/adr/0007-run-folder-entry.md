@@ -1509,8 +1509,8 @@ default that is used reaches the same aim, and a short file shows better what th
     whether they were given: every program's identity starts from it, so a mark there would make a short and a full file two
     different runs.
 11. **A few settings must be given although they have a default** (owner decision of 26 December 2026, "keep asking"): those
-    whose usual value fits one study and could mislead in another. The brick marks each in its declaration (`must_give`). When the run needs such a setting and nobody gave it, it is refused
-    with `ENTRY_SETTING_MISSING`, which names it and shows its default as the usual value, a suggestion. This is the same in
+    whose usual value fits one study and could mislead in another. The brick marks each in its declaration (`must_give`).
+    When the run needs such a setting and nobody gave it, it is refused with `ENTRY_SETTING_MISSING`, which names it and shows its default as the usual value, a suggestion. This is the same in
     every route: the brick alone, through MorphoFeature and live. When the run does not need it, item 1 holds.
 
 `<brick> settings -o FILE` still writes every default out, and a full file works as before. Gate G11 does not change: the
