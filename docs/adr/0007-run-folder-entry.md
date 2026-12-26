@@ -49,6 +49,9 @@
   request merges): the tables of an entry output are Parquet by default, or CSV ([A15](#amendment-of-23-december-2026-the-tables-of-an-entry-output-are-parquet)).
   Amended on 24 December 2026 (accepted, owner decision of 24 December 2026): images or masks that changed during a
   measurement are refused at its end, with a closing sentence of its own ([a refusal at the end](#a-refusal-at-the-end); register COD-040).
+  Amended on 26 December 2026 (accepted, owner decision of that day): in every program a setting that has a default may
+  be left out of the settings, and the default is used and said ([A16](#amendment-of-26-december-2026-a-setting-that-has-a-default-may-be-left-out)). This replaces RE5
+  and R2 where they say that the entry never applies a brick's default.
 - **Amends:** nothing normative of experiment-v1, ADR 0001, ADR 0002, ADR 0004 or ADR 0005. It adds
   one row to the [conformance plan](../conformance-plan.md) §4 ("Run-folder entry"). No fixture,
   golden or validator changes (`python -I tools/audit/refval.py fixtures .` unchanged): the entry
@@ -89,7 +92,7 @@ the register says otherwise):
 
 | Rule | In force as | Where | Status |
 |---|---|---|---|
-| Q7 In-memory brick defaults | Left to each brick's AR10 sweep; the entry never inherits them | [Q7](#owner-decisions-of-17-november-2026) | in force |
+| Q7 In-memory brick defaults | Left to each brick's AR10 sweep; *since 26 December 2026* the entry uses `defaults.toml`'s default for a setting left out ([A16](#amendment-of-26-december-2026-a-setting-that-has-a-default-may-be-left-out)) | [Q7](#owner-decisions-of-17-november-2026) | in force, amended |
 | R1 A provider brick's own output | One table per request kind; border objects removed by default (`keep_border_objects = false`) through preprocessing's `border_labels` | [R1](#r1-every-analysis-brick-has-its-own-entry-d1) | in force |
 
 ## Context
@@ -121,7 +124,7 @@ only MorphoRelate (`init` placeholders) and MorphoCoverage (saved answers) ask a
 | RE2 | **Same folder in.** The run folder is the only required path. Everything the run records is taken from it: experiment and masks folders, axes, channel indices, mask pairing and representation, image type, calibration, conditions, repeats, references. Only the location of a moved experiment or masks folder may be given (`experiment_root`, `masks_root`), as `RunInputs.open` already allows; it is never part of the identity | Accepting the experiment root as an argument (CellPatcher today); letting a choice override a recorded fact (a calibration, a channel index) | inventory, gaps 2-3; preprocessing `run_inputs.py:201-244` |
 | RE3 | **Reading only through `RunInputs` and the resolver.** The entry opens the folder with `RunInputs.open`, builds one resolver `Request` from the choices, checks the resolver version (ADR 0005 BM10) and reads pixels and objects only through `RunInputs` (`read_plane`, `read_mask`, `read_objects`, the window readers). MorphoCoverage reads neither images nor run folders: it takes a feature brick's output, validates its tables' structure and proceeds (owner decision of 19 November 2026, [MorphoCoverage](#morphocoverage)) | A brick reading files itself (removed by ADR 0002 and the AR10 sweeps) | ADR 0002 AR1; ADR 0005 BM10 |
 | RE4 | **A folder that is not validated, or is stale, is refused before any read, with the fix named, by one code family** (`RUN_FOLDER_*`, plus the existing `A_DESCRIPTION_REQUIRED` and `A_DRAFT_REFUSED`), each built by one constructor in preprocessing and raised by `RunInputs.open` ([refusals](#refusals)) | One code per brick (CellPatcher's `preprocessing_run_refused` today); a code-less `RunInputsError` (a user cannot tell "not a run" from "stale") | inventory, gap 5; preprocessing `run_inputs_error.py:17-37` (at `ce650e3`); `RUN_FOLDER_STOPPED` and `RUN_FOLDER_REPORT_UNREADABLE` already shipped (preprocessing `1b2adc3`, `run_inputs_error.py:89-135`, `run_inputs_stopped.py:37-182`) |
-| RE5 | **Defaults only where the Spec defines one.** A closed list ([Spec defaults](#spec-defaults-closed-list)); every other choice that can change a value has no default in the entry. Brick defaults stay in the bricks' in-memory APIs and are not used by the entry. **Revised 30 November 2026:** a brick's `defaults.toml` default reaches a run only when it is in the settings file the person passed (written there by `<brick> settings -o`); the entry never fills one in ([revision of 30 November 2026](#revision-of-30-november-2026), R2) | Using each brick's documented defaults (hidden choices that change results: CellPatcher's 128-pixel tiles, MorphoEmbed's normalization) | inventory, gap 4 |
+| RE5 | **Defaults only where the Spec defines one.** A closed list ([Spec defaults](#spec-defaults-closed-list)); every other choice that can change a value has no default in the entry. Brick defaults stay in the bricks' in-memory APIs and are not used by the entry. **Revised 30 November 2026:** a brick's `defaults.toml` default reaches a run only when it is in the settings file the person passed (written there by `<brick> settings -o`); the entry never fills one in ([revision of 30 November 2026](#revision-of-30-november-2026), R2). *Replaced 26 December 2026 (owner decision): a setting that has a default, the Spec's or the brick's `defaults.toml`'s, may be left out; the default is used, recorded with the source `brick_default` and listed by `check`; a setting without a default is still asked ([A16](#amendment-of-26-december-2026-a-setting-that-has-a-default-may-be-left-out))* | Using each brick's documented defaults (hidden choices that change results: CellPatcher's 128-pixel tiles, MorphoEmbed's normalization) | inventory, gap 4 |
 | RE6 | **Every remaining choice is asked once.** Each brick declares its choices in a static file ([declaration](#the-choice-declaration)); a call missing any is refused with one `ENTRY_CHOICE_MISSING` listing **all** of them with their allowed values from the folder; the given values are written to the output's record and can be given again from it (`--choices` with a record or a choices file). **Revised 30 November 2026:** one settings file (ADR 0011) is the choices file; `ENTRY_SETTING_MISSING` lists every missing setting ([revision of 30 November 2026](#revision-of-30-november-2026), R2) | Asking one at a time (several failed runs); notebook-only prompts (the CLI and Python ask again) | MorphoRelate `placeholders.py:1-30`; MorphoCoverage saved answers |
 | RE7 | **Execution settings are not choices.** A setting a brick shows to leave every output byte unchanged (worker counts, batch size where proven) may keep its brick default; it is recorded in the execution record (ADR 0004 EW9), never in the identity. *Thread settings: amended 1 December 2026 (owner decision 3, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858); ADR 0004 EW9): the thread count is recorded in the run record but is not identity.* *Inspection: amended 6 December 2026 ([ADR 0015](0015-inspection-outputs-and-generated-masks.md) I2, owner answer 3): inspection files under `inspection/` are auxiliary outputs, outside the scientific identity; "every output byte unchanged" applies to the files outside `inspection/`, and `inspection` is declared `affects_values: false`.* | Treating thread counts as execution only (a model whose sums depend on the count would be reused across counts; *this rejection is superseded by owner decision 3 of 1 December 2026*); treating batch size as execution without a test (CUDA batch size can change bits) | ADR 0004 EW9; MorphoRelate `n_jobs`; MorphoEmbed `num_workers` |
 | RE8 | **One run record per output,** `morphobricks_entry.json`, written last, listing every output file with its SHA-256, the folder identity, the brick identity, every choice with its source, the resolver provenance as is (`mask_conversions` included) and the execution record ([record](#the-run-record)) | Each brick's own record only (MorphoRelate and CellPatcher `run_config.json`, MorphoFeature `run_manifest.json`): kept, but no common check of reuse or upstream identity is possible without one shared block | inventory, gap 6 |
@@ -400,11 +403,15 @@ earlier output's record), `spec_default` (with its citation), `notebook_default`
 0002 AR9) or `fixed`. *Amended 2 December 2026 (owner decision of 2 December 2026,
 [A2](#a2-the-sources-fitted-and-off) and [A5](#a5-a-left-out-key-means-off)): two more sources, `fitted` (a value the
 brick fitted, beside the value as given) and `off` (a setting off by default, left out of the settings file,
-recorded as `{"value": null, "source": "off"}`); both are in the identity.*
+recorded as `{"value": null, "source": "off"}`); both are in the identity.* *Amended 26 December 2026 (owner decision,
+[A16](#amendment-of-26-december-2026-a-setting-that-has-a-default-may-be-left-out)): one more source, `brick_default` (the default of the brick's `defaults.toml`, for a setting left out), in
+the identity as a given value is; `execution_default` is its name for an execution setting (RE7), outside the identity.*
 
 ## Spec defaults (closed list)
 
-Only these may fill a choice the user did not give. Anything else is asked.
+Only these may fill a choice the user did not give. Anything else is asked. *Amended 26 December 2026 (owner decision,
+[A16](#amendment-of-26-december-2026-a-setting-that-has-a-default-may-be-left-out)): these are the defaults the Spec defines, the same in every brick that declares them. Any other default is the
+brick's own, in its `defaults.toml`, and also fills a setting left out. A setting without either is asked.*
 
 | Choice | Declaration `name` and `type` | Default | Spec |
 |---|---|---|---|
@@ -674,8 +681,8 @@ reader added later joins the helper in the same PR. "0 reads" means 0 counted ca
 | E1 Same folder in | The entry runs with the run folder as its only path; every recorded fact in the record equals the run's (`RunInputs`), and a recorded fact given as a choice is `ENTRY_CHOICE_INVALID` |
 | E2 Refusals | Each folder state gives its code (table above), with `str()` equal to the constructor's output for the same arguments, 0 reads and no output folder created; the stopped run gives `RUN_FOLDER_STOPPED` as the brick's first report (no brick notice before it), with its issues equal, in order, to the report's error issues (code, message, paths, action, compared byte for byte); the two bad reports give `RUN_FOLDER_REPORT_UNREADABLE` naming the report file; on `v08` without the policy `A_MASK_NOT_INSTANCES`; on `v28` without `stain_preset` the provider's `provider_option_missing`, unchanged and not also an `ENTRY_CHOICE_MISSING` item; the unsupported resolver versions of ADR 0005 F13 (a) and (b) give `RESOLVER_VERSION_UNSUPPORTED` and a cached output is not read; a `fov_subset` naming a key the run does not have gives `A_FOV_NOT_IN_RUN` alone, with 0 reads. *Amended 1 December 2026 ([#84](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/84#issuecomment-7303418261)): content verification asked of a run without hashes gives `RUN_FOLDER_CONTENT_NOT_RECORDED` with 0 reads; with content verified, an image changed after the run gives `RUN_FOLDER_STALE` with `reason` `content`, and an image only touched gives `touched`; an image changed between the open and its read gives `RUN_FOLDER_STALE` ending "The file(s) named were not read." ([a refusal at read time](#a-refusal-at-read-time))* |
 | E3 Same outputs | With the same choices, the entry's output files are byte-identical to the brick's existing route on the same folder (CellPatcher `run_patching_condition_repeat_tree`, MorphoRelate `run` and `write_run`, MorphoFeature `run_from_config`), the volatile field excepted. fiberfeatures, whose direct route writes no file, is compared with an **independent serialised baseline**: files committed in fiberfeatures, written once from `analyze_run`'s data frames by a test-only writer that shares no code with the entry's writer. AR4's cross-route comparison of shared columns stays as it is, beside this row *(Amended 21 Dec 2026, owner answers of 21 Dec afternoon, applied without asking: the baseline against the removed routes is dropped.)* |
-| E4 Asked once | A call without choices gives one `ENTRY_CHOICE_MISSING` naming every choice with no Spec default (provider options excepted, E2); `--write-choices` then `--choices` reproduces E3; `choices_from=<output>` reproduces it again |
-| E5 No hidden default | Every `default` of the declaration is on a field whose `name`, `type` and value are a row of the closed list, with its citation; the field-by-field inventory test passes (every configuration field, CLI flag and manifest entry declared or refused); a run given only the required choices records every other one as `spec_default`, `notebook_default` or `fixed` |
+| E4 Asked once | A call without choices gives one `ENTRY_CHOICE_MISSING` naming every required choice with no default, neither the Spec's nor the brick's (*amended 26 December 2026, A16*; provider options excepted, E2); `--write-choices` then `--choices` reproduces E3; `choices_from=<output>` reproduces it again |
+| E5 No hidden default | Every `default` of the declaration is on a field whose `name`, `type` and value are a row of the closed list, with its citation; the field-by-field inventory test passes (every configuration field, CLI flag and manifest entry declared or refused); a run given only the settings without a default records every other one as `spec_default`, `notebook_default`, `fixed`, `brick_default` or `execution_default`, and `check` lists each default used. *Amended 26 December 2026 (owner decision): the row was "No default but the Spec's"; the cases are A16a-A16g* |
 | E6 Rerun | A second identical call reuses (0 reads, no write, `reused = true`); one changed choice is `ENTRY_OUTPUT_EXISTS` naming it (another `fov_subset` included: its `scope_digest` differs); so is each of: a changed version of a library in the identity, a changed `RECORD` digest of a library at the same version, a changed model weight file, another device; a changed file of the brick itself (its `RECORD` unchanged) is found by the per-run hashing (`ENTRY_IDENTITY_UNCERTAIN`), and the run hashes no library file one by one (a spy on the hashing counts only the brick's files); a changed output file, an extra file or a link in the output is `ENTRY_OUTPUT_INCOMPLETE`; an editable install, an installed file of the brick that differs from its `RECORD` hash, and a moved experiment folder whose content was not verified are `ENTRY_IDENTITY_UNCERTAIN`; a moved, content-verified folder with equal content is reused; changed image content is refused at step 2 (`RUN_FOLDER_STALE`, `reason` `content`); provider checks run before reuse (a missing weight file refuses even when an equal output exists); two concurrent calls for one output publish exactly one output, the other reuses or refuses, and no staging folder is left. *Amended 1 December 2026 (owner decision 3, [#66](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/66#issuecomment-7301648858); ADR 0004 EW9): another thread setting left this list; the thread count is recorded in the run record but is not identity.* *Amended 4 December 2026 (owner decision of 4 December 2026, [A10-A12](#amendment-of-4-december-2026-the-code-identity-in-v0101)): with `setuptools` installed without a `RECORD` (as conda installs it), a second identical call reuses, and the record's libraries list none of `pip`, `setuptools` and `wheel` unless the brick passes it as a library, in which case it is identified (and, without a `RECORD`, uncertain); another library of the identity without a `RECORD`, or editable, gives a first run that writes its output and warns with the reason and the fix, then `ENTRY_IDENTITY_UNCERTAIN` on the next call, whose fix names that library when the brick is a released install.* |
 | E7 Orchestrator | MorphoFeature checks each brick's settings against that brick's declaration (one wrong name or value refused per brick, before any read). **Revised 30 November 2026:** MorphoObjects' and MorphoEmbed's own entries meet E1-E6; E3 for each compares its tables with the same provider's tables in a MorphoFeature run with the same settings ([revision of 30 November 2026](#revision-of-30-november-2026), R1), and MorphoEmbed's fitted values are byte-identical on both routes ([ADR 0012](0012-run-level-fits-and-patch-sets.md) T7). *Amended 16 December 2026 (owner decision, A13): rows [A13a-A13f](#amendment-of-16-december-2026-a-bricks-channel_ids-through-morphofeature)* |
 | E8 Coverage | *Amended 21 Dec 2026, owner answer D5: the import scan and the test-environment-only text comparison below are superseded; MorphoCoverage depends on preprocessing and imports its entry code ([MorphoCoverage](#morphocoverage)).* MorphoCoverage given a feature output computes from its tables alone: it imports no normalization or preprocessing module (an import scan of its package and its declared dependencies unchanged) and opens no run folder; the `ENTRY_*` texts it raises equal preprocessing's constructors (Q11) (in its test environment only); a malformed export, a description block that does not fit the tables, or results of two acquisitions are refused with its own codes before anything is computed; a run folder given in place of a feature output is refused by the same structure checks; E4-E6 apply to its own output. *Amended 2 December 2026 (owner decision of 2 December 2026, [A9](#a9-morphocoverage-on-a-feature-output-e8)): its record has `run_folder.plane_histograms` `{}` and preprocessing's `check_entry_record` accepts it; an export whose tables differ from the digests of MorphoFeature's `run_manifest.json` is `coverage_export_malformed` before any value is read* |
@@ -723,12 +730,12 @@ The owner accepted the recommendation of each of open questions 1-7; the externa
 | # | Decision | Refinement by the review, applied in this text |
 |---|---|---|
 | Q1 | *Superseded by owner decision D1 (30 November 2026): MorphoObjects and MorphoEmbed have their own entry ([R1](#r1-every-analysis-brick-has-its-own-entry-d1)).* | n/a |
-| Q2 | No brick default in the entry; optional, versioned named recipes | none |
+| Q2 | No brick default in the entry (*amended 26 December 2026: a brick default is used and said, A16*); optional, versioned named recipes | none |
 | Q3 | One output per brick and run folder, under the fixed name | Exclusive publication ([publication](#publication)) |
 | Q4 | *Superseded on 19 November 2026: MorphoCoverage gets no new MorphoBricks dependency ([MorphoCoverage](#morphocoverage)).* | n/a |
 | Q5 | *Superseded on 19 November 2026: MorphoCoverage takes a feature brick's output ([MorphoCoverage](#morphocoverage)).* | n/a |
 | Q6 | One notebook-card renderer, in preprocessing | It reads only the static declaration; MorphoCoverage, which does not depend on preprocessing, renders its own card from the same declaration format |
-| Q7 | Brick defaults in the in-memory APIs are left to each brick's AR10 sweep | The entry never inherits them (RE5) |
+| Q7 | Brick defaults in the in-memory APIs are left to each brick's AR10 sweep | The entry never inherits them (RE5). *Amended 26 December 2026: it uses `defaults.toml`'s default for a setting left out (A16)* |
 
 Questions 8-13 were decided on 30 November 2026 ([R6](#r6-owner-answers-of-30-november-2026)).
 
@@ -829,6 +836,9 @@ R2 adds to ADR 0011 (the `--run-folder` option of `settings -o`, the `entry_sett
 | `ENTRY_CHOICE_MISSING`, `ENTRY_CHOICE_INVALID` | `ENTRY_SETTING_MISSING`, `ENTRY_SETTING_INVALID` (renamed before anything shipped; open question 13). A structure refusal of `brick_settings` (`SettingsError`: unknown section or key, another `settings_version`) is an `ENTRY_SETTING_INVALID` item with its message as the reason |
 | the record's `choices` part | its `settings` part: every key with its value and source; the effective settings are also written as `settings_used.toml` in the output and listed in `outputs` (ADR 0011's record, one file per brick) |
 | MorphoFeature's choices file | its run file without paths (as before), whose `bricks: <provider>:` may name a settings file (ADR 0011); `morphofeature run <run_folder> --settings FILE`. *Amended 2 December 2026 (owner decision of 2 December 2026, [A7](#a7-morphofeature)): the run-file CLI is removed in v0.10.0; `morphofeature run\|check <run_folder> --settings FILE` is the only command-line route, and the settings file is TOML* |
+
+*The next paragraph and E5's addition after it were replaced on 26 December 2026 by the owner's decision of that day
+([A16](#amendment-of-26-december-2026-a-setting-that-has-a-default-may-be-left-out)): a setting that has a default may be left out. They stay for the reasons they gave.*
 
 **How RE5 coexists with the bricks' `defaults.toml`.** A `defaults.toml` default is documentation,
 a form hint and the brick's in-memory fallback (ADR 0011, its "Amends"). **The entry never applies
@@ -1458,6 +1468,61 @@ No refusal code changes.
 | A15e | E8 on `features.parquet` and `fovs.parquet`, and on the CSV files | The same report as in Python |
 | A15f | The same run in both formats | Read back, the same tables, columns, rows and values |
 | A15g | No `format` given; `format = "xlsx"` | Parquet, recorded as `spec_default`; `ENTRY_SETTING_INVALID` |
+
+## Amendment of 26 December 2026: a setting that has a default may be left out
+
+*Accepted: owner decision of 26 December 2026 ("Yes, all programs"). It replaces RE5 and R2 on this point, in every program.*
+
+**The problem.** RE5 and R2 asked for every required setting, also for one with a default in the brick's `defaults.toml`. A
+person who wrote only what they had to choose got a refusal that listed settings they had no reason to change: more than 20 in
+the programs with many settings. The rule was there so that "nothing the person did not see reaches the run". Saying each
+default that is used reaches the same aim, and a short file shows better what the person did choose.
+
+### A16. The rule
+
+1. **A setting that has a default may be left out**, in every program: the Spec's default
+   ([closed list](#spec-defaults-closed-list)), else that of the brick's `defaults.toml`. The default is then used. It counts
+   like a given value for the conditions of other settings (`{"when": ...}`).
+2. **A setting without a default is the person's choice and is asked as before:** the channels, the masks and the like. No
+   default is added to such a setting to make files shorter; a new default is an owner decision. A default that is not among
+   the values this folder allows is not used: the setting is asked.
+3. **It is recorded as a default.** The record's source is `brick_default` (`execution_default` for an execution setting,
+   RE7; `spec_default` as before). In `settings_used.toml` its line ends with the comment `# default`; the file is otherwise
+   an ordinary settings file.
+4. **`check` lists every default used,** in a few lines: one paragraph per section, a long list or table by its size.
+   preprocessing has the one function for this list and the one for the file; no program writes its own.
+5. **The identity holds values, not sources.** A short file and a full file with the same values give the same tables, the
+   same identity, and reuse each other's output (RE10).
+6. **Refused as before:** an unknown name, a value that is not allowed, a recorded fact, a `"<CHOOSE: ...>"` left in the file
+   (it says that the person has still to choose, whatever the default).
+7. **The order** in which a value is taken: given, an earlier output's record, the Spec's default, the notebook's device, the
+   one allowed value (`fixed`), the brick's default.
+8. **The device.** A device that nobody named and whose declared default is `cpu` is `cpu`, as
+   [ADR 0002](0002-shared-request-resolver.md#a-default-device-cuda-owner-decision-of-15-december-2026) says; a default
+   `cuda` follows that ADR. Neither is ever switched silently.
+9. **Through MorphoFeature** ([ADR 0011](0011-brick-settings.md#through-morphofeature)) a brick's settings may be left out in
+   the same way. MorphoFeature passes only the values set, the brick applies its own default, and MorphoFeature's `check` and
+   record list these defaults too. Item 5 holds for MorphoFeature's own settings; a brick's part is in the identity as
+   it was given, so its short and its full form are two outputs with the same tables.
+10. **preprocessing's own settings file** already works so: a key left out takes the earlier run's value where the run
+    records one, else its default. `run --settings FILE` prints the defaults used. The run manifest holds the values and not
+    whether they were given: every program's identity starts from it, so a mark there would make a short and a full file two
+    different runs.
+
+`<brick> settings -o FILE` still writes every default out, and a full file works as before. Gate G11 does not change: the
+`default` field of `entry_settings.json` stays for the closed list, and a brick's own default stands in `defaults.toml`.
+
+### Conformance of A16 (rows of E4 and E5)
+
+| Row | Case | Expected |
+|---|---|---|
+| A16a | A file with only the settings that have no default | The run is done; every other setting is recorded with the source of item 3 |
+| A16b | The full file with the same values, into the same output | Reused; the tables of two separate outputs are byte-identical |
+| A16c | A setting without a default left out; a `"<CHOOSE: ...>"` left on a setting that has one | `ENTRY_SETTING_MISSING` naming it, and no setting that has a default beside it |
+| A16d | A misspelled name | `ENTRY_SETTING_INVALID` naming it; its default is not used in silence |
+| A16e | A default that makes another setting required | That setting is asked |
+| A16f | `check` on A16a, and on a file that gives everything | Every default used, by section; no list |
+| A16g | `settings_used.toml` of A16a given as the settings | The same identity |
 
 ## Open questions for the owner
 

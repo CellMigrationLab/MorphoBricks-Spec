@@ -5,6 +5,7 @@ their findings, which a brick baselines like any other (G2).
 
 - G11 :func:`default_findings`: an ``entry_settings.json`` ``default`` only from the Spec's closed
   list (ADR 0007 RE5/E5), with its ``spec`` citation, name, type and value (``spec_defaults.toml``).
+  A brick's own default stands in its defaults TOML, which this gate does not read (ADR 0007 A16).
 - G12 :func:`shared_key_findings`: a shared setting a brick declares has the type, identity flag,
   ``required`` and (no) default the Spec gives it (``shared_keys.toml``), and is declared in
   ``[common]`` (ADR 0013, accepted 6 December 2026).
