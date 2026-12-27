@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import contextlib
 import copy
-import hashlib
 import json
 import math
 import os
@@ -30,9 +29,7 @@ from pathlib import Path
 SETTINGS_VERSION = 1
 COMMON = "common"
 _ENTRY_KEYS = {"default", "unit", "help"}
-SETTING_INVALID = "ENTRY_SETTING_INVALID"  # a --set item or replay that cannot be applied
-REPLAY_VERSION = 1
-REPLAY_RECORD = "settings_replay.json"  # in a replayed run's output: its parent and the overrides
+SETTING_INVALID = "ENTRY_SETTING_INVALID"  # a --set item that cannot be applied
 
 
 class SettingsError(ValueError):
@@ -40,7 +37,7 @@ class SettingsError(ValueError):
 
 
 class SetError(SettingsError):
-    """``--set`` items or a replay refused (``ENTRY_SETTING_INVALID``); ``problems`` names each."""
+    """``--set`` items refused (``ENTRY_SETTING_INVALID``); ``problems`` names each."""
 
     code = SETTING_INVALID
 
@@ -436,86 +433,11 @@ def parse_set(items: Iterable[str]) -> dict:
     return changes
 
 
-def apply_set(
-    settings: Mapping, items: Iterable[str], defaults: Mapping[str, Mapping[str, Entry]]
-) -> dict:
-    """Return a copy of ``settings`` with the ``--set`` items on top; a refusal is a SetError."""
-    changes = parse_set(items)
-    try:
-        return update_settings(settings, changes, defaults)
-    except SettingsError as exc:
-        raise SetError([str(exc)]) from exc
-
-
-@dataclass(frozen=True)
-class Replay:
-    """A run replayed with ``--set``: the settings to run and what :func:`write_replay` records."""
-
-    settings: dict
-    parent: Path
-    record: Path
-    output: Path
-    text: str
-
-
-def replay_settings(
-    parent: str | os.PathLike,
-    output: str | os.PathLike,
-    items: Iterable[str],
-    defaults: Mapping[str, Mapping[str, Entry]],
-    *,
-    record: str = "settings_used",
-) -> Replay:
-    """Return the parent run's checked settings with the ``--set`` items on top, for a new folder.
-
-    ADR 0011, iu-S2: the overrides go on ``<parent>/<record>.toml`` (else ``.json``; when both exist
-    they must agree, in type too); nothing in ``parent`` is written. A setting with a default that
-    neither holds is refused, never given today's default; a key inside a table is not, as it may
-    not apply. The brick checks that ``parent`` is a complete run.
-    """
-    parent, output, items = Path(parent).absolute(), Path(output).absolute(), list(items)
-    found = [p for s in (".toml", ".json") if (p := parent / f"{record}{s}").is_file()]
-    if not found:
-        raise SetError([f"{parent} holds no {record}.toml or .json: --set replays a run's record"])
-    if output.exists() or output.is_symlink():
-        raise SetError([f"{output} exists: a replay writes a new output folder, never over a run"])
-    if output.resolve().is_relative_to(parent.resolve()):
-        raise SetError([f"{output} is inside the parent run {parent}, which a replay never writes"])
-    try:
-        raw = [path.read_bytes() for path in found]  # read once: the digest is of what was read
-        recorded = [
-            {"settings_version": SETTINGS_VERSION, **_parse(data, path)}
-            for data, path in zip(raw, found, strict=True)
-        ]
-        checked = load_settings(recorded[0], defaults, [])
-    except (SettingsError, OSError) as exc:
-        raise SetError([f"the parent run's record {found[0]}: {exc}"]) from exc
-    if len({json.dumps(r, sort_keys=True, default=repr) for r in recorded}) > 1:  # false is not 0
-        raise SetError([f"{parent}: {found[0].name} and {found[1].name} hold different settings"])
-    settings = apply_set(checked, items, defaults)
-    changes = parse_set(items)
-    given = [{COMMON: {}}, recorded[0], changes]  # [common] is always there, as when loaded
-    base = default_settings(defaults, [s for s in settings if s != "settings_version"])
-    del base["settings_version"]
-    keys = [(section, key) for section, table in base.items() for key in table]
-    missing = [f"{s}.{k}" for s, k in keys if not any(k in held.get(s, {}) for held in given)]
-    if missing:
-        problem = f"the parent run's record {found[0]} does not hold {', '.join(missing)}"
-        raise SetError([f"{problem}; a replay takes no default: give the value with --set"])
-    data = {
-        "replay_version": REPLAY_VERSION,
-        "parent_run": str(parent),
-        "parent_record": found[0].name,
-        "parent_record_sha256": hashlib.sha256(raw[0]).hexdigest(),
-        "overrides": items,
-        "changes": _plain(changes),
-    }
-    text = json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
-    return Replay(_as_given(settings, given), parent, found[0], output, text)
-
-
 def _as_given(settings: Mapping, given: Iterable[Mapping]) -> dict:
-    """Return ``settings`` with only the keys, nested ones included, that ``given`` holds."""
+    """Return ``settings`` with only the keys, nested ones included, that ``given`` holds.
+
+    For a run's record of what a person gave (CellPatcher's entry calls it).
+    """
     out = {}
     for key, value in settings.items():
         held = [mapping[key] for mapping in given if key in mapping]
@@ -524,30 +446,6 @@ def _as_given(settings: Mapping, given: Iterable[Mapping]) -> dict:
         elif held:
             out[key] = value
     return out
-
-
-def write_replay(replay: Replay) -> Path:
-    """Write ``<output>/settings_replay.json`` (the parent run and the overrides); return it.
-
-    The brick makes the output folder first, with ``mkdir(exist_ok=False)``, and stops when that
-    fails: this function cannot tell. An existing record is refused, and so is an ``output`` that is
-    no folder, a link, or in the parent.
-    """
-    output = replay.output
-    inside = output.resolve().is_relative_to(replay.parent.resolve())
-    if output.is_symlink() or not output.is_dir() or inside:
-        raise SetError([f"{output} is not the new output folder of this replay: make it first"])
-    target = output / REPLAY_RECORD
-    try:
-        with open(target, "x", encoding="utf-8", newline="\n") as record:  # refuses a link too
-            record.write(replay.text)
-    except FileExistsError as exc:
-        problem = f"{target} exists: a replay record is never written over a run"
-        raise SetError([problem]) from exc
-    except BaseException:
-        target.unlink(missing_ok=True)
-        raise
-    return target
 
 
 @contextlib.contextmanager
@@ -592,9 +490,8 @@ def _misfit(program: str, error: ImportError) -> str:
 
 # fmt: off
 __all__ = [
-    "COMMON", "REPLAY_RECORD", "REPLAY_VERSION", "SETTINGS_VERSION", "SETTING_INVALID", "Entry",
-    "Replay", "SetError", "SettingsError", "apply_set", "default_settings", "dumps",
-    "explain_misfit", "load_settings", "output_mode", "parse_set", "read_defaults",
-    "replay_settings", "request_parameters", "save_settings", "set_values", "update_settings",
-    "write_atomic", "write_replay", "write_via_temp",
+    "COMMON", "SETTINGS_VERSION", "SETTING_INVALID", "Entry", "SetError", "SettingsError",
+    "default_settings", "dumps", "explain_misfit", "load_settings", "output_mode", "parse_set",
+    "read_defaults", "request_parameters", "save_settings", "set_values", "update_settings",
+    "write_atomic", "write_via_temp",
 ]

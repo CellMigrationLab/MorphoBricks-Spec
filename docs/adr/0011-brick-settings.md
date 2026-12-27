@@ -25,6 +25,8 @@
   the module says in a plain sentence that the installed programs do not fit together.
   Amended on 26 December 2026 by the owner decision of that day: a setting that has a default may be left out in every program;
   the default is used, recorded and listed ([ADR 0007 A16](0007-run-folder-entry.md#amendment-of-26-december-2026-a-setting-that-has-a-default-may-be-left-out)).
+  Amended on 27 December 2026 by the owner decision of that day ([amendment of 27 December 2026](#amendment-of-27-december-2026-a-finished-output-is-not-replayed)):
+  the replay of a run's record (iu-S2) is removed; for other settings a person writes a settings file.
 - **Amends:** nothing normative of experiment-v1 or ADRs 0001–0008. It is **consistent with [ADR 0007](0007-run-folder-entry.md)
   RE5/E5**: the entry applies defaults only where the Spec defines one. A default declared under this ADR (manifest or defaults
   file) is documentation, a form hint and the brick's own fallback, and it is **never applied by MorphoFeature**: MorphoFeature
@@ -128,8 +130,8 @@ Each brick vendors [`tools/brick_settings.py`](../../tools/brick_settings.py) by
 | `set_values(source, defaults)` | Only the values a file sets, checked like loading, with no default added: what MorphoFeature passes |
 | `request_parameters(settings, section=None)` | The flat parameters of one request: `common` overlaid with `section` |
 | `save_settings(settings, path)` | Writes the whole effective settings (TOML, or JSON by suffix), atomically; read back before writing |
-| `parse_set(items)`, `apply_set(settings, items, defaults)` | *Added 21 December 2026 (D1):* the one `--set SECTION.KEY=VALUE` parser, strict TOML; `SetError`, code `ENTRY_SETTING_INVALID` |
-| `replay_settings(parent, output, items, defaults)`, `write_replay(replay)` | *Added 21 December 2026 (iu-S2):* a run's checked record with `--set` on top, for a new output folder that records its parent and the overrides |
+| `parse_set(items)` | *Added 21 December 2026 (D1):* the one `--set SECTION.KEY=VALUE` parser, strict TOML; `SetError`, code `ENTRY_SETTING_INVALID`. *Amended 27 December 2026: `apply_set` is removed; `update_settings` merges the changes* |
+| `replay_settings`, `write_replay` | *Added 21 December 2026 (iu-S2), removed 27 December 2026 ([amendment](#amendment-of-27-december-2026-a-finished-output-is-not-replayed))* |
 | `write_atomic(path, data)`, `write_via_temp(path, writer)`, `output_mode(path)` | *Added 21 December 2026 (D3):* the one atomic writer; a new file gets `0666` without the umask, a replaced file keeps its mode |
 | `explain_misfit(program)` | *Added 25 December 2026:* around a program's imports (`with`) or on a function (decorator): an `ImportError` from preprocessing gets a plain sentence when the installed programs do not fit together |
 
@@ -228,7 +230,7 @@ They take effect in each brick when it re-vendors the module (the WAVE1 re-pin);
   **Behaviour change for CellPatcher users:** `--set common.mode=fov` without quotes stops working; quote the text:
   `--set 'common.mode="fov"'` (the refusal shows this form). MorphoFeature users: a bare `--set key=value` and a dropped
   leading `common.` stop working; write `SECTION.KEY`.
-- **iu-S2, `--set` replays a run.** `--set` never edits the file a person edits and never overwrites a run. It replays
+- **iu-S2, `--set` replays a run.** *Removed 27 December 2026 ([amendment](#amendment-of-27-december-2026-a-finished-output-is-not-replayed)).* `--set` never edits the file a person edits and never overwrites a run. It replays
   the parent run's checked settings record (`settings_used.toml`, else `settings_used.json`), with the overrides on top,
   into a **new** output folder (an existing one is refused), whose `settings_replay.json` records the parent run, the
   record's name and SHA-256, the `--set` items and the changes they made (`replay_settings`, `write_replay`).
@@ -267,6 +269,24 @@ so it is one function of this module, `explain_misfit`, which every program alre
   `@explain_misfit("<package>")` on the functions that load it later. Each brick adds it, with a test, at its next
   re-vendoring.
 
+## Amendment of 27 December 2026: a finished output is not replayed
+
+**Owner decision of 27 December 2026**, before the release: the replay of iu-S2 is removed. No program called it, and no
+guide showed it.
+
+- **Removed from the module:** `replay_settings`, `write_replay`, `Replay`, `REPLAY_RECORD`, `REPLAY_VERSION`, and
+  `apply_set`, which only the replay called. No program writes or reads `settings_replay.json`.
+- **Checks that go with it,** because only the replay made them: the parent run holds a settings record; its two record
+  files agree, in type too; the record holds every setting that has a default; the output folder is new and not inside the
+  parent run; a replay record is never replaced.
+- **What a person does instead:** write a settings file (`<brick> settings -o FILE`, or a copy of the finished output's
+  `settings_used.toml`), change it, and run with `--settings FILE` and a new output folder.
+- **What stays:** `parse_set` and `--set` on an ordinary run; an earlier output given as `--settings`, with its recorded
+  settings; the reuse of a finished output when nothing changed, and the refusal to write over one that differs
+  ([ADR 0007](0007-run-folder-entry.md) RE10); every record of settings and versions. No value, default or record changes.
+- **Order.** The Spec first, with a merge commit, because each brick's pin names the Spec commit; then the bricks, in any
+  order.
+
 ## Conformance
 - **In the Spec:** `tools/test_brick_settings.py` covers:
   - defaults with unit, help and off-by-default settings;
@@ -277,8 +297,8 @@ so it is one function of this module, `explain_misfit`, which every program alre
   - save → load round-trips in TOML and JSON, and an explicit None kept in JSON and refused in TOML;
   - unwritable values refused before writing;
   - strict `--set` (quoted and unquoted strings, `common.mode=fov` refused, arrays, inline tables, dotted keys, a key
-    set twice), the replay into a new folder that records its parent and overrides, and the atomic writer's mode
-    (equal to the umask's) and its failure path (21 December 2026);
+    set twice), and the atomic writer's mode (equal to the umask's) and its failure path (21 December 2026; the replay
+    and its tests removed 27 December 2026);
   - `explain_misfit`: each sentence, the cause kept, and every other error unchanged (25 December 2026);
   - lines within 100 characters, and the standard library only.
 - **The vendoring tool:** `tools/test_vendor_settings.py`.
