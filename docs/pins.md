@@ -44,6 +44,10 @@ file with `Path.read_bytes`: a brick test that patches `Path.read_text` must pat
 `chmod` no longer stops a file from being saved, the umask is read without setting it, and the replay compares the types
 of two records and never replaces an existing replay record. All nine bricks re-vendor once, with the changes above.
 
+**Changed on 27 December 2026 (owner decision; [ADR 0011 amendment](adr/0011-brick-settings.md#amendment-of-27-december-2026-a-finished-output-is-not-replayed)):**
+the replay is removed (`replay_settings`, `write_replay`, `Replay`, `apply_set`, `REPLAY_RECORD`, `REPLAY_VERSION`). No
+brick called it. All nine bricks re-vendor once.
+
 ## The table module (ADR 0007 A15)
 
 The vendored runtime module `src/<pkg>/_brick_tables.py` has its own pin, `src/<pkg>/_brick_tables.PIN`, written by

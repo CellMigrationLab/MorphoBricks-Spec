@@ -49,7 +49,7 @@ Reading rules: the owner's newer answer wins over ADR text; where a row says "in
 | [Consumer manifest](consumer-manifest.md) | MAN | 40 | 3 | 0 | 1 | 3 | 47 |
 | [Calibration and pixels](calibration-pixels.md) | CAL | 20 | 2 | 0 | 0 | 6 | 28 |
 | [Volumes and Z](volumes-z.md) | VOL | 32 | 1 | 0 | 0 | 2 | 35 |
-| [Settings and --set](settings-set.md) | SET | 61 | 0 | 0 | 0 | 2 | 63 |
+| [Settings and --set](settings-set.md) | SET | 61 | 0 | 0 | 0 | 3 | 64 |
 | [Masks and inspection](masks-inspection.md) | MSK | 65 | 3 | 0 | 0 | 8 | 76 |
 | [Run folder and manifest](run-folder-manifest.md) | RUN | 67 | 1 | 0 | 0 | 3 | 71 |
 | [Histograms and normalization](histograms-normalization.md) | NRM | 36 | 0 | 0 | 0 | 4 | 40 |
@@ -60,7 +60,7 @@ Reading rules: the owner's newer answer wins over ADR text; where a row says "in
 | [Docs](docs.md) | DOC | 30 | 0 | 0 | 0 | 6 | 36 |
 | [Experiment description and IDs](experiment-ids.md) | EXP | 49 | 0 | 0 | 0 | 3 | 52 |
 | [Resolver contract](resolver-contract.md) | RES | 20 | 0 | 0 | 0 | 4 | 24 |
-| **Total** | | **547** | **11** | **6** | **5** | **62** | **631** |
+| **Total** | | **547** | **11** | **6** | **5** | **63** | **632** |
 
 
 ## Owner answers of 21 Dec applied (where to find them)
@@ -72,7 +72,7 @@ Reading rules: the owner's newer answer wins over ADR text; where a row says "in
 - R9 context_bounds in preprocessing: CAL-022. R10 window_histograms.csv by CellPatcher: RUN-058. R11 EW11 trimmed: NRM-036, NRM-040. R12 BM15 identity: MSK-066.
 - R13 MorphoFeature manifest ships, snapshot by file hash: MAN-028. R14 one code-identity rule: MSK-066, RUN-031, RUN-036. R15 tag check: DOC-029, REL-012. R16 inactive gates count as run: DOC-018. R17 P-1 to P-3 met, historical: MAN-045, CAL-024. R18 D-B migration policy dropped: DOC-033, DOC-034. R19 reason codes in the registry: COD-028. R20 tiled route trimmed: MSK-065, MSK-074. R21 pyarrow check as one queued script: REL-009.
 - P1 (21 Dec) Claude merges Spec drafts #144-#148 after independent review MERGE + Spec tests: GAT-046. P2 WAVE1 tags after full validation, P3 re-pins and their local-gate merges: REL-014, REL-013, GAT-042. P4 Claude may push the OpticalFlow3D re-pin branch and open the PR: GAT-041.
-- 22 Dec, ST-Q1 to ST-Q7 (review of these tables): GAT-042; REL-013; RUN-048, RUN-054; SET-060; CAL-008, CAL-022, RES-020, SET-055, VOL-004, VOL-031; DOC-030 and the status `done`; DOC-029, REL-012. Replay takes no default (Spec #153): SET-059.
+- 22 Dec, ST-Q1 to ST-Q7 (review of these tables): GAT-042; REL-013; RUN-048, RUN-054; SET-060; CAL-008, CAL-022, RES-020, SET-055, VOL-004, VOL-031; DOC-030 and the status `done`; DOC-029, REL-012. Replay takes no default (Spec #153): SET-059, superseded on 27 Dec by SET-064 (no replay).
 - Applied without asking: see the rows citing "applied without asking" in Source.
 
 ## Open rows and open questions

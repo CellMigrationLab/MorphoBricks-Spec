@@ -402,159 +402,26 @@ class StrictSetTest(unittest.TestCase):
         self.assertIn("also set", str(self.refused("common.x={a=1}", "common.x.a=2")))
         self.assertIn("also set", str(self.refused("common.x.a=2", "common.x={a=1}")))
 
-    def test_apply_set_checks_the_keys_and_leaves_the_settings(self) -> None:
+    def test_the_changes_are_merged_as_a_settings_file_is(self) -> None:
         settings = bs.load_settings({}, self.defaults, sections=[])
-        changed = bs.apply_set(
-            settings, ['common.device="cuda"', "common.cellpatcher.apply_mask=true"], self.defaults
-        )
+        items = ['common.device="cuda"', "common.cellpatcher.apply_mask=true"]
+        changed = bs.update_settings(settings, bs.parse_set(items), self.defaults)
         self.assertEqual(changed["common"]["device"], "cuda")
         self.assertEqual(
             changed["common"]["cellpatcher"], {"apply_mask": True, "mask_fill_value": 0}
         )
         self.assertEqual(settings["common"]["device"], "cpu")
         for item in ('common.devise="cuda"', "common.cellpatcher.nope=1", "nosection.x=1"):
-            with self.subTest(item=item), self.assertRaises(bs.SetError) as caught:
-                bs.apply_set(settings, [item], self.defaults)
-            self.assertEqual(caught.exception.code, "ENTRY_SETTING_INVALID")
+            with self.subTest(item=item), self.assertRaises(bs.SettingsError):
+                bs.update_settings(settings, bs.parse_set([item]), self.defaults)
 
-
-class ReplayTest(unittest.TestCase):
-    """Owner answer iu-S2 (21 December 2026): ``--set`` replays a run's record into a new folder."""
-
-    def setUp(self) -> None:
-        self.defaults = bs.read_defaults(bs.tomllib.loads(DEFAULTS))
-        self.tmp = Path(tempfile.mkdtemp())
-        self.parent = self.tmp / "run_1"
-        self.parent.mkdir()
-        used = bs.update_settings(
-            bs.load_settings({}, self.defaults, sections=[]),
-            {"um": {"scales": [2.0]}},
-            self.defaults,
-        )
-        self.record = bs.save_settings(used, self.parent / "settings_used.toml")
-        self.edited = self.tmp / "mine.toml"  # the file a person edits, never replayed
-        self.edited.write_text('settings_version = 1\n[common]\ndevice = "edited"\n', "utf-8")
-
-    def need_links(self) -> None:
-        try:
-            (self.tmp / "probe").symlink_to(self.tmp)
-        except (OSError, NotImplementedError) as exc:  # Windows without the right to make links
-            self.skipTest(f"this system makes no symbolic links: {exc}")
-        (self.tmp / "probe").unlink()
-
-    def snapshot(self) -> dict:
-        files = [p for p in self.tmp.rglob("*") if p.is_file()]
-        return {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in files}
-
-    def test_the_record_is_replayed_with_the_overrides_into_a_new_folder(self) -> None:
-        before = self.snapshot()
-        items = ['common.device="cuda"', "common.cellpatcher.apply_mask=true"]
-        replay = bs.replay_settings(self.parent, self.tmp / "run_2", items, self.defaults)
-        self.assertEqual(self.snapshot(), before)  # nothing written, the parent untouched
-        self.assertEqual(replay.settings["common"]["device"], "cuda")
-        self.assertEqual(replay.settings["um"]["scales"], [2.0])  # from the record
-        replay.output.mkdir()
-        written = bs.write_replay(replay)
-        self.assertEqual(written, self.tmp / "run_2" / "settings_replay.json")
-        record = json.loads(written.read_text(encoding="utf-8"))
-        self.assertEqual(record["replay_version"], 1)
-        self.assertEqual(record["parent_run"], str(self.parent.absolute()))
-        self.assertEqual(record["parent_record"], "settings_used.toml")
-        digest = bs.hashlib.sha256(self.record.read_bytes()).hexdigest()
-        self.assertEqual(record["parent_record_sha256"], digest)
-        self.assertEqual(record["overrides"], items)
-        self.assertEqual(
-            record["changes"], {"common": {"device": "cuda", "cellpatcher": {"apply_mask": True}}}
-        )
-        with self.assertRaisesRegex(bs.SetError, "never written over a run"):
-            bs.write_replay(replay)
-        self.assertEqual({p: v for p, v in self.snapshot().items() if p in before}, before)
-
-    def test_a_json_record_is_replayed_when_there_is_no_toml(self) -> None:
-        self.record.unlink()
-        bs.save_settings(bs.load_settings({}, self.defaults), self.parent / "settings_used.json")
-        replay = bs.replay_settings(
-            self.parent, self.tmp / "out", ["common.batch_size=4"], self.defaults
-        )
-        self.assertEqual(replay.record.name, "settings_used.json")
-        self.assertEqual(replay.settings["common"]["batch_size"], 4)
-
-    def test_refusals_never_overwrite_a_run_nor_read_an_edited_file(self) -> None:
-        before = self.snapshot()
-        for parent, output, items, word in [
-            (self.parent, self.parent, [], "exists"),
-            (self.parent, self.tmp, [], "exists"),
-            (self.edited, self.tmp / "new", [], "holds no settings_used"),
-            (self.tmp, self.tmp / "new", [], "holds no settings_used"),
-            (self.parent, self.tmp / "new", ["common.device=cuda"], "not a TOML value"),
-            (self.parent, self.tmp / "new", ["common.devise=1"], "not a setting"),
-        ]:
-            with self.subTest(parent=parent, output=output, items=items):
-                with self.assertRaisesRegex(bs.SetError, word) as caught:
-                    bs.replay_settings(parent, output, items, self.defaults)
-                self.assertEqual(caught.exception.code, "ENTRY_SETTING_INVALID")
-        self.assertEqual(self.snapshot(), before)
-
-    def replay(self, *items: str, output: Path | None = None) -> bs.Replay:
-        return bs.replay_settings(self.parent, output or self.tmp / "new", items, self.defaults)
-
-    def test_a_setting_the_record_does_not_hold_is_refused_never_defaulted(self) -> None:
-        self.record.write_text(
-            '[common]\ndevice = "cpu"\ncellpatcher = {apply_mask = true}\n', encoding="utf-8"
-        )
-        with self.assertRaisesRegex(bs.SetError, r"not hold common.batch_size; a replay"):
-            self.replay()
-        given = ["common.batch_size=4"]
-        self.assertEqual(
-            self.replay(*given).settings,
-            {
-                "settings_version": 1,
-                "common": {
-                    "device": "cpu",
-                    "batch_size": 4,
-                    "cellpatcher": {"apply_mask": True},  # as recorded: the brick resolves it
-                },
-            },
-        )  # nematic_sigma is off by default: its absence is recorded; no other section is added
-        with self.assertRaisesRegex(bs.SetError, "not hold cell_dino_vitl16_hpa_sc.model_channels"):
-            self.replay(*given, "cell_dino_vitl16_hpa_sc.cellpatcher.apply_mask=true")
-
-    def test_a_record_without_common_replays_when_common_has_no_default(self) -> None:
-        defaults = bs.read_defaults(  # MorphoCoverage's shape: nothing in [common] is defaulted
-            {
-                "common": {"device": {"unit": "", "help": "Off when absent."}},
-                "run": {"seed": {"default": 1, "unit": "", "help": "Random seed."}},
-            }
-        )
-        self.record.write_text("[run]\nseed = 7\n", encoding="utf-8")
-        replay = bs.replay_settings(self.parent, self.tmp / "new", [], defaults)
-        self.assertEqual(replay.settings, {"settings_version": 1, "common": {}, "run": {"seed": 7}})
-        self.record.write_text("[run]\n", encoding="utf-8")
-        with self.assertRaisesRegex(bs.SetError, "not hold run.seed; a replay"):
-            bs.replay_settings(self.parent, self.tmp / "new", [], defaults)
-
-    def test_a_table_whose_keys_depend_on_its_method_is_passed_as_recorded(self) -> None:
-        default = {"scope": "none", "method": "percentile", "percentiles": [1.0, 99.0]}
-        defaults = bs.read_defaults(  # MorphoEmbed's shape: minmax takes no percentiles
-            {"common": {"normalization": {"default": default, "unit": "", "help": "Scaling."}}}
-        )
-        recorded = {"scope": "plane", "method": "minmax"}
-        bs.save_settings({"common": {"normalization": recorded}}, self.record)
-
-        def replayed(*items: str) -> dict:
-            replay = bs.replay_settings(self.parent, self.tmp / "new", items, defaults)
-            return replay.settings["common"]["normalization"]
-
-        self.assertEqual(replayed(), recorded)
-        self.assertEqual(
-            replayed('common.normalization.scope="image"'), {**recorded, "scope": "image"}
-        )
-        self.assertEqual(
-            replayed("common.normalization={percentiles = [2.0, 98.0]}"),
-            {**recorded, "percentiles": [2.0, 98.0]},
-        )
-        with self.assertRaisesRegex(bs.SetError, "normalization.nope is not a known key"):
-            replayed("common.normalization.nope=1")
+    def test_as_given_keeps_only_the_keys_that_were_given(self) -> None:
+        """A run's record of what a person gave holds no default, inside a table neither."""
+        given = {"device": "cpu", "cellpatcher": {"apply_mask": True}}
+        settings = bs.load_settings({"common": given}, self.defaults, sections=[])["common"]
+        self.assertIn("mask_fill_value", settings["cellpatcher"])
+        self.assertEqual(bs._as_given(settings, [given]), given)
+        self.assertEqual(bs._as_given(settings, [{}]), {})
 
     def test_a_free_form_map_takes_new_keys_after_its_first_entry(self) -> None:
         """A map with an empty default, or none, stays open; one with default keys stays closed."""
@@ -567,101 +434,11 @@ class ReplayTest(unittest.TestCase):
         }
         settings = bs.load_settings(given, defaults)
         items = [f'{model}.model_channels.protein="GFP"', 'common.scales.length="ratio"']
-        found = bs.apply_set(settings, items, defaults)
+        found = bs.update_settings(settings, bs.parse_set(items), defaults)
         self.assertEqual(found[model]["model_channels"], {"nucleus": "DAPI", "protein": "GFP"})
         self.assertEqual(found["common"]["scales"], {"area": "ratio", "length": "ratio"})
-        with self.assertRaisesRegex(bs.SetError, "cellpatcher.nope is not a known key"):
-            bs.apply_set(found, [f"{model}.cellpatcher.nope=1"], defaults)
-
-    def test_two_records_that_differ_are_refused(self) -> None:
-        settings = bs.load_settings(self.record, self.defaults, [])
-        bs.save_settings(settings, self.parent / "settings_used.json")
-        self.assertEqual(self.replay().record, self.record)
-        settings["common"]["batch_size"] = 99
-        bs.save_settings(settings, self.parent / "settings_used.json")
-        with self.assertRaisesRegex(bs.SetError, "hold different settings"):
-            self.replay()
-
-    def test_two_records_whose_values_differ_in_type_are_refused(self) -> None:
-        """Spec issue #174: ``false`` in the ``.toml`` and ``0`` in the ``.json`` are not equal."""
-        settings = bs.load_settings(self.record, self.defaults, [])
-        bs.save_settings(settings, self.parent / "settings_used.json")
-        self.replay()
-        flag = settings["common"]["cellpatcher"]["apply_mask"]
-        self.assertIs(flag, False)
-        settings["common"]["cellpatcher"]["apply_mask"] = 0
-        bs.save_settings(settings, self.parent / "settings_used.json")
-        with self.assertRaisesRegex(bs.SetError, "hold different settings"):
-            self.replay()
-
-    def test_a_record_made_meanwhile_is_never_replaced(self) -> None:
-        """Spec issue #174: another process may write the record between a check and the write."""
-        replay = self.replay()
-        replay.output.mkdir()
-        target = replay.output / bs.REPLAY_RECORD
-        target.write_text("theirs", encoding="utf-8")
-        unseen = mock.patch.object(Path, "exists", return_value=False)
-        with unseen, self.assertRaisesRegex(bs.SetError, "never written over a run"):
-            bs.write_replay(replay)
-        self.assertEqual(target.read_text(encoding="utf-8"), "theirs")
-
-    def test_an_output_that_leads_into_the_parent_is_refused(self) -> None:
-        self.need_links()
-        link = self.tmp / "link"
-        link.symlink_to(self.parent, target_is_directory=True)
-        for output in (self.parent / "new", link / "new"):
-            with self.subTest(output=output), self.assertRaisesRegex(bs.SetError, "inside the par"):
-                self.replay(output=output)
-        (self.tmp / "dangling").symlink_to(self.tmp / "nowhere")
-        with self.assertRaisesRegex(bs.SetError, "exists: a replay writes a new"):
-            self.replay(output=self.tmp / "dangling")
-        before = self.snapshot()
-        for make in (
-            lambda path: path.symlink_to(self.parent, target_is_directory=True),
-            lambda path: path.symlink_to(self.tmp, target_is_directory=True),  # outside the parent
-            lambda path: None,  # the brick did not make the folder
-        ):
-            replay = self.replay()
-            make(replay.output)
-            with self.assertRaisesRegex(bs.SetError, "not the new output folder"):
-                bs.write_replay(replay)
-            replay.output.unlink(missing_ok=True)
-        (self.tmp / "real").mkdir()
-        replay = self.replay(output=self.tmp / "real" / "new")
-        (self.tmp / "real").rename(self.tmp / "moved")
-        (self.tmp / "real").symlink_to(self.parent, target_is_directory=True)
-        (self.parent / "new").mkdir()
-        with self.assertRaisesRegex(bs.SetError, "not the new output folder"):
-            bs.write_replay(replay)
-        self.assertEqual(self.snapshot(), before)
-
-    def test_the_digest_is_of_the_bytes_that_were_read(self) -> None:
-        read = self.record.read_bytes()
-        load = bs.load_settings
-
-        def load_then_change(*args: object) -> dict:
-            out = load(*args)
-            self.record.write_bytes(read.replace(b"2.0", b"3.0"))
-            return out
-
-        with mock.patch.object(bs, "load_settings", load_then_change):
-            replay = self.replay()
-        self.assertEqual(replay.settings["um"]["scales"], [2.0])
-        digest = json.loads(replay.text)["parent_record_sha256"]
-        self.assertEqual(digest, bs.hashlib.sha256(read).hexdigest())
-
-    def test_a_record_that_cannot_be_read_is_a_set_error(self) -> None:
-        denied = mock.patch.object(Path, "read_bytes", side_effect=PermissionError("denied"))
-        with denied, self.assertRaisesRegex(bs.SetError, "denied"):
-            self.replay()
-        self.record.write_bytes(b"\xff\xfe")
-        with self.assertRaisesRegex(bs.SetError, "cannot be read"):
-            self.replay()
-
-    def test_a_record_that_does_not_check_is_refused(self) -> None:
-        self.record.write_text('settings_version = 1\n[common]\ndevise = "x"\n', "utf-8")
-        with self.assertRaisesRegex(bs.SetError, "parent run's record"):
-            bs.replay_settings(self.parent, self.tmp / "new", [], self.defaults)
+        with self.assertRaisesRegex(bs.SettingsError, "cellpatcher.nope is not a known key"):
+            bs.update_settings(found, bs.parse_set([f"{model}.cellpatcher.nope=1"]), defaults)
 
 
 @unittest.skipUnless(os.name == "posix", "file modes are POSIX only")
