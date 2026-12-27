@@ -53,6 +53,8 @@
   Amended on 26 December 2026 (accepted, owner decision of that day): in every program a setting that has a default may
   be left out of the settings, and the default is used and said ([A16](#amendment-of-26-december-2026-a-setting-that-has-a-default-may-be-left-out)). This replaces RE5
   and R2 where they say that the entry never applies a brick's default.
+  Amended on 27 December 2026 (accepted, owner decision of that day): a refused command first prints the refusal as
+  readable text; the JSON object is the last line of stderr ([command line](#command-line)).
 - **Amends:** nothing normative of experiment-v1, ADR 0001, ADR 0002, ADR 0004 or ADR 0005. It adds
   one row to the [conformance plan](../conformance-plan.md) §4 ("Run-folder entry"). No fixture,
   golden or validator changes (`python -I tools/audit/refval.py fixtures .` unchanged): the entry
@@ -178,6 +180,8 @@ in the brick's declaration is `ENTRY_CHOICE_INVALID`, never ignored.
   failed (its record says which). *Amended 2 December 2026 (owner decision of 2 December 2026,
   [A6](#a6-exit-status-3)): every brick's entry uses `3` when the output is written and some image failed,
   listed in the record's `execution.failed_images`; a reuse exits `0`.*
+  *Amended 27 December 2026 (owner decision of that day): before the JSON object, every program prints the same refusal on
+  stderr as text for a person, what is wrong and then how to fix it; the JSON object, unchanged, is the last line of stderr.*
 - **Old forms are removed, not aliased** (ADR 0002 AR10): `morphorelate run CONFIG RUN OUTPUT_DIR`
   and `morphofeature run RUN_FILE` are refused with the new form named, never re-read.
 

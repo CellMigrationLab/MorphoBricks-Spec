@@ -295,6 +295,9 @@ narrows what is classified and read, never what is validated.
   (A_SCOPE_INCOMPLETE).`; with one, the count reads `present in k of n images of the requested FOV
   subset` and the sentence `No further subset is taken: change fov_subset, or complete the data
   (A_SCOPE_INCOMPLETE).` The code, the counts, `subject` and `files` are otherwise unchanged.
+  *Amended 27 December 2026:* when none of the images has the channel or mask (k = 0: a misspelled name, or a run without
+  masks), the message gives the names these images do have, or how to add masks, in place of the image list and this fix
+  sentence.
 
 **Output: `Provenance.fov_scope`.** Given for every request whose keys are all known, accepted or
 refused (None only with `A_FOV_NOT_IN_RUN`). Its `as_record()` has exactly these keys, in this
