@@ -98,6 +98,12 @@ Read from each brick's `main` on 23 December 2026; update the row when a brick r
 The tool changed after these pins ([#183](https://github.com/CellMigrationLab/MorphoBricks-Spec/pull/183): it refuses a heading whose
 version does not read back). Every brick's own heading is accepted, so each re-vendors with its next pull request.
 
+## The text scan
+
+The shared text scan `tools/text_outside_bank.py` has its own pin, `tools/text_outside_bank.PIN`, written by
+[`tools/vendor_changelog.py`](../tools/vendor_changelog.py) with `--tool text_outside_bank`
+([vendoring.md](vendoring.md#the-text-scan-one-tool-its-own-pin)). No brick holds it yet.
+
 ## The benchmark tool
 
 The shared benchmark tool, `tools/benchmark_tool.py` and `tools/benchmark_measure.py`, has its own pins beside the files, written by

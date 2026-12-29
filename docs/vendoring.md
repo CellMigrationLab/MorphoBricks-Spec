@@ -239,6 +239,42 @@ date_format = "%-d %B %Y"
 - The configured `heading` starts with `## `, then `{version}`, `v{version}` or `[{version}`: a
   heading the tool could not find again would let a release be written twice.
 
+## The text scan: one tool, its own pin
+
+The sentences of a brick's report live in its text bank, a folder of TOML files. The tool,
+[`tools/text_outside_bank.py`](../tools/text_outside_bank.py), lists the sentences still written in
+Python. It leaves out docstrings, errors, warnings, the help of a command and examples of code. A
+baseline holds how many each module still has, and that number can only fall. The tool is tested once
+in the Spec ([`tools/test_text_outside_bank.py`](../tools/test_text_outside_bank.py)).
+
+- **Vendor:** `python tools/vendor_changelog.py --tool text_outside_bank --into <brick root> [--commit <sha>]`
+  writes `tools/text_outside_bank.py` and `tools/text_outside_bank.PIN`. The same command with `--check`
+  compares the copy with its pin and with the Spec.
+- **Configure:** add the table below to `pyproject.toml`. A missing table, a missing required key and an
+  unknown key are refused.
+- **Record the baseline:** `python tools/text_outside_bank.py --tighten`, once, and again after moving
+  sentences to the text bank.
+- **Offline check:** copy [`tools/brick_templates/test_text_bank_pin.py`](../tools/brick_templates/test_text_bank_pin.py)
+  to `tests/` unchanged. It fails on any byte changed in the tool, on a module with more sentences than
+  its baseline, and on a baseline that was not lowered.
+
+```toml
+[tool.morphobricks.text-bank]
+package = "src/morphocoverage"
+texts = "src/morphocoverage/report_text"
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `package` | required | The folder whose Python files are read. |
+| `texts` | required | The text bank, named in the messages. |
+| `baseline` | `"tools/baselines/text_outside.json"` | The number of sentences of each module. |
+| `min_words` | `6` | A string with fewer words is not a sentence. |
+| `skip` | `[]` | Modules to leave out, as patterns of their path in the package, such as `"checks/*.py"`. |
+
+Without an argument the tool prints the number in each module; with names, the sentences of the modules
+whose path holds one of them.
+
 ## The benchmark tool: one tool, its own pins
 
 Speed and memory are recorded and compared the same way in every brick (owner decision of
