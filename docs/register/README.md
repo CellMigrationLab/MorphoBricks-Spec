@@ -54,13 +54,13 @@ Reading rules: the owner's newer answer wins over ADR text; where a row says "in
 | [Run folder and manifest](run-folder-manifest.md) | RUN | 67 | 1 | 0 | 0 | 3 | 71 |
 | [Histograms and normalization](histograms-normalization.md) | NRM | 36 | 0 | 0 | 0 | 4 | 40 |
 | [Release and pins](release-pins.md) | REL | 20 | 0 | 0 | 3 | 14 | 37 |
-| [Gates and process](gates-process.md) | GAT | 45 | 1 | 0 | 1 | 1 | 48 |
+| [Gates and process](gates-process.md) | GAT | 46 | 1 | 0 | 1 | 1 | 49 |
 | [Codes and messages](codes-messages.md) | COD | 33 | 0 | 3 | 0 | 4 | 40 |
 | [Optimizer and coverage](optimizer-coverage.md) | OPT | 29 | 0 | 3 | 0 | 2 | 34 |
 | [Docs](docs.md) | DOC | 30 | 0 | 0 | 0 | 6 | 36 |
 | [Experiment description and IDs](experiment-ids.md) | EXP | 49 | 0 | 0 | 0 | 3 | 52 |
 | [Resolver contract](resolver-contract.md) | RES | 20 | 0 | 0 | 0 | 4 | 24 |
-| **Total** | | **547** | **11** | **6** | **5** | **63** | **632** |
+| **Total** | | **548** | **11** | **6** | **5** | **63** | **633** |
 
 
 ## Owner answers of 21 Dec applied (where to find them)
@@ -79,4 +79,4 @@ Reading rules: the owner's newer answer wins over ADR text; where a row says "in
 
 [`OPEN-QUESTIONS.md`](OPEN-QUESTIONS.md) lists the questions waiting for the owner, each with a default. Those of 21 Dec (R13-R19) are answered and applied. The rows with status `open` (11 of them) are undecided or unbuilt items (for example a later PP2 question, the time-lapse mask layout); they bind nothing. The questions file also lists a few cost candidates for a later batch.
 
-Input: 677 draft rows (256 + 197 + 118 + 106). Output: 625 register rows; the difference is rows merged into another row (same rule stated twice, or an owner answer restating an ADR rule). Every input ID appears in exactly one `Was` cell.
+The table under [Counts](#counts) is the current number of rows. When the register was first built (21 Dec), 677 draft rows (256 + 197 + 118 + 106) became 625 register rows; the difference is rows merged into another row (same rule stated twice, or an owner answer restating an ADR rule). Every input ID appears in exactly one `Was` cell.
