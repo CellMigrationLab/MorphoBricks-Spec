@@ -5,8 +5,7 @@ on, written down once so that every tool reads an experiment the same way. Its m
 the **experiment description**, a small file called `morphobricks.toml` that says what your
 imaging experiment is: which conditions you compared, which biological repeats belong together,
 what each channel is, and what each mask means. This repository holds the text, the test files
-and the audit tools. There is no package to install; the tools' own tests need `pyarrow` (one
-module, `pip install -r tools/requirements.txt`).
+and the audit tools. There is no package to install.
 
 ## The problem it solves
 
@@ -20,9 +19,8 @@ brick, mask kinds in a manifest. Each tool asked again, or guessed. A guess abou
 a repeat is the kind of mistake that is invisible in the output and wrong in the statistics.
 
 The experiment description fixes this. You answer the questions once, in the preprocessing
-notebook. The answers are saved as `morphobricks.toml` next to your results. Today the
-preprocessing brick reads that file; the other bricks will read it too as they reach Stage 2
-(see [Status and roadmap](#status-and-roadmap)). Nothing is inferred from file names, pixel
+notebook. The answers are saved as `morphobricks.toml` next to your results. Preprocessing reads
+that file and gives its content to the other bricks. Nothing is inferred from file names, pixel
 values or header spelling: what the file does not say, no tool assumes.
 
 ## Who it is for
@@ -55,7 +53,7 @@ changed. Nothing is renamed, renumbered or paired on your behalf.
 ## An example
 
 A two-condition experiment, one biological repeat, two channels, one mask. This is the whole
-file.
+file, in the form the notebook writes by default: one channel list for all images.
 
 ```toml
 schema = "morphobricks-experiment"
@@ -78,6 +76,10 @@ header_names = ["DAPI"]
 display_name = "Collagen I (CNA35)"
 header_names = ["CNA35"]
 
+[channel_layout]
+channels = ["DNA", "COL1"]
+confirmed_on = "2026-11-06"
+
 [repeats.Day1]
 confirmed = true
 confirmed_on = "2026-11-06"
@@ -89,6 +91,7 @@ image_count = 12
 [repeats.Day1.members.CTRL.technical_repeats.single]
 source_folder = "single"
 channels = ["DNA", "COL1"]
+channels_from = "experiment"
 
 [repeats.Day1.members.TGFb]
 source_repeat = "experiment_23"
@@ -97,6 +100,7 @@ image_count = 11
 [repeats.Day1.members.TGFb.technical_repeats.single]
 source_folder = "single"
 channels = ["DNA", "COL1"]
+channels_from = "experiment"
 
 [masks.Cells]
 source_type = "cells"
@@ -122,14 +126,18 @@ What each block says:
 - **`[channels.DNA]`, `[channels.COL1]`.** The two stains, with the name each has in the image
   headers. A header name is evidence that you confirmed, never a match made by the software:
   `cna35` would not match `CNA35`.
+- **`[channel_layout]`.** The channels of every image, in order: channel 0 is `DNA`, channel 1 is
+  `COL1`. A file without this table is a *strict* file, in which each acquisition was confirmed on
+  its own ([section 4.3a](docs/experiment-v1.md#43a-channel_layout-fast-mode-owner-decisions-fc1-fc4-adr-0006)).
 - **`[repeats.Day1]`.** One biological repeat. `confirmed_on` is the day you answered "yes,
   these were prepared and imaged the same way"; it is your date, never the clock's.
 - **`members.CTRL`, `members.TGFb`.** Which folder of each condition belongs to Day1. Here the
   control folder is `rep1` and the treated folder is `experiment_23`: different names, same
   biological repeat, paired by you. `image_count` records how many images you confirmed.
 - **`technical_repeats.single`.** Each member has one acquisition. `single` means "no
-  technical-repeat folder level". `channels = ["DNA", "COL1"]` says, in order, what channel 0
-  and channel 1 of those images are. An acquisition with another order gets its own list.
+  technical-repeat folder level". `channels` repeats the list for this acquisition, and
+  `channels_from = "experiment"` says that it is the common one. An acquisition with another order
+  gets its own list and `channels_from = "unit"`.
 - **`[masks.Cells]`.** One mask type, found in the folder `cells`. `instances` means each cell
   has its own number, so it can be used as an object set; a `binary` mask is a region and
   cannot. A third kind, `parent_labels`, gives each group one number whose pixels can be in
@@ -139,15 +147,15 @@ What each block says:
 - **`[used_ids]`.** Every short name ever saved. A name that is removed stays here and is never
   given to something else, so old results can never be confused with new ones.
 
-Once the bricks read this file (Stage 2, below), fiberfeatures measures collagen organization
+With this file, fiberfeatures measures collagen organization
 in the `COL1` channel inside the `Cells` objects, and MorphoCoverage compares `TGFb` with `CTRL`
 across the repeats you paired. Neither tool has to be told again which channel or which folder
 is which.
 
 The example is checked by the reference validator
 (`python -I tools/audit/refval.py check morphobricks.toml`, no errors, no warnings) and
-follows the fixtures [`v03`](fixtures/valid/v03_paired_different_folder_names.toml) and
-[`v07`](fixtures/valid/v07_instance_masks.toml).
+follows the fixtures [`v03`](fixtures/valid/v03_paired_different_folder_names.toml),
+[`v07`](fixtures/valid/v07_instance_masks.toml) and [`v41`](fixtures/valid/v41_fast_layout.toml).
 
 ## Where it fits among the bricks
 
@@ -166,9 +174,9 @@ by the first one and read by the others.
 | [fiberfeatures](https://github.com/CellMigrationLab/fiberfeatures) | Fiber and ECM organization at several scales | Measures channels by name, grouped by repeat |
 | [MorphoCoverage](https://github.com/CellMigrationLab/MorphoCoverage) | Did you image enough fields, and do the conditions differ | Takes conditions, references and repeat pairing from the description |
 
-Today the bricks read channel names and repeat labels from a v0.4 preprocessing run. The
-third column describes what each brick takes from the description once Stage 2 (below) is
-done; the roles themselves are from each brick's own README.
+A brick that reads images reads a run folder of preprocessing (run-manifest version 8; other
+versions are refused) through `RunInputs`, the reader that preprocessing provides. MorphoCoverage
+reads tables.
 
 The file deliberately leaves things out: pixel sizes stay in `calibration.csv`, the list of
 image files and their fingerprints stay in the run manifest, and which features to compute or
@@ -177,155 +185,62 @@ which statistics to run belong to the brick you ask. See
 
 ## Status and roadmap
 
-The work is staged; each stage has a gate that is declared only after the tests exist and run.
-
-| Stage | What | Where it stands |
-|---|---|---|
-| 0: Specification | Decisions ([ADR 0001](docs/adr/0001-experiment-description-v1.md)), the normative text, 213 fixtures, a reference validator, a conformance plan | **Done** (6 to 9 November 2026). Validator: 0 mismatches |
-| 1: Preprocessing writes and reads the file | Notebook questions, `describe` command, strict reader, reconciliation when folders change, `RunInputs` with canonical IDs, the derived `experiment_design.csv` | Implemented on the preprocessing `main` branch; ships as **v0.5.0**. Gate G1 is declared once every fixture and scenario of the [conformance plan](docs/conformance-plan.md) runs on the release candidate |
-| 2: The bricks | MorphoFeature, MorphoRelate, fiberfeatures, MorphoObjects, MorphoEmbed, MorphoCoverage and CellPatcher take channel, mask and repeat identities from `RunInputs` instead of raw labels | Design decisions recorded (ADR 0001, 8 November 2026); the architecture decided on 10 November 2026 ([ADR 0002](docs/adr/0002-shared-request-resolver.md): one shared request resolver in preprocessing, both routes kept); a draft resolver in preprocessing; not implemented in the bricks |
-| 3: Mixed layouts | Acquisitions with different channel sets or orders processed in one experiment | Started (owner decision of 11 November 2026, roadmap S3.3): preprocessing processes different channel lists of one image type, checked per unit. A described run whose acquisitions have different image types (RGB beside channel images) is still refused (`R_HETEROGENEOUS_LAYOUT_NOT_ENABLED`). Gate G3, a verification gate on the released set, was declared by the owner on 17 November 2026 ([roadmap](docs/roadmap.md)) |
-| 4: Masks and progressive processing | Mask authoring (S4.1), progressive processing (S4.2) | Not started; S4.2 is ecosystem goal 5, S4.1 is kept beyond the goals; the cross-brick regression (S4.3, G4) is not planned (owner, 19 December 2026) |
-
-The ecosystem's seven goals (owner, 19 December 2026), their order across the repositories and
-where each stands are [roadmap §0](docs/roadmap.md#0-ecosystem-goals-owner-19-december-2026); each
-brick's own roadmap links there. The detailed plan, with gates and acceptance tests, is [docs/roadmap.md](docs/roadmap.md).
-The Stage 1 and Stage 2 rows above describe November 2026; the bricks have consumed the resolver
-since the release waves of November and December 2026.
-The architectural discussion is
+The description is in use in the bricks. The goals, their order and what is still open are in the
+[roadmap](docs/roadmap.md). The architectural discussion is
 [RFC #1](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/1).
 
 ## For developers
 
-The documents below include normative material and explicitly labelled proposals. Read the relevant accepted rules when you write or change a reader, a
-writer or a brick that consumes the description.
-
 ### Documents
 
-- [Experiment description v1](docs/experiment-v1.md): the schema, every field and type, the
-  identity rules, the error catalogue (`E_*` for the file, `R_*` for preprocessing, `A_*` for
-  the analysis layer), canonical serialization, reconciliation and the derived CSV.
-- [Decision register](docs/register/README.md): the single table of rules in force; the ADRs below
-  are the frozen archive of reasons.
-- [ADR 0001](docs/adr/0001-experiment-description-v1.md): the owner's decisions, recorded
-  verbatim, with the alternatives that were rejected and why. Amended by ADRs 0005, 0006, 0008 and 0010.
-- [ADR 0002](docs/adr/0002-shared-request-resolver.md) (**accepted** 10 November 2026): one shared request resolver in
-  preprocessing, both routes (direct and through MorphoFeature) kept; resolver contract versions 2, 3 and 5 (version 4
-  was never released, ADR 0010 VZ37). On [15 December 2026](docs/adr/0002-shared-request-resolver.md#provider-manifests-a-device-parameter-that-contradicts-devices-owner-decision-of-15-december-2026):
-  a provider manifest whose `device` parameter contradicts its `devices` is refused at discovery. Bounded on 13 December 2026
-  ([#125](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/125)): run-manifest versions 5 and later
-  stay readable; versions 1–4 are refused (amended 25 December 2026: only the current run-manifest version is read).
-- [ADR 0003](docs/adr/0003-plane-histograms-v5.md) (**accepted** 10 November 2026; **superseded in part** by ADR 0008):
-  `plane_histograms.csv` schema version 5, by canonical channel ID.
-- **Rule IDs** (RE, BM, VZ, G, T, I, ...) are local to their ADR, and some letters are reused (ADR 0014's gates G1-G15 are
-  not the stage gates G1-G3). Cite a rule with its ADR: "ADR 0007 A7", "ADR 0014 G4".
-- [Conformance plan](docs/conformance-plan.md): how preprocessing turns the fixtures into
-  executable tests, the physical scenarios P01 to P35, and the exit criteria of gate G1.
-- [Roadmap](docs/roadmap.md).
-- [Calibration decisions of 2 November 2026](docs/decisions/calibration-decisions-2026-11-02.md):
-  how the bricks apply pixel calibration (imported unchanged from MorphoFeature, #73).
-- [The `experiment` block of `coverage.json` schema 3](docs/coverage-experiment-block.md): written
-  by MorphoFeature, read by MorphoCoverage (imported unchanged from MorphoFeature, #73).
-- [One route for every image size and type](docs/design/one-route.md): **proposed, not
-  normative**. The whole-slide, multithreaded, bridge-compatible design (umbrella #2), with its
-  acceptance gates.
-- [ADR 0004](docs/adr/0004-execution-windows.md) (**accepted**, 14 November 2026): execution windows,
-  typed coordinates and the patch catalogue, the first slice of the one-route design; reference
-  conversions in `tools/execution_frames.py`. An
-  [owner note of 13 December 2026](docs/adr/0004-execution-windows.md#owner-note-of-13-december-2026-aperio-svs-slides-read-the-baseline-series-only):
-  for Aperio SVS slides, bricks read pixels only from the Baseline series; the Thumbnail, Label and Macro images are
-  never decoded. An
-  [EW7 note](docs/adr/0004-execution-windows.md#ew7-note-percentiles-inside-a-region-mask-accepted-15-december-2026)
-  (**accepted** 15 December 2026, implemented in
-  [fiberfeatures PR #334](https://github.com/CellMigrationLab/fiberfeatures/pull/334)): on `patch_window` with a
-  region mask, percentiles are taken from the patch interior inside the mask.
-- [ADR 0005](docs/adr/0005-binary-masks.md) (**accepted** 15 November 2026, implemented for resolver v3):
-  one policy for binary masks: 8-connected and fixed, one labeller in preprocessing with one
-  recorded conversion, one region checker, `empty_region` for an empty region, and the PR order per brick;
-  amends experiment-v1 §4.5, §4.5b and §8 (a `binary` file holds values in {0, v} for one positive v).
-  An [amendment of 12 December 2026](docs/adr/0005-binary-masks.md#amendment-of-12-december-2026-accepted-13-december-2026-a-tiled-exact-route-for-derived-region-masks-bm15)
-  is **accepted** (13 December 2026, not yet implemented; preprocessing roadmap B4): a tiled route for the H&E tissue mask (BM15) on whole slides, byte-identical to the
-  whole-plane route or refused, reading only through execution windows; rule identity and lineage unchanged.
-  Amended on [15 December 2026](docs/adr/0005-binary-masks.md#owner-note-of-15-december-2026-the-purpose-of-a-bm15-line): BM15's
-  lineage line ends with `purpose`; a mask type with older lines is refused and rebuilt, never migrated.
-- [ADR 0006](docs/adr/0006-fast-channel-layout.md) (**accepted** 20 November 2026; owner decisions of 16 November 2026):
-  fast mode, the default for a new description: one ordered channel list stated once for the
-  experiment (`channel_layout`), materialised in every unit with `channels_from`; matching headers are
-  trusted, and every contradicting image is listed before any pixel read
-  (`R_FAST_LAYOUT_CONTRADICTION`). Amends experiment-v1 §4.3a, §4.4, §6-§10.
-- [ADR 0007](docs/adr/0007-run-folder-entry.md) (**accepted** 30 November 2026, with its revision of that day; owner request of 16 November 2026):
-  one entry per brick on a validated run folder (`<brick>.run_folder`, `<brick> run <run_folder>`, a
-  notebook card), the `RUN_FOLDER_*` and `ENTRY_*` refusals, defaults only where the Spec defines
-  one, fixed output names and reuse by identity; the per-brick inventory is
-  [`docs/design/run-folder-entry-inventory.md`](docs/design/run-folder-entry-inventory.md). Amended on
-  [4 December 2026](docs/adr/0007-run-folder-entry.md#amendment-of-4-december-2026-the-code-identity-in-v0101)
-  (preprocessing v0.10.1): the installers `pip`, `setuptools` and `wheel` are not libraries of the code identity,
-  so an output written in a conda environment is reused; an uncertain first run warns; the fix names the library.
-  Corrected on 13 December 2026 ([#127](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/127)): a run
-  report of another version is `RUN_FOLDER_VERSION` from preprocessing v0.10.0.
-- [ADR 0008](docs/adr/0008-plane-histograms-v6.md) (**accepted**, owner decision of 19 November 2026):
-  plane histograms schema version 6 as a Parquet table, `plane_histograms.parquet`: exact bins
-  kept, one row per plane, the per-bin columns replaced by two list columns per channel (non-zero
-  bin indices and their counts), absent = null and measured-empty = `[]`, identity by a content
-  digest of the decoded table; `pyarrow>=18` required, with a release gate across `pyarrow` versions; golden tables in
-  [`tools/plane_histograms_v6/`](tools/plane_histograms_v6/README.md).
-- [ADR 0009](docs/adr/0009-consumer-manifest.md) (**accepted** 3 December 2026; owner decisions of 24 and 26 November 2026, answers of 30 November): a consumer manifest (`morphobricks_consumer.toml`) in which the next app declares the image dimensions (and, after ADR 0010, the calibration) it allows, checked by preprocessing in two phases before channel tagging and again before `describe` and `run` publish; absorbs preprocessing #438.
-- [ADR 0010](docs/adr/0010-experiment-v1-volumes.md) (**accepted** 3 December 2026; owner decisions of 23, 24 and 26 November and 2 December 2026, preprocessing#438): the experiment-v1 amendment that lets Z-stacks (volumes) be described and handed off without projection; volume masks accepted, a mix of volumes and planes warned, an unknown calibration of any axis recorded as `W_AXIS_UNCALIBRATED` (never guessed, never blocking preprocessing; a consumer that declares the need refuses), and plane requests on a volume served only for explicitly named Z indices; prerequisite P-1 of ADR 0009, offered for acceptance after it. VC15's scope stated on 13 December 2026 ([#126](https://github.com/CellMigrationLab/MorphoBricks-Spec/issues/126)): it holds for every run-manifest version after 6; `ignored_masks` (v0.10.1) is version 6's one recorded exception.
-- [ADR 0011](docs/adr/0011-brick-settings.md) (**accepted**, owner decision of 29 November 2026):
-  one way to read, edit, save and pass settings, the same for a brick alone and through
-  MorphoFeature. A TOML defaults file per brick (`[<section>.<key>]` with `default`, `unit`, `help`),
-  plain settings files merged onto it, `request_parameters` for each request, and the reference
-  module [`tools/brick_settings.py`](tools/brick_settings.py) vendored byte for byte by every brick.
-- [ADR 0012](docs/adr/0012-run-level-fits-and-patch-sets.md) (**accepted** 30 November 2026, owner decision D2 of that day):
-  the run-level scaling fit and the biological-repeat groups move to preprocessing (`fit_scaling`,
-  `RunInputs.repeat_groups`; normalization stays a pure library), the crop extent and patch-set cutting to
-  CellPatcher, the border rule (`border_labels`, `keep_border_objects` default `false`) to preprocessing;
-  MorphoFeature keeps orchestration; each move gated by byte-identical outputs. Owner answers of 30 November 2026 recorded. Its companion is the
-  [revision of ADR 0007 of 30 November 2026](docs/adr/0007-run-folder-entry.md#revision-of-30-november-2026)
-  (**accepted**): every analysis brick gets its own entry, ADR 0007's choices become ADR 0011's settings, one
-  release wave.
-- [ADR 0013](docs/adr/0013-one-entry-settings-section.md) (**accepted**, owner decision of 6 December 2026; effective
-  at each brick's next minor after v0.10.0): each brick's entry-only settings in one section with a fixed name, `[entry]`, in every brick,
-  replacing the per-brick sections v0.10.0 ships with (recorded, with the rest of what the wave built, in the
-  amendments of 2 December 2026 to [ADR 0007](docs/adr/0007-run-folder-entry.md#amendment-of-2-december-2026-as-built-in-v0100)
-  and [ADR 0011](docs/adr/0011-brick-settings.md#amendment-of-2-december-2026-as-built-in-v0100)). The owner answered
-  its two questions on 2 December 2026: the section is `[entry]`, and shared keys (`channel_ids`, `device`,
-  `keep_border_objects`) go in `[common]`.
-- [ADR 0014](docs/adr/0014-single-route.md) (**accepted**, owner decision of 5 December 2026): one core per brick, one
-  orchestration per task, thin routes. Math (formulas, edge rules, constants) implemented once, faster variants tested
-  against it; the Python API, CLI and notebooks run the same steps with the same defaults; a route-equivalence test,
-  ten mechanical gates G1-G10 in CI
-  (shrink-only baselines, a register of canonical math, primitive-call, duplicate, constants, fast-variant, layer,
-  thin-wrapper and route-equivalence gates); shared math exported by its owning brick instead of copied.
-  Amendment S9 (**accepted**, owner decision of 5 December 2026): the gates are one tool, [`tools/gates/`](tools/gates/README.md),
-  vendored into every brick with its own pin by [`tools/vendor_gates.py`](tools/vendor_gates.py); each brick keeps
-  only its register, its baseline and its route tests. The same folder holds the shared route-equivalence
-  comparison, fast-variant check, notebook runner and `code_rules.py`.
-  Amendment S10 (**accepted**, owner decision of 6 December 2026): four more gates, G11 entry defaults from ADR 0007's
-  closed list, G12 shared settings (`device`, `keep_border_objects`, `channel_ids`) in `[common]` with their
-  constraints, G13 refusal codes from the catalogue, G14 route tests that compare through `equivalence`.
-- [ADR 0015](docs/adr/0015-inspection-outputs-and-generated-masks.md) (**accepted**, owner decision of 6 December
-  2026): the shared orchestration writes inspection thumbnails of what the run read, transformed and measured
-  (`<output>/inspection/`, compared across routes, against a declared inventory, with one rendering owner), one
-  `[common] inspection` setting (`thumbnails`, the Spec default, `none`, `full`), a segmentation used for measurement is
-  a registered, compressed, full-resolution mask with a `purpose`, read only after declaration (BM15, whose lineage line gains `purpose`; a converted mask, BM12, records none), and one
-  order for choosing it (`ENTRY_MASK_OTHER_RULE`); inspection files are auxiliary and outside identity (ADR 0007 RE7
-  amended), preprocessing owns the rendering, 8-bit PNG ≤ 1024 px.
+- [Experiment description v1](docs/experiment-v1.md): every field and type, the identity rules, the
+  error codes (`E_*` for the file, `R_*` for preprocessing, `A_*` for the analysis), how the file is
+  written and compared with a changed folder.
+- [Decision register](docs/register/README.md): the rules in force, one row each. Read it before the
+  ADRs: they hold the reasons ([list of ADRs](docs/adr/README.md)).
+- [Vendoring](docs/vendoring.md): how a brick copies the shared modules, gates and fixtures, and pins them.
+- [Conformance plan](docs/conformance-plan.md): how preprocessing tests itself against the fixtures.
+- [The `experiment` block of `coverage.json`](docs/coverage-experiment-block.md): written by
+  MorphoFeature, read by MorphoCoverage.
+- [Calibration decisions](docs/decisions/calibration-decisions-2026-11-02.md): how the bricks apply
+  pixel sizes.
+- [Documentation standard](docs/documentation-standard.md) for the README and the guide of a brick.
+- [One route for every image size and type](docs/design/one-route.md): a proposal, not a rule.
 
-- [ADR 0016](docs/adr/0016-federated-documentation.md) (**proposed**, 8 December 2026): source-owned user documentation, a shared hub in MorphoFeature, standalone and agentic analysis, a compact essential reading path, initial README and entry-guide gates, and a future federated website. Companion: [documentation standard](docs/documentation-standard.md). The draft gates are not active on every pull request; from 15 December 2026 (owner decision, S11) a brick's version is not tagged while D1 or D2 fails.
+### Tables and run folders
 
-- [ADR 0017](docs/adr/0017-unpaired-design.md) (**accepted** 15 December 2026, not yet implemented): a declared
-  unpaired design in MorphoCoverage (`design = "paired" | "unpaired"`, default `"paired"`, never inferred), Welch's
-  t-test on the biological-repeat means with n = the repeats on each side, the exploratory screen still run and
-  labelled exploratory; no change to `morphobricks.toml`.
+These formats are defined by the brick that owns them, not here. MorphoFeature and MorphoObjects are
+private repositories: their links open only with access.
 
-- [ADR 0018](docs/adr/0018-graph-checks.md) (**accepted**, owner decision of 22 December 2026): which findings of the call graph become checks. One new
-  gate (a private import between bricks), two warnings and one report; the warnings are built first, and nothing blocks until the gate is adopted.
-  Beside it, report only: [times on the call graph](docs/gr/TIMED-CALLS-2026-12-23.md) show what a brick calculates twice, and where its time goes.
+| You want to | Read |
+|---|---|
+| Read a run folder of preprocessing | [Preprocessing contract](https://github.com/CellMigrationLab/morphobricks-preprocessing/blob/main/docs/advanced/contract.md): the run manifest (section 9) and `RunInputs` (section 9.1) |
+| Write a table that MorphoCoverage can read | [MorphoCoverage data format](https://github.com/CellMigrationLab/MorphoCoverage/blob/main/docs/common/data_format.md): every column, and the rules for CSV files |
+| Write table files from a brick | [`tools/brick_tables.py`](tools/brick_tables.py), the shared writer for Parquet and CSV: [how to use it](docs/vendoring.md#the-table-module-adr-0007-a15-runtime-code-its-own-pin) |
+| Read the output of MorphoFeature | [Run folder of MorphoFeature](https://github.com/CellMigrationLab/MorphoFeature/blob/main/docs/advanced/contracts/run-folder.md) |
+| See the page of columns of a brick | [MorphoObjects output tables](https://github.com/CellMigrationLab/MorphoObjects/blob/main/docs/output-tables.md), for example |
+
+In short:
+
+| Columns | What they are |
+|---|---|
+| `condition`, `biological_repeat`, `technical_repeat`, `position_id` | The image, by its folder labels. Together they identify it: `position_id` alone can occur in several folders |
+| `condition_id`, `repeat_group`, `technical_repeat_id` | The IDs of the description, beside the labels. Biological repeats are paired by `repeat_group`, never by `biological_repeat` ([section 3.4](docs/experiment-v1.md#34-keys-downstream-the-source-label-stays-the-canonical-repeat-id-is-added-aq5)) |
+| `object_set`, `label_id` | The mask and the object's number in it; with the image (and `t`, `z` where the table has them), they identify an object |
+| `{object_set}__{feature}` | A measurement of the outline (mask) alone, such as `Cells__area` |
+| `{channel}__{object_set}__{feature}` | A measurement of a channel in it, such as `DNA__Cells__mean_intensity`. MorphoRelate names the part of the cell instead: `DNA__nucleus__mean_intensity` |
+
+The last two rows are the form of MorphoFeature's tables. fiberfeatures writes one row for each channel
+instead: the channel is in `channel_id`, and the measurement has its plain name.
+
+MorphoCoverage itself requires less: the measurements you name in its settings. Without a column that
+names the image, each row counts as one unit. Without `condition` or `biological_repeat` its check warns and reads all rows as one
+condition or one biological repeat, so give these and `repeat_group` to compare conditions across
+biological repeats. Most column names do not give the unit: each brick records it beside its tables.
 
 ### Fixtures and goldens
 
-[`fixtures/`](fixtures/README.md) holds 43 valid files, 150 invalid ones (each with the exact
+The 213 fixtures: [`fixtures/`](fixtures/README.md) holds 43 valid files, 150 invalid ones (each with the exact
 set of error codes a reader must report), 20 transitions (a valid file checked against the
 published file it replaces), golden `experiment_design.csv` outputs and 37 goldens for the
 records file. A reader pins this repository by commit SHA and must accept or refuse every file
@@ -352,7 +267,12 @@ Open an issue or a pull request that changes the normative text **and** the fixt
 and record the decision in an ADR ([ADR 0001](docs/adr/0001-experiment-description-v1.md) is
 the model) with the rejected alternative and the fixtures that show it. A change that alters what an
 existing field means needs a new `schema_version`; readers refuse versions they do not know.
-Run `python -I tools/audit/refval.py fixtures .` before you push.
+Before you push, run the validator above and the tools' tests, which need a few packages:
+
+```bash
+python -m pip install -r tools/requirements.txt pytest
+python -I -m pytest tools
+```
 
 ### Audits
 
