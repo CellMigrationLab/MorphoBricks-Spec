@@ -230,10 +230,13 @@ In short:
 | `{object_set}__{feature}` | A measurement of the outline (mask) alone, such as `Cells__area` |
 | `{channel}__{object_set}__{feature}` | A measurement of a channel in it, such as `DNA__Cells__mean_intensity`. MorphoRelate names the part of the cell instead: `DNA__nucleus__mean_intensity` |
 
-MorphoCoverage itself requires less: a column that names the image, and the measurements you name in
-its settings. Without `condition` or `biological_repeat` its check warns and reads all rows as one
+The last two rows are the form of MorphoFeature's tables. fiberfeatures writes one row for each channel
+instead: the channel is in `channel_id`, and the measurement has its plain name.
+
+MorphoCoverage itself requires less: the measurements you name in its settings. Without a column that
+names the image, each row counts as one unit. Without `condition` or `biological_repeat` its check warns and reads all rows as one
 condition or one biological repeat, so give these and `repeat_group` to compare conditions across
-biological repeats. Units are not in the column names: each brick records them beside its tables.
+biological repeats. Most column names do not give the unit: each brick records it beside its tables.
 
 ### Fixtures and goldens
 
